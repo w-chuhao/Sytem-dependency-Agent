@@ -3,6 +3,14 @@ import { createRoot } from "react-dom/client";
 import CytoscapeComponent from "react-cytoscapejs";
 import "./style.css";
 
+// Insert wrap opportunities for long system IDs (e.g. REPUBLIC-SINGAPORE-NAVY).
+function formatNodeLabel(id) {
+  return String(id)
+    .replace(/-/g, "-\u200b")
+    .replace(/_/g, "_\u200b")
+    .replace(/\//g, "/\u200b");
+}
+
 function App() {
   const [systems, setSystems] = useState([]);
   const [selected, setSelected] = useState("");
@@ -60,7 +68,7 @@ function App() {
     ...graph.nodes.map(n => ({
       data: {
         id: n.id,
-        label: n.id,
+        label: formatNodeLabel(n.id),
         status:
           n.id === selected
             ? "selected"
@@ -132,7 +140,7 @@ function App() {
                   "text-valign": "center",
                   "text-halign": "center",
                   "text-wrap": "wrap",
-                  "text-max-width": "90px",
+                  "text-max-width": "78px",
                   color: "#1b1b1b",
                   "font-size": "11px",
                   width: 96,
