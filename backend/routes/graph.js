@@ -92,9 +92,11 @@ router.get("/affected/:systemId", async (req, res) => {
   try {
     const result = await session.run(
       `
-      MATCH (failed:System {systemId:$id})-[:AFFECTS*1..]->(affected:System)
+      MATCH (failed:System {systemId:$id})-[r:AFFECTS*1..]->(affected:System)
+      WHERE size(r) = 1
+        OR all(rel IN r WHERE coalesce(rel.propagate, true) = true)
       RETURN DISTINCT affected.systemId AS systemId
-      ORDER BY systemId
+      ORDER BY systemId;
       `,
       { id: systemId }
     );

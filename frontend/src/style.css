@@ -1,4 +1,17 @@
 
+:root {
+  --cy-node-bg: #e3a33b;
+  --cy-node-text: #1b1b1b;
+  --cy-node-selected-bg: #1f3a63;
+  --cy-node-affected-bg: #d43a3a;
+  --cy-node-highlight-text: #ffffff;
+  --cy-edge-color: #95a3b5;
+  --cy-node-font-size: 11;
+  --cy-edge-font-size: 9;
+  --cy-node-size: 96;
+  --cy-label-max-width: 78;
+}
+
 
 .page {
   min-height: 100vh;

@@ -11,6 +11,30 @@ function formatNodeLabel(id) {
     .replace(/\//g, "/\u200b");
 }
 
+// Read graph style tokens from CSS variables so styling is centralized in style.css.
+function readCyTheme() {
+  const root = getComputedStyle(document.documentElement);
+  const get = (name, fallback) => root.getPropertyValue(name).trim() || fallback;
+  const getNum = (name, fallback) => {
+    const raw = root.getPropertyValue(name).trim();
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : fallback;
+  };
+
+  return {
+    nodeBg: get("--cy-node-bg", "#e3a33b"),
+    nodeText: get("--cy-node-text", "#1b1b1b"),
+    nodeSelectedBg: get("--cy-node-selected-bg", "#1f3a63"),
+    nodeAffectedBg: get("--cy-node-affected-bg", "#d43a3a"),
+    nodeHighlightText: get("--cy-node-highlight-text", "#ffffff"),
+    edgeColor: get("--cy-edge-color", "#95a3b5"),
+    nodeFontSize: getNum("--cy-node-font-size", 11),
+    edgeFontSize: getNum("--cy-edge-font-size", 9),
+    nodeSize: getNum("--cy-node-size", 96),
+    labelMaxWidth: getNum("--cy-label-max-width", 78)
+  };
+}
+
 function App() {
   const [systems, setSystems] = useState([]);
   const [selected, setSelected] = useState("");
@@ -19,6 +43,7 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const cyRef = useRef(null);
+  const cyTheme = useState(() => readCyTheme())[0];
 
   // Load system list for the dropdown on mount.
   useEffect(() => {
@@ -135,31 +160,31 @@ function App() {
               {
                 selector: "node",
                 style: {
-                  "background-color": "#E3A33B",
+                  "background-color": cyTheme.nodeBg,
                   label: "data(label)",
                   "text-valign": "center",
                   "text-halign": "center",
                   "text-wrap": "wrap",
-                  "text-max-width": "78px",
-                  color: "#1b1b1b",
-                  "font-size": "11px",
-                  width: 96,
-                  height: 96
+                  "text-max-width": `${cyTheme.labelMaxWidth}px`,
+                  color: cyTheme.nodeText,
+                  "font-size": `${cyTheme.nodeFontSize}px`,
+                  width: cyTheme.nodeSize,
+                  height: cyTheme.nodeSize
                 }
               },
               {
                 selector: "node[status = 'selected']",
                 style: {
-                  "background-color": "#1f3a63",
-                  color: "#ffffff",
+                  "background-color": cyTheme.nodeSelectedBg,
+                  color: cyTheme.nodeHighlightText,
                   "font-weight": "700"
                 }
               },
               {
                 selector: "node[status = 'affected']",
                 style: {
-                  "background-color": "#d43a3a",
-                  color: "#ffffff",
+                  "background-color": cyTheme.nodeAffectedBg,
+                  color: cyTheme.nodeHighlightText,
                   "font-weight": "700"
                 }
               },
@@ -169,9 +194,9 @@ function App() {
                   label: "data(label)",
                   "curve-style": "bezier",
                   "target-arrow-shape": "triangle",
-                  "target-arrow-color": "#95a3b5",
-                  "line-color": "#95a3b5",
-                  "font-size": "9px",
+                  "target-arrow-color": cyTheme.edgeColor,
+                  "line-color": cyTheme.edgeColor,
+                  "font-size": `${cyTheme.edgeFontSize}px`,
                   "text-rotation": "autorotate",
                   "text-margin-y": -8
                 }
