@@ -4,6 +4,24 @@ import { getSession } from "../neo4j.js";
 // Router for graph-related endpoints, mounted under /api/graph.
 const router = express.Router();
 
+function toPlainValue(value) {
+  if (Array.isArray(value)) {
+    return value.map(toPlainValue);
+  }
+
+  if (value && typeof value === "object") {
+    if (typeof value.toNumber === "function") {
+      return value.toNumber();
+    }
+
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, toPlainValue(item)])
+    );
+  }
+
+  return value;
+}
+
 // List all available systems for the dropdown.
 router.get("/systems", async (_req, res) => {
   const session = getSession();
@@ -15,6 +33,66 @@ router.get("/systems", async (_req, res) => {
       RETURN DISTINCT s.systemId AS systemId
       ORDER BY systemId
       `
+    );
+
+    const systems = result.records.map(r => r.get("systemId"));
+    res.json({ systems });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  } finally {
+    await session.close();
+  }
+});
+
+// List direct relationships that use a specific protocol value.
+router.get("/edges/protocol/:protocol", async (req, res) => {
+  const { protocol } = req.params;
+  const session = getSession();
+
+  try {
+    // Return the source, target, and protocol for each matching relationship.
+    const result = await session.run(
+      `
+      MATCH (a:System)-[r:AFFECTS]->(b:System)
+      WHERE r.protocol = $protocol
+      RETURN
+        a.systemId AS fromSystem,
+        b.systemId AS toSystem,
+        r.protocol AS protocol
+      ORDER BY fromSystem, toSystem
+      `,
+      { protocol }
+    );
+
+    const edges = result.records.map(r => ({
+      fromSystem: r.get("fromSystem"),
+      toSystem: r.get("toSystem"),
+      protocol: r.get("protocol")
+    }));
+
+    res.json({ edges });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  } finally {
+    await session.close();
+  }
+});
+
+// List systems that share a given systemType value.
+router.get("/systems/type/:systemType", async (req, res) => {
+  const { systemType } = req.params;
+  const session = getSession();
+
+  try {
+    // Return unique system IDs for nodes whose systemType matches the request.
+    const result = await session.run(
+      `
+      MATCH (a:System)
+      WHERE a.systemType = $systemType
+      RETURN DISTINCT a.systemId AS systemId
+      ORDER BY systemId
+      `,
+      { systemType }
     );
 
     const systems = result.records.map(r => r.get("systemId"));
@@ -115,31 +193,56 @@ router.get("/full", async (_req, res) => {
   const session = getSession();
 
   try {
-    const result = await session.run(
+    const nodeResult = await session.run(
+      `
+      MATCH (s:System)
+      RETURN DISTINCT
+        s.systemId AS id,
+        properties(s) AS properties
+      ORDER BY id
+      `
+    );
+
+    const edgeResult = await session.run(
       `
       MATCH (a:System)-[r:AFFECTS]->(b:System)
       RETURN DISTINCT
         a.systemId AS from,
         b.systemId AS to,
-        coalesce(r.protocol, r.protocal, "AFFECTS") AS protocol
+        coalesce(r.protocol, r.protocal, "AFFECTS") AS protocol,
+        r.protocal AS protocal,
+        coalesce(r.propagate, true) AS propagate,
+        properties(r) AS properties
       ORDER BY from, to
       `
     );
 
-    const nodes = new Map();
-    const edges = [];
+    const nodes = nodeResult.records.map(r => ({
+      id: r.get("id"),
+      properties: {
+        systemId: r.get("id"),
+        ...toPlainValue(r.get("properties") || {})
+      }
+    }));
 
-    for (const r of result.records) {
-      const from = r.get("from");
-      const to = r.get("to");
-      const protocol = r.get("protocol") || "AFFECTS";
-      nodes.set(from, { id: from });
-      nodes.set(to, { id: to });
-      edges.push({ from, to, protocol });
-    }
+    const edges = edgeResult.records.map(r => ({
+      from: r.get("from"),
+      to: r.get("to"),
+      protocol: r.get("protocol") || "AFFECTS",
+      protocal: r.get("protocal"),
+      propagate: r.get("propagate"),
+      properties: {
+        source: r.get("from"),
+        target: r.get("to"),
+        protocol: r.get("protocol") || "AFFECTS",
+        protocal: r.get("protocal"),
+        propagate: toPlainValue(r.get("propagate")),
+        ...toPlainValue(r.get("properties") || {})
+      }
+    }));
 
     res.json({
-      nodes: [...nodes.values()],
+      nodes,
       edges
     });
   } catch (e) {

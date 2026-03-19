@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import CytoscapeComponent from "react-cytoscapejs";
 import "./style.css";
 
-// Insert wrap opportunities for long system IDs (e.g. REPUBLIC-SINGAPORE-NAVY).
+const NBA_PROTOCOL_OPTIONS = ["Rivals", "Non-Rivals", "Teammates"];
+const NBA_SYSTEM_TYPE_OPTIONS = ["All-Star", "Non All-Star"];
+
+// Insert wrap opportunities for long system IDs.
 function formatNodeLabel(id) {
   return String(id)
     .replace(/-/g, "-\u200b")
@@ -23,6 +26,7 @@ function readCyTheme() {
 
   return {
     nodeBg: get("--cy-node-bg", "#e3a33b"),
+    nodeDefaultBg: get("--cy-node-default-bg", "#e7d34f"),
     nodeText: get("--cy-node-text", "#1b1b1b"),
     nodeSelectedBg: get("--cy-node-selected-bg", "#1f3a63"),
     nodeAffectedBg: get("--cy-node-affected-bg", "#d43a3a"),
@@ -35,14 +39,85 @@ function readCyTheme() {
   };
 }
 
+function formatPropertyValue(value) {
+  if (value === null) return "null";
+  if (value === undefined) return "undefined";
+  if (typeof value === "boolean") return value ? "true" : "false";
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+function PropertyRows({ data }) {
+  const entries = Object.entries(data || {});
+
+  if (entries.length === 0) {
+    return <div className="empty-properties">No properties available.</div>;
+  }
+
+  return (
+    <dl className="property-list">
+      {entries.map(([key, value]) => (
+        <div className="property-row" key={key}>
+          <dt>{key}</dt>
+          <dd>{formatPropertyValue(value)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function getNodeTier(systemType) {
+  const normalized = String(systemType || "").trim().toLowerCase();
+  if (!normalized) return "default";
+  if (normalized.includes("non")) return "default";
+  if (normalized.includes("all")) return "all-star";
+  return "default";
+}
+
+function getNodeStatus({
+  id,
+  selected,
+  queryMode,
+  affectedSet,
+  protocolNodeSet,
+  typedSystemSet
+}) {
+  if (queryMode === "down-system") {
+    if (id === selected) return "selected";
+    if (affectedSet.has(id)) return "affected";
+    return "normal";
+  }
+
+  if (queryMode === "edges-by-protocol") {
+    return protocolNodeSet.has(id) ? "affected" : "normal";
+  }
+
+  if (queryMode === "systems-by-type") {
+    return typedSystemSet.has(id) ? "affected" : "normal";
+  }
+
+  return "normal";
+}
+
 function App() {
   const [systems, setSystems] = useState([]);
+  const [queryMode, setQueryMode] = useState("down-system");
+  const [systemQuery, setSystemQuery] = useState("");
+  const [protocolQuery, setProtocolQuery] = useState("");
+  const [systemTypeQuery, setSystemTypeQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [selected, setSelected] = useState("");
   const [affected, setAffected] = useState([]);
+  const [protocolEdges, setProtocolEdges] = useState([]);
+  const [typedSystems, setTypedSystems] = useState([]);
+  const [inspected, setInspected] = useState(null);
   const [graph, setGraph] = useState({ nodes: [], edges: [] });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [cyInstance, setCyInstance] = useState(null);
   const cyRef = useRef(null);
+  const controlsRef = useRef(null);
+  const searchInputRef = useRef(null);
   const cyTheme = useState(() => readCyTheme())[0];
 
   // Load system list for the dropdown on mount.
@@ -50,6 +125,9 @@ function App() {
     fetch("http://localhost:3001/api/graph/systems")
       .then(r => r.json())
       .then(data => setSystems(data.systems || []))
+//       .then(function (data) {
+//          return setSystems(data.systems || []);
+//        })
       .catch(e => setError(e.message));
   }, []);
 
@@ -68,6 +146,11 @@ function App() {
 
   // Fetch affected systems when a selection changes.
   useEffect(() => {
+    if (queryMode !== "down-system") {
+      setAffected([]);
+      return;
+    }
+
     if (!selected) {
       setAffected([]);
       return;
@@ -79,27 +162,100 @@ function App() {
     const affectedReq = fetch(
       `http://localhost:3001/api/graph/affected/${selected}`
     )
-      .then(r => r.json())
+      .then(r => r.json())                                       
       .then(data => setAffected(data.affected || []));
+      
+      // .then(function (r) { return r.json(); })
+      // .then(function (data) { return setAffected(data.affected || []); });
 
     Promise.all([affectedReq])
       .catch(e => setError(e.message))
       .finally(() => setLoading(false));
-  }, [selected]);
+  }, [queryMode, selected]);
+
+  useEffect(() => {
+    if (queryMode !== "edges-by-protocol") {
+      setProtocolEdges([]);
+      return;
+    }
+
+    const protocol = protocolQuery.trim();
+    if (!protocol) {
+      setProtocolEdges([]);
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+    fetch(`http://localhost:3001/api/graph/edges/protocol/${encodeURIComponent(protocol)}`)
+      .then(r => r.json())
+      .then(data => setProtocolEdges(data.edges || []))
+      .catch(e => setError(e.message))
+      .finally(() => setLoading(false));
+  }, [protocolQuery, queryMode]);
+
+  useEffect(() => {
+    if (queryMode !== "systems-by-type") {
+      setTypedSystems([]);
+      return;
+    }
+
+    const systemType = systemTypeQuery.trim();
+    if (!systemType) {
+      setTypedSystems([]);
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+    fetch(`http://localhost:3001/api/graph/systems/type/${encodeURIComponent(systemType)}`)
+      .then(r => r.json())
+      .then(data => setTypedSystems(data.systems || []))
+      .catch(e => setError(e.message))
+      .finally(() => setLoading(false));
+  }, [queryMode, systemTypeQuery]);
 
   // Convert API nodes/edges into Cytoscape elements.
   const affectedSet = new Set(affected);
+  // Keep dropdown usable on large datasets by filtering IDs client-side.
+  const filteredSystems = useMemo(() => {
+    const q = systemQuery.trim().toLowerCase();
+    if (!q) return systems;
+    return systems.filter(id => id.toLowerCase().includes(q));
+  }, [systems, systemQuery]);
+  const protocolNodeSet = useMemo(() => {
+    const ids = new Set();
+    for (const edge of protocolEdges) {
+      if (edge.fromSystem) ids.add(edge.fromSystem);
+      if (edge.toSystem) ids.add(edge.toSystem);
+    }
+    return ids;
+  }, [protocolEdges]);
+  const typedSystemSet = useMemo(() => new Set(typedSystems), [typedSystems]);
+  const nodeLookup = useMemo(
+    () => new Map(graph.nodes.map(node => [node.id, node])),
+    [graph.nodes]
+  );
+  const edgeLookup = useMemo(
+    () => new Map(graph.edges.map(edge => [`${edge.from}->${edge.to}`, edge])),
+    [graph.edges]
+  );
+
   const elements = [
     ...graph.nodes.map(n => ({
       data: {
         id: n.id,
         label: formatNodeLabel(n.id),
-        status:
-          n.id === selected
-            ? "selected"
-            : affectedSet.has(n.id)
-            ? "affected"
-            : "normal"
+        nodeTier: getNodeTier(n.properties?.systemType),
+        properties: n.properties || {},
+        status: getNodeStatus({
+          id: n.id,
+          selected,
+          queryMode,
+          affectedSet,
+          protocolNodeSet,
+          typedSystemSet
+        })
       }
     })),
     ...graph.edges.map(e => ({
@@ -107,7 +263,11 @@ function App() {
         id: `${e.from}->${e.to}`,
         source: e.from,
         target: e.to,
-        label: e.protocol || "AFFECTS"
+        label: e.protocol || "AFFECTS",
+        protocol: e.protocol || "AFFECTS",
+        protocal: e.protocal || "",
+        propagate: typeof e.propagate === "boolean" ? e.propagate : true,
+        properties: e.properties || {}
       }
     }))
   ];
@@ -124,24 +284,276 @@ function App() {
     }).run();
   }, [elements]);
 
+  function inspectNode(id) {
+    const node = nodeLookup.get(id);
+    setInspected({
+      type: "node",
+      title: id,
+      properties: {
+        systemId: id,
+        ...(node?.properties || {})
+      }
+    });
+  }
+
+  function inspectEdge(source, target) {
+    const edge = edgeLookup.get(`${source}->${target}`);
+    setInspected({
+      type: "edge",
+      title: `${source} -> ${target}`,
+      properties: {
+        source,
+        target,
+        protocol: edge?.protocol || "AFFECTS",
+        protocal: edge?.protocal || "",
+        propagate:
+          typeof edge?.propagate === "boolean" ? edge.propagate : true,
+        ...(edge?.properties || {})
+      }
+    });
+  }
+
+  function fitSelected() {
+    const cy = cyRef.current;
+    if (!cy) return;
+
+    // Focus selected node plus directly connected neighbors for context.
+    if (selected) {
+      const node = cy.getElementById(selected);
+      if (node?.length) {
+        cy.fit(node.closedNeighborhood(), 90);
+        return;
+      }
+    }
+
+    cy.fit(cy.elements(), 40);
+  }
+
+  function resetView() {
+    const cy = cyRef.current;
+    if (!cy) return;
+    // Restore a neutral camera view over the whole graph.
+    cy.fit(cy.elements(), 40);
+    cy.zoom(1);
+    cy.center();
+  }
+
+  useEffect(() => {
+    function handleOutsideClick(event) {
+      if (!controlsRef.current?.contains(event.target)) {
+        setSearchOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!selected) {
+      setInspected(current => (current?.type === "edge" ? current : null));
+      return;
+    }
+
+    const selectedNode = nodeLookup.get(selected);
+    if (!selectedNode) return;
+
+    setInspected(current => {
+      if (current?.type === "edge") {
+        return current;
+      }
+
+      return {
+        type: "node",
+        title: selectedNode.id,
+        properties: {
+          systemId: selectedNode.id,
+          ...(selectedNode.properties || {})
+        }
+      };
+    });
+  }, [nodeLookup, selected]);
+
+  useEffect(() => {
+    // Close suggestions after any committed system selection.
+    if (selected && queryMode === "down-system") {
+      setSearchOpen(false);
+    }
+  }, [queryMode, selected]);
+
+  useEffect(() => {
+    if (!cyInstance) return;
+
+    const handleNodeTap = evt => {
+      const id = evt.target.data("id");
+      if (typeof id !== "string") return;
+      setSelected(id);
+      setSystemQuery(id);
+      inspectNode(id);
+    };
+
+    const handleEdgeTap = evt => {
+      const source = evt.target.data("source");
+      const target = evt.target.data("target");
+      if (typeof source !== "string" || typeof target !== "string") return;
+      inspectEdge(source, target);
+    };
+
+    const handleCanvasTap = evt => {
+      if (evt.target === cyInstance) {
+        setInspected(null);
+      }
+    };
+
+    cyInstance.off("tap", "node", handleNodeTap);
+    cyInstance.off("tap", "edge", handleEdgeTap);
+    cyInstance.off("tap", handleCanvasTap);
+    cyInstance.on("tap", "node", handleNodeTap);
+    cyInstance.on("tap", "edge", handleEdgeTap);
+    cyInstance.on("tap", handleCanvasTap);
+
+    return () => {
+      cyInstance.off("tap", "node", handleNodeTap);
+      cyInstance.off("tap", "edge", handleEdgeTap);
+      cyInstance.off("tap", handleCanvasTap);
+    };
+  }, [cyInstance, edgeLookup, nodeLookup]);
+
   return (
     <div className="page">
       <div className="topbar">
         <h1>System Impact</h1>
-        <label className="field">
-          <span>Down system</span>
-          <select
-            value={selected}
-            onChange={e => setSelected(e.target.value)}
-          >
-            <option value="">Select a system</option>
-            {systems.map(id => (
-              <option key={id} value={id}>
-                {id}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="controls" ref={controlsRef}>
+          <label className="field field-compact">
+            <span>Query type</span>
+            <select
+              value={queryMode}
+              onChange={e => {
+                setQueryMode(e.target.value);
+                setSearchOpen(false);
+              }}
+            >
+              <option value="down-system">Down system</option>
+              <option value="edges-by-protocol">Edges by protocol</option>
+              <option value="systems-by-type">Systems by type</option>
+            </select>
+          </label>
+          {queryMode === "down-system" ? (
+            <label className="field">
+              <span>Down system</span>
+              <input
+                type="search"
+                placeholder="Search and select a system ID"
+                value={systemQuery}
+                onChange={e => {
+                  setSystemQuery(e.target.value);
+                  setSearchOpen(true);
+                }}
+                onFocus={() => setSearchOpen(true)}
+                onKeyDown={e => {
+                  if (e.key === "Enter" && filteredSystems.length > 0) {
+                    e.preventDefault();
+                    const first = filteredSystems[0];
+                    setSelected(first);
+                    setSystemQuery(first);
+                    inspectNode(first);
+                    setSearchOpen(false);
+                    searchInputRef.current?.blur();
+                  }
+                }}
+                ref={searchInputRef}
+              />
+              {searchOpen ? (
+                <div className="system-options" role="listbox" aria-label="System suggestions">
+                  <button
+                    type="button"
+                    className={`system-option${selected === "" ? " active" : ""}`}
+                    onMouseDown={e => e.preventDefault()}
+                    onClick={() => {
+                      setSelected("");
+                      setSystemQuery("");
+                      setInspected(null);
+                      setSearchOpen(false);
+                      searchInputRef.current?.blur();
+                    }}
+                  >
+                    Select a system
+                  </button>
+                  {filteredSystems.length === 0 ? (
+                    <div className="system-empty">No matching systems.</div>
+                  ) : (
+                    filteredSystems.map(id => (
+                      <button
+                        key={id}
+                        type="button"
+                        className={`system-option${selected === id ? " active" : ""}`}
+                        onMouseDown={e => e.preventDefault()}
+                        onClick={() => {
+                          setSelected(id);
+                          setSystemQuery(id);
+                          inspectNode(id);
+                          setSearchOpen(false);
+                          searchInputRef.current?.blur();
+                        }}
+                      >
+                        {id}
+                      </button>
+                    ))
+                  )}
+                </div>
+              ) : null}
+            </label>
+          ) : null}
+          {queryMode === "edges-by-protocol" ? (
+            <label className="field">
+              <span>Protocol</span>
+              <select
+                value={protocolQuery}
+                onChange={e => setProtocolQuery(e.target.value)}
+              >
+                <option value="">Select a relationship type</option>
+                {NBA_PROTOCOL_OPTIONS.map(option => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          {queryMode === "systems-by-type" ? (
+            <label className="field">
+              <span>System type</span>
+              <select
+                value={systemTypeQuery}
+                onChange={e => setSystemTypeQuery(e.target.value)}
+              >
+                <option value="">Select a player type</option>
+                {NBA_SYSTEM_TYPE_OPTIONS.map(option => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="meta">
+        <div className="legend">
+          <span><i className="dot normal" />Normal</span>
+          <span><i className="dot selected" />Selected down</span>
+          <span><i className="dot affected" />Affected</span>
+        </div>
+        <div className="counts">
+          <span>Total systems: {graph.nodes.length}</span>
+          <span>Affected: {affected.length}</span>
+          <span>Protocol matches: {protocolEdges.length}</span>
+          <span>Type matches: {typedSystems.length}</span>
+          <span>Selected: {selected || "None"}</span>
+        </div>
       </div>
 
       {error ? <div className="error">{error}</div> : null}
@@ -149,7 +561,17 @@ function App() {
 
       <div className="layout">
         <div className="graph">
-          <h2>Dependency graph</h2>
+          <div className="graph-head">
+            <h2>Dependency graph</h2>
+            <div className="graph-actions">
+              <button type="button" onClick={fitSelected} disabled={!graph.nodes.length}>
+                Fit selected
+              </button>
+              <button type="button" onClick={resetView} disabled={!graph.nodes.length}>
+                Reset view
+              </button>
+            </div>
+          </div>
           {/* Cytoscape renders a draggable graph from nodes + edges. */}
           <CytoscapeComponent
             elements={elements}
@@ -160,7 +582,7 @@ function App() {
               {
                 selector: "node",
                 style: {
-                  "background-color": cyTheme.nodeBg,
+                  "background-color": cyTheme.nodeDefaultBg,
                   label: "data(label)",
                   "text-valign": "center",
                   "text-halign": "center",
@@ -170,6 +592,12 @@ function App() {
                   "font-size": `${cyTheme.nodeFontSize}px`,
                   width: cyTheme.nodeSize,
                   height: cyTheme.nodeSize
+                }
+              },
+              {
+                selector: "node[nodeTier = 'all-star']",
+                style: {
+                  "background-color": cyTheme.nodeBg
                 }
               },
               {
@@ -204,20 +632,63 @@ function App() {
             ]}
             cy={cy => {
               cyRef.current = cy;
+              setCyInstance(cy);
             }}
           />
         </div>
 
         <div className="results">
-          <h2>Affected systems</h2>
-          {selected && affected.length === 0 && !loading ? (
-            <div className="status">No affected systems found.</div>
+          <h2>Details</h2>
+          {inspected ? (
+            <div className="relationship">
+              <h3>{inspected.type === "node" ? "Selected node" : "Selected edge"}</h3>
+              <div><strong>Name:</strong> {inspected.title}</div>
+              <PropertyRows data={inspected.properties} />
+            </div>
+          ) : (
+            <div className="status">Click a node or edge to inspect its properties.</div>
+          )}
+          {queryMode === "down-system" ? (
+            <>
+              <h2 className="results-subtitle">Affected systems</h2>
+              {selected && affected.length === 0 && !loading ? (
+                <div className="status">No affected systems found.</div>
+              ) : null}
+              <ul>
+                {affected.map(id => (
+                  <li key={id}>{id}</li>
+                ))}
+              </ul>
+            </>
           ) : null}
-          <ul>
-            {affected.map(id => (
-              <li key={id}>{id}</li>
-            ))}
-          </ul>
+          {queryMode === "edges-by-protocol" ? (
+            <>
+              <h2 className="results-subtitle">Protocol-matched edges</h2>
+              {protocolQuery.trim() && protocolEdges.length === 0 && !loading ? (
+                <div className="status">No edges found for that protocol.</div>
+              ) : null}
+              <ul>
+                {protocolEdges.map(edge => (
+                  <li key={`${edge.fromSystem}->${edge.toSystem}`}>
+                    {edge.fromSystem} {"->"} {edge.toSystem} ({edge.protocol})
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+          {queryMode === "systems-by-type" ? (
+            <>
+              <h2 className="results-subtitle">System type matches</h2>
+              {systemTypeQuery.trim() && typedSystems.length === 0 && !loading ? (
+                <div className="status">No systems found for that type.</div>
+              ) : null}
+              <ul>
+                {typedSystems.map(id => (
+                  <li key={id}>{id}</li>
+                ))}
+              </ul>
+            </>
+          ) : null}
         </div>
       </div>
     </div>
