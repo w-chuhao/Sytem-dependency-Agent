@@ -188,6 +188,38 @@ router.get("/affected/:systemId", async (req, res) => {
   }
 });
 
+// Fetch possible upstream root systems for a failed systemId.
+router.get("/root-causes/:systemId", async (req, res) => {
+  const { systemId } = req.params;
+  const session = getSession();
+
+  try {
+    const result = await session.run(
+      `
+      MATCH p = (candidate:System)-[rels:AFFECTS*1..]->(failed:System {systemId: $id})
+      WHERE size(rels) = 1
+        OR all(rel IN rels WHERE coalesce(rel.propagate, true) = true)
+      RETURN
+        candidate.systemId AS systemId,
+        min(length(p)) AS minHops
+      ORDER BY minHops, systemId
+      `,
+      { id: systemId }
+    );
+
+    const rootCauses = result.records.map(r => ({
+      systemId: r.get("systemId"),
+      minHops: toPlainValue(r.get("minHops"))
+    }));
+
+    res.json({ rootCauses });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  } finally {
+    await session.close();
+  }
+});
+
 // Fetch the full system graph (all nodes and direct edges).
 router.get("/full", async (_req, res) => {
   const session = getSession();
