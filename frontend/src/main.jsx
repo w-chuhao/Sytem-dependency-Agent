@@ -5,6 +5,12 @@ import "./style.css";
 
 const NBA_PROTOCOL_OPTIONS = ["Rivals", "Non-Rivals", "Teammates"];
 const NBA_SYSTEM_TYPE_OPTIONS = ["All-Star", "Non All-Star"];
+const QUERY_MODE_OPTIONS = [
+  { value: "impact-analysis", label: "Affected systems" },
+  { value: "root-cause-analysis", label: "Possible root causes" },
+  { value: "edges-by-protocol", label: "Edges by protocol" },
+  { value: "systems-by-type", label: "Systems by type" }
+];
 
 // Insert wrap opportunities for long system IDs.
 function formatNodeLabel(id) {
@@ -80,11 +86,13 @@ function getNodeStatus({
   queryMode,
   affectedSet,
   protocolNodeSet,
-  typedSystemSet
+  typedSystemSet,
+  rootCauseSet
 }) {
-  if (queryMode === "down-system") {
+  if (queryMode === "impact-analysis" || queryMode === "root-cause-analysis") {
     if (id === selected) return "selected";
-    if (affectedSet.has(id)) return "affected";
+    if (queryMode === "impact-analysis" && affectedSet.has(id)) return "affected";
+    if (queryMode === "root-cause-analysis" && rootCauseSet.has(id)) return "affected";
     return "normal";
   }
 
@@ -101,13 +109,14 @@ function getNodeStatus({
 
 function App() {
   const [systems, setSystems] = useState([]);
-  const [queryMode, setQueryMode] = useState("down-system");
+  const [queryMode, setQueryMode] = useState("impact-analysis");
   const [systemQuery, setSystemQuery] = useState("");
   const [protocolQuery, setProtocolQuery] = useState("");
   const [systemTypeQuery, setSystemTypeQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [selected, setSelected] = useState("");
   const [affected, setAffected] = useState([]);
+  const [rootCauses, setRootCauses] = useState([]);
   const [protocolEdges, setProtocolEdges] = useState([]);
   const [typedSystems, setTypedSystems] = useState([]);
   const [inspected, setInspected] = useState(null);
@@ -125,9 +134,6 @@ function App() {
     fetch("http://localhost:3001/api/graph/systems")
       .then(r => r.json())
       .then(data => setSystems(data.systems || []))
-//       .then(function (data) {
-//          return setSystems(data.systems || []);
-//        })
       .catch(e => setError(e.message));
   }, []);
 
@@ -146,7 +152,7 @@ function App() {
 
   // Fetch affected systems when a selection changes.
   useEffect(() => {
-    if (queryMode !== "down-system") {
+    if (queryMode !== "impact-analysis") {
       setAffected([]);
       return;
     }
@@ -162,13 +168,30 @@ function App() {
     const affectedReq = fetch(
       `http://localhost:3001/api/graph/affected/${selected}`
     )
-      .then(r => r.json())                                       
+      .then(r => r.json())
       .then(data => setAffected(data.affected || []));
-      
-      // .then(function (r) { return r.json(); })
-      // .then(function (data) { return setAffected(data.affected || []); });
 
     Promise.all([affectedReq])
+      .catch(e => setError(e.message))
+      .finally(() => setLoading(false));
+  }, [queryMode, selected]);
+
+  useEffect(() => {
+    if (queryMode !== "root-cause-analysis") {
+      setRootCauses([]);
+      return;
+    }
+
+    if (!selected) {
+      setRootCauses([]);
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+    fetch(`http://localhost:3001/api/graph/root-causes/${encodeURIComponent(selected)}`)
+      .then(r => r.json())
+      .then(data => setRootCauses(data.rootCauses || []))
       .catch(e => setError(e.message))
       .finally(() => setLoading(false));
   }, [queryMode, selected]);
@@ -217,6 +240,16 @@ function App() {
 
   // Convert API nodes/edges into Cytoscape elements.
   const affectedSet = new Set(affected);
+  const rootCauseSet = useMemo(
+    () => new Set(rootCauses.map(item => item.systemId)),
+    [rootCauses]
+  );
+  const isSystemSelectionMode =
+    queryMode === "impact-analysis" || queryMode === "root-cause-analysis";
+  const selectedSystemLabel =
+    queryMode === "root-cause-analysis" ? "Failed system" : "Down system";
+  const selectedResultsLabel =
+    queryMode === "root-cause-analysis" ? "Possible root causes" : "Affected systems";
   // Keep dropdown usable on large datasets by filtering IDs client-side.
   const filteredSystems = useMemo(() => {
     const q = systemQuery.trim().toLowerCase();
@@ -254,7 +287,8 @@ function App() {
           queryMode,
           affectedSet,
           protocolNodeSet,
-          typedSystemSet
+          typedSystemSet,
+          rootCauseSet
         })
       }
     })),
@@ -378,10 +412,10 @@ function App() {
 
   useEffect(() => {
     // Close suggestions after any committed system selection.
-    if (selected && queryMode === "down-system") {
+    if (selected && isSystemSelectionMode) {
       setSearchOpen(false);
     }
-  }, [queryMode, selected]);
+  }, [isSystemSelectionMode, selected]);
 
   useEffect(() => {
     if (!cyInstance) return;
@@ -435,14 +469,16 @@ function App() {
                 setSearchOpen(false);
               }}
             >
-              <option value="down-system">Down system</option>
-              <option value="edges-by-protocol">Edges by protocol</option>
-              <option value="systems-by-type">Systems by type</option>
+              {QUERY_MODE_OPTIONS.map(option => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
             </select>
           </label>
-          {queryMode === "down-system" ? (
+          {isSystemSelectionMode ? (
             <label className="field">
-              <span>Down system</span>
+              <span>{selectedSystemLabel}</span>
               <input
                 type="search"
                 placeholder="Search and select a system ID"
@@ -544,12 +580,13 @@ function App() {
       <div className="meta">
         <div className="legend">
           <span><i className="dot normal" />Normal</span>
-          <span><i className="dot selected" />Selected down</span>
-          <span><i className="dot affected" />Affected</span>
+          <span><i className="dot selected" />Selected system</span>
+          <span><i className="dot affected" />Query match</span>
         </div>
         <div className="counts">
           <span>Total systems: {graph.nodes.length}</span>
           <span>Affected: {affected.length}</span>
+          <span>Possible roots: {rootCauses.length}</span>
           <span>Protocol matches: {protocolEdges.length}</span>
           <span>Type matches: {typedSystems.length}</span>
           <span>Selected: {selected || "None"}</span>
@@ -648,15 +685,30 @@ function App() {
           ) : (
             <div className="status">Click a node or edge to inspect its properties.</div>
           )}
-          {queryMode === "down-system" ? (
+          {queryMode === "impact-analysis" ? (
             <>
-              <h2 className="results-subtitle">Affected systems</h2>
+              <h2 className="results-subtitle">{selectedResultsLabel}</h2>
               {selected && affected.length === 0 && !loading ? (
                 <div className="status">No affected systems found.</div>
               ) : null}
               <ul>
                 {affected.map(id => (
                   <li key={id}>{id}</li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+          {queryMode === "root-cause-analysis" ? (
+            <>
+              <h2 className="results-subtitle">{selectedResultsLabel}</h2>
+              {selected && rootCauses.length === 0 && !loading ? (
+                <div className="status">No possible root causes found.</div>
+              ) : null}
+              <ul>
+                {rootCauses.map(item => (
+                  <li key={item.systemId}>
+                    {item.systemId} (min hops: {item.minHops})
+                  </li>
                 ))}
               </ul>
             </>
