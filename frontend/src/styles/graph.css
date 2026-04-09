@@ -1,0 +1,34 @@
+.graph {
+  min-height: 70vh;
+  padding: 16px 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.graph-head,
+.results-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.graph-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.graph-canvas {
+  flex: 1 1 auto;
+  min-height: 520px;
+  width: 100%;
+  border-radius: 14px;
+  background: #fbfcff;
+}
+
+@media (max-width: 720px) {
+  .graph-canvas {
+    min-height: 460px;
+  }
+}

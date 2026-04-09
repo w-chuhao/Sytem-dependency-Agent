@@ -1,0 +1,42 @@
+/* Global resets and shared element defaults. */
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: "Trebuchet MS", "Gill Sans", sans-serif;
+  background: radial-gradient(circle at top, #f6f1e8 0%, #e9eefb 55%, #e1e6f5 100%);
+  color: #141b2a;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+dl {
+  margin-top: 0;
+}
+
+ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+li {
+  padding: 10px 12px;
+  background: #edf2ff;
+  border-radius: 10px;
+  border: 1px solid #d3def7;
+  color: #1d2c47;
+}

@@ -1,0 +1,70 @@
+.results {
+  max-height: 70vh;
+  overflow: auto;
+  padding: 16px;
+}
+
+.results-section {
+  margin-top: 18px;
+}
+
+.results-subtitle {
+  margin-bottom: 12px;
+}
+
+.relationship {
+  margin-top: 12px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #d3def7;
+  background: #edf2ff;
+  color: #1d2c47;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.relationship h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.property-list {
+  margin: 8px 0 0;
+  display: grid;
+  gap: 8px;
+}
+
+.property-row {
+  display: grid;
+  gap: 2px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(64, 82, 114, 0.15);
+}
+
+.property-row dt {
+  font-weight: 700;
+}
+
+.property-row dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.empty-properties {
+  margin-top: 8px;
+}
+
+.status {
+  margin-top: 10px;
+}
+
+.error {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #ffe8e8;
+  border: 1px solid #f3b5b5;
+  color: #8b1b1b;
+}

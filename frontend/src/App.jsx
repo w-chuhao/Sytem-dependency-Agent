@@ -1,0 +1,431 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createSystem } from "./api/graphApi.js";
+import { AddSystemForm } from "./components/AddSystemForm.jsx";
+import { GraphPanel } from "./components/GraphPanel.jsx";
+import { QueryControls } from "./components/QueryControls.jsx";
+import { ResultsPanel } from "./components/ResultsPanel.jsx";
+import {
+  NBA_PROTOCOL_OPTIONS,
+  NBA_SYSTEM_TYPE_OPTIONS,
+  QUERY_MODE_META,
+  QUERY_MODE_OPTIONS
+} from "./constants/graphOptions.js";
+import { buildGraphElements } from "./graph/elements.js";
+import { buildStylesheet } from "./graph/stylesheet.js";
+import { readCyTheme } from "./graph/theme.js";
+import { useGraphData } from "./hooks/useGraphData.js";
+import { buildEdgePayload, createEmptyEdgeDraft } from "./utils/edgeDrafts.js";
+
+// Main page container. This file coordinates state and passes smaller pieces down to components.
+function App() {
+  const [queryMode, setQueryMode] = useState("impact-analysis");
+  const [systemQuery, setSystemQuery] = useState("");
+  const [protocolQuery, setProtocolQuery] = useState("");
+  const [systemTypeQuery, setSystemTypeQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [selected, setSelected] = useState("");
+  const [inspected, setInspected] = useState(null);
+  const [createSystemId, setCreateSystemId] = useState("");
+  const [createSystemType, setCreateSystemType] = useState(NBA_SYSTEM_TYPE_OPTIONS[0]);
+  const [edgeDrafts, setEdgeDrafts] = useState([]);
+  const [createStatus, setCreateStatus] = useState("");
+  const [creating, setCreating] = useState(false);
+  const cyRef = useRef(null);
+  const controlsRef = useRef(null);
+  const searchInputRef = useRef(null);
+  const cyTheme = useState(() => readCyTheme())[0];
+
+  const {
+    systems,
+    graph,
+    affected,
+    rootCauses,
+    protocolEdges,
+    typedSystems,
+    loading,
+    error,
+    setError,
+    refreshAll
+  } = useGraphData({ queryMode, selected, protocolQuery, systemTypeQuery });
+
+  // Precompute lookup structures so inspection and highlighting stay cheap.
+  const affectedSet = useMemo(() => new Set(affected), [affected]);
+  const rootCauseSet = useMemo(
+    () => new Set(rootCauses.map(item => item.systemId)),
+    [rootCauses]
+  );
+  const protocolNodeSet = useMemo(() => {
+    const ids = new Set();
+    for (const edge of protocolEdges) {
+      if (edge.fromSystem) ids.add(edge.fromSystem);
+      if (edge.toSystem) ids.add(edge.toSystem);
+    }
+    return ids;
+  }, [protocolEdges]);
+  const typedSystemSet = useMemo(() => new Set(typedSystems), [typedSystems]);
+  const nodeLookup = useMemo(
+    () => new Map(graph.nodes.map(node => [node.id, node])),
+    [graph.nodes]
+  );
+  const edgeLookup = useMemo(
+    () => new Map(graph.edges.map(edge => [`${edge.from}->${edge.to}`, edge])),
+    [graph.edges]
+  );
+  const filteredSystems = useMemo(() => {
+    const query = systemQuery.trim().toLowerCase();
+    if (!query) return systems;
+    return systems.filter(id => id.toLowerCase().includes(query));
+  }, [systems, systemQuery]);
+  const modeMeta = QUERY_MODE_META[queryMode];
+  const isSystemSelectionMode =
+    queryMode === "impact-analysis" || queryMode === "root-cause-analysis";
+  const selectedSystemLabel =
+    queryMode === "root-cause-analysis" ? "Failed system" : "Down system";
+  const selectedResultsLabel =
+    queryMode === "root-cause-analysis" ? "Possible root causes" : "Affected systems";
+  const activeMatchCount =
+    queryMode === "impact-analysis"
+      ? affected.length
+      : queryMode === "root-cause-analysis"
+        ? rootCauses.length
+        : queryMode === "edges-by-protocol"
+          ? protocolEdges.length
+          : typedSystems.length;
+
+  // Build Cytoscape input data from the current graph and active highlight state.
+  const elements = useMemo(
+    () => buildGraphElements({
+      graph,
+      selected,
+      queryMode,
+      affectedSet,
+      protocolNodeSet,
+      typedSystemSet,
+      rootCauseSet
+    }),
+    [affectedSet, graph, protocolNodeSet, queryMode, rootCauseSet, selected, typedSystemSet]
+  );
+
+  // Build Cytoscape styling once per theme read.
+  const stylesheet = useMemo(() => buildStylesheet(cyTheme), [cyTheme]);
+
+  // Show one node's properties in the telemetry panel.
+  function inspectNode(id) {
+    const node = nodeLookup.get(id);
+    setInspected({
+      type: "node",
+      title: id,
+      properties: {
+        systemId: id,
+        ...(node?.properties || {})
+      }
+    });
+  }
+
+  // Show one edge's properties in the telemetry panel.
+  function inspectEdge(source, target) {
+    const edge = edgeLookup.get(`${source}->${target}`);
+    setInspected({
+      type: "edge",
+      title: `${source} -> ${target}`,
+      properties: {
+        source,
+        target,
+        protocol: edge?.protocol || "AFFECTS",
+        protocal: edge?.protocal || "",
+        propagate: typeof edge?.propagate === "boolean" ? edge.propagate : true,
+        ...(edge?.properties || {})
+      }
+    });
+  }
+
+  // Clear telemetry when the user clicks empty canvas or resets the search selection.
+  function clearInspection() {
+    setInspected(null);
+  }
+
+  // Add one new relationship row to the form.
+  function addEdgeDraft() {
+    setEdgeDrafts(current => [...current, createEmptyEdgeDraft()]);
+  }
+
+  // Update a single field in one relationship row.
+  function updateEdgeDraft(edgeId, field, value) {
+    setEdgeDrafts(current =>
+      current.map(edge => (edge.id === edgeId ? { ...edge, [field]: value } : edge))
+    );
+  }
+
+  // Remove one relationship row from the form.
+  function removeEdgeDraft(edgeId) {
+    setEdgeDrafts(current => current.filter(edge => edge.id !== edgeId));
+  }
+
+  // Submit the source node plus any optional outgoing edges to the backend.
+  async function handleCreateSystem(event) {
+    event.preventDefault();
+
+    const systemId = createSystemId.trim();
+    const systemType = createSystemType.trim();
+
+    if (!systemId || !systemType) {
+      setCreateStatus("Source system ID and source system type are required.");
+      return;
+    }
+
+    const edges = buildEdgePayload(edgeDrafts);
+    const invalidEdge = edges.some(edge => !edge.targetSystemId || !edge.protocol);
+    if (invalidEdge) {
+      setCreateStatus("Each relationship row needs a target system ID and protocol.");
+      return;
+    }
+
+    setCreating(true);
+    setCreateStatus("");
+    setError("");
+
+    try {
+      await createSystem({ systemId, systemType, edges });
+      await refreshAll();
+      setCreateSystemId("");
+      setCreateSystemType(NBA_SYSTEM_TYPE_OPTIONS[0]);
+      setEdgeDrafts([]);
+      setCreateStatus(
+        edges.length
+          ? `Saved ${systemId} and merged ${edges.length} relationship(s).`
+          : `Saved ${systemId}.`
+      );
+    } catch (error) {
+      setCreateStatus(error.message);
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  // Fit the graph to the selected node and its immediate neighborhood.
+  function fitSelected() {
+    const cy = cyRef.current;
+    if (!cy) return;
+
+    if (selected) {
+      const node = cy.getElementById(selected);
+      if (node?.length) {
+        cy.fit(node.closedNeighborhood(), 90);
+        return;
+      }
+    }
+
+    cy.fit(cy.elements(), 40);
+  }
+
+  // Reset the graph camera to the full topology.
+  function resetView() {
+    const cy = cyRef.current;
+    if (!cy) return;
+    cy.fit(cy.elements(), 40);
+    cy.zoom(1);
+    cy.center();
+  }
+
+  useEffect(() => {
+    const cy = cyRef.current;
+    if (!cy || graph.nodes.length === 0) return;
+
+    // Only relayout when graph data changes, not on every highlight change.
+    cy.layout({
+      name: "cose",
+      fit: true,
+      padding: 24,
+      animate: false,
+      randomize: true
+    }).run();
+  }, [graph.edges, graph.nodes]);
+
+  useEffect(() => {
+    function handleOutsideClick(event) {
+      if (!controlsRef.current?.contains(event.target)) {
+        setSearchOpen(false);
+      }
+    }
+
+    // Close the search suggestion list when the user clicks outside the controls.
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!selected) {
+      setInspected(current => (current?.type === "edge" ? current : null));
+      return;
+    }
+
+    const selectedNode = nodeLookup.get(selected);
+    if (!selectedNode) return;
+
+    // Keep the telemetry panel in sync with the current node selection.
+    setInspected(current => {
+      if (current?.type === "edge") {
+        return current;
+      }
+
+      return {
+        type: "node",
+        title: selectedNode.id,
+        properties: {
+          systemId: selectedNode.id,
+          ...(selectedNode.properties || {})
+        }
+      };
+    });
+  }, [nodeLookup, selected]);
+
+  useEffect(() => {
+    if (selected && isSystemSelectionMode) {
+      setSearchOpen(false);
+    }
+  }, [isSystemSelectionMode, selected]);
+
+  useEffect(() => {
+    const cy = cyRef.current;
+    if (!cy) return;
+
+    // Wire Cytoscape interactions back into React state.
+    const handleNodeTap = event => {
+      const id = event.target.data("id");
+      if (typeof id !== "string") return;
+      setSelected(id);
+      setSystemQuery(id);
+      inspectNode(id);
+    };
+
+    const handleEdgeTap = event => {
+      const source = event.target.data("source");
+      const target = event.target.data("target");
+      if (typeof source !== "string" || typeof target !== "string") return;
+      inspectEdge(source, target);
+    };
+
+    const handleCanvasTap = event => {
+      if (event.target === cy) {
+        clearInspection();
+      }
+    };
+
+    cy.off("tap", "node", handleNodeTap);
+    cy.off("tap", "edge", handleEdgeTap);
+    cy.off("tap", handleCanvasTap);
+    cy.on("tap", "node", handleNodeTap);
+    cy.on("tap", "edge", handleEdgeTap);
+    cy.on("tap", handleCanvasTap);
+
+    return () => {
+      cy.off("tap", "node", handleNodeTap);
+      cy.off("tap", "edge", handleEdgeTap);
+      cy.off("tap", handleCanvasTap);
+    };
+  }, [edgeLookup, nodeLookup]);
+
+  return (
+    <div className="page">
+      <header className="hero">
+        <div className="hero-copy">
+          <div className="eyebrow">{modeMeta.eyebrow}</div>
+          <h1>System Impact Matrix</h1>
+          <p className="hero-title">{modeMeta.title}</p>
+          <p className="hero-description">{modeMeta.description}</p>
+        </div>
+        <div className="hero-signal">
+          <span className="signal-label">Graph uplink</span>
+          <strong>{graph.nodes.length ? "Live" : "Booting"}</strong>
+          <span>{graph.nodes.length} nodes indexed</span>
+        </div>
+      </header>
+
+      <QueryControls
+        controlsRef={controlsRef}
+        searchInputRef={searchInputRef}
+        queryMode={queryMode}
+        setQueryMode={setQueryMode}
+        queryModeOptions={QUERY_MODE_OPTIONS}
+        isSystemSelectionMode={isSystemSelectionMode}
+        selectedSystemLabel={selectedSystemLabel}
+        systemQuery={systemQuery}
+        setSystemQuery={setSystemQuery}
+        searchOpen={searchOpen}
+        setSearchOpen={setSearchOpen}
+        filteredSystems={filteredSystems}
+        selected={selected}
+        setSelected={setSelected}
+        inspectNode={inspectNode}
+        protocolQuery={protocolQuery}
+        setProtocolQuery={setProtocolQuery}
+        protocolOptions={NBA_PROTOCOL_OPTIONS}
+        systemTypeQuery={systemTypeQuery}
+        setSystemTypeQuery={setSystemTypeQuery}
+        systemTypeOptions={NBA_SYSTEM_TYPE_OPTIONS}
+        clearInspection={clearInspection}
+      />
+
+      <AddSystemForm
+        createSystemId={createSystemId}
+        setCreateSystemId={setCreateSystemId}
+        createSystemType={createSystemType}
+        setCreateSystemType={setCreateSystemType}
+        systemTypeOptions={NBA_SYSTEM_TYPE_OPTIONS}
+        edgeDrafts={edgeDrafts}
+        addEdgeDraft={addEdgeDraft}
+        updateEdgeDraft={updateEdgeDraft}
+        removeEdgeDraft={removeEdgeDraft}
+        protocolOptions={NBA_PROTOCOL_OPTIONS}
+        handleCreateSystem={handleCreateSystem}
+        creating={creating}
+        createStatus={createStatus}
+      />
+
+      <div className="meta">
+        <div className="legend">
+          <span><i className="dot normal" />Normal</span>
+          <span><i className="dot selected" />Selected system</span>
+          <span><i className="dot affected" />Query match</span>
+        </div>
+        <div className="counts">
+          <span><strong>{graph.nodes.length}</strong> systems</span>
+          <span><strong>{graph.edges.length}</strong> links</span>
+          <span><strong>{activeMatchCount}</strong> active matches</span>
+          <span><strong>{selected || "None"}</strong> selection</span>
+        </div>
+      </div>
+
+      {error ? <div className="error">{error}</div> : null}
+      {loading ? <div className="status">Loading...</div> : null}
+
+      <div className="layout">
+        <GraphPanel
+          graph={graph}
+          elements={elements}
+          stylesheet={stylesheet}
+          cyRef={cyRef}
+          fitSelected={fitSelected}
+          resetView={resetView}
+        />
+        <ResultsPanel
+          inspected={inspected}
+          queryMode={queryMode}
+          selected={selected}
+          loading={loading}
+          affected={affected}
+          rootCauses={rootCauses}
+          protocolQuery={protocolQuery}
+          protocolEdges={protocolEdges}
+          systemTypeQuery={systemTypeQuery}
+          typedSystems={typedSystems}
+          selectedResultsLabel={selectedResultsLabel}
+        />
+      </div>
+    </div>
+  );
+}
+
+export default App;

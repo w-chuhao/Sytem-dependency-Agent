@@ -1,0 +1,7 @@
+/* Central stylesheet entrypoint for the modular frontend CSS. */
+@import "./theme.css";
+@import "./base.css";
+@import "./layout.css";
+@import "./controls.css";
+@import "./graph.css";
+@import "./results.css";
