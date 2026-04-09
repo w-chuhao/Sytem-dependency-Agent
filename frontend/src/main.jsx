@@ -12,7 +12,6 @@ const QUERY_MODE_OPTIONS = [
   { value: "systems-by-type", label: "Systems by type" }
 ];
 
-// Insert wrap opportunities for long system IDs.
 function formatNodeLabel(id) {
   return String(id)
     .replace(/-/g, "-\u200b")
@@ -20,7 +19,6 @@ function formatNodeLabel(id) {
     .replace(/\//g, "/\u200b");
 }
 
-// Read graph style tokens from CSS variables so styling is centralized in style.css.
 function readCyTheme() {
   const root = getComputedStyle(document.documentElement);
   const get = (name, fallback) => root.getPropertyValue(name).trim() || fallback;
@@ -31,17 +29,18 @@ function readCyTheme() {
   };
 
   return {
-    nodeBg: get("--cy-node-bg", "#e3a33b"),
-    nodeDefaultBg: get("--cy-node-default-bg", "#e7d34f"),
-    nodeText: get("--cy-node-text", "#1b1b1b"),
-    nodeSelectedBg: get("--cy-node-selected-bg", "#1f3a63"),
-    nodeAffectedBg: get("--cy-node-affected-bg", "#d43a3a"),
-    nodeHighlightText: get("--cy-node-highlight-text", "#ffffff"),
-    edgeColor: get("--cy-edge-color", "#95a3b5"),
+    nodeBg: get("--cy-node-bg", "#62ddff"),
+    nodeDefaultBg: get("--cy-node-default-bg", "#f4f3df"),
+    nodeText: get("--cy-node-text", "#102033"),
+    nodeBrightText: get("--cy-node-bright-text", "#08141f"),
+    nodeSelectedBg: get("--cy-node-selected-bg", "#d783ff"),
+    nodeAffectedBg: get("--cy-node-affected-bg", "#ff6b5f"),
+    nodeHighlightText: get("--cy-node-highlight-text", "#fff8ff"),
+    edgeColor: get("--cy-edge-color", "#7fcfff"),
     nodeFontSize: getNum("--cy-node-font-size", 11),
     edgeFontSize: getNum("--cy-edge-font-size", 9),
-    nodeSize: getNum("--cy-node-size", 96),
-    labelMaxWidth: getNum("--cy-label-max-width", 78)
+    nodeSize: getNum("--cy-node-size", 104),
+    labelMaxWidth: getNum("--cy-label-max-width", 82)
   };
 }
 
@@ -129,7 +128,6 @@ function App() {
   const searchInputRef = useRef(null);
   const cyTheme = useState(() => readCyTheme())[0];
 
-  // Load system list for the dropdown on mount.
   useEffect(() => {
     fetch("http://localhost:3001/api/graph/systems")
       .then(r => r.json())
@@ -137,7 +135,6 @@ function App() {
       .catch(e => setError(e.message));
   }, []);
 
-  // Load the full graph once so it renders immediately.
   useEffect(() => {
     fetch("http://localhost:3001/api/graph/full")
       .then(r => r.json())
@@ -150,7 +147,6 @@ function App() {
       .catch(e => setError(e.message));
   }, []);
 
-  // Fetch affected systems when a selection changes.
   useEffect(() => {
     if (queryMode !== "impact-analysis") {
       setAffected([]);
@@ -164,7 +160,6 @@ function App() {
 
     setLoading(true);
     setError("");
-    // Fetch affected list for the summary panel.
     const affectedReq = fetch(
       `http://localhost:3001/api/graph/affected/${selected}`
     )
@@ -238,7 +233,6 @@ function App() {
       .finally(() => setLoading(false));
   }, [queryMode, systemTypeQuery]);
 
-  // Convert API nodes/edges into Cytoscape elements.
   const affectedSet = new Set(affected);
   const rootCauseSet = useMemo(
     () => new Set(rootCauses.map(item => item.systemId)),
@@ -250,7 +244,32 @@ function App() {
     queryMode === "root-cause-analysis" ? "Failed system" : "Down system";
   const selectedResultsLabel =
     queryMode === "root-cause-analysis" ? "Possible root causes" : "Affected systems";
-  // Keep dropdown usable on large datasets by filtering IDs client-side.
+  const modeMeta = {
+    "impact-analysis": {
+      eyebrow: "Impact Scan",
+      title: "Trace downstream dependency fallout",
+      description:
+        "Select a system to reveal the blast radius across dependent services."
+    },
+    "root-cause-analysis": {
+      eyebrow: "Root Cause Search",
+      title: "Map upstream failure origins",
+      description:
+        "Inspect probable origin systems and shortest-hop failure paths."
+    },
+    "edges-by-protocol": {
+      eyebrow: "Link Filter",
+      title: "Isolate relationships by protocol",
+      description:
+        "Reduce the graph to specific interaction types and inspect the connected systems."
+    },
+    "systems-by-type": {
+      eyebrow: "Node Filter",
+      title: "Focus on systems by classification",
+      description:
+        "Surface systems that share the same type profile inside the graph."
+    }
+  }[queryMode];
   const filteredSystems = useMemo(() => {
     const q = systemQuery.trim().toLowerCase();
     if (!q) return systems;
@@ -273,6 +292,14 @@ function App() {
     () => new Map(graph.edges.map(edge => [`${edge.from}->${edge.to}`, edge])),
     [graph.edges]
   );
+  const activeMatchCount =
+    queryMode === "impact-analysis"
+      ? affected.length
+      : queryMode === "root-cause-analysis"
+        ? rootCauses.length
+        : queryMode === "edges-by-protocol"
+          ? protocolEdges.length
+          : typedSystems.length;
 
   const elements = [
     ...graph.nodes.map(n => ({
@@ -306,7 +333,6 @@ function App() {
     }))
   ];
 
-  // Re-run layout after elements change so nodes are positioned visibly.
   useEffect(() => {
     if (!cyRef.current || elements.length === 0) return;
     cyRef.current.layout({
@@ -351,7 +377,6 @@ function App() {
     const cy = cyRef.current;
     if (!cy) return;
 
-    // Focus selected node plus directly connected neighbors for context.
     if (selected) {
       const node = cy.getElementById(selected);
       if (node?.length) {
@@ -366,7 +391,6 @@ function App() {
   function resetView() {
     const cy = cyRef.current;
     if (!cy) return;
-    // Restore a neutral camera view over the whole graph.
     cy.fit(cy.elements(), 40);
     cy.zoom(1);
     cy.center();
@@ -411,7 +435,6 @@ function App() {
   }, [nodeLookup, selected]);
 
   useEffect(() => {
-    // Close suggestions after any committed system selection.
     if (selected && isSystemSelectionMode) {
       setSearchOpen(false);
     }
@@ -457,8 +480,25 @@ function App() {
 
   return (
     <div className="page">
-      <div className="topbar">
-        <h1>System Impact</h1>
+      <header className="hero">
+        <div className="hero-copy">
+          <div className="eyebrow">{modeMeta.eyebrow}</div>
+          <h1>System Impact Matrix</h1>
+          <p className="hero-title">{modeMeta.title}</p>
+          <p className="hero-description">{modeMeta.description}</p>
+        </div>
+        <div className="hero-signal">
+          <span className="signal-label">Graph uplink</span>
+          <strong>{graph.nodes.length ? "Live" : "Booting"}</strong>
+          <span>{graph.nodes.length} nodes indexed</span>
+        </div>
+      </header>
+
+      <section className="control-deck">
+        <div className="controls-heading">
+          <h2>Query controls</h2>
+          <p>Tune the graph, isolate signals, and inspect impacted systems in real time.</p>
+        </div>
         <div className="controls" ref={controlsRef}>
           <label className="field field-compact">
             <span>Query type</span>
@@ -477,7 +517,7 @@ function App() {
             </select>
           </label>
           {isSystemSelectionMode ? (
-            <label className="field">
+            <label className="field field-search">
               <span>{selectedSystemLabel}</span>
               <input
                 type="search"
@@ -575,7 +615,7 @@ function App() {
             </label>
           ) : null}
         </div>
-      </div>
+      </section>
 
       <div className="meta">
         <div className="legend">
@@ -584,22 +624,23 @@ function App() {
           <span><i className="dot affected" />Query match</span>
         </div>
         <div className="counts">
-          <span>Total systems: {graph.nodes.length}</span>
-          <span>Affected: {affected.length}</span>
-          <span>Possible roots: {rootCauses.length}</span>
-          <span>Protocol matches: {protocolEdges.length}</span>
-          <span>Type matches: {typedSystems.length}</span>
-          <span>Selected: {selected || "None"}</span>
+          <span><strong>{graph.nodes.length}</strong> systems</span>
+          <span><strong>{graph.edges.length}</strong> links</span>
+          <span><strong>{activeMatchCount}</strong> active matches</span>
+          <span><strong>{selected || "None"}</strong> selection</span>
         </div>
       </div>
 
       {error ? <div className="error">{error}</div> : null}
-      {loading ? <div className="status">Loading…</div> : null}
+      {loading ? <div className="status">Loading...</div> : null}
 
       <div className="layout">
         <div className="graph">
           <div className="graph-head">
-            <h2>Dependency graph</h2>
+            <div>
+              <h2>Dependency graph</h2>
+              <p className="panel-caption">Interactive topology with live inspection and query highlighting.</p>
+            </div>
             <div className="graph-actions">
               <button type="button" onClick={fitSelected} disabled={!graph.nodes.length}>
                 Fit selected
@@ -609,10 +650,8 @@ function App() {
               </button>
             </div>
           </div>
-          {/* Cytoscape renders a draggable graph from nodes + edges. */}
           <CytoscapeComponent
             elements={elements}
-            // Use a force-directed layout so nodes start separated.
             layout={{ name: "cose", fit: true, padding: 24, animate: false, randomize: true }}
             className="graph-canvas"
             stylesheet={[
@@ -628,13 +667,21 @@ function App() {
                   color: cyTheme.nodeText,
                   "font-size": `${cyTheme.nodeFontSize}px`,
                   width: cyTheme.nodeSize,
-                  height: cyTheme.nodeSize
+                  height: cyTheme.nodeSize,
+                  "border-width": 2,
+                  "border-color": "rgba(198, 236, 255, 0.62)",
+                  "text-outline-width": 1,
+                  "text-outline-color": "rgba(255, 255, 255, 0.2)"
                 }
               },
               {
                 selector: "node[nodeTier = 'all-star']",
                 style: {
-                  "background-color": cyTheme.nodeBg
+                  "background-color": cyTheme.nodeBg,
+                  color: cyTheme.nodeBrightText,
+                  "border-color": "rgba(120, 233, 255, 0.92)",
+                  "text-outline-width": 1,
+                  "text-outline-color": "rgba(220, 248, 255, 0.28)"
                 }
               },
               {
@@ -642,7 +689,11 @@ function App() {
                 style: {
                   "background-color": cyTheme.nodeSelectedBg,
                   color: cyTheme.nodeHighlightText,
-                  "font-weight": "700"
+                  "font-weight": "700",
+                  "border-width": 4,
+                  "border-color": "rgba(255, 244, 255, 0.95)",
+                  "text-outline-width": 1,
+                  "text-outline-color": "rgba(97, 38, 113, 0.4)"
                 }
               },
               {
@@ -650,7 +701,11 @@ function App() {
                 style: {
                   "background-color": cyTheme.nodeAffectedBg,
                   color: cyTheme.nodeHighlightText,
-                  "font-weight": "700"
+                  "font-weight": "700",
+                  "border-width": 3,
+                  "border-color": "rgba(255, 221, 216, 0.95)",
+                  "text-outline-width": 1,
+                  "text-outline-color": "rgba(120, 20, 20, 0.28)"
                 }
               },
               {
@@ -662,8 +717,13 @@ function App() {
                   "target-arrow-color": cyTheme.edgeColor,
                   "line-color": cyTheme.edgeColor,
                   "font-size": `${cyTheme.edgeFontSize}px`,
+                  color: "#9ab6cc",
+                  "text-background-color": "rgba(3, 9, 18, 0.72)",
+                  "text-background-opacity": 1,
+                  "text-background-padding": "2px",
                   "text-rotation": "autorotate",
-                  "text-margin-y": -8
+                  "text-margin-y": -10,
+                  width: 1.6
                 }
               }
             ]}
@@ -675,7 +735,10 @@ function App() {
         </div>
 
         <div className="results">
-          <h2>Details</h2>
+          <div className="results-head">
+            <h2>Telemetry</h2>
+            <p className="panel-caption">Node and edge properties update from graph interactions.</p>
+          </div>
           {inspected ? (
             <div className="relationship">
               <h3>{inspected.type === "node" ? "Selected node" : "Selected edge"}</h3>
@@ -686,7 +749,7 @@ function App() {
             <div className="status">Click a node or edge to inspect its properties.</div>
           )}
           {queryMode === "impact-analysis" ? (
-            <>
+            <section className="results-section">
               <h2 className="results-subtitle">{selectedResultsLabel}</h2>
               {selected && affected.length === 0 && !loading ? (
                 <div className="status">No affected systems found.</div>
@@ -696,10 +759,10 @@ function App() {
                   <li key={id}>{id}</li>
                 ))}
               </ul>
-            </>
+            </section>
           ) : null}
           {queryMode === "root-cause-analysis" ? (
-            <>
+            <section className="results-section">
               <h2 className="results-subtitle">{selectedResultsLabel}</h2>
               {selected && rootCauses.length === 0 && !loading ? (
                 <div className="status">No possible root causes found.</div>
@@ -711,10 +774,10 @@ function App() {
                   </li>
                 ))}
               </ul>
-            </>
+            </section>
           ) : null}
           {queryMode === "edges-by-protocol" ? (
-            <>
+            <section className="results-section">
               <h2 className="results-subtitle">Protocol-matched edges</h2>
               {protocolQuery.trim() && protocolEdges.length === 0 && !loading ? (
                 <div className="status">No edges found for that protocol.</div>
@@ -726,10 +789,10 @@ function App() {
                   </li>
                 ))}
               </ul>
-            </>
+            </section>
           ) : null}
           {queryMode === "systems-by-type" ? (
-            <>
+            <section className="results-section">
               <h2 className="results-subtitle">System type matches</h2>
               {systemTypeQuery.trim() && typedSystems.length === 0 && !loading ? (
                 <div className="status">No systems found for that type.</div>
@@ -739,7 +802,7 @@ function App() {
                   <li key={id}>{id}</li>
                 ))}
               </ul>
-            </>
+            </section>
           ) : null}
         </div>
       </div>
@@ -753,3 +816,9 @@ if (root) {
 }
 
 export default App;
+
+
+
+
+
+
