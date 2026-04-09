@@ -1,6 +1,6 @@
+import { NVL } from "@neo4j-nvl/base";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import CytoscapeComponent from "react-cytoscapejs";
 import "./style.css";
 
 const NBA_PROTOCOL_OPTIONS = ["Rivals", "Non-Rivals", "Teammates"];
@@ -12,36 +12,29 @@ const QUERY_MODE_OPTIONS = [
   { value: "systems-by-type", label: "Systems by type" }
 ];
 
-// Insert wrap opportunities for long system IDs.
-function formatNodeLabel(id) {
-  return String(id)
-    .replace(/-/g, "-\u200b")
-    .replace(/_/g, "_\u200b")
-    .replace(/\//g, "/\u200b");
-}
-
-// Read graph style tokens from CSS variables so styling is centralized in style.css.
-function readCyTheme() {
+function readGraphTheme() {
   const root = getComputedStyle(document.documentElement);
   const get = (name, fallback) => root.getPropertyValue(name).trim() || fallback;
   const getNum = (name, fallback) => {
     const raw = root.getPropertyValue(name).trim();
-    const n = Number(raw);
-    return Number.isFinite(n) ? n : fallback;
+    const value = Number(raw);
+    return Number.isFinite(value) ? value : fallback;
   };
 
   return {
-    nodeBg: get("--cy-node-bg", "#e3a33b"),
-    nodeDefaultBg: get("--cy-node-default-bg", "#e7d34f"),
-    nodeText: get("--cy-node-text", "#1b1b1b"),
-    nodeSelectedBg: get("--cy-node-selected-bg", "#1f3a63"),
-    nodeAffectedBg: get("--cy-node-affected-bg", "#d43a3a"),
-    nodeHighlightText: get("--cy-node-highlight-text", "#ffffff"),
-    edgeColor: get("--cy-edge-color", "#95a3b5"),
-    nodeFontSize: getNum("--cy-node-font-size", 11),
-    edgeFontSize: getNum("--cy-edge-font-size", 9),
-    nodeSize: getNum("--cy-node-size", 96),
-    labelMaxWidth: getNum("--cy-label-max-width", 78)
+    nodeAccent: get("--graph-node-accent", "#cf9f33"),
+    nodeDefault: get("--graph-node-default", "#7ab6ff"),
+    nodeSelected: get("--graph-node-selected", "#0e2f56"),
+    nodeAffected: get("--graph-node-affected", "#dc5b3f"),
+    edgeDefault: get("--graph-edge-default", "#8aa0bd"),
+    edgeAffected: get("--graph-edge-affected", "#1f5eff"),
+    canvasBg: get("--graph-canvas-bg", "#f6f8fc"),
+    panelBg: get("--graph-panel-bg", "#fffdfa"),
+    nodeRadius: getNum("--graph-node-radius", 34),
+    nodeCaption: getNum("--graph-node-caption", 12),
+    edgeCaption: getNum("--graph-edge-caption", 10),
+    edgeWidth: getNum("--graph-edge-width", 2),
+    edgeWidthActive: getNum("--graph-edge-width-active", 4)
   };
 }
 
@@ -107,6 +100,18 @@ function getNodeStatus({
   return "normal";
 }
 
+function getEdgeStatus({ edge, queryMode, protocolEdgeSet, inspected }) {
+  if (inspected?.type === "edge" && inspected.title === `${edge.from} -> ${edge.to}`) {
+    return "selected";
+  }
+
+  if (queryMode === "edges-by-protocol" && protocolEdgeSet.has(`${edge.from}->${edge.to}`)) {
+    return "affected";
+  }
+
+  return "normal";
+}
+
 function App() {
   const [systems, setSystems] = useState([]);
   const [queryMode, setQueryMode] = useState("impact-analysis");
@@ -123,13 +128,12 @@ function App() {
   const [graph, setGraph] = useState({ nodes: [], edges: [] });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [cyInstance, setCyInstance] = useState(null);
-  const cyRef = useRef(null);
+  const graphContainerRef = useRef(null);
+  const nvlRef = useRef(null);
   const controlsRef = useRef(null);
   const searchInputRef = useRef(null);
-  const cyTheme = useState(() => readCyTheme())[0];
+  const graphTheme = useState(() => readGraphTheme())[0];
 
-  // Load system list for the dropdown on mount.
   useEffect(() => {
     fetch("http://localhost:3001/api/graph/systems")
       .then(r => r.json())
@@ -137,7 +141,6 @@ function App() {
       .catch(e => setError(e.message));
   }, []);
 
-  // Load the full graph once so it renders immediately.
   useEffect(() => {
     fetch("http://localhost:3001/api/graph/full")
       .then(r => r.json())
@@ -150,7 +153,6 @@ function App() {
       .catch(e => setError(e.message));
   }, []);
 
-  // Fetch affected systems when a selection changes.
   useEffect(() => {
     if (queryMode !== "impact-analysis") {
       setAffected([]);
@@ -164,14 +166,9 @@ function App() {
 
     setLoading(true);
     setError("");
-    // Fetch affected list for the summary panel.
-    const affectedReq = fetch(
-      `http://localhost:3001/api/graph/affected/${selected}`
-    )
+    fetch(`http://localhost:3001/api/graph/affected/${selected}`)
       .then(r => r.json())
-      .then(data => setAffected(data.affected || []));
-
-    Promise.all([affectedReq])
+      .then(data => setAffected(data.affected || []))
       .catch(e => setError(e.message))
       .finally(() => setLoading(false));
   }, [queryMode, selected]);
@@ -238,8 +235,7 @@ function App() {
       .finally(() => setLoading(false));
   }, [queryMode, systemTypeQuery]);
 
-  // Convert API nodes/edges into Cytoscape elements.
-  const affectedSet = new Set(affected);
+  const affectedSet = useMemo(() => new Set(affected), [affected]);
   const rootCauseSet = useMemo(
     () => new Set(rootCauses.map(item => item.systemId)),
     [rootCauses]
@@ -250,12 +246,13 @@ function App() {
     queryMode === "root-cause-analysis" ? "Failed system" : "Down system";
   const selectedResultsLabel =
     queryMode === "root-cause-analysis" ? "Possible root causes" : "Affected systems";
-  // Keep dropdown usable on large datasets by filtering IDs client-side.
+
   const filteredSystems = useMemo(() => {
     const q = systemQuery.trim().toLowerCase();
     if (!q) return systems;
     return systems.filter(id => id.toLowerCase().includes(q));
   }, [systems, systemQuery]);
+
   const protocolNodeSet = useMemo(() => {
     const ids = new Set();
     for (const edge of protocolEdges) {
@@ -264,6 +261,11 @@ function App() {
     }
     return ids;
   }, [protocolEdges]);
+
+  const protocolEdgeSet = useMemo(
+    () => new Set(protocolEdges.map(edge => `${edge.fromSystem}->${edge.toSystem}`)),
+    [protocolEdges]
+  );
   const typedSystemSet = useMemo(() => new Set(typedSystems), [typedSystems]);
   const nodeLookup = useMemo(
     () => new Map(graph.nodes.map(node => [node.id, node])),
@@ -273,50 +275,103 @@ function App() {
     () => new Map(graph.edges.map(edge => [`${edge.from}->${edge.to}`, edge])),
     [graph.edges]
   );
+  const neighborsByNode = useMemo(() => {
+    const neighbors = new Map();
+    for (const node of graph.nodes) {
+      neighbors.set(node.id, new Set([node.id]));
+    }
+    for (const edge of graph.edges) {
+      if (!neighbors.has(edge.from)) neighbors.set(edge.from, new Set([edge.from]));
+      if (!neighbors.has(edge.to)) neighbors.set(edge.to, new Set([edge.to]));
+      neighbors.get(edge.from).add(edge.to);
+      neighbors.get(edge.from).add(edge.from);
+      neighbors.get(edge.to).add(edge.from);
+      neighbors.get(edge.to).add(edge.to);
+    }
+    return neighbors;
+  }, [graph.edges, graph.nodes]);
 
-  const elements = [
-    ...graph.nodes.map(n => ({
-      data: {
-        id: n.id,
-        label: formatNodeLabel(n.id),
-        nodeTier: getNodeTier(n.properties?.systemType),
-        properties: n.properties || {},
-        status: getNodeStatus({
-          id: n.id,
+  const nvlNodes = useMemo(
+    () =>
+      graph.nodes.map(node => {
+        const status = getNodeStatus({
+          id: node.id,
           selected,
           queryMode,
           affectedSet,
           protocolNodeSet,
           typedSystemSet,
           rootCauseSet
-        })
-      }
-    })),
-    ...graph.edges.map(e => ({
-      data: {
-        id: `${e.from}->${e.to}`,
-        source: e.from,
-        target: e.to,
-        label: e.protocol || "AFFECTS",
-        protocol: e.protocol || "AFFECTS",
-        protocal: e.protocal || "",
-        propagate: typeof e.propagate === "boolean" ? e.propagate : true,
-        properties: e.properties || {}
-      }
-    }))
-  ];
+        });
+        const tier = getNodeTier(node.properties?.systemType);
+        const color =
+          status === "selected"
+            ? graphTheme.nodeSelected
+            : status === "affected"
+              ? graphTheme.nodeAffected
+              : tier === "all-star"
+                ? graphTheme.nodeAccent
+                : graphTheme.nodeDefault;
 
-  // Re-run layout after elements change so nodes are positioned visibly.
-  useEffect(() => {
-    if (!cyRef.current || elements.length === 0) return;
-    cyRef.current.layout({
-      name: "cose",
-      fit: true,
-      padding: 24,
-      animate: false,
-      randomize: true
-    }).run();
-  }, [elements]);
+        return {
+          id: node.id,
+          caption: node.id,
+          selected: status === "selected",
+          color,
+          size: graphTheme.nodeRadius,
+          captionSize: graphTheme.nodeCaption
+        };
+      }),
+    [
+      affectedSet,
+      graph.nodes,
+      graphTheme.nodeAccent,
+      graphTheme.nodeAffected,
+      graphTheme.nodeCaption,
+      graphTheme.nodeDefault,
+      graphTheme.nodeRadius,
+      graphTheme.nodeSelected,
+      protocolNodeSet,
+      queryMode,
+      rootCauseSet,
+      selected,
+      typedSystemSet
+    ]
+  );
+
+  const nvlRelationships = useMemo(
+    () =>
+      graph.edges.map(edge => {
+        const status = getEdgeStatus({
+          edge,
+          queryMode,
+          protocolEdgeSet,
+          inspected
+        });
+        return {
+          id: `${edge.from}->${edge.to}`,
+          from: edge.from,
+          to: edge.to,
+          caption: edge.protocol || "AFFECTS",
+          type: edge.protocol || "AFFECTS",
+          selected: status === "selected",
+          color: status === "affected" ? graphTheme.edgeAffected : graphTheme.edgeDefault,
+          width: status === "affected" ? graphTheme.edgeWidthActive : graphTheme.edgeWidth,
+          captionSize: graphTheme.edgeCaption
+        };
+      }),
+    [
+      graph.edges,
+      graphTheme.edgeAffected,
+      graphTheme.edgeCaption,
+      graphTheme.edgeDefault,
+      graphTheme.edgeWidth,
+      graphTheme.edgeWidthActive,
+      inspected,
+      protocolEdgeSet,
+      queryMode
+    ]
+  );
 
   function inspectNode(id) {
     const node = nodeLookup.get(id);
@@ -347,29 +402,34 @@ function App() {
     });
   }
 
-  function fitSelected() {
-    const cy = cyRef.current;
-    if (!cy) return;
+  function fitToNodeIds(nodeIds) {
+    const nvl = nvlRef.current;
+    if (!nvl || nodeIds.length === 0) return;
+    if (typeof nvl.fit === "function") {
+      nvl.fit(nodeIds);
+    }
+  }
 
-    // Focus selected node plus directly connected neighbors for context.
+  function fitSelected() {
     if (selected) {
-      const node = cy.getElementById(selected);
-      if (node?.length) {
-        cy.fit(node.closedNeighborhood(), 90);
-        return;
-      }
+      const targetIds = Array.from(neighborsByNode.get(selected) || [selected]);
+      fitToNodeIds(targetIds);
+      return;
     }
 
-    cy.fit(cy.elements(), 40);
+    fitToNodeIds(graph.nodes.map(node => node.id));
   }
 
   function resetView() {
-    const cy = cyRef.current;
-    if (!cy) return;
-    // Restore a neutral camera view over the whole graph.
-    cy.fit(cy.elements(), 40);
-    cy.zoom(1);
-    cy.center();
+    const nvl = nvlRef.current;
+    if (!nvl) return;
+    if (typeof nvl.resetZoom === "function") {
+      nvl.resetZoom();
+    }
+    if (typeof nvl.setPan === "function") {
+      nvl.setPan(0, 0);
+    }
+    fitToNodeIds(graph.nodes.map(node => node.id));
   }
 
   useEffect(() => {
@@ -411,49 +471,85 @@ function App() {
   }, [nodeLookup, selected]);
 
   useEffect(() => {
-    // Close suggestions after any committed system selection.
     if (selected && isSystemSelectionMode) {
       setSearchOpen(false);
     }
   }, [isSystemSelectionMode, selected]);
 
   useEffect(() => {
-    if (!cyInstance) return;
+    const container = graphContainerRef.current;
+    if (!container || !graph.nodes.length) return undefined;
 
-    const handleNodeTap = evt => {
-      const id = evt.target.data("id");
-      if (typeof id !== "string") return;
-      setSelected(id);
-      setSystemQuery(id);
-      inspectNode(id);
-    };
+    container.innerHTML = "";
+    const nvl = new NVL(container, nvlNodes, nvlRelationships, {
+      layout: "d3Force",
+      renderer: "canvas",
+      disableTelemetry: true,
+      disableWebWorkers: true,
+      layoutOptions: {
+        enableCytoscape: false
+      },
+      initialZoom: 0.9,
+      allowDynamicMinZoom: true,
+      styling: {
+        defaultNodeColor: graphTheme.nodeDefault,
+        defaultRelationshipColor: graphTheme.edgeDefault,
+        nodeDefaultBorderColor: "#ffffff",
+        selectedBorderColor: graphTheme.nodeSelected,
+        selectedInnerBorderColor: "#ffffff",
+        dropShadowColor: "rgba(14, 47, 86, 0.28)",
 
-    const handleEdgeTap = evt => {
-      const source = evt.target.data("source");
-      const target = evt.target.data("target");
-      if (typeof source !== "string" || typeof target !== "string") return;
-      inspectEdge(source, target);
-    };
-
-    const handleCanvasTap = evt => {
-      if (evt.target === cyInstance) {
-        setInspected(null);
       }
+    });
+
+    const handleClick = event => {
+      const hits = typeof nvl.getHits === "function" ? nvl.getHits(event) : null;
+      const node = hits?.nodes?.[0];
+      const relationship = hits?.relationships?.[0];
+
+      if (node?.id) {
+        setSelected(node.id);
+        setSystemQuery(node.id);
+        inspectNode(node.id);
+        return;
+      }
+
+      if (relationship?.from && relationship?.to) {
+        inspectEdge(relationship.from, relationship.to);
+        return;
+      }
+
+      setInspected(null);
     };
 
-    cyInstance.off("tap", "node", handleNodeTap);
-    cyInstance.off("tap", "edge", handleEdgeTap);
-    cyInstance.off("tap", handleCanvasTap);
-    cyInstance.on("tap", "node", handleNodeTap);
-    cyInstance.on("tap", "edge", handleEdgeTap);
-    cyInstance.on("tap", handleCanvasTap);
+    container.addEventListener("click", handleClick);
+    nvlRef.current = nvl;
+    fitToNodeIds(graph.nodes.map(node => node.id));
 
     return () => {
-      cyInstance.off("tap", "node", handleNodeTap);
-      cyInstance.off("tap", "edge", handleEdgeTap);
-      cyInstance.off("tap", handleCanvasTap);
+      container.removeEventListener("click", handleClick);
+      if (typeof nvl.destroy === "function") {
+        nvl.destroy();
+      }
+      if (nvlRef.current === nvl) {
+        nvlRef.current = null;
+      }
     };
-  }, [cyInstance, edgeLookup, nodeLookup]);
+  }, [graph.nodes.length]);
+
+  useEffect(() => {
+    const nvl = nvlRef.current;
+    if (!nvl || !graph.nodes.length) return;
+
+    if (typeof nvl.addAndUpdateElementsInGraph === "function") {
+      nvl.addAndUpdateElementsInGraph(nvlNodes, nvlRelationships);
+      return;
+    }
+
+    if (typeof nvl.addAndUpdateElements === "function") {
+      nvl.addAndUpdateElements(nvlNodes, nvlRelationships);
+    }
+  }, [graph.nodes.length, nvlNodes, nvlRelationships]);
 
   return (
     <div className="page">
@@ -609,69 +705,9 @@ function App() {
               </button>
             </div>
           </div>
-          {/* Cytoscape renders a draggable graph from nodes + edges. */}
-          <CytoscapeComponent
-            elements={elements}
-            // Use a force-directed layout so nodes start separated.
-            layout={{ name: "cose", fit: true, padding: 24, animate: false, randomize: true }}
-            className="graph-canvas"
-            stylesheet={[
-              {
-                selector: "node",
-                style: {
-                  "background-color": cyTheme.nodeDefaultBg,
-                  label: "data(label)",
-                  "text-valign": "center",
-                  "text-halign": "center",
-                  "text-wrap": "wrap",
-                  "text-max-width": `${cyTheme.labelMaxWidth}px`,
-                  color: cyTheme.nodeText,
-                  "font-size": `${cyTheme.nodeFontSize}px`,
-                  width: cyTheme.nodeSize,
-                  height: cyTheme.nodeSize
-                }
-              },
-              {
-                selector: "node[nodeTier = 'all-star']",
-                style: {
-                  "background-color": cyTheme.nodeBg
-                }
-              },
-              {
-                selector: "node[status = 'selected']",
-                style: {
-                  "background-color": cyTheme.nodeSelectedBg,
-                  color: cyTheme.nodeHighlightText,
-                  "font-weight": "700"
-                }
-              },
-              {
-                selector: "node[status = 'affected']",
-                style: {
-                  "background-color": cyTheme.nodeAffectedBg,
-                  color: cyTheme.nodeHighlightText,
-                  "font-weight": "700"
-                }
-              },
-              {
-                selector: "edge",
-                style: {
-                  label: "data(label)",
-                  "curve-style": "bezier",
-                  "target-arrow-shape": "triangle",
-                  "target-arrow-color": cyTheme.edgeColor,
-                  "line-color": cyTheme.edgeColor,
-                  "font-size": `${cyTheme.edgeFontSize}px`,
-                  "text-rotation": "autorotate",
-                  "text-margin-y": -8
-                }
-              }
-            ]}
-            cy={cy => {
-              cyRef.current = cy;
-              setCyInstance(cy);
-            }}
-          />
+          <div className="graph-canvas">
+            <div className="graph-viewport" ref={graphContainerRef} />
+          </div>
         </div>
 
         <div className="results">
@@ -753,3 +789,6 @@ if (root) {
 }
 
 export default App;
+
+
+

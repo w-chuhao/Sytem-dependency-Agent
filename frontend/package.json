@@ -12,10 +12,10 @@
     "vite": "^7.2.4"
   },
   "dependencies": {
+    "@neo4j-nvl/base": "^0.3.1",
     "@vitejs/plugin-react": "^5.1.2",
-    "cytoscape": "^3.33.1",
     "react": "^19.2.4",
-    "react-cytoscapejs": "^2.0.0",
     "react-dom": "^19.2.4"
   }
 }
+
