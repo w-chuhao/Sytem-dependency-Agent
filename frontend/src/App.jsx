@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { explainGraphContext } from "./api/aiApi.js";
 import { createSystem } from "./api/graphApi.js";
 import { AddSystemForm } from "./components/AddSystemForm.jsx";
 import { GraphPanel } from "./components/GraphPanel.jsx";
@@ -30,6 +31,9 @@ function App() {
   const [edgeDrafts, setEdgeDrafts] = useState([]);
   const [createStatus, setCreateStatus] = useState("");
   const [creating, setCreating] = useState(false);
+  const [aiSummary, setAiSummary] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState("");
   const cyRef = useRef(null);
   const controlsRef = useRef(null);
   const searchInputRef = useRef(null);
@@ -227,6 +231,33 @@ function App() {
     cy.center();
   }
 
+  // Collect the exact graph state visible in the UI and send it to the backend.
+  // The browser never talks to Gemini directly, which keeps the API key out of
+  // frontend code and lets the server control prompt construction.
+  async function handleExplainResults() {
+    setAiLoading(true);
+    setAiError("");
+
+    try {
+      const data = await explainGraphContext({
+        queryMode,
+        selected,
+        inspected,
+        affected,
+        rootCauses,
+        protocolQuery,
+        protocolEdges,
+        systemTypeQuery,
+        typedSystems
+      });
+      setAiSummary(data.text || "");
+    } catch (error) {
+      setAiError(error.message);
+    } finally {
+      setAiLoading(false);
+    }
+  }
+
   useEffect(() => {
     const cy = cyRef.current;
     if (!cy || graph.nodes.length === 0) return;
@@ -286,6 +317,24 @@ function App() {
       setSearchOpen(false);
     }
   }, [isSystemSelectionMode, selected]);
+
+  useEffect(() => {
+    // The AI summary only describes one exact state of the graph. If the user
+    // changes the selected node, filters, or result lists, clear the old model
+    // output so the UI does not imply that it still matches the new state.
+    setAiSummary("");
+    setAiError("");
+  }, [
+    affected,
+    inspected,
+    protocolEdges,
+    protocolQuery,
+    queryMode,
+    rootCauses,
+    selected,
+    systemTypeQuery,
+    typedSystems
+  ]);
 
   useEffect(() => {
     const cy = cyRef.current;
@@ -422,6 +471,10 @@ function App() {
           systemTypeQuery={systemTypeQuery}
           typedSystems={typedSystems}
           selectedResultsLabel={selectedResultsLabel}
+          onExplain={handleExplainResults}
+          aiSummary={aiSummary}
+          aiLoading={aiLoading}
+          aiError={aiError}
         />
       </div>
     </div>
@@ -429,3 +482,5 @@ function App() {
 }
 
 export default App;
+
+

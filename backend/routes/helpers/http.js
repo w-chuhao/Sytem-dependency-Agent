@@ -1,11 +1,16 @@
 /**
- * Send a standard 500 JSON response using the thrown error message.
+ * Send a standard JSON error response.
  *
  * @param {import("express").Response} res
- * @param {Error} error
+ * @param {Error & { status?: number, cause?: unknown }} error
  */
 export function sendError(res, error) {
-  res.status(500).json({ error: error.message });
+  const status =
+    Number.isInteger(error?.status) && error.status >= 400 && error.status <= 599
+      ? error.status
+      : 500;
+
+  res.status(status).json({ error: error.message || "Request failed." });
 }
 
 /**

@@ -239,10 +239,10 @@ export async function getFullGraph() {
   const session = getSession();
 
   try {
-    const [nodeResult, edgeResult] = await Promise.all([
-      session.run(GET_FULL_NODES_QUERY),
-      session.run(GET_FULL_EDGES_QUERY)
-    ]);
+    // Neo4j sessions do not support parallel implicit transactions, so these
+    // reads must run sequentially when they share one session.
+    const nodeResult = await session.run(GET_FULL_NODES_QUERY);
+    const edgeResult = await session.run(GET_FULL_EDGES_QUERY);
 
     return {
       nodes: nodeResult.records.map(record => ({

@@ -1,6 +1,84 @@
+import { Fragment } from "react";
 import { PropertyRows } from "./PropertyRows.jsx";
 
+function renderInlineFormatting(text) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g).filter(Boolean);
+
+  return parts.map((part, index) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return <strong key={index}>{part.slice(2, -2)}</strong>;
+    }
+
+    return <Fragment key={index}>{part}</Fragment>;
+  });
+}
+
+function buildAiBlocks(summary) {
+  const normalized = summary.replace(/\r/g, "").trim();
+
+  if (!normalized) {
+    return [];
+  }
+
+  const paragraphs = normalized
+    .split(/\n\s*\n/)
+    .map(block => block.trim())
+    .filter(Boolean);
+
+  return paragraphs.map(block => {
+    const lines = block
+      .split("\n")
+      .map(line => line.trim())
+      .filter(Boolean);
+
+    const bulletLines = lines.filter(line => /^[-*]\s+/.test(line));
+    if (bulletLines.length === lines.length) {
+      return {
+        type: "list",
+        items: bulletLines.map(line => line.replace(/^[-*]\s+/, "").trim())
+      };
+    }
+
+    return {
+      type: "paragraph",
+      text: lines.join(" ")
+    };
+  });
+}
+
+function renderAiSummary(summary) {
+  const blocks = buildAiBlocks(summary);
+
+  if (blocks.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="ai-summary" aria-live="polite">
+      {blocks.map((block, index) => {
+        if (block.type === "list") {
+          return (
+            <ul key={index} className="ai-summary-list">
+              {block.items.map((item, itemIndex) => (
+                <li key={itemIndex}>{renderInlineFormatting(item)}</li>
+              ))}
+            </ul>
+          );
+        }
+
+        return (
+          <p key={index} className="ai-summary-paragraph">
+            {renderInlineFormatting(block.text)}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
 // Telemetry sidebar for selected properties and query result lists.
+// The AI block stays in this panel because it explains the same active graph
+// context the operator is already reviewing here.
 export function ResultsPanel({
   inspected,
   queryMode,
@@ -12,7 +90,11 @@ export function ResultsPanel({
   protocolEdges,
   systemTypeQuery,
   typedSystems,
-  selectedResultsLabel
+  selectedResultsLabel,
+  onExplain,
+  aiSummary,
+  aiLoading,
+  aiError
 }) {
   return (
     <div className="results">
@@ -85,6 +167,17 @@ export function ResultsPanel({
           </ul>
         </section>
       ) : null}
+      <section className="results-section">
+        <h2 className="results-subtitle">AI explanation</h2>
+        <button type="button" onClick={onExplain} disabled={aiLoading} className="secondary-button">
+          {aiLoading ? "Generating..." : "Explain current results"}
+        </button>
+        {aiError ? <div className="error">{aiError}</div> : null}
+        {aiSummary ? renderAiSummary(aiSummary) : null}
+        {!aiSummary && !aiError && !aiLoading ? (
+          <div className="status">Generate a short explanation for the current graph view.</div>
+        ) : null}
+      </section>
     </div>
   );
 }

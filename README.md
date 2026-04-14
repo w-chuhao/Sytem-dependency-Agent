@@ -37,6 +37,7 @@ NEO4J_URI=neo4j+s://your-instance.databases.neo4j.io
 NEO4J_USER=neo4j
 NEO4J_PASSWORD=your_password
 PORT=3001
+GEMINI_API_KEY=
 ```
 
 Install and start:
@@ -83,8 +84,12 @@ Base URL: `http://localhost:3001`
 - `GET /api/graph/full`
   Returns the full graph with node and edge properties for the visualization.
 
+- `POST /api/ai/explain`
+  Sends the current UI graph context to Gemini and returns a short explanation.
+
 ## Notes
-- Frontend requests are hardcoded to `http://localhost:3001`. Change `API_BASE_URL` in `frontend/src/main.jsx` if your API runs elsewhere.
+- Frontend requests are hardcoded to `http://localhost:3001`.
+- Add `GEMINI_API_KEY` to `backend/.env` to enable the AI explanation endpoint.
 - The visualization renders the full graph and highlights the current query matches in the UI.
 
 ## Development tips
