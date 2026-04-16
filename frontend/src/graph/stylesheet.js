@@ -74,7 +74,7 @@ export function buildStylesheet(cyTheme) {
       selector: "edge",
       style: {
         label: "data(label)",
-        "min-zoomed-font-size": 6,
+        "min-zoomed-font-size": 8,
         "curve-style": "bezier",
         "target-arrow-shape": "triangle",
         "target-arrow-color": cyTheme.edgeColor,
@@ -83,7 +83,19 @@ export function buildStylesheet(cyTheme) {
         color: "#42556f",
         "text-rotation": "autorotate",
         "text-margin-y": -8,
-        width: 1.4
+        width: 1.2,
+        opacity: 0.6,
+        "target-arrow-opacity": 0.6
+      }
+    },
+    {
+      selector: "edge:selected",
+      style: {
+        width: 2,
+        opacity: 1,
+        "target-arrow-opacity": 1,
+        "line-color": "#42556f",
+        "target-arrow-color": "#42556f"
       }
     }
   ];

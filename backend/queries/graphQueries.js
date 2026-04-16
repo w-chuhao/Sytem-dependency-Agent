@@ -15,7 +15,8 @@ export const MERGE_EDGE_QUERY = `
 `;
 
 export const GET_SYSTEM_BY_ID_QUERY = `
-  MATCH (s:System {systemId: $systemId})
+  MATCH (s:System)
+  WHERE toLower(s.systemId) = toLower($systemId)
   RETURN s.systemId AS systemId, properties(s) AS properties
 `;
 
@@ -27,38 +28,45 @@ export const GET_SYSTEMS_QUERY = `
 
 export const GET_EDGES_BY_PROTOCOL_QUERY = `
   MATCH (a:System)-[r:AFFECTS]->(b:System)
-  WHERE r.protocol = $protocol
+  WHERE toLower(coalesce(r.protocol, r.protocal, "")) = toLower($protocol)
   RETURN
     a.systemId AS fromSystem,
     b.systemId AS toSystem,
-    r.protocol AS protocol
+    coalesce(r.protocol, r.protocal, "AFFECTS") AS protocol
   ORDER BY fromSystem, toSystem
 `;
 
 export const GET_SYSTEMS_BY_TYPE_QUERY = `
   MATCH (a:System)
-  WHERE a.systemType = $systemType
+  WHERE toLower(a.systemType) = toLower($systemType)
   RETURN DISTINCT a.systemId AS systemId
   ORDER BY systemId
 `;
 
 export const GET_DOWNSTREAM_QUERY = `
-  MATCH p = (failed:System {systemId:$id})-[:AFFECTS]->(affected:System)
+  MATCH p = (failed:System)-[:AFFECTS]->(affected:System)
+  WHERE toLower(failed.systemId) = toLower($id)
   RETURN p
 `;
 
 export const GET_AFFECTED_QUERY = `
-  MATCH (failed:System {systemId:$id})-[r:AFFECTS*1..]->(affected:System)
-  WHERE size(r) = 1
-    OR all(rel IN r WHERE coalesce(rel.propagate, true) = true)
+  MATCH (failed:System)-[r:AFFECTS*1..]->(affected:System)
+  WHERE toLower(failed.systemId) = toLower($id)
+    AND (
+      size(r) = 1
+      OR all(rel IN r WHERE coalesce(rel.propagate, true) = true)
+    )
   RETURN DISTINCT affected.systemId AS systemId
   ORDER BY systemId
 `;
 
 export const GET_ROOT_CAUSES_QUERY = `
-  MATCH p = (candidate:System)-[rels:AFFECTS*1..]->(failed:System {systemId: $id})
-  WHERE size(rels) = 1
-    OR all(rel IN rels WHERE coalesce(rel.propagate, true) = true)
+  MATCH p = (candidate:System)-[rels:AFFECTS*1..]->(failed:System)
+  WHERE toLower(failed.systemId) = toLower($id)
+    AND (
+      size(rels) = 1
+      OR all(rel IN rels WHERE coalesce(rel.propagate, true) = true)
+    )
   RETURN
     candidate.systemId AS systemId,
     min(length(p)) AS minHops

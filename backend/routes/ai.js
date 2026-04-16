@@ -1,6 +1,7 @@
 import express from "express";
 import { badRequest, sendError } from "./helpers/http.js";
 import { explainGraphContext } from "../services/aiService.js";
+import { answerGraphQuery } from "../services/textToCypherService.js";
 
 const router = express.Router();
 
@@ -30,6 +31,24 @@ router.post("/explain", async (req, res) => {
   try {
     const text = await explainGraphContext(context);
     res.json({ text });
+  } catch (error) {
+    sendError(res, error);
+  }
+});
+
+// This endpoint maps a natural-language graph question onto one existing
+// read-only graph query, so the current manual graph entry flow stays unchanged.
+router.post("/query-graph", async (req, res) => {
+  const question = String(req.body?.question || "").trim();
+
+  if (!question) {
+    badRequest(res, "question is required.");
+    return;
+  }
+
+  try {
+    const result = await answerGraphQuery(question);
+    res.json(result);
   } catch (error) {
     sendError(res, error);
   }

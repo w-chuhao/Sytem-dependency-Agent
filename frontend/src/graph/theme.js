@@ -37,9 +37,9 @@ export function readCyTheme() {
     nodeAffectedBg: get("--cy-node-affected-bg", "#d43a3a"),
     nodeHighlightText: get("--cy-node-highlight-text", "#ffffff"),
     edgeColor: get("--cy-edge-color", "#95a3b5"),
-    nodeFontSize: getNum("--cy-node-font-size", 11),
-    edgeFontSize: getNum("--cy-edge-font-size", 9),
-    nodeSize: getNum("--cy-node-size", 96),
-    labelMaxWidth: getNum("--cy-label-max-width", 78)
+    nodeFontSize: getNum("--cy-node-font-size", 10),
+    edgeFontSize: getNum("--cy-edge-font-size", 8),
+    nodeSize: getNum("--cy-node-size", 84),
+    labelMaxWidth: getNum("--cy-label-max-width", 64)
   };
 }

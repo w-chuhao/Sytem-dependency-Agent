@@ -95,6 +95,32 @@ export async function createSystemWithEdges({ systemId, systemType, edges }) {
 }
 
 /**
+ * Return one stored system by id, including its properties.
+ *
+ * @param {string} systemId
+ * @returns {Promise<{ systemId: string, properties: Record<string, unknown> } | null>}
+ */
+export async function getSystemById(systemId) {
+  const session = getSession();
+
+  try {
+    const result = await session.run(GET_SYSTEM_BY_ID_QUERY, { systemId });
+    const record = result.records[0];
+
+    if (!record) {
+      return null;
+    }
+
+    return {
+      systemId: record.get("systemId"),
+      properties: toPlainValue(record.get("properties") || {})
+    };
+  } finally {
+    await session.close();
+  }
+}
+
+/**
  * Return all stored system ids for the search dropdown.
  *
  * @returns {Promise<string[]>}

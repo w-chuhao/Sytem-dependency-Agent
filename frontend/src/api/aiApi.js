@@ -14,3 +14,14 @@ export function explainGraphContext(payload) {
   });
 }
 
+// Send a natural-language graph question to the backend chatbot route, which
+// maps the request onto one of the existing read-only graph queries.
+export function queryGraph(payload) {
+  return fetchJson(`${AI_API_BASE}/query-graph`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(payload)
+  });
+}

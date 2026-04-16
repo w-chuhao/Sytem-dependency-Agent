@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { explainGraphContext } from "./api/aiApi.js";
+import { explainGraphContext, queryGraph } from "./api/aiApi.js";
 import { createSystem } from "./api/graphApi.js";
 import { AddSystemForm } from "./components/AddSystemForm.jsx";
+import { ChatPanel } from "./components/ChatPanel.jsx";
 import { GraphPanel } from "./components/GraphPanel.jsx";
 import { QueryControls } from "./components/QueryControls.jsx";
 import { ResultsPanel } from "./components/ResultsPanel.jsx";
@@ -34,6 +35,10 @@ function App() {
   const [aiSummary, setAiSummary] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState("");
+  const [chatQuestion, setChatQuestion] = useState("");
+  const [chatResult, setChatResult] = useState(null);
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatError, setChatError] = useState("");
   const cyRef = useRef(null);
   const controlsRef = useRef(null);
   const searchInputRef = useRef(null);
@@ -258,19 +263,86 @@ function App() {
     }
   }
 
+  // Ask the backend graph chatbot without changing the current manual controls
+  // or the existing graph exploration flow.
+  // Share one request path between the normal chat submit action and the
+  // candidate-pick action so both stay consistent.
+  async function runGraphChat(question) {
+    const trimmedQuestion = question.trim();
+    if (!trimmedQuestion) {
+      setChatError("Enter a question first.");
+      return;
+    }
+
+    setChatLoading(true);
+    setChatError("");
+
+    try {
+      const data = await queryGraph({ question: trimmedQuestion });
+      setChatResult(data);
+      setChatQuestion(trimmedQuestion);
+    } catch (error) {
+      setChatError(error.message);
+    } finally {
+      setChatLoading(false);
+    }
+  }
+
+  // Ask the backend graph chatbot without changing the current manual controls
+  // or the existing graph exploration flow.
+  async function handleGraphChat() {
+    await runGraphChat(chatQuestion);
+  }
+
+  // Rerun the chatbot with one suggested node candidate when entity resolution
+  // finds multiple likely matches.
+  // Candidate buttons send back a suggested question that already contains the
+  // resolved node ID, which lets the backend execute the intended graph query.
+  async function handleSuggestedGraphChat(question) {
+    await runGraphChat(question);
+  }
+
   useEffect(() => {
     const cy = cyRef.current;
     if (!cy || graph.nodes.length === 0) return;
 
-    // Only relayout when graph data changes, not on every highlight change.
+    // Tune COSE as an actual force layout: spread nodes more aggressively,
+    // disable random starts, and give dense cores more room to settle.
     cy.layout({
       name: "cose",
       fit: true,
-      padding: 24,
+      padding: 72,
       animate: false,
-      randomize: true
+      randomize: false,
+      componentSpacing: 160,
+      nodeRepulsion: node => {
+        const id = node.data("id");
+        const status = node.data("status");
+
+        if (selected && id === selected) {
+          return 22000;
+        }
+
+        if (status === "affected") {
+          return 18000;
+        }
+
+        return 14000;
+      },
+      idealEdgeLength: edge => {
+        const source = edge.data("source");
+        const target = edge.data("target");
+        return selected && (source === selected || target === selected) ? 180 : 145;
+      },
+      edgeElasticity: 90,
+      nestingFactor: 0.8,
+      gravity: 0.7,
+      numIter: 1600,
+      initialTemp: 140,
+      coolingFactor: 0.96,
+      minTemp: 1
     }).run();
-  }, [graph.edges, graph.nodes]);
+  }, [graph.edges, graph.nodes, selected]);
 
   useEffect(() => {
     function handleOutsideClick(event) {
@@ -477,6 +549,16 @@ function App() {
           aiError={aiError}
         />
       </div>
+
+      <ChatPanel
+        question={chatQuestion}
+        setQuestion={setChatQuestion}
+        onSubmit={handleGraphChat}
+        onUseSuggestion={handleSuggestedGraphChat}
+        loading={chatLoading}
+        error={chatError}
+        result={chatResult}
+      />
     </div>
   );
 }
