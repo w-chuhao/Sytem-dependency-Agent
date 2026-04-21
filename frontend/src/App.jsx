@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { explainGraphContext, queryGraph } from "./api/aiApi.js";
-import { createSystem } from "./api/graphApi.js";
+import { createSystem, importDependenciesCsv } from "./api/graphApi.js";
 import { AddSystemForm } from "./components/AddSystemForm.jsx";
 import { ChatPanel } from "./components/ChatPanel.jsx";
+import { CsvImportPanel } from "./components/CsvImportPanel.jsx";
 import { GraphPanel } from "./components/GraphPanel.jsx";
 import { QueryControls } from "./components/QueryControls.jsx";
 import { ResultsPanel } from "./components/ResultsPanel.jsx";
@@ -39,6 +40,13 @@ function App() {
   const [chatResult, setChatResult] = useState(null);
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState("");
+  const [csvText, setCsvText] = useState("");
+  const [importFilename, setImportFilename] = useState("");
+  const [useAiForImport, setUseAiForImport] = useState(true);
+  const [importLoading, setImportLoading] = useState(false);
+  const [importStatus, setImportStatus] = useState("");
+  const [importError, setImportError] = useState("");
+  const [importResult, setImportResult] = useState(null);
   const cyRef = useRef(null);
   const controlsRef = useRef(null);
   const searchInputRef = useRef(null);
@@ -302,6 +310,69 @@ function App() {
     await runGraphChat(question);
   }
 
+  async function handleCsvFileChange(event) {
+    const file = event.target.files?.[0];
+
+    if (!file) {
+      return;
+    }
+
+    setImportFilename(file.name);
+    setImportError("");
+
+    try {
+      const text = await file.text();
+      setCsvText(text);
+      setImportStatus(`Loaded ${file.name}.`);
+    } catch {
+      setImportError("Failed to read the selected CSV file.");
+    }
+  }
+
+  async function runCsvImport(apply) {
+    const trimmedCsv = csvText.trim();
+    if (!trimmedCsv) {
+      setImportError("Paste CSV content or load a CSV file first.");
+      return;
+    }
+
+    setImportLoading(true);
+    setImportError("");
+    setImportStatus("");
+
+    try {
+      const data = await importDependenciesCsv({
+        csvText: trimmedCsv,
+        filename: importFilename,
+        apply,
+        useAi: useAiForImport
+      });
+
+      setImportResult(data);
+      setImportStatus(
+        apply
+          ? `Imported ${data.importedCount} row(s); ${data.skippedCount} skipped.`
+          : `Previewed ${data.parsedRowCount} row(s).`
+      );
+
+      if (apply && data.importedCount > 0) {
+        await refreshAll();
+      }
+    } catch (error) {
+      setImportError(error.message);
+    } finally {
+      setImportLoading(false);
+    }
+  }
+
+  async function handlePreviewImport() {
+    await runCsvImport(false);
+  }
+
+  async function handleApplyImport() {
+    await runCsvImport(true);
+  }
+
   useEffect(() => {
     const cy = cyRef.current;
     if (!cy || graph.nodes.length === 0) return;
@@ -503,6 +574,21 @@ function App() {
         handleCreateSystem={handleCreateSystem}
         creating={creating}
         createStatus={createStatus}
+      />
+
+      <CsvImportPanel
+        csvText={csvText}
+        setCsvText={setCsvText}
+        importFilename={importFilename}
+        onFileChange={handleCsvFileChange}
+        useAiForImport={useAiForImport}
+        setUseAiForImport={setUseAiForImport}
+        onPreviewImport={handlePreviewImport}
+        onApplyImport={handleApplyImport}
+        importLoading={importLoading}
+        importStatus={importStatus}
+        importError={importError}
+        importResult={importResult}
       />
 
       <div className="meta">

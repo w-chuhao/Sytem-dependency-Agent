@@ -1,6 +1,8 @@
 import { API_BASE } from "../constants/graphOptions.js";
 import { fetchJson } from "./fetchJson.js";
 
+const API_ROOT = API_BASE.replace(/\/graph$/, "");
+
 // Read the list of known systems for the search dropdown.
 export function getSystems() {
   return fetchJson(`${API_BASE}/systems`);
@@ -34,6 +36,17 @@ export function getSystemsByType(systemType) {
 // Create or merge one source node plus optional outgoing edges.
 export function createSystem(payload) {
   return fetchJson(`${API_BASE}/systems`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(payload)
+  });
+}
+
+// Preview or apply one CSV import through the backend import pipeline.
+export function importDependenciesCsv(payload) {
+  return fetchJson(`${API_ROOT}/import/csv`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json"

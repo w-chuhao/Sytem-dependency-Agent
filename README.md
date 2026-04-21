@@ -38,6 +38,7 @@ NEO4J_USER=neo4j
 NEO4J_PASSWORD=your_password
 PORT=3001
 GEMINI_API_KEY=
+SYSTEM_CANDIDATE_POOL_LIMIT=40
 ```
 
 Install and start:
@@ -87,9 +88,17 @@ Base URL: `http://localhost:3001`
 - `POST /api/ai/explain`
   Sends the current UI graph context to Gemini and returns a short explanation.
 
+- `POST /api/import/csv`
+  Imports dependency rows from CSV text. Send JSON like:
+  `{ "csvText": "...", "filename": "systems.csv", "apply": false, "useAi": true }`
+  to preview mappings first, then resend with `apply: true` to persist the rows.
+
 ## Notes
 - Frontend requests are hardcoded to `http://localhost:3001`.
 - Add `GEMINI_API_KEY` to `backend/.env` to enable the AI explanation endpoint.
+- Add `GEMINI_API_KEY` to `backend/.env` to enable AI-assisted CSV row mapping during import.
+- Optional: `SYSTEM_CANDIDATE_POOL_LIMIT` controls how many Neo4j node IDs are
+  shortlisted before Gemini reranks ambiguous system references.
 - The visualization renders the full graph and highlights the current query matches in the UI.
 
 ## Development tips

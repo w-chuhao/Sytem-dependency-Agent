@@ -1,4 +1,5 @@
 import { getSession } from "../neo4j.js";
+import neo4j from "neo4j-driver";
 import {
   GET_AFFECTED_QUERY,
   GET_DOWNSTREAM_QUERY,
@@ -6,11 +7,13 @@ import {
   GET_FULL_EDGES_QUERY,
   GET_FULL_NODES_QUERY,
   GET_ROOT_CAUSES_QUERY,
+  GET_SYSTEM_CANDIDATES_QUERY,
   GET_SYSTEMS_BY_TYPE_QUERY,
   GET_SYSTEMS_QUERY,
   GET_SYSTEM_BY_ID_QUERY,
   MERGE_EDGE_QUERY,
-  MERGE_SYSTEM_QUERY
+  MERGE_SYSTEM_QUERY,
+  UPSERT_DEPENDENCY_ROW_QUERY
 } from "../queries/graphQueries.js";
 import { toPlainValue } from "./plainValue.js";
 
@@ -130,6 +133,99 @@ export async function listSystems() {
 
   try {
     const result = await session.run(GET_SYSTEMS_QUERY);
+    return result.records.map(record => record.get("systemId"));
+  } finally {
+    await session.close();
+  }
+}
+
+/**
+ * Upsert one dependency row that may create the source node, target node, and
+ * their AFFECTS relationship in one deterministic write.
+ *
+ * This is the persistence primitive used by the CSV import flow after a row has
+ * been normalized into the backend schema.
+ *
+ * @param {{
+ *   sourceSystemId: string,
+ *   sourceSystemType?: string,
+ *   targetSystemId: string,
+ *   targetSystemType?: string,
+ *   protocol?: string,
+ *   propagate?: boolean
+ * }} input
+ * @returns {Promise<{
+ *   sourceSystemId: string,
+ *   targetSystemId: string,
+ *   sourceSystemType: string,
+ *   targetSystemType: string,
+ *   protocol: string,
+ *   propagate: boolean
+ * }>}
+ */
+export async function upsertDependencyRow(input) {
+  const session = getSession();
+
+  try {
+    const result = await session.run(UPSERT_DEPENDENCY_ROW_QUERY, {
+      sourceSystemId: String(input?.sourceSystemId || "").trim(),
+      sourceSystemType: String(input?.sourceSystemType || "").trim(),
+      targetSystemId: String(input?.targetSystemId || "").trim(),
+      targetSystemType: String(input?.targetSystemType || "").trim(),
+      protocol: String(input?.protocol || "AFFECTS").trim() || "AFFECTS",
+      propagate: typeof input?.propagate === "boolean" ? input.propagate : true
+    });
+    const record = result.records[0];
+
+    return {
+      sourceSystemId: record.get("sourceSystemId"),
+      targetSystemId: record.get("targetSystemId"),
+      sourceSystemType: record.get("sourceSystemType"),
+      targetSystemType: record.get("targetSystemType"),
+      protocol: record.get("protocol"),
+      propagate: toPlainValue(record.get("propagate"))
+    };
+  } finally {
+    await session.close();
+  }
+}
+
+/**
+ * Return a ranked shortlist of candidate system ids from Neo4j for one
+ * free-form user reference.
+ *
+ * This keeps entity resolution grounded in real nodes while avoiding sending
+ * the full node list to Gemini on every request.
+ *
+ * @param {string} rawSystemId
+ * @param {number} limit
+ * @returns {Promise<string[]>}
+ */
+export async function listSystemCandidates(rawSystemId, limit = 40) {
+  const queryLower = String(rawSystemId || "").toLowerCase().trim();
+  if (!queryLower) {
+    return [];
+  }
+
+  const queryCompact = queryLower.replace(/[^a-z0-9]+/g, "");
+  const queryTokens = queryLower
+    .split(/[^a-z0-9]+/)
+    .map(token => token.trim())
+    .filter(Boolean)
+    .slice(0, 8);
+  const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 40;
+  const session = getSession();
+
+  try {
+    const result = await session.run(GET_SYSTEM_CANDIDATES_QUERY, {
+      queryLower,
+      queryCompact,
+      queryTokens,
+      // Neo4j expects LIMIT parameters to be integers, not JS floating-point
+      // numbers, so pass an explicit driver integer to avoid "40.0" errors.
+      limit: neo4j.int(safeLimit)
+    });
+
     return result.records.map(record => record.get("systemId"));
   } finally {
     await session.close();

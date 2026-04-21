@@ -7,11 +7,16 @@ import {
   listAffectedSystems,
   listEdgesByProtocol,
   listRootCauses,
+  listSystemCandidates,
   listSystems,
   listSystemsByType
 } from "./graphService.js";
 
 const GEMINI_MODEL = "gemini-2.5-flash-lite";
+const SYSTEM_CANDIDATE_POOL_LIMIT = Number.parseInt(
+  process.env.SYSTEM_CANDIDATE_POOL_LIMIT || "40",
+  10
+);
 // These intents depend on resolving a user-provided node name to a real
 // systemId before the existing graph query can run.
 const SYSTEM_ID_INTENTS = new Set([
@@ -111,16 +116,21 @@ function scoreSystemCandidate(rawSystemId, candidate) {
   }
 
   if (candidateLower === rawLower) {
+    // Strongest lexical signal: user text already matches the stored ID except
+    // for casing, so this candidate should dominate most fuzzy comparisons.
     score += 100;
     reasons.push("Exact case-insensitive match");
   }
 
   if (candidateNormalized === rawNormalized) {
+    // Treat separators as formatting only so "payments svc", "PAYMENTS-SVC",
+    // and "payments_svc" all land on the same compact representation.
     score += 90;
     reasons.push("Normalized name match");
   }
 
   if (candidateLower.includes(rawLower) || rawLower.includes(candidateLower)) {
+    // Reward direct substring overlap when one side contains the other verbatim.
     score += 45;
     reasons.push("Direct text overlap");
   }
@@ -130,6 +140,8 @@ function scoreSystemCandidate(rawSystemId, candidate) {
     candidateNormalized &&
     (candidateNormalized.includes(rawNormalized) || rawNormalized.includes(candidateNormalized))
   ) {
+    // Allow partial matches after punctuation/spacing cleanup for cases like
+    // "paymentssvc" versus "payments-svc-v2".
     score += 35;
     reasons.push("Normalized partial match");
   }
@@ -137,6 +149,8 @@ function scoreSystemCandidate(rawSystemId, candidate) {
   if (rawTokens.length > 0) {
     const overlap = rawTokens.filter(token => candidateTokens.includes(token)).length;
     if (overlap > 0) {
+      // Token overlap is a weaker signal than full-string match, but it helps
+      // recover good candidates when the user only types fragments or words.
       score += Math.round((overlap / rawTokens.length) * 30);
       reasons.push(`Token overlap ${overlap}/${rawTokens.length}`);
     }
@@ -158,6 +172,7 @@ async function rankCandidatesWithGemini(question, rawSystemId, candidates) {
       "Choose the most likely system IDs from the provided candidates.",
       "Use only the candidate IDs given. Do not invent new IDs.",
       "Return JSON only in the shape { \"ranked\": [\"ID1\", \"ID2\"] }.",
+      "Prefer the candidate that best fits the full user sentence, not just the closest spelling.",
       `User question: ${question}`,
       `Requested system reference: ${rawSystemId}`,
       `Candidates: ${JSON.stringify(candidates)}`
@@ -180,8 +195,14 @@ async function rankCandidatesWithGemini(question, rawSystemId, candidates) {
 // Resolve a free-form node reference into either one canonical systemId or a
 // short list of probable candidates that the user can choose from.
 async function findSystemCandidates(question, intent, rawSystemId) {
-  const systems = await listSystems();
-  const exactMatch = systems.find(systemId => systemId.toLowerCase() === rawSystemId.toLowerCase());
+  // Step 1: Ask Neo4j for a focused shortlist of likely IDs. This avoids
+  // forcing users to type exact systemId formatting, and it reduces prompt size
+  // for the later Gemini rerank step.
+  const dbCandidates = await listSystemCandidates(rawSystemId, SYSTEM_CANDIDATE_POOL_LIMIT);
+  const candidatePool = dbCandidates.length > 0 ? dbCandidates : await listSystems();
+  const exactMatch = candidatePool.find(
+    systemId => systemId.toLowerCase() === rawSystemId.toLowerCase()
+  );
 
   if (exactMatch) {
     return {
@@ -190,10 +211,20 @@ async function findSystemCandidates(question, intent, rawSystemId) {
     };
   }
 
-  const scored = systems
-    .map(systemId => {
+  const scored = candidatePool
+    .map((systemId, index) => {
       const { score, reasons } = scoreSystemCandidate(rawSystemId, systemId);
-      return { systemId, score, reasons };
+      const dbRankBoost =
+        dbCandidates.length > 0 ? Math.max(0, 20 - index * 2) : 0;
+
+      return {
+        systemId,
+        // Final pre-Gemini score combines lexical similarity with the Neo4j
+        // shortlist order so the model only sees the strongest grounded matches.
+        score: score + dbRankBoost,
+        reasons:
+          dbRankBoost > 0 ? [...reasons, `Neo4j shortlist rank boost +${dbRankBoost}`] : reasons
+      };
     })
     .filter(candidate => candidate.score > 0)
     .sort((left, right) => right.score - left.score || left.systemId.localeCompare(right.systemId))
@@ -239,6 +270,75 @@ async function findSystemCandidates(question, intent, rawSystemId) {
   return {
     resolvedSystemId: null,
     candidates: ranked
+  };
+}
+
+/**
+ * Resolve one free-form system reference against the current graph.
+ *
+ * This helper is shared by the chatbot and CSV import paths so both features
+ * apply the same Neo4j shortlist, local fuzzy score, and Gemini rerank logic.
+ * For imports, "no candidates" means the caller may intentionally create a new
+ * node, while "ambiguous candidates" means the caller should pause and review.
+ *
+ * @param {string} question
+ * @param {string} rawSystemId
+ * @returns {Promise<{
+ *   status: "resolved" | "new_node" | "ambiguous",
+ *   resolvedSystemId: string | null,
+ *   candidates: { systemId: string, reasons: string[], score?: number, suggestedQuestion?: string }[]
+ * }>}
+ */
+export async function resolveSystemReference(question, rawSystemId) {
+  const trimmedSystemId = String(rawSystemId || "").trim();
+
+  if (!trimmedSystemId) {
+    return {
+      status: "new_node",
+      resolvedSystemId: null,
+      candidates: []
+    };
+  }
+
+  const resolution = await findSystemCandidates(question, "getSystemById", trimmedSystemId);
+
+  if (resolution.resolvedSystemId) {
+    return {
+      status: "resolved",
+      resolvedSystemId: resolution.resolvedSystemId,
+      candidates: []
+    };
+  }
+
+  if (resolution.candidates.length === 0) {
+    return {
+      status: "new_node",
+      resolvedSystemId: null,
+      candidates: []
+    };
+  }
+
+  const [topCandidate, secondCandidate] = resolution.candidates;
+  const normalizedTopMatch =
+    normalizeIdentifier(topCandidate.systemId) === normalizeIdentifier(trimmedSystemId);
+  const scoreGap =
+    topCandidate.score - (secondCandidate ? secondCandidate.score : 0);
+
+  // Auto-resolve only when the best candidate is clearly ahead. Import rows are
+  // allowed to create new nodes, so ambiguous existing matches should not be
+  // guessed silently.
+  if (normalizedTopMatch || topCandidate.score >= 140 || scoreGap >= 25) {
+    return {
+      status: "resolved",
+      resolvedSystemId: topCandidate.systemId,
+      candidates: resolution.candidates
+    };
+  }
+
+  return {
+    status: "ambiguous",
+    resolvedSystemId: null,
+    candidates: resolution.candidates
   };
 }
 

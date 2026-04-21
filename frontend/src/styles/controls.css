@@ -29,7 +29,9 @@
 
 select,
 input[type="search"],
-input[type="text"] {
+input[type="text"],
+input[type="file"],
+textarea {
   appearance: none;
   width: 100%;
   padding: 12px 14px;
@@ -43,7 +45,9 @@ input[type="text"] {
 
 select:focus,
 input[type="search"]:focus,
-input[type="text"]:focus {
+input[type="text"]:focus,
+input[type="file"]:focus,
+textarea:focus {
   border-color: #8aa7dc;
   box-shadow: 0 0 0 3px rgba(138, 167, 220, 0.18);
 }
@@ -177,11 +181,89 @@ input[type="text"]:focus {
   color: #405272;
 }
 
+.field-hint {
+  font-size: 12px;
+  color: #5e708f;
+}
+
+.import-form,
+.import-actions,
+.import-summary {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.import-textarea-field {
+  width: 100%;
+}
+
+.import-textarea {
+  min-height: 176px;
+  resize: vertical;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+}
+
+.import-preview {
+  display: grid;
+  gap: 12px;
+}
+
+.import-summary {
+  font-size: 13px;
+  color: #33435d;
+}
+
+.import-row-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.import-row-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #d9e1f5;
+  border-radius: 12px;
+  background: #f7f9ff;
+}
+
+.import-row-head,
+.import-row-meta {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  color: #1d2c47;
+  font-size: 13px;
+}
+
+.import-row-meta {
+  color: #405272;
+}
+
+.import-issues {
+  margin: 0;
+  padding-left: 18px;
+  color: #8b1b1b;
+  font-size: 13px;
+}
+
 @media (max-width: 720px) {
   .field,
   .field-compact,
   .field-search {
     min-width: 0;
     width: 100%;
+  }
+
+  .import-form,
+  .import-actions,
+  .import-summary,
+  .import-row-head,
+  .import-row-meta {
+    width: 100%;
+    align-items: stretch;
   }
 }

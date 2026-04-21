@@ -1,11 +1,25 @@
 // Small fetch wrapper that normalizes backend error responses into thrown Errors.
 export async function fetchJson(url, options) {
   const response = await fetch(url, options);
-  const data = await response.json();
+  const contentType = response.headers.get("content-type") || "";
 
-  if (!response.ok) {
-    throw new Error(data.error || "Request failed.");
+  if (contentType.includes("application/json")) {
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Request failed.");
+    }
+
+    return data;
   }
 
-  return data;
+  const text = await response.text();
+
+  if (!response.ok) {
+    throw new Error(text || "Request failed.");
+  }
+
+  throw new Error(
+    `Expected JSON from ${url}, but received ${contentType || "an unknown content type"}.`
+  );
 }

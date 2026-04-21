@@ -14,6 +14,29 @@ export const MERGE_EDGE_QUERY = `
     r.propagate = $propagate
 `;
 
+export const UPSERT_DEPENDENCY_ROW_QUERY = `
+  MERGE (source:System {systemId: $sourceSystemId})
+  FOREACH (_ IN CASE WHEN $sourceSystemType <> "" THEN [1] ELSE [] END |
+    SET source.systemType = $sourceSystemType
+  )
+  MERGE (target:System {systemId: $targetSystemId})
+  FOREACH (_ IN CASE WHEN $targetSystemType <> "" THEN [1] ELSE [] END |
+    SET target.systemType = $targetSystemType
+  )
+  MERGE (source)-[r:AFFECTS]->(target)
+  SET
+    r.label = 'affected',
+    r.protocol = $protocol,
+    r.propagate = $propagate
+  RETURN
+    source.systemId AS sourceSystemId,
+    target.systemId AS targetSystemId,
+    coalesce(source.systemType, "") AS sourceSystemType,
+    coalesce(target.systemType, "") AS targetSystemType,
+    coalesce(r.protocol, "AFFECTS") AS protocol,
+    coalesce(r.propagate, true) AS propagate
+`;
+
 export const GET_SYSTEM_BY_ID_QUERY = `
   MATCH (s:System)
   WHERE toLower(s.systemId) = toLower($systemId)
@@ -24,6 +47,31 @@ export const GET_SYSTEMS_QUERY = `
   MATCH (s:System)
   RETURN DISTINCT s.systemId AS systemId
   ORDER BY systemId
+`;
+
+export const GET_SYSTEM_CANDIDATES_QUERY = `
+  MATCH (s:System)
+  WITH
+    s,
+    toLower(coalesce(s.systemId, "")) AS idLower,
+    replace(replace(replace(toLower(coalesce(s.systemId, "")), "-", ""), "_", ""), " ", "") AS idCompact
+  WITH
+    s,
+    (
+      CASE WHEN idLower = $queryLower THEN 120 ELSE 0 END +
+      CASE WHEN idCompact = $queryCompact THEN 100 ELSE 0 END +
+      CASE WHEN idLower CONTAINS $queryLower OR $queryLower CONTAINS idLower THEN 55 ELSE 0 END +
+      CASE WHEN idCompact CONTAINS $queryCompact OR $queryCompact CONTAINS idCompact THEN 45 ELSE 0 END +
+      reduce(
+        score = 0,
+        token IN $queryTokens |
+          score + CASE WHEN token <> "" AND idLower CONTAINS token THEN 8 ELSE 0 END
+      )
+    ) AS score
+  WHERE score > 0
+  RETURN s.systemId AS systemId, score
+  ORDER BY score DESC, systemId
+  LIMIT $limit
 `;
 
 export const GET_EDGES_BY_PROTOCOL_QUERY = `

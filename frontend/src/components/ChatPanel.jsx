@@ -1,11 +1,5 @@
 import { useState } from "react";
 
-const EXAMPLE_QUESTIONS = [
-  "What systems are affected by PAYMENTS-SVC?",
-  "Show the full graph.",
-  "What are the root causes of AUTH-SVC?"
-];
-
 function renderPrimitive(value) {
   if (typeof value === "boolean") {
     return value ? "true" : "false";
@@ -181,19 +175,6 @@ export function ChatPanel({
           </button>
         </div>
       </form>
-
-      <div className="chat-examples">
-        {EXAMPLE_QUESTIONS.map(example => (
-          <button
-            key={example}
-            type="button"
-            className="secondary-button"
-            onClick={() => setQuestion(example)}
-          >
-            {example}
-          </button>
-        ))}
-      </div>
 
       {error ? <div className="error">{error}</div> : null}
 
