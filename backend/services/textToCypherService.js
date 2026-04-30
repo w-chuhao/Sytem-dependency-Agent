@@ -1,5 +1,4 @@
 import { GoogleGenAI } from "@google/genai";
-import { TEXT_TO_CYPHER_SYSTEM_PROMPT } from "../config/textToCypherPrompt.js";
 import {
   getDownstreamGraph,
   getFullGraph,
@@ -11,29 +10,29 @@ import {
   listSystems,
   listSystemsByType
 } from "./graphService.js";
+import { graphChatPromptBuilder } from "./graphChat/GraphChatPromptBuilder.js";
+import {
+  applyConversationFallback,
+  normalizeConversationHistory,
+  normalizeIntentClassifierOutput
+} from "./graphChat/historyUtils.js";
+import {
+  HELP_INTENTS,
+  SYSTEM_ID_INTENTS,
+  buildClarificationAnswer,
+  buildFallbackAnswer,
+  buildFollowUpSuggestions,
+  buildUnsupportedAnswer,
+  getChatbotCapabilities,
+  getHelpContent,
+  shouldClarifyLowConfidence
+} from "./graphChat/intentContent.js";
 
 const GEMINI_MODEL = "gemini-2.5-flash-lite";
 const SYSTEM_CANDIDATE_POOL_LIMIT = Number.parseInt(
   process.env.SYSTEM_CANDIDATE_POOL_LIMIT || "40",
   10
 );
-const MAX_CONVERSATION_TURNS = 6;
-const SYSTEM_ID_INTENTS = new Set([
-  "getSystemById",
-  "getDownstreamGraph",
-  "listAffectedSystems",
-  "listRootCauses"
-]);
-const FOLLOW_UP_HINT_PATTERN =
-  /\b(it|that|this|those|these|them|same|again|also|instead|what about|how about|and)\b/i;
-const HELP_INTENTS = new Set([
-  "explainAddNode",
-  "explainImportCsv",
-  "explainImpactAnalysis",
-  "explainRootCauseAnalysis",
-  "explainProtocolFilter",
-  "explainSystemTypeFilter"
-]);
 
 function getAiClient() {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -73,129 +72,6 @@ function tokenizeIdentifier(value) {
     .split(/[^a-z0-9]+/)
     .map(token => token.trim())
     .filter(Boolean);
-}
-
-function normalizeConversationTurn(turn) {
-  const role = turn?.role === "assistant" ? "assistant" : "user";
-  const message = String(turn?.message || turn?.content || "").trim();
-  const intent = typeof turn?.intent === "string" ? turn.intent : null;
-  const answer = String(turn?.answer || "").trim();
-  const params = {
-    systemId: turn?.params?.systemId ? String(turn.params.systemId).trim() : null,
-    protocol: turn?.params?.protocol ? String(turn.params.protocol).trim() : null,
-    systemType: turn?.params?.systemType ? String(turn.params.systemType).trim() : null
-  };
-
-  if (!message && !answer && !intent && !params.systemId && !params.protocol && !params.systemType) {
-    return null;
-  }
-
-  return {
-    role,
-    message,
-    answer,
-    intent,
-    params
-  };
-}
-
-// Keep only a short, structured history window so follow-up interpretation can
-// reuse prior graph context without turning the route into an unbounded memory store.
-function normalizeConversationHistory(history) {
-  if (!Array.isArray(history)) {
-    return [];
-  }
-
-  return history
-    .map(normalizeConversationTurn)
-    .filter(Boolean)
-    .slice(-MAX_CONVERSATION_TURNS);
-}
-
-function buildIntentPrompt(question, history) {
-  const recentConversation =
-    history.length > 0
-      ? JSON.stringify(
-          history.map(turn => ({
-            role: turn.role,
-            message: turn.message,
-            answer: turn.answer,
-            intent: turn.intent,
-            params: turn.params
-          }))
-        )
-      : "[]";
-
-  return [
-    TEXT_TO_CYPHER_SYSTEM_PROMPT,
-    "",
-    `Recent conversation: ${recentConversation}`,
-    `Current user question: ${question}`
-  ].join("\n");
-}
-
-function buildAnswerPrompt(question, classification, data, history) {
-  const recentConversation =
-    history.length > 0
-      ? JSON.stringify(
-          history.map(turn => ({
-            role: turn.role,
-            message: turn.message,
-            answer: turn.answer,
-            intent: turn.intent,
-            params: turn.params
-          }))
-        )
-      : "[]";
-
-  return [
-    "You are a dependency graph assistant for an operator.",
-    "Answer using only the grounded query result that is provided.",
-    "Do not invent nodes, properties, counts, or causal claims not present in the data.",
-    "Keep the answer concise, conversational, and easy to scan.",
-    "If the result is empty, say so plainly and suggest one useful next question.",
-    "",
-    `Recent conversation: ${recentConversation}`,
-    `Current user question: ${question}`,
-    `Matched intent: ${classification.intent}`,
-    `Resolved params: ${JSON.stringify(classification.params || {})}`,
-    `Query result: ${JSON.stringify(data)}`,
-    "",
-    "Return plain text only."
-  ].join("\n");
-}
-
-// Use a separate fallback prompt when the request is outside the structured
-// graph intents. This lets Gemini behave like a product chatbot for the current
-// dependency viewer without pretending it queried Neo4j.
-function buildGeneralChatPrompt(question, history) {
-  const recentConversation =
-    history.length > 0
-      ? JSON.stringify(
-          history.map(turn => ({
-            role: turn.role,
-            message: turn.message,
-            answer: turn.answer,
-            intent: turn.intent,
-            params: turn.params
-          }))
-        )
-      : "[]";
-
-  return [
-    "You are the chatbot for a system dependency viewer project.",
-    "The project lets operators inspect a Neo4j dependency graph, ask graph questions, add systems and edges, and import dependency CSV files.",
-    "Answer like a helpful product assistant for this project.",
-    "If the user asks about supported features, explain them in terms of this app.",
-    "If the answer is not certain from the product context, give a concise best-effort answer and say that it is based on the current app behavior.",
-    "Do not claim that you queried the database unless structured query results were provided.",
-    "Keep the reply concise and practical.",
-    "",
-    `Recent conversation: ${recentConversation}`,
-    `Current user question: ${question}`,
-    "",
-    "Return plain text only."
-  ].join("\n");
 }
 
 function buildSuggestedQuestion(intent, originalQuestion, rawSystemId, canonicalSystemId) {
@@ -375,81 +251,6 @@ async function findSystemCandidates(question, intent, rawSystemId) {
   };
 }
 
-function deriveConversationContext(history) {
-  const context = {
-    lastIntent: null,
-    systemId: null,
-    protocol: null,
-    systemType: null
-  };
-
-  for (let index = history.length - 1; index >= 0; index -= 1) {
-    const turn = history[index];
-
-    if (!context.lastIntent && turn.intent) {
-      context.lastIntent = turn.intent;
-    }
-
-    if (!context.systemId && turn.params?.systemId) {
-      context.systemId = turn.params.systemId;
-    }
-
-    if (!context.protocol && turn.params?.protocol) {
-      context.protocol = turn.params.protocol;
-    }
-
-    if (!context.systemType && turn.params?.systemType) {
-      context.systemType = turn.params.systemType;
-    }
-
-    if (context.lastIntent && context.systemId && context.protocol && context.systemType) {
-      break;
-    }
-  }
-
-  return context;
-}
-
-function isLikelyFollowUp(question) {
-  return FOLLOW_UP_HINT_PATTERN.test(String(question || "").toLowerCase());
-}
-
-function applyConversationFallback(question, classification, history) {
-  const context = deriveConversationContext(history);
-  const next = {
-    ...classification,
-    params: {
-      systemId: classification?.params?.systemId || null,
-      protocol: classification?.params?.protocol || null,
-      systemType: classification?.params?.systemType || null
-    }
-  };
-
-  if (!isLikelyFollowUp(question)) {
-    return next;
-  }
-
-  if (SYSTEM_ID_INTENTS.has(next.intent) && !next.params.systemId && context.systemId) {
-    next.params.systemId = context.systemId;
-    next.status = "ok";
-    next.message = `Reused ${context.systemId} from the previous turn.`;
-  }
-
-  if (next.intent === "getEdgesByProtocol" && !next.params.protocol && context.protocol) {
-    next.params.protocol = context.protocol;
-    next.status = "ok";
-    next.message = `Reused protocol ${context.protocol} from the previous turn.`;
-  }
-
-  if (next.intent === "getSystemsByType" && !next.params.systemType && context.systemType) {
-    next.params.systemType = context.systemType;
-    next.status = "ok";
-    next.message = `Reused system type ${context.systemType} from the previous turn.`;
-  }
-
-  return next;
-}
-
 /**
  * Resolve one free-form system reference against the current graph.
  *
@@ -538,7 +339,24 @@ function classifyQuestionHeuristically(question, history = []) {
       status: "ok",
       intent: "listCapabilities",
       params,
-      message: "Mapped to chatbot capability listing."
+      message: "Mapped to chatbot capability listing.",
+      confidence: 0.95,
+      reason: "Direct capability/help wording.",
+      alternatives: []
+    };
+  } else if (
+    /\bhow many\b.*\b(nodes|systems)\b|\b(node|system)\s+count\b|\bcount\b.*\b(nodes|systems)\b/.test(
+      normalized
+    )
+  ) {
+    classification = {
+      status: "ok",
+      intent: "countSystems",
+      params,
+      message: "Counting stored systems in the graph.",
+      confidence: 0.95,
+      reason: "Direct count wording for nodes or systems.",
+      alternatives: ["listSystems", "getFullGraph"]
     };
   } else if (
     /\bhow\b.*\b(add|create)\b.*\b(node|system|edge)\b|\badd system\b|\badd node\b|\bcreate edge\b/.test(
@@ -549,7 +367,10 @@ function classifyQuestionHeuristically(question, history = []) {
       status: "ok",
       intent: "explainAddNode",
       params,
-      message: "Explaining how to add a system or edge."
+      message: "Explaining how to add a system or edge.",
+      confidence: 0.92,
+      reason: "UI help wording about adding nodes or edges.",
+      alternatives: []
     };
   } else if (
     /\b(import|upload)\b.*\bcsv\b|\buse ai\b.*\bimport\b|\bcsv\b.*\bmapping\b/.test(normalized)
@@ -558,7 +379,10 @@ function classifyQuestionHeuristically(question, history = []) {
       status: "ok",
       intent: "explainImportCsv",
       params,
-      message: "Explaining the CSV import workflow."
+      message: "Explaining the CSV import workflow.",
+      confidence: 0.92,
+      reason: "UI help wording about CSV import.",
+      alternatives: []
     };
   } else if (
     /\bimpact analysis\b|\baffected systems\b|\bblast radius\b|\bwhat is impacted\b/.test(normalized)
@@ -567,42 +391,60 @@ function classifyQuestionHeuristically(question, history = []) {
       status: "ok",
       intent: "explainImpactAnalysis",
       params,
-      message: "Explaining affected-systems analysis."
+      message: "Explaining affected-systems analysis.",
+      confidence: 0.88,
+      reason: "Question is about the affected-systems mode itself.",
+      alternatives: ["listAffectedSystems"]
     };
   } else if (/\broot cause analysis\b|\bpossible root causes\b|\bfind root causes\b/.test(normalized)) {
     classification = {
       status: "ok",
       intent: "explainRootCauseAnalysis",
       params,
-      message: "Explaining root-cause analysis."
+      message: "Explaining root-cause analysis.",
+      confidence: 0.88,
+      reason: "Question is about the root-cause mode itself.",
+      alternatives: ["listRootCauses"]
     };
   } else if (/\bprotocol filter\b|\bquery by protocol\b|\bfilter by protocol\b/.test(normalized)) {
     classification = {
       status: "ok",
       intent: "explainProtocolFilter",
       params,
-      message: "Explaining the protocol filter."
+      message: "Explaining the protocol filter.",
+      confidence: 0.88,
+      reason: "Question is about protocol filtering in the UI.",
+      alternatives: ["getEdgesByProtocol"]
     };
   } else if (/\bsystems by type\b|\bfilter by type\b|\bquery by type\b/.test(normalized)) {
     classification = {
       status: "ok",
       intent: "explainSystemTypeFilter",
       params,
-      message: "Explaining the system-type filter."
+      message: "Explaining the system-type filter.",
+      confidence: 0.88,
+      reason: "Question is about type-based filtering in the UI.",
+      alternatives: ["getSystemsByType"]
     };
   } else if (/\bfull graph\b|\bentire graph\b|\ball nodes\b|\ball edges\b/.test(normalized)) {
     classification = {
       status: "ok",
       intent: "getFullGraph",
       params,
-      message: "Mapped to full graph."
+      message: "Mapped to full graph.",
+      confidence: 0.95,
+      reason: "Direct request for the entire graph.",
+      alternatives: ["listSystems"]
     };
   } else if (/\blist systems\b|\bshow systems\b|\ball systems\b/.test(normalized)) {
     classification = {
       status: "ok",
       intent: "listSystems",
       params,
-      message: "Mapped to system listing."
+      message: "Mapped to system listing.",
+      confidence: 0.95,
+      reason: "Direct request to list systems.",
+      alternatives: ["countSystems"]
     };
   } else if (/\bprotocol\b/.test(normalized)) {
     params.protocol = quotedValue || trailingValue(/protocol\s+([A-Za-z0-9_\- ]+)/i);
@@ -611,13 +453,19 @@ function classifyQuestionHeuristically(question, history = []) {
           status: "ok",
           intent: "getEdgesByProtocol",
           params,
-          message: `Finding edges with protocol ${params.protocol}.`
+          message: `Finding edges with protocol ${params.protocol}.`,
+          confidence: 0.82,
+          reason: "Protocol-specific filtering request.",
+          alternatives: ["explainProtocolFilter"]
         }
       : {
           status: "needs_clarification",
           intent: "getEdgesByProtocol",
           params,
-          message: "Provide a protocol value."
+          message: "Provide a protocol value.",
+          confidence: 0.82,
+          reason: "Protocol filter requested but no protocol value was found.",
+          alternatives: ["explainProtocolFilter"]
         };
   } else if (/\btype\b/.test(normalized)) {
     params.systemType = quotedValue || trailingValue(/type\s+([A-Za-z0-9_\- ]+)/i);
@@ -626,13 +474,19 @@ function classifyQuestionHeuristically(question, history = []) {
           status: "ok",
           intent: "getSystemsByType",
           params,
-          message: `Finding systems with type ${params.systemType}.`
+          message: `Finding systems with type ${params.systemType}.`,
+          confidence: 0.82,
+          reason: "Type-based filtering request.",
+          alternatives: ["explainSystemTypeFilter"]
         }
       : {
           status: "needs_clarification",
           intent: "getSystemsByType",
           params,
-          message: "Provide a system type."
+          message: "Provide a system type.",
+          confidence: 0.82,
+          reason: "Type filter requested but no type value was found.",
+          alternatives: ["explainSystemTypeFilter"]
         };
   } else if (/\broot cause\b|\broot causes\b|\bupstream cause\b/.test(normalized)) {
     params.systemId = quotedValue;
@@ -641,13 +495,19 @@ function classifyQuestionHeuristically(question, history = []) {
           status: "ok",
           intent: "listRootCauses",
           params,
-          message: `Finding root causes for ${params.systemId}.`
+          message: `Finding root causes for ${params.systemId}.`,
+          confidence: 0.86,
+          reason: "Upstream-cause wording maps to root-cause analysis.",
+          alternatives: ["explainRootCauseAnalysis"]
         }
       : {
           status: "needs_clarification",
           intent: "listRootCauses",
           params,
-          message: "Provide a systemId."
+          message: "Provide a systemId.",
+          confidence: 0.86,
+          reason: "Root-cause question detected but no system reference was found.",
+          alternatives: ["explainRootCauseAnalysis"]
         };
   } else if (/\baffected\b|\bimpact\b|\baffects\b|\bwhat will happen\b|\bis down\b/.test(normalized)) {
     params.systemId = quotedValue;
@@ -656,13 +516,19 @@ function classifyQuestionHeuristically(question, history = []) {
           status: "ok",
           intent: "listAffectedSystems",
           params,
-          message: `Finding systems affected by ${params.systemId} being down.`
+          message: `Finding systems affected by ${params.systemId} being down.`,
+          confidence: 0.86,
+          reason: "Dependency-impact wording maps to affected systems.",
+          alternatives: ["getDownstreamGraph", "explainImpactAnalysis"]
         }
       : {
           status: "needs_clarification",
           intent: "listAffectedSystems",
           params,
-          message: "Provide a systemId."
+          message: "Provide a systemId.",
+          confidence: 0.86,
+          reason: "Impact question detected but no system reference was found.",
+          alternatives: ["explainImpactAnalysis"]
         };
   } else if (/\bdownstream\b/.test(normalized)) {
     params.systemId = quotedValue;
@@ -671,13 +537,19 @@ function classifyQuestionHeuristically(question, history = []) {
           status: "ok",
           intent: "getDownstreamGraph",
           params,
-          message: `Finding the downstream graph for ${params.systemId}.`
+          message: `Finding the downstream graph for ${params.systemId}.`,
+          confidence: 0.84,
+          reason: "Direct downstream wording maps to the immediate downstream graph.",
+          alternatives: ["listAffectedSystems"]
         }
       : {
           status: "needs_clarification",
           intent: "getDownstreamGraph",
           params,
-          message: "Provide a systemId."
+          message: "Provide a systemId.",
+          confidence: 0.84,
+          reason: "Downstream query detected but no system reference was found.",
+          alternatives: ["listAffectedSystems"]
         };
   } else if (/\bsystem\b|\bdetails\b/.test(normalized)) {
     params.systemId = quotedValue;
@@ -686,24 +558,33 @@ function classifyQuestionHeuristically(question, history = []) {
           status: "ok",
           intent: "getSystemById",
           params,
-          message: `Finding the node details for ${params.systemId}.`
+          message: `Finding the node details for ${params.systemId}.`,
+          confidence: 0.82,
+          reason: "System-inspection wording maps to node details.",
+          alternatives: ["listSystems"]
         }
       : {
           status: "needs_clarification",
           intent: "getSystemById",
           params,
-          message: "Provide a systemId."
+          message: "Provide a systemId.",
+          confidence: 0.82,
+          reason: "System-inspection request detected but no system reference was found.",
+          alternatives: ["listSystems"]
         };
   } else {
     classification = {
       status: "unsupported",
       intent: null,
       params,
-      message: "This chatbot currently supports only the predefined graph queries."
+      message: "This chatbot currently supports only the predefined graph queries.",
+      confidence: 0,
+      reason: "No supported graph capability was recognized.",
+      alternatives: []
     };
   }
 
-  return applyConversationFallback(question, classification, history);
+  return applyConversationFallback(question, classification, history, SYSTEM_ID_INTENTS);
 }
 
 async function classifyQuestion(question, history = []) {
@@ -711,114 +592,13 @@ async function classifyQuestion(question, history = []) {
     const ai = getAiClient();
     const response = await ai.models.generateContent({
       model: GEMINI_MODEL,
-      contents: buildIntentPrompt(question, history)
+      contents: graphChatPromptBuilder.buildIntentPrompt(question, history)
     });
 
-    const parsed = parseJsonResponse(response.text);
-    return applyConversationFallback(question, parsed, history);
+    const parsed = normalizeIntentClassifierOutput(parseJsonResponse(response.text));
+    return applyConversationFallback(question, parsed, history, SYSTEM_ID_INTENTS);
   } catch {
     return classifyQuestionHeuristically(question, history);
-  }
-}
-
-function getChatbotCapabilities() {
-  return {
-    prompts: [
-      "What systems are affected by AUTH-SVC?",
-      "What are the root causes of PAYMENTS-SVC?",
-      "How do I add a system?",
-      "How do I import a CSV?",
-      "Show the full graph.",
-      "Show systems by type All-Star.",
-      "Show edges by protocol Non-Rivals.",
-      "Show system Shai Gilgeous-Alexander.",
-      "What about the root causes?",
-      "Now show its downstream graph."
-    ],
-    intents: [
-      "listCapabilities",
-      "getSystemById",
-      "listSystems",
-      "getEdgesByProtocol",
-      "getSystemsByType",
-      "getDownstreamGraph",
-      "listAffectedSystems",
-      "listRootCauses",
-      "getFullGraph",
-      "explainAddNode",
-      "explainImportCsv",
-      "explainImpactAnalysis",
-      "explainRootCauseAnalysis",
-      "explainProtocolFilter",
-      "explainSystemTypeFilter"
-    ]
-  };
-}
-
-function getHelpContent(intent) {
-  switch (intent) {
-    case "explainAddNode":
-      return {
-        title: "Add system or edge",
-        steps: [
-          "Use the Add System / Edge panel.",
-          "Enter a source system ID and choose its system type.",
-          "Submit now to create only that source node, or add one or more edge rows first.",
-          "Each edge row needs a target system ID, a protocol value, and an optional propagate flag.",
-          "Submit to merge the source node and all listed outgoing AFFECTS relationships."
-        ]
-      };
-    case "explainImportCsv":
-      return {
-        title: "Import CSV",
-        steps: [
-          "Open the Import CSV panel and load a file or paste CSV content.",
-          "Use Preview import first to inspect how each row maps before writing to Neo4j.",
-          "If Use Gemini row mapping is enabled, AI helps map messy row fields into source, target, type, protocol, and propagate.",
-          "Apply import writes only rows that pass validation.",
-          "Rows with missing fields or ambiguous system matches are skipped and returned with issues."
-        ]
-      };
-    case "explainImpactAnalysis":
-      return {
-        title: "Affected systems",
-        steps: [
-          "Choose the Affected systems query mode.",
-          "Select the system that is considered down.",
-          "The backend follows outgoing AFFECTS paths and returns reachable downstream systems.",
-          "Multi-hop paths only continue through relationships where propagate is true."
-        ]
-      };
-    case "explainRootCauseAnalysis":
-      return {
-        title: "Possible root causes",
-        steps: [
-          "Choose the Possible root causes query mode.",
-          "Select the failed system you want to inspect.",
-          "The backend walks upstream through AFFECTS relationships and returns candidate origin systems.",
-          "Results are ordered by the shortest path length to the failed system."
-        ]
-      };
-    case "explainProtocolFilter":
-      return {
-        title: "Edges by protocol",
-        steps: [
-          "Choose the Edges by protocol mode.",
-          "Pick or enter the protocol value to match.",
-          "The backend returns direct AFFECTS edges whose stored protocol equals that value."
-        ]
-      };
-    case "explainSystemTypeFilter":
-      return {
-        title: "Systems by type",
-        steps: [
-          "Choose the Systems by type mode.",
-          "Pick the system type you want to filter on.",
-          "The backend returns systems whose stored systemType equals that value."
-        ]
-      };
-    default:
-      return null;
   }
 }
 
@@ -828,6 +608,15 @@ async function executeIntent(intent, params) {
       return getSystemById(params.systemId);
     case "listSystems":
       return listSystems();
+    case "countSystems": {
+      // Count through the existing listSystems read path so the new chat
+      // capability stays aligned with the same canonical node set as the UI.
+      const systems = await listSystems();
+      return {
+        count: systems.length,
+        label: "systems"
+      };
+    }
     case "getEdgesByProtocol":
       return listEdgesByProtocol(params.protocol);
     case "getSystemsByType":
@@ -857,80 +646,6 @@ async function executeIntent(intent, params) {
   }
 }
 
-function buildClarificationAnswer(classification) {
-  if (classification.intent === "getEdgesByProtocol") {
-    return "I can run that query once you provide the protocol to match.";
-  }
-
-  if (classification.intent === "getSystemsByType") {
-    return "I can run that query once you provide the system type to filter on.";
-  }
-
-  if (SYSTEM_ID_INTENTS.has(classification.intent)) {
-    return "I can run that query once you tell me which system to inspect.";
-  }
-
-  return classification.message || "I need one more detail before I can query the graph.";
-}
-
-function buildUnsupportedAnswer() {
-  return "I can answer graph questions about systems, affected systems, root causes, downstream dependencies, protocols, system types, and the full graph.";
-}
-
-function buildFallbackAnswer(question, classification, data) {
-  switch (classification.intent) {
-    case "listCapabilities":
-      return "I can inspect one system, list systems, filter by protocol or type, show downstream dependencies, show affected systems, show root causes, and show the full graph.";
-    case "explainAddNode":
-      return "Use the Add System / Edge panel to create one source node and optionally add outgoing edges before saving.";
-    case "explainImportCsv":
-      return "Use the Import CSV panel to load or paste CSV content, preview the row mapping, and then apply the import if the preview looks correct.";
-    case "explainImpactAnalysis":
-      return "Affected systems mode shows the downstream blast radius of a selected system failure.";
-    case "explainRootCauseAnalysis":
-      return "Possible root causes mode walks upstream from a failed system to find candidate origin systems.";
-    case "explainProtocolFilter":
-      return "Edges by protocol mode filters direct relationships by their stored protocol value.";
-    case "explainSystemTypeFilter":
-      return "Systems by type mode returns nodes whose stored systemType matches the chosen value.";
-    case "getSystemById":
-      return data
-        ? `I found ${classification.params.systemId}.`
-        : `I did not find a stored system matching ${classification.params.systemId}.`;
-    case "listSystems":
-      return Array.isArray(data) && data.length > 0
-        ? `I found ${data.length} systems in the graph.`
-        : "No systems were returned from the graph.";
-    case "getEdgesByProtocol":
-      return Array.isArray(data) && data.length > 0
-        ? `I found ${data.length} dependencies using ${classification.params.protocol}.`
-        : `I did not find any dependencies using ${classification.params.protocol}.`;
-    case "getSystemsByType":
-      return Array.isArray(data) && data.length > 0
-        ? `I found ${data.length} systems with type ${classification.params.systemType}.`
-        : `I did not find any systems with type ${classification.params.systemType}.`;
-    case "getDownstreamGraph":
-      return Array.isArray(data) && data.length > 0
-        ? `I found downstream dependencies for ${classification.params.systemId}.`
-        : `I did not find downstream dependencies for ${classification.params.systemId}.`;
-    case "listAffectedSystems":
-      return Array.isArray(data) && data.length > 0
-        ? `If ${classification.params.systemId} is down, ${data.length} downstream systems are affected.`
-        : `I did not find affected systems for ${classification.params.systemId}.`;
-    case "listRootCauses":
-      return Array.isArray(data) && data.length > 0
-        ? `I found ${data.length} possible upstream root causes for ${classification.params.systemId}.`
-        : `I did not find upstream root causes for ${classification.params.systemId}.`;
-    case "getFullGraph":
-      if (data?.nodes && data?.edges) {
-        return `I returned the full graph with ${data.nodes.length} nodes and ${data.edges.length} edges.`;
-      }
-      return "I returned the full graph.";
-    default:
-      return `I ran the graph query for: ${question}`;
-  }
-}
-
 // Keep the natural-language answer grounded in the real query result. If Gemini
 // is unavailable, fall back to a deterministic summary instead of failing the route.
 async function synthesizeAnswer(question, classification, data, history) {
@@ -938,7 +653,7 @@ async function synthesizeAnswer(question, classification, data, history) {
     const ai = getAiClient();
     const response = await ai.models.generateContent({
       model: GEMINI_MODEL,
-      contents: buildAnswerPrompt(question, classification, data, history)
+      contents: graphChatPromptBuilder.buildAnswerPrompt(question, classification, data, history)
     });
 
     const answer = String(response.text || "").trim();
@@ -955,86 +670,13 @@ async function synthesizeGeneralChatAnswer(question, history) {
     const ai = getAiClient();
     const response = await ai.models.generateContent({
       model: GEMINI_MODEL,
-      contents: buildGeneralChatPrompt(question, history)
+      contents: graphChatPromptBuilder.buildGeneralChatPrompt(question, history)
     });
 
     const answer = String(response.text || "").trim();
     return answer || buildUnsupportedAnswer();
   } catch {
     return buildUnsupportedAnswer();
-  }
-}
-
-function buildFollowUpSuggestions(intent, params) {
-  switch (intent) {
-    case "explainAddNode":
-      return [
-        "How do I import a CSV?",
-        "What can you do?",
-        "Show the full graph."
-      ];
-    case "explainImportCsv":
-      return [
-        "How does Use Gemini row mapping help?",
-        "How do I add a system?",
-        "What can you do?"
-      ];
-    case "explainImpactAnalysis":
-      return [
-        "What systems are affected by AUTH-SVC?",
-        "How does root cause analysis work?",
-        "Show the full graph."
-      ];
-    case "explainRootCauseAnalysis":
-      return [
-        "What are the root causes of PAYMENTS-SVC?",
-        "How does affected systems mode work?",
-        "Show the full graph."
-      ];
-    case "explainProtocolFilter":
-      return [
-        "Show edges by protocol Non-Rivals.",
-        "How does systems by type work?",
-        "What can you do?"
-      ];
-    case "explainSystemTypeFilter":
-      return [
-        "Show systems by type All-Star.",
-        "How does protocol filter work?",
-        "What can you do?"
-      ];
-    case "getSystemById":
-      return [
-        `What systems are affected by ${params.systemId}?`,
-        `What are the root causes of ${params.systemId}?`,
-        `Show the downstream graph for ${params.systemId}.`
-      ];
-    case "listAffectedSystems":
-      return [
-        `What are the root causes of ${params.systemId}?`,
-        `Show system ${params.systemId}.`,
-        "Show the full graph."
-      ];
-    case "listRootCauses":
-      return [
-        `Show system ${params.systemId}.`,
-        `What systems are affected by ${params.systemId}?`,
-        "Show the full graph."
-      ];
-    case "getEdgesByProtocol":
-      return [
-        `Show edges by protocol ${params.protocol}.`,
-        "Show the full graph.",
-        "List systems."
-      ];
-    case "getSystemsByType":
-      return [
-        `Show systems by type ${params.systemType}.`,
-        "List systems.",
-        "Show the full graph."
-      ];
-    default:
-      return ["List systems.", "Show the full graph.", "What can you do?"];
   }
 }
 
@@ -1058,6 +700,24 @@ export async function answerGraphQuery(question, history = []) {
       ...classification,
       answer: buildClarificationAnswer(classification),
       followUpSuggestions: getChatbotCapabilities().prompts.slice(0, 3)
+    };
+  }
+
+  if (shouldClarifyLowConfidence(classification)) {
+    return {
+      ...classification,
+      status: "needs_clarification",
+      message:
+        classification.message ||
+        "I found a probable graph route, but the intent match is not strong enough to run automatically.",
+      answer:
+        classification.reason
+          ? `I think this is closest to ${classification.intent}, but the wording is ambiguous. ${classification.reason}`
+          : `I think this is closest to ${classification.intent}, but the wording is ambiguous.`,
+      followUpSuggestions:
+        classification.alternatives.length > 0
+          ? classification.alternatives.map(intent => `Try the intent: ${intent}`)
+          : getChatbotCapabilities().prompts.slice(0, 3)
     };
   }
 
