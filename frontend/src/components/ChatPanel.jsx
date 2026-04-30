@@ -76,6 +76,26 @@ function renderCapabilityData(data) {
   );
 }
 
+function renderHistory(history) {
+  if (!Array.isArray(history) || history.length === 0) {
+    return <div className="status">No conversation history yet.</div>;
+  }
+
+  return (
+    <div className="chat-card-grid">
+      {history.map((turn, index) => (
+        <div className="chat-data-card" key={`${turn.role}-${index}`}>
+          <div className="chat-candidate-head">
+            <strong>{turn.role === "assistant" ? "Assistant" : "User"}</strong>
+          </div>
+          {turn.message ? <p>{turn.message}</p> : null}
+          {turn.answer ? <p>{turn.answer}</p> : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // Render disambiguation choices when the backend finds several probable nodes
 // for one free-form name and needs the user to confirm which one they meant.
 function renderCandidateChoices(candidates, onUseSuggestion) {
@@ -98,6 +118,32 @@ function renderCandidateChoices(candidates, onUseSuggestion) {
               ) : null}
             </div>
             {candidate.reasons?.length ? renderValue(candidate.reasons, `${candidate.systemId}-reasons`) : null}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function renderFollowUpSuggestions(suggestions, onUseSuggestion) {
+  if (!Array.isArray(suggestions) || suggestions.length === 0) {
+    return null;
+  }
+
+  return (
+    <section className="chat-subsection">
+      <h3>Suggested follow-ups</h3>
+      <div className="chat-card-grid">
+        {suggestions.map((suggestion, index) => (
+          <div className="chat-data-card" key={`${suggestion}-${index}`}>
+            <p>{suggestion}</p>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => onUseSuggestion(suggestion)}
+            >
+              Ask this
+            </button>
           </div>
         ))}
       </div>
@@ -132,6 +178,7 @@ function renderResultData(result, onUseSuggestion) {
 // the existing graph controls so the original workflow remains intact.
 export function ChatPanel({
   question,
+  history,
   setQuestion,
   onSubmit,
   onUseSuggestion,
@@ -152,8 +199,8 @@ export function ChatPanel({
         <div>
           <h2>Graph Chat</h2>
           <p className="panel-caption">
-            Ask in plain language and the backend will map the request onto one of the existing
-            graph queries.
+            Ask in plain language. The backend keeps the query grounded in the existing graph tools,
+            but it can now reuse recent chat context and return a natural answer.
           </p>
         </div>
       </div>
@@ -180,6 +227,13 @@ export function ChatPanel({
 
       {result ? (
         <div className="chat-result">
+          {result.answer ? (
+            <section className="chat-subsection">
+              <h3>Answer</h3>
+              <p>{result.answer}</p>
+            </section>
+          ) : null}
+
           <div className="chat-result-meta">
             <span><strong>Status:</strong> {result.status}</span>
             <span><strong>Intent:</strong> {result.intent || "None"}</span>
@@ -187,6 +241,12 @@ export function ChatPanel({
           </div>
 
           {renderResultData(result, onUseSuggestion)}
+          {renderFollowUpSuggestions(result.followUpSuggestions, onUseSuggestion)}
+
+          <section className="chat-subsection">
+            <h3>Recent turns</h3>
+            {renderHistory(history)}
+          </section>
 
           <button
             type="button"

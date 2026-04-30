@@ -40,6 +40,7 @@ router.post("/explain", async (req, res) => {
 // read-only graph query, so the current manual graph entry flow stays unchanged.
 router.post("/query-graph", async (req, res) => {
   const question = String(req.body?.question || "").trim();
+  const history = Array.isArray(req.body?.history) ? req.body.history : [];
 
   if (!question) {
     badRequest(res, "question is required.");
@@ -47,7 +48,7 @@ router.post("/query-graph", async (req, res) => {
   }
 
   try {
-    const result = await answerGraphQuery(question);
+    const result = await answerGraphQuery(question, history);
     res.json(result);
   } catch (error) {
     sendError(res, error);
