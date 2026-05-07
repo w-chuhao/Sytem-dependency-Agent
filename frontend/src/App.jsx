@@ -289,7 +289,7 @@ function App() {
     try {
       const data = await queryGraph({ question: trimmedQuestion, history: chatHistory });
       setChatResult(data);
-      setChatQuestion(trimmedQuestion);
+      setChatQuestion("");
       // Persist a compact conversation log so later turns can resolve follow-up
       // references like "it" or "what about root causes?" without changing the
       // existing graph controls or storing arbitrary long transcripts.
@@ -305,6 +305,7 @@ function App() {
         }
       ].slice(-12));
     } catch (error) {
+      setChatQuestion(trimmedQuestion);
       setChatError(error.message);
     } finally {
       setChatLoading(false);

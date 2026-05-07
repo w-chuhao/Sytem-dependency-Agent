@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 function renderPrimitive(value) {
   if (typeof value === "boolean") {
@@ -76,28 +76,6 @@ function renderCapabilityData(data) {
   );
 }
 
-function renderHistory(history) {
-  if (!Array.isArray(history) || history.length === 0) {
-    return <div className="status">No conversation history yet.</div>;
-  }
-
-  return (
-    <div className="chat-card-grid">
-      {history.map((turn, index) => (
-        <div className="chat-data-card" key={`${turn.role}-${index}`}>
-          <div className="chat-candidate-head">
-            <strong>{turn.role === "assistant" ? "Assistant" : "User"}</strong>
-          </div>
-          {turn.message ? <p>{turn.message}</p> : null}
-          {turn.answer ? <p>{turn.answer}</p> : null}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-// Render disambiguation choices when the backend finds several probable nodes
-// for one free-form name and needs the user to confirm which one they meant.
 function renderCandidateChoices(candidates, onUseSuggestion) {
   return (
     <section className="chat-subsection">
@@ -133,26 +111,22 @@ function renderFollowUpSuggestions(suggestions, onUseSuggestion) {
   return (
     <section className="chat-subsection">
       <h3>Suggested follow-ups</h3>
-      <div className="chat-card-grid">
+      <div className="chat-card-grid chat-suggestion-grid">
         {suggestions.map((suggestion, index) => (
-          <div className="chat-data-card" key={`${suggestion}-${index}`}>
-            <p>{suggestion}</p>
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={() => onUseSuggestion(suggestion)}
-            >
-              Ask this
-            </button>
-          </div>
+          <button
+            type="button"
+            className="chat-suggestion-chip"
+            key={`${suggestion}-${index}`}
+            onClick={() => onUseSuggestion(suggestion)}
+          >
+            {suggestion}
+          </button>
         ))}
       </div>
     </section>
   );
 }
 
-// Route each chatbot payload shape to a small renderer so capabilities,
-// candidate picks, and normal graph data all display cleanly.
 function renderResultData(result, onUseSuggestion) {
   if (Array.isArray(result?.candidates) && result.candidates.length > 0) {
     return renderCandidateChoices(result.candidates, onUseSuggestion);
@@ -174,8 +148,31 @@ function renderResultData(result, onUseSuggestion) {
   );
 }
 
-// Small chat surface for the read-only graph chatbot. It stays separate from
-// the existing graph controls so the original workflow remains intact.
+function ChatBubble({ role, children, meta }) {
+  return (
+    <article className={`chat-message chat-message-${role}`}>
+      <div className={`chat-bubble chat-bubble-${role}`}>
+        {meta ? <div className="chat-bubble-meta">{meta}</div> : null}
+        <div className="chat-bubble-body">{children}</div>
+      </div>
+    </article>
+  );
+}
+
+function renderAssistantMeta(result) {
+  if (!result) {
+    return null;
+  }
+
+  return (
+    <div className="chat-result-meta">
+      <span>{result.status}</span>
+      <span>{result.intent || "No intent"}</span>
+      {result.message ? <span>{result.message}</span> : null}
+    </div>
+  );
+}
+
 export function ChatPanel({
   question,
   history,
@@ -187,11 +184,27 @@ export function ChatPanel({
   result
 }) {
   const [expanded, setExpanded] = useState(false);
+  const threadRef = useRef(null);
 
   function handleSubmit(event) {
     event.preventDefault();
     onSubmit();
   }
+
+  function handleKeyDown(event) {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      if (!loading && question.trim()) {
+        onSubmit();
+      }
+    }
+  }
+
+  useEffect(() => {
+    const thread = threadRef.current;
+    if (!thread) return;
+    thread.scrollTop = thread.scrollHeight;
+  }, [history, loading, result, error]);
 
   return (
     <section className="chat-panel">
@@ -199,70 +212,97 @@ export function ChatPanel({
         <div>
           <h2>Graph Chat</h2>
           <p className="panel-caption">
-            Ask in plain language. The backend keeps the query grounded in the existing graph tools,
-            but it can now reuse recent chat context and return a natural answer.
+            Ask in plain language. The backend stays grounded in graph queries while the UI behaves like a real chat.
           </p>
         </div>
       </div>
 
+      <div className="chat-thread" ref={threadRef}>
+        {history.length === 0 && !loading ? (
+          <div className="chat-empty-state">
+            <p>Start with something like “What systems are affected by PAYMENTS-SVC?”</p>
+          </div>
+        ) : null}
+
+        {history.map((turn, index) => {
+          if (turn.role === "user") {
+            return (
+              <ChatBubble key={`${turn.role}-${index}`} role="user" meta="You">
+                <p>{turn.message}</p>
+              </ChatBubble>
+            );
+          }
+
+          const isLatestAssistant = index === history.length - 1 && turn.role === "assistant" && result;
+
+          return (
+            <ChatBubble
+              key={`${turn.role}-${index}`}
+              role="assistant"
+              meta={isLatestAssistant ? renderAssistantMeta(result) : "Graph assistant"}
+            >
+              {turn.answer ? <p>{turn.answer}</p> : null}
+              {isLatestAssistant ? renderResultData(result, onUseSuggestion) : null}
+              {isLatestAssistant ? renderFollowUpSuggestions(result.followUpSuggestions, onUseSuggestion) : null}
+              {isLatestAssistant ? (
+                <div className="chat-debug-toggle">
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={() => setExpanded(current => !current)}
+                  >
+                    {expanded ? "Hide raw result" : "Show raw result"}
+                  </button>
+                  {expanded ? (
+                    <pre className="chat-result-json">{JSON.stringify(result, null, 2)}</pre>
+                  ) : null}
+                </div>
+              ) : null}
+            </ChatBubble>
+          );
+        })}
+
+        {loading && question.trim() ? (
+          <>
+            <ChatBubble role="user" meta="You">
+              <p>{question.trim()}</p>
+            </ChatBubble>
+            <ChatBubble role="assistant" meta="Graph assistant">
+              <div className="chat-typing">
+                <span />
+                <span />
+                <span />
+              </div>
+            </ChatBubble>
+          </>
+        ) : null}
+
+        {error ? (
+          <ChatBubble role="assistant" meta="Graph assistant">
+            <div className="error">{error}</div>
+          </ChatBubble>
+        ) : null}
+      </div>
+
       <form className="chat-form" onSubmit={handleSubmit}>
         <label className="chat-field">
-          <span>Question</span>
+          <span>Message</span>
           <textarea
             value={question}
             onChange={event => setQuestion(event.target.value)}
-            placeholder="Example: What systems are affected by PAYMENTS-SVC?"
-            rows={3}
+            onKeyDown={handleKeyDown}
+            placeholder="Ask about affected systems, root causes, protocols, or node details..."
+            rows={1}
           />
         </label>
 
         <div className="chat-actions">
+          <span className="chat-submit-hint">Press Enter to send. Use Shift+Enter for a new line.</span>
           <button className="primary-button" type="submit" disabled={loading || !question.trim()}>
-            {loading ? "Thinking..." : "Ask graph"}
+            {loading ? "Thinking..." : "Send"}
           </button>
         </div>
       </form>
-
-      {error ? <div className="error">{error}</div> : null}
-
-      {result ? (
-        <div className="chat-result">
-          {result.answer ? (
-            <section className="chat-subsection">
-              <h3>Answer</h3>
-              <p>{result.answer}</p>
-            </section>
-          ) : null}
-
-          <div className="chat-result-meta">
-            <span><strong>Status:</strong> {result.status}</span>
-            <span><strong>Intent:</strong> {result.intent || "None"}</span>
-            {result.message ? <span><strong>Route:</strong> {result.message}</span> : null}
-          </div>
-
-          {renderResultData(result, onUseSuggestion)}
-          {renderFollowUpSuggestions(result.followUpSuggestions, onUseSuggestion)}
-
-          <section className="chat-subsection">
-            <h3>Recent turns</h3>
-            {renderHistory(history)}
-          </section>
-
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={() => setExpanded(current => !current)}
-          >
-            {expanded ? "Hide raw result" : "Show raw result"}
-          </button>
-
-          {expanded ? (
-            <pre className="chat-result-json">{JSON.stringify(result, null, 2)}</pre>
-          ) : null}
-        </div>
-      ) : (
-        <div className="status">No chat result yet.</div>
-      )}
     </section>
   );
 }
