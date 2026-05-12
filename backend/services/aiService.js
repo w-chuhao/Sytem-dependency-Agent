@@ -73,6 +73,10 @@ function getAiClient() {
   return new GoogleGenAI({ apiKey });
 }
 
+function logGeminiCall(purpose) {
+  console.log(`[Gemini] ${purpose} using ${GEMINI_MODEL}`);
+}
+
 /**
  * Extract a usable HTTP-like status code from a Gemini SDK error.
  *
@@ -157,6 +161,7 @@ export async function explainGraphContext(context) {
 
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
     try {
+      logGeminiCall("graph explanation");
       const response = await ai.models.generateContent({
         model: GEMINI_MODEL,
         contents: prompt

@@ -3,9 +3,9 @@
 This app has two AI-assisted backend paths:
 
 - `POST /api/ai/explain` explains the graph result currently shown in the UI.
-- `POST /api/ai/query-graph` powers the Graph Chat panel by mapping a natural-language question onto one of the backend's fixed graph queries.
+- `POST /api/ai/query-graph` powers the Graph Chat panel by mapping a natural-language question onto one of the backend's fixed graph queries, with a controlled read-only generated Cypher fallback for questions the fixed router cannot answer.
 
-The chatbot path is intentionally not a free-form text-to-Cypher system. Gemini is used for classification, parameter extraction, optional entity reranking, and final wording. The actual Neo4j reads are still selected from hardcoded, parameterized Cypher queries in `backend/queries/graphQueries.js`.
+The chatbot path is intentionally hybrid. Gemini is used for classification, parameter extraction, optional entity reranking, final wording, and, only as a fallback, read-only Cypher generation. The primary Neo4j reads are still selected from hardcoded, parameterized Cypher queries in `backend/queries/graphQueries.js`. Generated Cypher is treated as untrusted input and must pass validation before Neo4j executes it.
 
 ## Request Flow
 
@@ -15,10 +15,14 @@ The chatbot path is intentionally not a free-form text-to-Cypher system. Gemini 
 4. `answerGraphQuery()` in `backend/services/textToCypherService.js` orchestrates the backend flow.
 5. The backend asks Gemini to classify the question using `GraphChatPromptBuilder.buildIntentPrompt()`.
 6. The returned JSON is normalized and validated by `normalizeIntentClassifierOutput()`.
-7. Follow-up questions may reuse the most recent `systemId`, `protocol`, or `systemType` from conversation history.
-8. If the intent needs a system id, the backend resolves the free-form reference against real Neo4j nodes.
-9. The resolved intent is dispatched to a fixed service function, which runs one predefined Cypher query.
-10. Gemini receives the structured query result and writes a concise answer. If Gemini is unavailable, deterministic fallback text is used.
+7. If the classifier found an intent but missed required params, `recoverMissingParamsWithGemini()` asks Gemini only to recover those missing values.
+8. Follow-up questions may reuse the most recent `systemId`, `protocol`, or `systemType` from conversation history.
+9. If the intent needs a system id, the backend resolves the free-form reference against real Neo4j nodes.
+10. The resolved intent is dispatched to a fixed service function, which runs one predefined Cypher query.
+11. If the fixed router cannot support the question, or if a fixed query returns empty data, the backend may ask Gemini for a read-only Cypher fallback.
+12. If the unsupported request is a disabled write operation, such as deleting a node, the backend returns a conversational product answer instead of attempting generated Cypher.
+13. The generated Cypher is validated for read-only clauses, known schema tokens, one statement, and a bounded result size.
+14. Gemini receives the structured query result and writes a concise answer. If Gemini is unavailable, deterministic fallback text is used.
 
 ## How Gemini Is Prompted
 
@@ -57,6 +61,26 @@ Expected classifier shape:
 
 If Gemini classification fails because the API key is missing, the SDK throws, or the JSON is invalid, `classifyQuestionHeuristically()` uses local regex rules to produce the same kind of classification object.
 
+## Missing Parameter Recovery
+
+The classifier is AI-first, but it can still identify an intent while missing a required parameter. For example, it may map "is tide cdn a system" to `getSystemById` but leave `params.systemId` empty.
+
+When that happens, `recoverMissingParamsWithGemini()` makes a second focused Gemini call through `GraphChatPromptBuilder.buildMissingParamsPrompt()`. This prompt does not answer the user and does not generate Cypher. It only extracts missing values such as:
+
+```json
+{
+  "params": {
+    "systemId": "tide cdn",
+    "protocol": null,
+    "systemType": null
+  },
+  "confidence": 0.95,
+  "reason": "The user asks whether tide cdn is a system."
+}
+```
+
+Recovered system references still pass through the normal Neo4j-backed candidate resolver before a query runs. The recovery step only supplies the raw phrase that the main classifier missed.
+
 ## Intent To Query Mapping
 
 The classifier returns an intent, not Cypher. `executeIntent()` maps that intent to one backend service function:
@@ -77,6 +101,62 @@ The classifier returns an intent, not Cypher. `executeIntent()` maps that intent
 | `explain*` help intents | `getHelpContent()` | none |
 
 This design keeps all database access parameterized and predictable. Adding a new graph capability requires adding a new intent to the prompt, adding a service/query function, and wiring it into `executeIntent()`.
+
+## Generated Cypher Fallback
+
+The generated Cypher fallback exists to handle graph questions that are valid for this app but are not covered by the fixed intent list. It is not the primary query path.
+
+Fallback is attempted in two cases:
+
+- the classifier returns `unsupported` or no intent, and the question still looks like a graph read
+- a supported fixed query executes successfully but returns empty data
+
+The fallback flow is:
+
+1. `tryGeneratedCypherFallback()` asks Gemini for JSON with a `cypher` string and a short `reason`.
+2. `validateGeneratedCypher()` rejects unsafe or out-of-schema queries.
+3. `runReadOnlyCypher()` executes the approved query through Neo4j's read transaction API.
+4. `synthesizeAnswer()` turns the returned rows into a grounded answer.
+
+If generation, parsing, validation, or execution fails, the failure is kept as structured backend metadata. The user receives a conversational safe-failure answer instead of the old generic supported-query message.
+
+`looksLikeGraphReadQuestion()` is the lightweight gate before the generated fallback. It is intentionally broad: questions such as "is nimbus profile a node", "does X exist", or "is there a system called X" should be treated as graph reads even when the fixed classifier does not map them to a predefined intent.
+
+Generated Cypher is constrained to the current dependency graph schema:
+
+| Schema item | Allowed values |
+| --- | --- |
+| Node label | `System` |
+| Node properties | `systemId`, `systemType` |
+| Relationship type | `AFFECTS` |
+| Relationship properties | `protocol`, `protocal`, `propagate`, `label` |
+
+The validator rejects generated Cypher when it:
+
+- is empty or lacks a `RETURN`
+- starts with anything other than a read-style clause
+- contains multiple statements
+- uses write/admin/procedure clauses such as `CREATE`, `MERGE`, `SET`, `DELETE`, `DROP`, `CALL`, `LOAD CSV`, `APOC`, or `FOREACH`
+- references labels or relationship types outside `System` and `AFFECTS`
+- tries planner/admin-style clauses such as `PROFILE`, `EXPLAIN`, or `UNION`
+
+If Gemini omits `LIMIT`, the backend appends `LIMIT 25`. `runReadOnlyCypher()` also caps returned rows while serializing the result.
+
+## Conversational Product Fallback
+
+Some unsupported questions are not graph read questions and should not receive the generic supported-query answer. For example, "can you delete a node for me" asks for a destructive operation that the chatbot is not allowed to perform.
+
+`detectDisabledWriteRequest()` catches delete/remove/drop-style requests aimed at graph nodes, systems, edges, relationships, or dependencies. Those requests bypass generated Cypher and call `buildDisabledWriteResponse()` instead.
+
+That response path:
+
+- explains that the requested operation is disabled
+- does not generate Cypher
+- does not call Neo4j
+- can use Gemini only to phrase the product answer naturally
+- falls back to deterministic wording if Gemini is unavailable
+
+This keeps blocked operations conversational without weakening the database safety boundary.
 
 ## Where Each Command Lives
 
@@ -158,8 +238,11 @@ The answer prompt explicitly tells Gemini to use only the provided data and not 
 
 ## Safety Boundaries
 
-- Gemini does not generate executable Cypher.
-- All supported Cypher is stored in `backend/queries/graphQueries.js`.
+- Fixed intents remain the preferred path and use Cypher stored in `backend/queries/graphQueries.js`.
+- Gemini-generated Cypher is fallback-only and must pass `validateGeneratedCypher()` before execution.
 - Query inputs are passed as Neo4j parameters, not string-concatenated into Cypher.
 - Low-confidence classifications are converted to clarification responses before any query runs.
-- Unsupported requests receive a scoped general answer instead of a database query.
+- Unsupported requests receive a scoped general answer if the generated read-only fallback is unavailable or rejected.
+- Generated Cypher is executed through `runReadOnlyCypher()` using Neo4j's read transaction API.
+- Write access remains limited to the existing manual graph creation and CSV import flows.
+- Destructive chat requests such as deleting nodes or edges are answered as disabled product capabilities and never reach the generated-Cypher path.

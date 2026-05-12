@@ -22,6 +22,10 @@ function getAiClient() {
   return new GoogleGenAI({ apiKey });
 }
 
+function logGeminiCall(purpose) {
+  console.log(`[Gemini] ${purpose} using ${GEMINI_MODEL}`);
+}
+
 function getErrorStatus(error) {
   const candidates = [
     error?.status,
@@ -285,6 +289,7 @@ async function mapRowWithGemini(row, filename) {
 
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
     try {
+      logGeminiCall("CSV row mapping");
       const response = await ai.models.generateContent({
         model: GEMINI_MODEL,
         contents: prompt

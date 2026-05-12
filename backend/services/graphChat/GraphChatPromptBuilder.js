@@ -73,6 +73,108 @@ export class GraphChatPromptBuilder {
       "Return plain text only."
     ].join("\n");
   }
+
+  /**
+   * Build a conversational fallback prompt for requests that should not become
+   * database queries.
+   *
+   * This is used for product/help responses such as disabled delete operations.
+   * It lets the chatbot answer naturally while keeping the database boundary
+   * closed: no Cypher is generated and no graph service function is called.
+   *
+   * @param {string} question
+   * @param {{ role?: string, message?: string, answer?: string, intent?: string, params?: object }[]} history
+   * @param {{ reason: string, policy: string, alternatives?: string[] }} context
+   * @returns {string}
+   */
+  buildProductFallbackPrompt(question, history, context) {
+    return [
+      "You are the chatbot for a system dependency viewer project.",
+      "Answer the user's request conversationally and directly.",
+      "Do not claim you changed the database.",
+      "Do not generate Cypher.",
+      "If the backend could not safely run a query, say that plainly without inventing graph facts.",
+      "Keep the answer concise and useful.",
+      "",
+      `Recent conversation: ${this.serializeHistory(history)}`,
+      `Current user question: ${question}`,
+      `Backend decision: ${context.reason}`,
+      `Product policy: ${context.policy}`,
+      `Safe alternatives: ${JSON.stringify(context.alternatives || [])}`,
+      "",
+      "Return plain text only."
+    ].join("\n");
+  }
+
+  /**
+   * Build a focused recovery prompt for missing classifier parameters.
+   *
+   * The main classifier sometimes identifies the right intent but leaves a
+   * required parameter empty. This prompt asks Gemini only to recover that
+   * missing value from the user's wording. The service still validates and
+   * resolves the recovered value against Neo4j before any query runs.
+   *
+   * @param {string} question
+   * @param {{ role?: string, message?: string, answer?: string, intent?: string, params?: object }[]} history
+   * @param {{ intent: string, missing: string[] }} context
+   * @returns {string}
+   */
+  buildMissingParamsPrompt(question, history, context) {
+    return [
+      "You recover missing parameters for a Neo4j dependency graph chatbot.",
+      "Do not answer the user.",
+      "Do not generate Cypher.",
+      "Return JSON only in the shape { \"params\": { \"systemId\": string | null, \"protocol\": string | null, \"systemType\": string | null }, \"confidence\": number, \"reason\": \"...\" }.",
+      "Only extract values that are explicitly mentioned or clearly referred to in the current user question or recent conversation.",
+      "For systemId, extract the user-mentioned system/node name exactly as a reference phrase, even if it is lowercase or multi-word.",
+      "Examples:",
+      "Question: is tide cdn a system -> systemId: tide cdn",
+      "Question: is nimbus profile a node -> systemId: nimbus profile",
+      "Question: does auth svc exist -> systemId: auth svc",
+      "Question: do we have payment gateway -> systemId: payment gateway",
+      "If no value is recoverable, use null and low confidence.",
+      "",
+      `Recent conversation: ${this.serializeHistory(history)}`,
+      `Matched intent: ${context.intent}`,
+      `Missing params: ${JSON.stringify(context.missing || [])}`,
+      `Current user question: ${question}`
+    ].join("\n");
+  }
+
+  /**
+   * Build the prompt for the controlled generated-Cypher fallback.
+   *
+   * The prompt narrows Gemini to the current graph schema and asks for JSON so
+   * the service can parse and validate the query before execution. The prompt is
+   * not treated as a security boundary; textToCypherService.js still validates
+   * the returned Cypher before it reaches Neo4j.
+   *
+   * @param {string} question
+   * @param {{ role?: string, message?: string, answer?: string, intent?: string, params?: object }[]} history
+   * @returns {string}
+   */
+  buildGeneratedCypherPrompt(question, history) {
+    return [
+      "You generate read-only Cypher for a Neo4j dependency graph.",
+      "Return JSON only in the shape { \"cypher\": \"...\", \"reason\": \"...\" }.",
+      "Use only this schema:",
+      "Node label: System",
+      "System properties: systemId, systemType",
+      "Relationship type: AFFECTS",
+      "Relationship properties: protocol, protocal, propagate, label",
+      "Interpret node/system existence questions as read-only lookups against System.systemId.",
+      "Examples of existence questions: 'is X a node', 'does X exist', 'is there a system called X', 'do we have X'.",
+      "For approximate names, use case-insensitive CONTAINS on s.systemId before returning results.",
+      "Allowed clauses: MATCH, OPTIONAL MATCH, WITH, WHERE, RETURN, ORDER BY, LIMIT, SKIP, UNWIND.",
+      "Do not use CREATE, MERGE, SET, REMOVE, DELETE, DETACH DELETE, DROP, CALL, LOAD CSV, APOC, FOREACH, USE, or any write/admin clause.",
+      "Always include a RETURN clause.",
+      "Prefer a LIMIT of 25 or less unless the question clearly asks for a count.",
+      "If you cannot answer with the schema, return { \"cypher\": null, \"reason\": \"...\" }.",
+      "",
+      `Recent conversation: ${this.serializeHistory(history)}`,
+      `Current user question: ${question}`
+    ].join("\n");
+  }
 }
 
 export const graphChatPromptBuilder = new GraphChatPromptBuilder();

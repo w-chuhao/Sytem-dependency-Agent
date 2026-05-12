@@ -6,6 +6,7 @@ import {
   listAffectedSystems,
   listEdgesByProtocol,
   listRootCauses,
+  runReadOnlyCypher,
   listSystemCandidates,
   listSystems,
   listSystemTypes,
@@ -30,6 +31,45 @@ import {
 } from "./graphChat/intentContent.js";
 
 const GEMINI_MODEL = "gemini-2.5-flash-lite";
+
+// Generated Cypher is a fallback for graph questions that miss the fixed intent
+// router. Keep the default page small because model-generated reads may be less
+// selective than the hand-written query constants.
+const GENERATED_CYPHER_LIMIT = 25;
+
+// Defense-in-depth for model-generated Cypher. The prompt already forbids these
+// clauses, but validation treats Gemini output as untrusted input and rejects
+// anything that could write data, invoke procedures, chain statements, or run
+// administrative/planner operations.
+const GENERATED_CYPHER_BANNED_KEYWORDS = [
+  "CREATE",
+  "MERGE",
+  "SET",
+  "REMOVE",
+  "DELETE",
+  "DETACH",
+  "DROP",
+  "CALL",
+  "LOAD",
+  "APOC",
+  "FOREACH",
+  "USE",
+  "GRANT",
+  "DENY",
+  "REVOKE",
+  "START",
+  "STOP",
+  "TERMINATE",
+  "UNION",
+  "PROFILE",
+  "EXPLAIN"
+];
+
+// The fallback can only query the schema currently modeled by graphService.js
+// and graphQueries.js. Unknown labels/relationship types are rejected so Gemini
+// cannot drift into imaginary schema or unrelated database areas.
+const GENERATED_CYPHER_ALLOWED_LABELS = new Set(["System"]);
+const GENERATED_CYPHER_ALLOWED_RELATIONSHIPS = new Set(["AFFECTS"]);
 const SYSTEM_CANDIDATE_POOL_LIMIT = Number.parseInt(
   process.env.SYSTEM_CANDIDATE_POOL_LIMIT || "40",
   10
@@ -47,11 +87,277 @@ function getAiClient() {
   return new GoogleGenAI({ apiKey });
 }
 
+function logGeminiCall(purpose) {
+  console.log(`[Gemini] ${purpose} using ${GEMINI_MODEL}`);
+}
+
+function logGeminiDebug(label, value) {
+  console.log(`[Gemini] ${label}:`, value);
+}
+
 function parseJsonResponse(text) {
   const trimmed = String(text || "").trim();
   const fenced = trimmed.match(/```json\s*([\s\S]*?)```/i);
   const candidate = fenced?.[1] || trimmed;
   return JSON.parse(candidate);
+}
+
+/**
+ * Remove text that should not participate in keyword validation.
+ *
+ * This prevents false positives such as a system id containing "delete" while
+ * still allowing the validator to scan the executable Cypher structure.
+ *
+ * @param {string} cypher
+ * @returns {string}
+ */
+function stripCypherStringsAndComments(cypher) {
+  return String(cypher || "")
+    .replace(/\/\/.*$/gm, " ")
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/'(?:\\.|''|[^'])*'/g, "''")
+    .replace(/"(?:\\.|""|[^"])*"/g, "\"\"");
+}
+
+/**
+ * Trim Gemini output into one Cypher statement candidate.
+ *
+ * A trailing semicolon is tolerated because many examples include one, but any
+ * remaining semicolon is rejected later as a possible multi-statement query.
+ *
+ * @param {string} cypher
+ * @returns {string}
+ */
+function normalizeGeneratedCypher(cypher) {
+  return String(cypher || "")
+    .trim()
+    .replace(/;+\s*$/g, "")
+    .trim();
+}
+
+/**
+ * Apply a backend row cap when Gemini omits LIMIT.
+ *
+ * @param {string} cypher
+ * @returns {string}
+ */
+function ensureGeneratedCypherLimit(cypher) {
+  if (/\bLIMIT\s+\d+\b/i.test(cypher)) {
+    return cypher;
+  }
+
+  return `${cypher}\nLIMIT ${GENERATED_CYPHER_LIMIT}`;
+}
+
+/**
+ * Validate Gemini-generated Cypher before Neo4j sees it.
+ *
+ * This validator intentionally accepts only a narrow read-only subset. It does
+ * not try to parse every legal Cypher form; when in doubt, it rejects the query
+ * and the caller falls back to the normal unsupported-answer path.
+ *
+ * @param {string | null | undefined} rawCypher
+ * @returns {{ ok: true, cypher: string } | { ok: false, reason: string }}
+ */
+function validateGeneratedCypher(rawCypher) {
+  const normalized = normalizeGeneratedCypher(rawCypher);
+
+  if (!normalized) {
+    return { ok: false, reason: "Gemini did not return a Cypher query." };
+  }
+
+  if (normalized.includes(";")) {
+    return { ok: false, reason: "Generated Cypher must contain exactly one statement." };
+  }
+
+  const comparable = stripCypherStringsAndComments(normalized);
+
+  if (!/^\s*(MATCH|OPTIONAL\s+MATCH|WITH|UNWIND)\b/i.test(comparable)) {
+    return { ok: false, reason: "Generated Cypher must start with a read clause." };
+  }
+
+  if (!/\bRETURN\b/i.test(comparable)) {
+    return { ok: false, reason: "Generated Cypher must include a RETURN clause." };
+  }
+
+  const bannedKeyword = GENERATED_CYPHER_BANNED_KEYWORDS.find(keyword =>
+    new RegExp(`\\b${keyword}\\b`, "i").test(comparable)
+  );
+
+  if (bannedKeyword) {
+    return {
+      ok: false,
+      reason: `Generated Cypher used forbidden keyword ${bannedKeyword}.`
+    };
+  }
+
+  const schemaReferences = [...comparable.matchAll(/:([A-Za-z][A-Za-z0-9_]*)/g)].map(
+    match => match[1]
+  );
+
+  for (const reference of schemaReferences) {
+    if (
+      !GENERATED_CYPHER_ALLOWED_LABELS.has(reference) &&
+      !GENERATED_CYPHER_ALLOWED_RELATIONSHIPS.has(reference)
+    ) {
+      return {
+        ok: false,
+        reason: `Generated Cypher referenced unsupported schema token ${reference}.`
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    cypher: ensureGeneratedCypherLimit(normalized)
+  };
+}
+
+/**
+ * Decide whether a fixed query returned too little data to satisfy the user.
+ *
+ * Empty fixed-query results are allowed to try the generated read-only fallback
+ * because the user's wording may imply a relationship or aggregate that is not
+ * covered by the current intent map.
+ *
+ * @param {unknown} data
+ * @returns {boolean}
+ */
+function hasEmptyGraphResult(data) {
+  if (data === null || data === undefined) {
+    return true;
+  }
+
+  if (Array.isArray(data)) {
+    return data.length === 0;
+  }
+
+  if (Array.isArray(data?.rows)) {
+    return data.rows.length === 0;
+  }
+
+  if (Array.isArray(data?.systems)) {
+    return data.systems.length === 0;
+  }
+
+  if (Array.isArray(data?.affected)) {
+    return data.affected.length === 0;
+  }
+
+  if (Array.isArray(data?.rootCauses)) {
+    return data.rootCauses.length === 0;
+  }
+
+  if (Array.isArray(data?.nodes) && Array.isArray(data?.edges)) {
+    return data.nodes.length === 0 && data.edges.length === 0;
+  }
+
+  return false;
+}
+
+/**
+ * Identify user requests that ask the chatbot to perform disabled writes.
+ *
+ * These requests should receive a conversational product answer, not the normal
+ * hardcoded unsupported response and not the generated-Cypher fallback. The app
+ * currently permits writes only through explicit UI flows such as Add System /
+ * Edge and CSV import; destructive chat operations stay disabled.
+ *
+ * @param {string} question
+ * @returns {{ operation: string, target: string, policy: string, alternatives: string[] } | null}
+ */
+function detectDisabledWriteRequest(question) {
+  const normalized = String(question || "").toLowerCase();
+  const asksForDelete = /\b(delete|remove|drop|detach|erase)\b/.test(normalized);
+  const graphTarget = normalized.match(
+    /\b(node|nodes|system|systems|edge|edges|relationship|relationships|dependency|dependencies)\b/
+  )?.[1];
+
+  if (!asksForDelete || !graphTarget) {
+    return null;
+  }
+
+  return {
+    operation: "delete",
+    target: graphTarget,
+    policy:
+      "Delete operations are disabled in the chatbot. The chatbot may inspect the graph and explain supported workflows, but it cannot delete nodes, edges, relationships, dependencies, or systems.",
+    alternatives: [
+      "Use the graph query tools to inspect the node first.",
+      "Use CSV import only for controlled dependency upserts.",
+      "Ask which systems, edges, or dependencies reference the item before making manual database changes."
+    ]
+  };
+}
+
+/**
+ * Detect graph-read language that deserves the generated read-only fallback.
+ *
+ * This is intentionally broad and semantic rather than an answer template. It
+ * decides whether the question should be treated as a database read attempt
+ * when the fixed intent classifier cannot map it to one supported intent.
+ *
+ * @param {string} question
+ * @returns {boolean}
+ */
+function looksLikeGraphReadQuestion(question) {
+  const normalized = String(question || "").toLowerCase();
+
+  return /\b(node|nodes|system|systems|edge|edges|relationship|relationships|dependency|dependencies|graph|protocol|type|root cause|root causes|downstream|upstream|affected|impact|exists?|exist|called|named|profile)\b/.test(
+    normalized
+  );
+}
+
+function getMissingClassificationParams(classification) {
+  const missing = [];
+
+  if (SYSTEM_ID_INTENTS.has(classification?.intent) && !classification?.params?.systemId) {
+    missing.push("systemId");
+  }
+
+  if (classification?.intent === "getEdgesByProtocol" && !classification?.params?.protocol) {
+    missing.push("protocol");
+  }
+
+  if (classification?.intent === "getSystemsByType" && !classification?.params?.systemType) {
+    missing.push("systemType");
+  }
+
+  return missing;
+}
+
+function sanitizeRecoveredParam(value) {
+  const cleaned = String(value || "")
+    .replace(/[?.!,]+$/g, "")
+    .replace(/^(a|an|the)\s+/i, "")
+    .trim();
+
+  return cleaned.length >= 2 ? cleaned : "";
+}
+
+function mergeRecoveredParams(classification, recoveredParams) {
+  return {
+    ...classification,
+    status: "ok",
+    params: {
+      systemId:
+        classification?.params?.systemId ||
+        sanitizeRecoveredParam(recoveredParams?.systemId) ||
+        null,
+      protocol:
+        classification?.params?.protocol ||
+        sanitizeRecoveredParam(recoveredParams?.protocol) ||
+        null,
+      systemType:
+        classification?.params?.systemType ||
+        sanitizeRecoveredParam(recoveredParams?.systemType) ||
+        null
+    },
+    message: classification.message || "Recovered missing query parameters.",
+    reason: `${classification.reason || ""} Recovered missing parameters from the user's wording.`
+      .trim(),
+    alternatives: classification.alternatives || []
+  };
 }
 
 function escapeRegex(value) {
@@ -155,6 +461,7 @@ async function rankCandidatesWithGemini(question, rawSystemId, candidates) {
 
   try {
     const ai = getAiClient();
+    logGeminiCall("candidate reranking");
     // Gemini is used here only as a reranker over real Neo4j node IDs. The
     // prompt forbids new IDs, and the parsed result is filtered back against the
     // original candidate list before it can influence scoring.
@@ -658,6 +965,7 @@ async function classifyQuestion(question, history = []) {
 
   try {
     const ai = getAiClient();
+    logGeminiCall("intent classification");
     // Preferred classifier path: Gemini reads the controlled system prompt and
     // returns JSON describing the intended graph operation. Invalid JSON or any
     // upstream error falls through to local regex routing below.
@@ -727,6 +1035,7 @@ async function executeIntent(intent, params) {
 async function synthesizeAnswer(question, classification, data, history) {
   try {
     const ai = getAiClient();
+    logGeminiCall("answer synthesis");
     const response = await ai.models.generateContent({
       model: GEMINI_MODEL,
       contents: graphChatPromptBuilder.buildAnswerPrompt(question, classification, data, history)
@@ -744,6 +1053,7 @@ async function synthesizeAnswer(question, classification, data, history) {
 async function synthesizeGeneralChatAnswer(question, history) {
   try {
     const ai = getAiClient();
+    logGeminiCall("general chat fallback");
     const response = await ai.models.generateContent({
       model: GEMINI_MODEL,
       contents: graphChatPromptBuilder.buildGeneralChatPrompt(question, history)
@@ -756,6 +1066,199 @@ async function synthesizeGeneralChatAnswer(question, history) {
   }
 }
 
+async function synthesizeProductFallbackAnswer(question, history, context) {
+  try {
+    const ai = getAiClient();
+    logGeminiCall("product fallback");
+    const response = await ai.models.generateContent({
+      model: GEMINI_MODEL,
+      contents: graphChatPromptBuilder.buildProductFallbackPrompt(question, history, context)
+    });
+
+    const answer = String(response.text || "").trim();
+    if (answer) {
+      return answer;
+    }
+  } catch {
+    // Fall through to a deterministic answer so disabled operation requests do
+    // not collapse back to the generic supported-query message.
+  }
+
+  return `${context.policy} You can still inspect the graph or use the existing controlled import and add-system workflows.`;
+}
+
+async function synthesizeSafeQueryFailureAnswer(question, history, failureReason) {
+  return synthesizeProductFallbackAnswer(question, history, {
+    reason: failureReason,
+    policy:
+      "The backend could not safely run a graph query for this wording. Answer naturally without claiming database results were found.",
+    alternatives: [
+      "Ask whether a specific system exists.",
+      "Ask to show a system by its exact systemId.",
+      "Ask to list systems, protocols, system types, or graph dependencies."
+    ]
+  });
+}
+
+async function buildDisabledWriteResponse(question, history, disabledRequest) {
+  const context = {
+    reason: `The user asked to ${disabledRequest.operation} a graph ${disabledRequest.target}.`,
+    policy: disabledRequest.policy,
+    alternatives: disabledRequest.alternatives
+  };
+  const answer = await synthesizeProductFallbackAnswer(question, history, context);
+
+  return {
+    status: "unsupported",
+    intent: "blockedWriteOperation",
+    params: {
+      operation: disabledRequest.operation,
+      target: disabledRequest.target
+    },
+    message: "This chatbot cannot perform destructive graph operations.",
+    confidence: 0.95,
+    reason: context.reason,
+    alternatives: ["listSystems", "getSystemById", "explainImportCsv"],
+    answer,
+    followUpSuggestions: [
+      "List systems.",
+      "How do I import a CSV?",
+      "What systems are affected by AUTH-SVC?"
+    ]
+  };
+}
+
+/**
+ * Ask Gemini to recover required parameters that the main classifier missed.
+ *
+ * This keeps the flow AI-first without letting AI bypass the existing safety
+ * model. The recovered value is only a raw reference phrase; system references
+ * still pass through findSystemCandidates() before fixed queries execute.
+ *
+ * @param {string} question
+ * @param {ReturnType<typeof normalizeConversationHistory>} history
+ * @param {object} classification
+ * @returns {Promise<object>}
+ */
+async function recoverMissingParamsWithGemini(question, history, classification) {
+  const missing = getMissingClassificationParams(classification);
+
+  if (missing.length === 0) {
+    return classification;
+  }
+
+  try {
+    const ai = getAiClient();
+    logGeminiCall("missing parameter recovery");
+    const response = await ai.models.generateContent({
+      model: GEMINI_MODEL,
+      contents: graphChatPromptBuilder.buildMissingParamsPrompt(question, history, {
+        intent: classification.intent,
+        missing
+      })
+    });
+    const recovered = parseJsonResponse(response.text);
+    const confidence = Number(recovered?.confidence);
+    logGeminiDebug("missing parameter recovery response", recovered);
+
+    if (!Number.isFinite(confidence) || confidence < 0.5) {
+      logGeminiDebug("missing parameter recovery rejected", {
+        reason: "confidence below threshold",
+        confidence: recovered?.confidence
+      });
+      return classification;
+    }
+
+    const merged = mergeRecoveredParams(classification, recovered?.params || {});
+    const stillMissing = getMissingClassificationParams(merged);
+    logGeminiDebug("missing parameter recovery merged classification", {
+      params: merged.params,
+      stillMissing
+    });
+
+    if (stillMissing.length > 0) {
+      logGeminiDebug("missing parameter recovery rejected", {
+        reason: "required params still missing",
+        stillMissing
+      });
+      return classification;
+    }
+
+    return {
+      ...merged,
+      confidence: Math.max(Number(classification.confidence) || 0, Math.min(confidence, 0.85)),
+      reason: `${merged.reason} Recovery reason: ${String(recovered?.reason || "").trim()}`.trim()
+    };
+  } catch {
+    return classification;
+  }
+}
+
+/**
+ * Try the controlled Gemini-generated Cypher path.
+ *
+ * The returned Cypher is validated, executed through a read transaction, and
+ * then passed back into the normal answer synthesizer as grounded data. Any
+ * prompt, parse, validation, or database failure is returned as structured
+ * metadata so callers can choose a conversational safe-failure answer instead
+ * of collapsing into the generic unsupported response.
+ *
+ * @param {string} question
+ * @param {ReturnType<typeof normalizeConversationHistory>} history
+ * @param {string} reason
+ * @returns {Promise<{ ok: true, response: object } | { ok: false, reason: string }>}
+ */
+async function tryGeneratedCypherFallback(question, history, reason) {
+  try {
+    const ai = getAiClient();
+    logGeminiCall("generated read-only Cypher fallback");
+    const response = await ai.models.generateContent({
+      model: GEMINI_MODEL,
+      contents: graphChatPromptBuilder.buildGeneratedCypherPrompt(question, history)
+    });
+    const generated = parseJsonResponse(response.text);
+    const validation = validateGeneratedCypher(generated?.cypher);
+
+    if (!validation.ok) {
+      return {
+        ok: false,
+        reason: validation.reason
+      };
+    }
+
+    const data = await runReadOnlyCypher(validation.cypher);
+    const classification = {
+      status: "ok",
+      intent: "generatedReadOnlyCypher",
+      params: {
+        cypher: validation.cypher,
+        fallbackReason: reason,
+        generationReason: String(generated?.reason || "").trim()
+      },
+      message: "Answered with a validated read-only Gemini-generated Cypher fallback.",
+      confidence: 0.55,
+      reason: generated?.reason || reason,
+      alternatives: []
+    };
+    const answer = await synthesizeAnswer(question, classification, data, history);
+
+    return {
+      ok: true,
+      response: {
+        ...classification,
+        data,
+        answer,
+        followUpSuggestions: getChatbotCapabilities().prompts.slice(0, 3)
+      }
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      reason: error?.message || "Generated Cypher fallback failed."
+    };
+  }
+}
+
 // Return the matched routing metadata, the grounded query result, and a short
 // natural-language answer so the frontend can behave more like a chat client.
 export async function answerGraphQuery(question, history = []) {
@@ -763,9 +1266,48 @@ export async function answerGraphQuery(question, history = []) {
   // query -> synthesize answer. Returning the intermediate intent metadata lets
   // the UI show how the natural-language request was interpreted.
   const normalizedHistory = normalizeConversationHistory(history);
-  const classification = await classifyQuestion(question, normalizedHistory);
+  let classification = await classifyQuestion(question, normalizedHistory);
+  classification = await recoverMissingParamsWithGemini(
+    question,
+    normalizedHistory,
+    classification
+  );
 
   if (classification.status === "unsupported" || !classification.intent) {
+    const disabledWriteRequest = detectDisabledWriteRequest(question);
+
+    if (disabledWriteRequest) {
+      return buildDisabledWriteResponse(question, normalizedHistory, disabledWriteRequest);
+    }
+
+    if (looksLikeGraphReadQuestion(question)) {
+      // The fixed router remains the primary safety path. Unsupported graph-like
+      // questions can still try generated Cypher, but only if validation approves it.
+      const generatedFallback = await tryGeneratedCypherFallback(
+        question,
+        normalizedHistory,
+        "The fixed intent router did not support this graph-like question."
+      );
+
+      if (generatedFallback.ok) {
+        return generatedFallback.response;
+      }
+
+      const answer = await synthesizeSafeQueryFailureAnswer(
+        question,
+        normalizedHistory,
+        generatedFallback.reason
+      );
+
+      return {
+        ...classification,
+        message: "No safe graph query could be generated for this wording.",
+        reason: generatedFallback.reason,
+        answer,
+        followUpSuggestions: getChatbotCapabilities().prompts.slice(0, 3)
+      };
+    }
+
     const answer = await synthesizeGeneralChatAnswer(question, normalizedHistory);
     return {
       ...classification,
@@ -857,6 +1399,21 @@ export async function answerGraphQuery(question, history = []) {
   }
 
   const data = await executeIntent(resolvedClassification.intent, resolvedClassification.params || {});
+
+  if (hasEmptyGraphResult(data)) {
+    // An empty fixed result can mean the fixed intent was too narrow for the
+    // wording. Try a validated read-only query before giving the empty answer.
+    const generatedFallback = await tryGeneratedCypherFallback(
+      question,
+      normalizedHistory,
+      `The fixed ${resolvedClassification.intent} query returned no data.`
+    );
+
+    if (generatedFallback.ok) {
+      return generatedFallback.response;
+    }
+  }
+
   const answer = await synthesizeAnswer(
     question,
     resolvedClassification,
