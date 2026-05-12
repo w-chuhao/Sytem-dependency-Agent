@@ -3,9 +3,9 @@
 This app has two AI-assisted backend paths:
 
 - `POST /api/ai/explain` explains the graph result currently shown in the UI.
-- `POST /api/ai/query-graph` powers the Graph Chat panel by mapping a natural-language question onto one of the backend's fixed graph queries, with a controlled read-only generated Cypher fallback for questions the fixed router cannot answer.
+- `POST /api/ai/query-graph` powers the Graph Chat panel through a read-only graph tool agent, with the older fixed-intent router retained as a fallback.
 
-The chatbot path is intentionally hybrid. Gemini is used for classification, parameter extraction, optional entity reranking, final wording, and, only as a fallback, read-only Cypher generation. The primary Neo4j reads are still selected from hardcoded, parameterized Cypher queries in `backend/queries/graphQueries.js`. Generated Cypher is treated as untrusted input and must pass validation before Neo4j executes it.
+The chatbot path is intentionally hybrid. The primary path is a bounded read-only tool agent: Gemini decides which safe backend tool to call, inspects the tool result, and either calls another tool or returns a final answer. The older intent classifier, missing-parameter recovery, and generated read-only Cypher fallback remain in the codebase as a resilience path when the tool agent fails or rate limits.
 
 ## Request Flow
 
@@ -13,16 +13,13 @@ The chatbot path is intentionally hybrid. Gemini is used for classification, par
 2. `frontend/src/App.jsx` sends `{ question, history }` through `queryGraph()` in `frontend/src/api/aiApi.js`.
 3. `backend/routes/ai.js` receives the request at `POST /api/ai/query-graph`.
 4. `answerGraphQuery()` in `backend/services/textToCypherService.js` orchestrates the backend flow.
-5. The backend asks Gemini to classify the question using `GraphChatPromptBuilder.buildIntentPrompt()`.
-6. The returned JSON is normalized and validated by `normalizeIntentClassifierOutput()`.
-7. If the classifier found an intent but missed required params, `recoverMissingParamsWithGemini()` asks Gemini only to recover those missing values.
-8. Follow-up questions may reuse the most recent `systemId`, `protocol`, or `systemType` from conversation history.
-9. If the intent needs a system id, the backend resolves the free-form reference against real Neo4j nodes.
-10. The resolved intent is dispatched to a fixed service function, which runs one predefined Cypher query.
-11. If the fixed router cannot support the question, or if a fixed query returns empty data, the backend may ask Gemini for a read-only Cypher fallback.
-12. If the unsupported request is a disabled write operation, such as deleting a node, the backend returns a conversational product answer instead of attempting generated Cypher.
-13. The generated Cypher is validated for read-only clauses, known schema tokens, one statement, and a bounded result size.
-14. Gemini receives the structured query result and writes a concise answer. If Gemini is unavailable, deterministic fallback text is used.
+5. The backend first runs `runGraphToolAgent()`.
+6. Gemini receives the current question, recent conversation, the allowed read-only tools, and the prior tool trace.
+7. Gemini either requests one tool call or returns a final answer.
+8. The backend executes only approved tools such as `resolveSystemReference()`, `getSystemById()`, `listAffectedSystems()`, or `getFullGraph()`.
+9. The tool result is summarized and fed back into the next agent step. The loop is capped at a small step limit.
+10. If the agent cannot complete safely, the backend falls back to the older classifier path.
+11. The fallback path can still use intent classification, missing-parameter recovery, fixed query dispatch, and validated read-only generated Cypher.
 
 ## How Gemini Is Prompted
 
@@ -61,25 +58,51 @@ Expected classifier shape:
 
 If Gemini classification fails because the API key is missing, the SDK throws, or the JSON is invalid, `classifyQuestionHeuristically()` uses local regex rules to produce the same kind of classification object.
 
-## Missing Parameter Recovery
+## Tool Agent
 
-The classifier is AI-first, but it can still identify an intent while missing a required parameter. For example, it may map "is tide cdn a system" to `getSystemById` but leave `params.systemId` empty.
+The tool agent is the primary chat path on this branch. Its goal is to let Gemini use safe read-only graph tools instead of forcing every user question through one intent classifier.
 
-When that happens, `recoverMissingParamsWithGemini()` makes a second focused Gemini call through `GraphChatPromptBuilder.buildMissingParamsPrompt()`. This prompt does not answer the user and does not generate Cypher. It only extracts missing values such as:
+The agent currently exposes these tools:
+
+| Tool | Purpose |
+| --- | --- |
+| `resolveSystemReference` | Resolve an approximate system name to a stored systemId |
+| `getSystemById` | Read one stored system |
+| `listSystems` | List all systemIds |
+| `countSystems` | Count stored systems |
+| `listSystemTypes` | List distinct system types |
+| `getEdgesByProtocol` | List direct edges for one protocol |
+| `getSystemsByType` | List systems matching one type |
+| `getDownstreamGraph` | Get the direct downstream graph for one system |
+| `listAffectedSystems` | List impacted downstream systems |
+| `listRootCauses` | List upstream root-cause candidates |
+| `getFullGraph` | Read the full graph topology |
+
+The agent prompt is built by `GraphChatPromptBuilder.buildToolAgentPrompt()`. The backend expects one of two JSON outputs:
 
 ```json
-{
-  "params": {
-    "systemId": "tide cdn",
-    "protocol": null,
-    "systemType": null
-  },
-  "confidence": 0.95,
-  "reason": "The user asks whether tide cdn is a system."
-}
+{ "type": "tool_call", "tool": "resolveSystemReference", "args": { "rawSystemId": "tide cdn" }, "reason": "..." }
 ```
 
-Recovered system references still pass through the normal Neo4j-backed candidate resolver before a query runs. The recovery step only supplies the raw phrase that the main classifier missed.
+or
+
+```json
+{ "type": "final_answer", "status": "ok", "message": "...", "answer": "...", "followUpSuggestions": ["..."], "intent": "graphToolAgent" }
+```
+
+The backend never lets Gemini execute database work directly. It can only request one of the declared tools, and the tool loop is capped at a small maximum step count.
+
+## Legacy Fallbacks
+
+The older classifier path is still present as a fallback. It exists for resilience when the tool agent is unavailable, rate limited, or returns invalid JSON.
+
+That fallback path can still do:
+
+- Gemini intent classification
+- Gemini missing-parameter recovery
+- Neo4j-backed closest-name resolution
+- fixed query execution
+- validated read-only generated Cypher fallback
 
 ## Intent To Query Mapping
 
@@ -238,6 +261,8 @@ The answer prompt explicitly tells Gemini to use only the provided data and not 
 
 ## Safety Boundaries
 
+- The primary chat path is a read-only tool agent, not direct Cypher generation.
+- Gemini can only invoke tools declared by the backend; no write/delete tool exists.
 - Fixed intents remain the preferred path and use Cypher stored in `backend/queries/graphQueries.js`.
 - Gemini-generated Cypher is fallback-only and must pass `validateGeneratedCypher()` before execution.
 - Query inputs are passed as Neo4j parameters, not string-concatenated into Cypher.

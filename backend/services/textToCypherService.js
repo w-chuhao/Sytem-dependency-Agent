@@ -74,6 +74,86 @@ const SYSTEM_CANDIDATE_POOL_LIMIT = Number.parseInt(
   process.env.SYSTEM_CANDIDATE_POOL_LIMIT || "40",
   10
 );
+const GRAPH_AGENT_MAX_STEPS = 3;
+const GRAPH_AGENT_DEFAULT_FOLLOW_UPS = [
+  "List systems.",
+  "What systems are affected by AUTH-SVC?",
+  "What are the root causes of PAYMENTS-SVC?"
+];
+
+// These are the only tools the read-only graph agent can invoke. They wrap
+// existing graphService.js reads and the shared system reference resolver.
+const GRAPH_AGENT_TOOL_SPECS = [
+  {
+    name: "resolveSystemReference",
+    description: "Resolve an approximate system or node name to a stored systemId.",
+    args: {
+      rawSystemId: "string"
+    }
+  },
+  {
+    name: "getSystemById",
+    description: "Get one stored system by exact resolved systemId.",
+    args: {
+      systemId: "string"
+    }
+  },
+  {
+    name: "listSystems",
+    description: "List all stored systemIds.",
+    args: {}
+  },
+  {
+    name: "countSystems",
+    description: "Count how many systems exist in the graph.",
+    args: {}
+  },
+  {
+    name: "listSystemTypes",
+    description: "List distinct system types in the graph.",
+    args: {}
+  },
+  {
+    name: "getEdgesByProtocol",
+    description: "List direct dependency edges for one protocol.",
+    args: {
+      protocol: "string"
+    }
+  },
+  {
+    name: "getSystemsByType",
+    description: "List systems that match one system type.",
+    args: {
+      systemType: "string"
+    }
+  },
+  {
+    name: "getDownstreamGraph",
+    description: "Get the direct downstream graph for one system.",
+    args: {
+      systemId: "string"
+    }
+  },
+  {
+    name: "listAffectedSystems",
+    description: "List downstream systems affected if one system is down.",
+    args: {
+      systemId: "string"
+    }
+  },
+  {
+    name: "listRootCauses",
+    description: "List upstream root-cause candidates for one system.",
+    args: {
+      systemId: "string"
+    }
+  },
+  {
+    name: "getFullGraph",
+    description: "Return the full graph topology.",
+    args: {}
+  }
+];
 
 function getAiClient() {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -357,6 +437,153 @@ function mergeRecoveredParams(classification, recoveredParams) {
     reason: `${classification.reason || ""} Recovered missing parameters from the user's wording.`
       .trim(),
     alternatives: classification.alternatives || []
+  };
+}
+
+/**
+ * Look up one allowed graph agent tool by name.
+ *
+ * The agent response is treated as untrusted model output, so every requested
+ * tool name is checked against the fixed allowlist before execution.
+ *
+ * @param {string} toolName
+ * @returns {{ name: string, description: string, args: Record<string, string> } | null}
+ */
+function getGraphAgentToolSpec(toolName) {
+  return GRAPH_AGENT_TOOL_SPECS.find(tool => tool.name === toolName) || null;
+}
+
+/**
+ * Compress a tool result into a prompt-friendly trace item.
+ *
+ * The agent only needs enough prior context to choose the next tool or answer
+ * the user. Summarizing large arrays and graph payloads keeps the loop bounded
+ * and avoids feeding full database responses back into every model step.
+ *
+ * @param {unknown} result
+ * @returns {unknown}
+ */
+function summarizeToolResultForAgent(result) {
+  if (result === null || result === undefined) {
+    return null;
+  }
+
+  if (Array.isArray(result)) {
+    return {
+      kind: "array",
+      count: result.length,
+      sample: result.slice(0, 5)
+    };
+  }
+
+  if (result?.status && Array.isArray(result?.candidates)) {
+    return {
+      status: result.status,
+      resolvedSystemId: result.resolvedSystemId || null,
+      candidates: result.candidates.slice(0, 5)
+    };
+  }
+
+  if (typeof result === "object") {
+    if (Array.isArray(result?.nodes) && Array.isArray(result?.edges)) {
+      return {
+        kind: "graph",
+        nodeCount: result.nodes.length,
+        edgeCount: result.edges.length,
+        nodeSample: result.nodes.slice(0, 5),
+        edgeSample: result.edges.slice(0, 5)
+      };
+    }
+
+    if (Array.isArray(result?.rows)) {
+      return {
+        columns: result.columns || [],
+        rowCount: result.rowCount || result.rows.length,
+        sampleRows: result.rows.slice(0, 5)
+      };
+    }
+
+    return result;
+  }
+
+  return result;
+}
+
+/**
+ * Execute one approved read-only graph agent tool.
+ *
+ * This is the execution boundary for the new tool agent. It reuses existing
+ * graphService.js reads and the shared system resolver rather than adding a new
+ * database access path for agent calls.
+ *
+ * @param {string} toolName
+ * @param {Record<string, unknown>} args
+ * @param {string} question
+ * @returns {Promise<unknown>}
+ */
+async function executeGraphAgentTool(toolName, args, question) {
+  switch (toolName) {
+    case "resolveSystemReference":
+      return resolveSystemReference(question, String(args?.rawSystemId || "").trim());
+    case "getSystemById":
+      return getSystemById(String(args?.systemId || "").trim());
+    case "listSystems":
+      return listSystems();
+    case "countSystems": {
+      const systems = await listSystems();
+      return {
+        count: systems.length,
+        label: "systems"
+      };
+    }
+    case "listSystemTypes":
+      return listSystemTypes();
+    case "getEdgesByProtocol":
+      return listEdgesByProtocol(String(args?.protocol || "").trim());
+    case "getSystemsByType":
+      return listSystemsByType(String(args?.systemType || "").trim());
+    case "getDownstreamGraph":
+      return getDownstreamGraph(String(args?.systemId || "").trim());
+    case "listAffectedSystems":
+      return listAffectedSystems(String(args?.systemId || "").trim());
+    case "listRootCauses":
+      return listRootCauses(String(args?.systemId || "").trim());
+    case "getFullGraph":
+      return getFullGraph();
+    default: {
+      const error = new Error(`Unsupported graph agent tool: ${toolName}`);
+      error.status = 400;
+      throw error;
+    }
+  }
+}
+
+/**
+ * Normalize the agent's final answer into the frontend chat result shape.
+ *
+ * The frontend already expects `status`, `intent`, `message`, `answer`, `data`,
+ * and `followUpSuggestions`. Keeping that shape stable lets the backend adopt a
+ * tool agent without forcing a frontend response-contract rewrite.
+ *
+ * @param {any} finalAnswer
+ * @param {unknown} lastToolData
+ * @param {object[]} toolTrace
+ * @returns {{ status: string, intent: string, message: string, answer: string, data: unknown, toolTrace: object[], followUpSuggestions: string[] }}
+ */
+function normalizeGraphAgentFinalAnswer(finalAnswer, lastToolData, toolTrace) {
+  return {
+    status: ["ok", "needs_clarification", "unsupported"].includes(finalAnswer?.status)
+      ? finalAnswer.status
+      : "ok",
+    intent: "graphToolAgent",
+    message: String(finalAnswer?.message || "Answered via read-only graph agent."),
+    answer: String(finalAnswer?.answer || "").trim(),
+    data: lastToolData,
+    toolTrace,
+    followUpSuggestions:
+      Array.isArray(finalAnswer?.followUpSuggestions) && finalAnswer.followUpSuggestions.length > 0
+        ? finalAnswer.followUpSuggestions.map(item => String(item).trim()).filter(Boolean).slice(0, 3)
+        : GRAPH_AGENT_DEFAULT_FOLLOW_UPS
   };
 }
 
@@ -1030,6 +1257,80 @@ async function executeIntent(intent, params) {
   }
 }
 
+/**
+ * Run a bounded read-only graph agent loop.
+ *
+ * This is the primary chat path on this branch. Gemini can choose one of the
+ * approved graph tools, inspect the returned data, and either ask for another
+ * tool or produce a final grounded answer. The loop is deliberately short so
+ * one user message cannot turn into an open-ended chain of model calls.
+ *
+ * @param {string} question
+ * @param {ReturnType<typeof normalizeConversationHistory>} history
+ * @returns {Promise<object | null>}
+ */
+async function runGraphToolAgent(question, history) {
+  try {
+    const ai = getAiClient();
+    const toolTrace = [];
+    let lastToolData = null;
+
+    for (let step = 0; step < GRAPH_AGENT_MAX_STEPS; step += 1) {
+      logGeminiCall(`graph tool agent step ${step + 1}`);
+      const response = await ai.models.generateContent({
+        model: GEMINI_MODEL,
+        contents: graphChatPromptBuilder.buildToolAgentPrompt(question, history, {
+          tools: GRAPH_AGENT_TOOL_SPECS,
+          toolTrace,
+          maxSteps: GRAPH_AGENT_MAX_STEPS - step
+        })
+      });
+      const parsed = parseJsonResponse(response.text);
+      logGeminiDebug("graph tool agent response", parsed);
+
+      if (parsed?.type === "final_answer") {
+        return normalizeGraphAgentFinalAnswer(parsed, lastToolData, toolTrace);
+      }
+
+      if (parsed?.type !== "tool_call") {
+        return null;
+      }
+
+      const toolName = String(parsed?.tool || "").trim();
+      const toolSpec = getGraphAgentToolSpec(toolName);
+
+      if (!toolSpec) {
+        return null;
+      }
+
+      const toolArgs = parsed?.args && typeof parsed.args === "object" ? parsed.args : {};
+      const toolResult = await executeGraphAgentTool(toolName, toolArgs, question);
+      lastToolData = toolResult;
+      toolTrace.push({
+        step: step + 1,
+        tool: toolName,
+        args: toolArgs,
+        reason: String(parsed?.reason || "").trim(),
+        result: summarizeToolResultForAgent(toolResult)
+      });
+    }
+
+    return {
+      status: "unsupported",
+      intent: "graphToolAgent",
+      message: "The graph agent reached its tool-call limit before finishing.",
+      answer:
+        "I could not finish the graph lookup within the allowed tool steps. Rephrase the question more specifically or ask for one smaller graph lookup.",
+      data: lastToolData,
+      toolTrace,
+      followUpSuggestions: GRAPH_AGENT_DEFAULT_FOLLOW_UPS
+    };
+  } catch (error) {
+    logGeminiDebug("graph tool agent failed", error?.message || error);
+    return null;
+  }
+}
+
 // Keep the natural-language answer grounded in the real query result. If Gemini
 // is unavailable, fall back to a deterministic summary instead of failing the route.
 async function synthesizeAnswer(question, classification, data, history) {
@@ -1262,10 +1563,23 @@ async function tryGeneratedCypherFallback(question, history, reason) {
 // Return the matched routing metadata, the grounded query result, and a short
 // natural-language answer so the frontend can behave more like a chat client.
 export async function answerGraphQuery(question, history = []) {
-  // The route is organized as classify -> clarify/resolve -> execute fixed
-  // query -> synthesize answer. Returning the intermediate intent metadata lets
-  // the UI show how the natural-language request was interpreted.
+  // Prefer the read-only tool agent first. It can decide which safe backend
+  // tool to call without forcing the whole request through a brittle one-shot
+  // classifier. If the agent fails or rate limits, fall back to the older
+  // intent router below so the chat surface still degrades gracefully.
   const normalizedHistory = normalizeConversationHistory(history);
+  const disabledWriteRequest = detectDisabledWriteRequest(question);
+
+  if (disabledWriteRequest) {
+    return buildDisabledWriteResponse(question, normalizedHistory, disabledWriteRequest);
+  }
+
+  const agentResult = await runGraphToolAgent(question, normalizedHistory);
+
+  if (agentResult) {
+    return agentResult;
+  }
+
   let classification = await classifyQuestion(question, normalizedHistory);
   classification = await recoverMissingParamsWithGemini(
     question,
@@ -1274,12 +1588,6 @@ export async function answerGraphQuery(question, history = []) {
   );
 
   if (classification.status === "unsupported" || !classification.intent) {
-    const disabledWriteRequest = detectDisabledWriteRequest(question);
-
-    if (disabledWriteRequest) {
-      return buildDisabledWriteResponse(question, normalizedHistory, disabledWriteRequest);
-    }
-
     if (looksLikeGraphReadQuestion(question)) {
       // The fixed router remains the primary safety path. Unsupported graph-like
       // questions can still try generated Cypher, but only if validation approves it.
