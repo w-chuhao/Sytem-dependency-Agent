@@ -1,4 +1,8 @@
 // Query strings are kept in one place so the route and service layers stay readable.
+//
+// The chatbot never receives permission to create arbitrary Cypher. Its
+// classified intent is dispatched to service functions that run these fixed,
+// parameterized query constants.
 export const MERGE_SYSTEM_QUERY = `
   MERGE (source:System {systemId: $systemId})
   SET source.systemType = $systemType
@@ -49,6 +53,12 @@ export const GET_SYSTEMS_QUERY = `
   ORDER BY systemId
 `;
 
+export const GET_SYSTEM_TYPES_QUERY = `
+  MATCH (s:System)
+  RETURN DISTINCT s.systemType AS systemType
+  ORDER BY systemType;
+`;
+
 export const GET_SYSTEM_CANDIDATES_QUERY = `
   MATCH (s:System)
   WITH
@@ -73,6 +83,9 @@ export const GET_SYSTEM_CANDIDATES_QUERY = `
   ORDER BY score DESC, systemId
   LIMIT $limit
 `;
+
+// Direct protocol lookup used by the getEdgesByProtocol chatbot intent and the
+// matching manual UI filter.
 
 export const GET_EDGES_BY_PROTOCOL_QUERY = `
   MATCH (a:System)-[r:AFFECTS]->(b:System)

@@ -8,6 +8,7 @@ import {
   listRootCauses,
   listSystemCandidates,
   listSystems,
+  listSystemTypes,
   listSystemsByType
 } from "./graphService.js";
 import { graphChatPromptBuilder } from "./graphChat/GraphChatPromptBuilder.js";
@@ -154,6 +155,9 @@ async function rankCandidatesWithGemini(question, rawSystemId, candidates) {
 
   try {
     const ai = getAiClient();
+    // Gemini is used here only as a reranker over real Neo4j node IDs. The
+    // prompt forbids new IDs, and the parsed result is filtered back against the
+    // original candidate list before it can influence scoring.
     const prompt = [
       "Choose the most likely system IDs from the provided candidates.",
       "Use only the candidate IDs given. Do not invent new IDs.",
@@ -179,6 +183,9 @@ async function rankCandidatesWithGemini(question, rawSystemId, candidates) {
 }
 
 async function findSystemCandidates(question, intent, rawSystemId) {
+  // Entity resolution is deliberately grounded in the database before Gemini is
+  // involved. Neo4j returns a shortlist, local scoring handles obvious spelling
+  // and formatting variants, and Gemini only helps order ambiguous candidates.
   const dbCandidates = await listSystemCandidates(rawSystemId, SYSTEM_CANDIDATE_POOL_LIMIT);
   const candidatePool = dbCandidates.length > 0 ? dbCandidates : await listSystems();
   const exactMatch = candidatePool.find(
@@ -332,6 +339,9 @@ function classifyQuestionHeuristically(question, history = []) {
     null;
 
   const trailingValue = pattern => text.match(pattern)?.[1]?.trim() || null;
+  const adjectiveSystemType =
+    text.match(/\b(?:list|show|find|get)\s+(?:all\s+)?([A-Za-z0-9_-]+)\s+systems?\b/i)?.[1] ||
+    null;
   let classification;
 
   if (/\bwhat can you do\b|\bhelp\b|\bsupported queries\b|\bcapabilities\b/.test(normalized)) {
@@ -343,6 +353,20 @@ function classifyQuestionHeuristically(question, history = []) {
       confidence: 0.95,
       reason: "Direct capability/help wording.",
       alternatives: []
+    };
+  } else if (
+    /\bhow many\b.*\bsystem\s+types?\b|\b(system\s+)?types?\b.*\b(count|exist|available|there)\b|\blist\b.*\bsystem\s+types?\b|\bshow\b.*\bsystem\s+types?\b|\bwhat\b.*\bsystem\s+types?\b/.test(
+      normalized
+    )
+  ) {
+    classification = {
+      status: "ok",
+      intent: "listSystemTypes",
+      params,
+      message: "Listing stored system types and counts.",
+      confidence: 0.9,
+      reason: "Question asks for distinct systemType values or their count.",
+      alternatives: ["getSystemsByType", "countSystems"]
     };
   } else if (
     /\bhow many\b.*\b(nodes|systems)\b|\b(node|system)\s+count\b|\bcount\b.*\b(nodes|systems)\b/.test(
@@ -434,6 +458,19 @@ function classifyQuestionHeuristically(question, history = []) {
       message: "Mapped to full graph.",
       confidence: 0.95,
       reason: "Direct request for the entire graph.",
+      alternatives: ["listSystems"]
+    };
+  } else if (adjectiveSystemType && !["all", "stored", "existing"].includes(adjectiveSystemType.toLowerCase())) {
+    classification = {
+      status: "ok",
+      intent: "getSystemsByType",
+      params: {
+        ...params,
+        systemType: adjectiveSystemType
+      },
+      message: `Finding systems with type ${adjectiveSystemType}.`,
+      confidence: 0.8,
+      reason: "Adjective before systems was interpreted as a systemType filter.",
       alternatives: ["listSystems"]
     };
   } else if (/\blist systems\b|\bshow systems\b|\ball systems\b/.test(normalized)) {
@@ -587,9 +624,43 @@ function classifyQuestionHeuristically(question, history = []) {
   return applyConversationFallback(question, classification, history, SYSTEM_ID_INTENTS);
 }
 
+function isSystemTypeSummaryQuestion(question) {
+  const normalized = String(question || "").toLowerCase();
+
+  return (
+    /\bsystem\s+types?\b/.test(normalized) &&
+    /\b(how many|what|which|list|show|available|exist|there|ther|type distribution)\b/.test(
+      normalized
+    )
+  );
+}
+
+function buildSystemTypeSummaryClassification() {
+  return {
+    status: "ok",
+    intent: "listSystemTypes",
+    params: {
+      systemId: null,
+      protocol: null,
+      systemType: null
+    },
+    message: "Listing stored system types from Neo4j.",
+    confidence: 0.98,
+    reason: "Question asks for available systemType values.",
+    alternatives: ["getSystemsByType", "countSystems"]
+  };
+}
+
 async function classifyQuestion(question, history = []) {
+  if (isSystemTypeSummaryQuestion(question)) {
+    return buildSystemTypeSummaryClassification();
+  }
+
   try {
     const ai = getAiClient();
+    // Preferred classifier path: Gemini reads the controlled system prompt and
+    // returns JSON describing the intended graph operation. Invalid JSON or any
+    // upstream error falls through to local regex routing below.
     const response = await ai.models.generateContent({
       model: GEMINI_MODEL,
       contents: graphChatPromptBuilder.buildIntentPrompt(question, history)
@@ -603,6 +674,9 @@ async function classifyQuestion(question, history = []) {
 }
 
 async function executeIntent(intent, params) {
+  // This is the only place where a chatbot intent becomes database work. Each
+  // case calls a known service function backed by parameterized Cypher in
+  // graphQueries.js; model text is never executed as a query.
   switch (intent) {
     case "getSystemById":
       return getSystemById(params.systemId);
@@ -617,6 +691,8 @@ async function executeIntent(intent, params) {
         label: "systems"
       };
     }
+    case "listSystemTypes":
+      return listSystemTypes();
     case "getEdgesByProtocol":
       return listEdgesByProtocol(params.protocol);
     case "getSystemsByType":
@@ -683,6 +759,9 @@ async function synthesizeGeneralChatAnswer(question, history) {
 // Return the matched routing metadata, the grounded query result, and a short
 // natural-language answer so the frontend can behave more like a chat client.
 export async function answerGraphQuery(question, history = []) {
+  // The route is organized as classify -> clarify/resolve -> execute fixed
+  // query -> synthesize answer. Returning the intermediate intent metadata lets
+  // the UI show how the natural-language request was interpreted.
   const normalizedHistory = normalizeConversationHistory(history);
   const classification = await classifyQuestion(question, normalizedHistory);
 
@@ -748,6 +827,8 @@ export async function answerGraphQuery(question, history = []) {
   };
 
   if (SYSTEM_ID_INTENTS.has(resolvedClassification.intent) && resolvedClassification.params.systemId) {
+    // System names in chat can be approximate. Resolve them against existing
+    // nodes before executing any query that depends on a systemId.
     const resolution = await findSystemCandidates(
       question,
       resolvedClassification.intent,

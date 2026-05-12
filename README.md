@@ -88,6 +88,12 @@ Base URL: `http://localhost:3001`
 - `POST /api/ai/explain`
   Sends the current UI graph context to Gemini and returns a short explanation.
 
+- `POST /api/ai/query-graph`
+  Maps a natural-language chat question to one supported graph intent, executes
+  the matching fixed Neo4j query, and returns the structured data plus a concise
+  answer. Gemini classifies and summarizes, but it does not generate executable
+  Cypher. See `docs/chatbot.md` for the detailed flow.
+
 - `POST /api/import/csv`
   Imports dependency rows from CSV text. Send JSON like:
   `{ "csvText": "...", "filename": "systems.csv", "apply": false, "useAi": true }`
@@ -99,6 +105,9 @@ Base URL: `http://localhost:3001`
 - Add `GEMINI_API_KEY` to `backend/.env` to enable AI-assisted CSV row mapping during import.
 - Optional: `SYSTEM_CANDIDATE_POOL_LIMIT` controls how many Neo4j node IDs are
   shortlisted before Gemini reranks ambiguous system references.
+- The Graph Chat implementation is documented in `docs/chatbot.md`. The
+  important design point is that user intents map to predefined read-only
+  Cypher constants rather than arbitrary model-generated Cypher.
 - The visualization renders the full graph and highlights the current query matches in the UI.
 
 ## Development tips

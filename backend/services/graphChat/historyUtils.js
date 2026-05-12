@@ -71,6 +71,9 @@ export function normalizeIntentClassifierOutput(parsed) {
 }
 
 function deriveConversationContext(history) {
+  // Walk backward so follow-up questions reuse the most recent concrete graph
+  // parameters. This is what lets "what about root causes?" inherit the prior
+  // systemId without storing unbounded free-form chat memory.
   const context = {
     lastIntent: null,
     systemId: null,
@@ -124,6 +127,9 @@ export function applyConversationFallback(question, classification, history, sys
     return next;
   }
 
+  // Only fill missing parameters. If Gemini or the heuristic classifier already
+  // extracted a system/protocol/type from the current question, keep that newer
+  // value.
   if (systemIdIntents.has(next.intent) && !next.params.systemId && context.systemId) {
     next.params.systemId = context.systemId;
     next.status = "ok";

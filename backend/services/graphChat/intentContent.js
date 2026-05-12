@@ -20,6 +20,7 @@ export function getChatbotCapabilities() {
       "What systems are affected by AUTH-SVC?",
       "What are the root causes of PAYMENTS-SVC?",
       "How many nodes do I have?",
+      "How many system types are there?",
       "How do I add a system?",
       "How do I import a CSV?",
       "Show the full graph.",
@@ -34,6 +35,7 @@ export function getChatbotCapabilities() {
       "getSystemById",
       "listSystems",
       "countSystems",
+      "listSystemTypes",
       "getEdgesByProtocol",
       "getSystemsByType",
       "getDownstreamGraph",
@@ -149,6 +151,10 @@ export function buildFallbackAnswer(question, classification, data) {
       return "I can inspect one system, list systems, filter by protocol or type, show downstream dependencies, show affected systems, show root causes, and show the full graph.";
     case "countSystems":
       return `There are ${data?.count ?? 0} systems in the graph.`;
+    case "listSystemTypes":
+      return Array.isArray(data) && data.length > 0
+        ? `There are ${data.length} system types in the graph: ${data.join(", ")}.`
+        : "No system types were returned from the graph.";
     case "explainAddNode":
       return "Use the Add System / Edge panel to create one source node and optionally add outgoing edges before saving.";
     case "explainImportCsv":
@@ -220,7 +226,9 @@ export function buildFollowUpSuggestions(intent, params) {
         `Show the downstream graph for ${params.systemId}.`
       ];
     case "countSystems":
-      return ["List systems.", "Show the full graph.", "What can you do?"];
+      return ["List systems.", "How many system types are there?", "Show the full graph."];
+    case "listSystemTypes":
+      return ["Show systems by type internal.", "List systems.", "Show the full graph."];
     case "listAffectedSystems":
       return [
         `What are the root causes of ${params.systemId}?`,

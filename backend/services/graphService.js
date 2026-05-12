@@ -8,6 +8,7 @@ import {
   GET_FULL_NODES_QUERY,
   GET_ROOT_CAUSES_QUERY,
   GET_SYSTEM_CANDIDATES_QUERY,
+  GET_SYSTEM_TYPES_QUERY,
   GET_SYSTEMS_BY_TYPE_QUERY,
   GET_SYSTEMS_QUERY,
   GET_SYSTEM_BY_ID_QUERY,
@@ -134,6 +135,27 @@ export async function listSystems() {
   try {
     const result = await session.run(GET_SYSTEMS_QUERY);
     return result.records.map(record => record.get("systemId"));
+  } finally {
+    await session.close();
+  }
+}
+
+/**
+ * Return each distinct stored systemType.
+ *
+ * This supports chat questions like "what system types are there?" and lets
+ * the caller count the returned list when the user asks "how many".
+ *
+ * @returns {Promise<string[]>}
+ */
+export async function listSystemTypes() {
+  const session = getSession();
+
+  try {
+    const result = await session.run(GET_SYSTEM_TYPES_QUERY);
+    return result.records
+      .map(record => record.get("systemType"))
+      .filter(systemType => systemType !== null && systemType !== undefined && systemType !== "");
   } finally {
     await session.close();
   }
