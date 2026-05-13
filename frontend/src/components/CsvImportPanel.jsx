@@ -1,5 +1,11 @@
-function renderRowPreview(row) {
+import { useRef } from "react";
+
+function renderRowPreview(row, onUpdateImportRow) {
   const mapped = row?.mapped || {};
+  const imported = Boolean(row?.persisted);
+  const hasIssues = Boolean(row?.issues?.length);
+  const statusLabel = imported ? "Imported" : hasIssues ? "Needs edits" : "Ready";
+  const statusClass = imported ? "imported" : hasIssues ? "invalid" : "valid";
   const summary = [
     mapped.sourceSystemId || "-",
     "->",
@@ -8,9 +14,12 @@ function renderRowPreview(row) {
   ].join(" ");
 
   return (
-    <div className="import-row-card" key={row.rowNumber}>
+    <div className={`import-row-card ${statusClass}`} key={row.rowNumber}>
       <div className="import-row-head">
-        <strong>Row {row.rowNumber}</strong>
+        <div>
+          <strong>Row {row.rowNumber}</strong>
+          <span className={`import-row-badge ${statusClass}`}>{statusLabel}</span>
+        </div>
         <span>{summary}</span>
       </div>
       <div className="import-row-meta">
@@ -18,15 +27,69 @@ function renderRowPreview(row) {
         <span>Confidence: {typeof mapped.confidence === "number" ? mapped.confidence.toFixed(2) : "0.00"}</span>
         <span>Propagate: {mapped.propagate ? "true" : "false"}</span>
       </div>
-      {row.issues?.length ? (
-        <ul className="import-issues">
-          {row.issues.map(issue => (
-            <li key={issue}>{issue}</li>
-          ))}
-        </ul>
+      {imported ? (
+        <div className="import-success">
+          Added {row.persisted.sourceSystemId} {"->"} {row.persisted.targetSystemId} using {row.persisted.protocol}.
+        </div>
+      ) : hasIssues ? (
+        <div className="import-issue-block">
+          <strong>What is wrong</strong>
+          <ul className="import-issues">
+            {row.issues.map(issue => (
+              <li key={issue}>{issue}</li>
+            ))}
+          </ul>
+        </div>
       ) : (
-        <div className="form-status">No validation issues.</div>
+        <div className="import-success">No validation issues. This row is ready to add.</div>
       )}
+      <div className="import-row-editor">
+        <label className="field">
+          <span>Source</span>
+          <input
+            type="text"
+            value={mapped.sourceSystemId || ""}
+            onChange={event => onUpdateImportRow(row.rowNumber, "sourceSystemId", event.target.value)}
+          />
+        </label>
+        <label className="field">
+          <span>Target</span>
+          <input
+            type="text"
+            value={mapped.targetSystemId || ""}
+            onChange={event => onUpdateImportRow(row.rowNumber, "targetSystemId", event.target.value)}
+          />
+        </label>
+        <label className="field field-compact">
+          <span>Source type</span>
+          <select
+            value={mapped.sourceSystemType || ""}
+            onChange={event => onUpdateImportRow(row.rowNumber, "sourceSystemType", event.target.value)}
+          >
+            <option value="">Unset</option>
+            <option value="Internal">Internal</option>
+            <option value="External">External</option>
+          </select>
+        </label>
+        <label className="field field-compact">
+          <span>Protocol</span>
+          <input
+            type="text"
+            value={mapped.protocol || ""}
+            onChange={event => onUpdateImportRow(row.rowNumber, "protocol", event.target.value)}
+          />
+        </label>
+        <label className="field field-compact">
+          <span>Propagate</span>
+          <select
+            value={String(mapped.propagate)}
+            onChange={event => onUpdateImportRow(row.rowNumber, "propagate", event.target.value === "true")}
+          >
+            <option value="true">true</option>
+            <option value="false">false</option>
+          </select>
+        </label>
+      </div>
     </div>
   );
 }
@@ -36,16 +99,26 @@ export function CsvImportPanel({
   setCsvText,
   importFilename,
   onFileChange,
-  useAiForImport,
-  setUseAiForImport,
   onPreviewImport,
   onApplyImport,
+  onApplyEditedImport,
+  onUpdateImportRow,
+  onClearImport,
   importLoading,
   importStatus,
   importError,
   importResult
 }) {
+  const fileInputRef = useRef(null);
   const previewRows = Array.isArray(importResult?.rows) ? importResult.rows.slice(0, 6) : [];
+
+  function handleClearImport() {
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+
+    onClearImport();
+  }
 
   return (
     <section className="control-deck import-deck">
@@ -57,17 +130,8 @@ export function CsvImportPanel({
       <div className="controls import-form">
         <label className="field field-search">
           <span>CSV file</span>
-          <input type="file" accept=".csv,text/csv" onChange={onFileChange} />
+          <input ref={fileInputRef} type="file" accept=".csv,text/csv" onChange={onFileChange} />
           <small className="field-hint">{importFilename || "No file loaded yet."}</small>
-        </label>
-
-        <label className="checkbox-field">
-          <input
-            type="checkbox"
-            checked={useAiForImport}
-            onChange={event => setUseAiForImport(event.target.checked)}
-          />
-          <span>Use Gemini row mapping</span>
         </label>
       </div>
 
@@ -99,6 +163,22 @@ export function CsvImportPanel({
         >
           {importLoading ? "Working..." : "Apply import"}
         </button>
+        <button
+          type="button"
+          className="secondary-button"
+          onClick={onApplyEditedImport}
+          disabled={importLoading || !importResult?.rows?.length}
+        >
+          {importLoading ? "Working..." : "Apply edited rows"}
+        </button>
+        <button
+          type="button"
+          className="secondary-button danger-button"
+          onClick={handleClearImport}
+          disabled={importLoading || (!csvText.trim() && !importFilename && !importResult)}
+        >
+          Remove file
+        </button>
       </div>
 
       {importStatus ? <div className="form-status">{importStatus}</div> : null}
@@ -111,9 +191,10 @@ export function CsvImportPanel({
             <span><strong>{importResult.parsedRowCount}</strong> rows parsed</span>
             <span><strong>{importResult.importedCount}</strong> rows imported</span>
             <span><strong>{importResult.skippedCount}</strong> rows skipped</span>
+            <span><strong>{importResult.rows.filter(row => row.issues?.length).length}</strong> rows with errors</span>
           </div>
           <div className="import-row-grid">
-            {previewRows.map(renderRowPreview)}
+            {previewRows.map(row => renderRowPreview(row, onUpdateImportRow))}
           </div>
           {importResult.rows?.length > previewRows.length ? (
             <div className="form-status">

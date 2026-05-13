@@ -18,10 +18,6 @@ router.post(
       typeof req.body === "string"
         ? String(req.query?.apply || "").toLowerCase() === "true"
         : Boolean(req.body?.apply);
-    const useAi =
-      typeof req.body === "string"
-        ? String(req.query?.useAi || "true").toLowerCase() !== "false"
-        : req.body?.useAi !== false;
 
     if (!csvText) {
       badRequest(res, "csvText is required.");
@@ -32,8 +28,7 @@ router.post(
       const result = await importDependenciesFromCsv({
         csvText,
         filename,
-        apply,
-        useAi
+        apply
       });
 
       res.json({

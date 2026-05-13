@@ -222,11 +222,26 @@ textarea:focus {
 
 .import-row-card {
   display: grid;
-  gap: 8px;
-  padding: 12px;
+  gap: 10px;
+  padding: 14px;
   border: 1px solid #d9e1f5;
   border-radius: 12px;
   background: #f7f9ff;
+}
+
+.import-row-card.valid {
+  border-color: #a9d7bc;
+  background: #f4fbf6;
+}
+
+.import-row-card.invalid {
+  border-color: #efb0a8;
+  background: #fff7f5;
+}
+
+.import-row-card.imported {
+  border-color: #9bb8e8;
+  background: #f4f8ff;
 }
 
 .import-row-head,
@@ -239,15 +254,77 @@ textarea:focus {
   font-size: 13px;
 }
 
+.import-row-head {
+  justify-content: space-between;
+}
+
+.import-row-head > div {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .import-row-meta {
   color: #405272;
 }
 
+.import-row-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.import-row-badge.valid {
+  color: #195c32;
+  background: #dff3e7;
+}
+
+.import-row-badge.invalid {
+  color: #8b1b1b;
+  background: #ffe1dc;
+}
+
+.import-row-badge.imported {
+  color: #1f3a63;
+  background: #dce8ff;
+}
+
+.import-issue-block,
+.import-success {
+  padding: 10px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.import-issue-block {
+  border: 1px solid #f0b8b0;
+  background: #fffdfc;
+  color: #8b1b1b;
+}
+
+.import-success {
+  border: 1px solid #bdddc9;
+  background: #ffffff;
+  color: #225b38;
+}
+
 .import-issues {
-  margin: 0;
+  margin: 6px 0 0;
   padding-left: 18px;
   color: #8b1b1b;
   font-size: 13px;
+}
+
+.import-row-editor {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  align-items: end;
 }
 
 @media (max-width: 720px) {

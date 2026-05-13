@@ -43,7 +43,6 @@ function App() {
   const [chatError, setChatError] = useState("");
   const [csvText, setCsvText] = useState("");
   const [importFilename, setImportFilename] = useState("");
-  const [useAiForImport, setUseAiForImport] = useState(true);
   const [importLoading, setImportLoading] = useState(false);
   const [importStatus, setImportStatus] = useState("");
   const [importError, setImportError] = useState("");
@@ -339,10 +338,18 @@ function App() {
     try {
       const text = await file.text();
       setCsvText(text);
+      setImportResult(null);
       setImportStatus(`Loaded ${file.name}.`);
     } catch {
       setImportError("Failed to read the selected CSV file.");
     }
+  }
+
+  function handleCsvTextChange(value) {
+    setCsvText(value);
+    setImportResult(null);
+    setImportError("");
+    setImportStatus("");
   }
 
   async function runCsvImport(apply) {
@@ -360,13 +367,14 @@ function App() {
       const data = await importDependenciesCsv({
         csvText: trimmedCsv,
         filename: importFilename,
-        apply,
-        useAi: useAiForImport
+        apply
       });
 
       setImportResult(data);
       setImportStatus(
-        apply
+        data.hasValidationErrors
+          ? `Validation found issues in ${data.rows.filter(row => row.issues?.length).length} row(s). Fix them before applying.`
+          : apply
           ? `Imported ${data.importedCount} row(s); ${data.skippedCount} skipped.`
           : `Previewed ${data.parsedRowCount} row(s).`
       );
@@ -387,6 +395,104 @@ function App() {
 
   async function handleApplyImport() {
     await runCsvImport(true);
+  }
+
+  function buildCsvFromImportRows(rows) {
+    const headers = [
+      "source_system_id",
+      "target_system_id",
+      "source_system_type",
+      "protocol",
+      "propagate"
+    ];
+    const escapeCell = value => {
+      const text = String(value ?? "");
+      return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, "\"\"")}"` : text;
+    };
+
+    return [
+      headers.join(","),
+      ...rows.map(row => {
+        const mapped = row.mapped || {};
+        return [
+          mapped.sourceSystemId,
+          mapped.targetSystemId,
+          mapped.sourceSystemType,
+          mapped.protocol,
+          typeof mapped.propagate === "boolean" ? String(mapped.propagate) : mapped.propagate
+        ].map(escapeCell).join(",");
+      })
+    ].join("\n");
+  }
+
+  function handleUpdateImportRow(rowNumber, field, value) {
+    setImportResult(current => {
+      if (!current?.rows) {
+        return current;
+      }
+
+      const rows = current.rows.map(row =>
+        row.rowNumber === rowNumber
+          ? {
+              ...row,
+              mapped: {
+                ...row.mapped,
+                [field]: value
+              }
+            }
+          : row
+      );
+
+      return {
+        ...current,
+        rows,
+        editableCsv: buildCsvFromImportRows(rows)
+      };
+    });
+  }
+
+  async function handleApplyEditedImport() {
+    if (!importResult?.rows?.length) {
+      setImportError("Preview a CSV file before applying edited rows.");
+      return;
+    }
+
+    const editedCsv = buildCsvFromImportRows(importResult.rows);
+    setCsvText(editedCsv);
+    setImportLoading(true);
+    setImportError("");
+    setImportStatus("");
+
+    try {
+      const data = await importDependenciesCsv({
+        csvText: editedCsv,
+        filename: importFilename,
+        apply: true
+      });
+
+      setImportResult(data);
+      setImportStatus(
+        data.hasValidationErrors
+          ? `Validation found issues in ${data.rows.filter(row => row.issues?.length).length} row(s). Fix them before applying.`
+          : `Imported ${data.importedCount} edited row(s); ${data.skippedCount} skipped.`
+      );
+
+      if (data.importedCount > 0) {
+        await refreshAll();
+      }
+    } catch (error) {
+      setImportError(error.message);
+    } finally {
+      setImportLoading(false);
+    }
+  }
+
+  function handleClearCsvImport() {
+    setCsvText("");
+    setImportFilename("");
+    setImportResult(null);
+    setImportError("");
+    setImportStatus("Removed CSV import file and cleared preview.");
   }
 
   useEffect(() => {
@@ -594,13 +700,14 @@ function App() {
 
       <CsvImportPanel
         csvText={csvText}
-        setCsvText={setCsvText}
+        setCsvText={handleCsvTextChange}
         importFilename={importFilename}
         onFileChange={handleCsvFileChange}
-        useAiForImport={useAiForImport}
-        setUseAiForImport={setUseAiForImport}
         onPreviewImport={handlePreviewImport}
         onApplyImport={handleApplyImport}
+        onApplyEditedImport={handleApplyEditedImport}
+        onUpdateImportRow={handleUpdateImportRow}
+        onClearImport={handleClearCsvImport}
         importLoading={importLoading}
         importStatus={importStatus}
         importError={importError}

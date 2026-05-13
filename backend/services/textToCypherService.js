@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { GEMINI_MODEL } from "./aiService.js";
 import {
   getDownstreamGraph,
   getFullGraph,
@@ -14,7 +15,6 @@ import {
 import { graphChatPromptBuilder } from "./graphChat/GraphChatPromptBuilder.js";
 import { normalizeConversationHistory } from "./graphChat/historyUtils.js";
 
-const GEMINI_MODEL = "gemini-2.5-flash";
 const SYSTEM_CANDIDATE_POOL_LIMIT = Number.parseInt(
   process.env.SYSTEM_CANDIDATE_POOL_LIMIT || "40",
   10
