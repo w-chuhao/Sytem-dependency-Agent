@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { explainGraphContext, queryGraph } from "./api/aiApi.js";
 import { createSystem, importDependenciesCsv } from "./api/graphApi.js";
-import { AddSystemForm } from "./components/AddSystemForm.jsx";
 import { ChatPanel } from "./components/ChatPanel.jsx";
 import { CsvImportPanel } from "./components/CsvImportPanel.jsx";
 import { GraphPanel } from "./components/GraphPanel.jsx";
-import { QueryControls } from "./components/QueryControls.jsx";
 import { ResultsPanel } from "./components/ResultsPanel.jsx";
 import {
   NBA_PROTOCOL_OPTIONS,
@@ -657,45 +655,15 @@ function App() {
         </div>
       </header>
 
-      <QueryControls
-        controlsRef={controlsRef}
-        searchInputRef={searchInputRef}
-        queryMode={queryMode}
-        setQueryMode={setQueryMode}
-        queryModeOptions={QUERY_MODE_OPTIONS}
-        isSystemSelectionMode={isSystemSelectionMode}
-        selectedSystemLabel={selectedSystemLabel}
-        systemQuery={systemQuery}
-        setSystemQuery={setSystemQuery}
-        searchOpen={searchOpen}
-        setSearchOpen={setSearchOpen}
-        filteredSystems={filteredSystems}
-        selected={selected}
-        setSelected={setSelected}
-        inspectNode={inspectNode}
-        protocolQuery={protocolQuery}
-        setProtocolQuery={setProtocolQuery}
-        protocolOptions={NBA_PROTOCOL_OPTIONS}
-        systemTypeQuery={systemTypeQuery}
-        setSystemTypeQuery={setSystemTypeQuery}
-        systemTypeOptions={NBA_SYSTEM_TYPE_OPTIONS}
-        clearInspection={clearInspection}
-      />
-
-      <AddSystemForm
-        createSystemId={createSystemId}
-        setCreateSystemId={setCreateSystemId}
-        createSystemType={createSystemType}
-        setCreateSystemType={setCreateSystemType}
-        systemTypeOptions={NBA_SYSTEM_TYPE_OPTIONS}
-        edgeDrafts={edgeDrafts}
-        addEdgeDraft={addEdgeDraft}
-        updateEdgeDraft={updateEdgeDraft}
-        removeEdgeDraft={removeEdgeDraft}
-        protocolOptions={NBA_PROTOCOL_OPTIONS}
-        handleCreateSystem={handleCreateSystem}
-        creating={creating}
-        createStatus={createStatus}
+      <ChatPanel
+        question={chatQuestion}
+        history={chatHistory}
+        setQuestion={setChatQuestion}
+        onSubmit={handleGraphChat}
+        onUseSuggestion={handleSuggestedGraphChat}
+        loading={chatLoading}
+        error={chatError}
+        result={chatResult}
       />
 
       <CsvImportPanel
@@ -759,16 +727,6 @@ function App() {
         />
       </div>
 
-      <ChatPanel
-        question={chatQuestion}
-        history={chatHistory}
-        setQuestion={setChatQuestion}
-        onSubmit={handleGraphChat}
-        onUseSuggestion={handleSuggestedGraphChat}
-        loading={chatLoading}
-        error={chatError}
-        result={chatResult}
-      />
     </div>
   );
 }

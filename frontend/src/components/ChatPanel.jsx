@@ -148,6 +148,21 @@ function renderResultData(result, onUseSuggestion) {
   );
 }
 
+function renderAiExplanation(explanation) {
+  const trimmed = String(explanation || "").trim();
+
+  if (!trimmed) {
+    return null;
+  }
+
+  return (
+    <section className="chat-subsection chat-ai-explanation">
+      <h3>AI explanation</h3>
+      <p>{trimmed}</p>
+    </section>
+  );
+}
+
 function ChatBubble({ role, children, meta }) {
   return (
     <article className={`chat-message chat-message-${role}`}>
@@ -243,6 +258,7 @@ export function ChatPanel({
             >
               {turn.answer ? <p>{turn.answer}</p> : null}
               {isLatestAssistant ? renderResultData(result, onUseSuggestion) : null}
+              {isLatestAssistant ? renderAiExplanation(result.aiExplanation) : null}
               {isLatestAssistant ? renderFollowUpSuggestions(result.followUpSuggestions, onUseSuggestion) : null}
               {isLatestAssistant ? (
                 <div className="chat-debug-toggle">

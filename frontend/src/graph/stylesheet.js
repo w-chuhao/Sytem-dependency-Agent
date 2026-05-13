@@ -13,6 +13,8 @@
  *   nodeAffectedBg: string,
  *   nodeHighlightText: string,
  *   edgeColor: string,
+ *   graphBorder: string,
+ *   edgeText: string,
  *   nodeFontSize: number,
  *   edgeFontSize: number,
  *   nodeSize: number,
@@ -37,7 +39,7 @@ export function buildStylesheet(cyTheme) {
         width: cyTheme.nodeSize,
         height: cyTheme.nodeSize,
         "border-width": 1.5,
-        "border-color": "#c4cce0"
+        "border-color": cyTheme.graphBorder
       }
     },
     {
@@ -45,7 +47,7 @@ export function buildStylesheet(cyTheme) {
       style: {
         "background-color": cyTheme.nodeBg,
         color: cyTheme.nodeBrightText,
-        "border-color": "#c4cce0"
+        "border-color": cyTheme.graphBorder
       }
     },
     {
@@ -57,7 +59,7 @@ export function buildStylesheet(cyTheme) {
         color: cyTheme.nodeHighlightText,
         "font-weight": "700",
         "border-width": 3,
-        "border-color": "#dbe6ff"
+        "border-color": "#d9f7ff"
       }
     },
     {
@@ -67,7 +69,7 @@ export function buildStylesheet(cyTheme) {
         color: cyTheme.nodeHighlightText,
         "font-weight": "700",
         "border-width": 2.5,
-        "border-color": "#ffd4d4"
+        "border-color": "#ffd2dc"
       }
     },
     {
@@ -80,22 +82,23 @@ export function buildStylesheet(cyTheme) {
         "target-arrow-color": cyTheme.edgeColor,
         "line-color": cyTheme.edgeColor,
         "font-size": `${cyTheme.edgeFontSize}px`,
-        color: "#42556f",
+        color: cyTheme.edgeText,
         "text-rotation": "autorotate",
         "text-margin-y": -8,
-        width: 1.2,
-        opacity: 0.6,
-        "target-arrow-opacity": 0.6
+        width: 2.2,
+        opacity: 0.9,
+        "target-arrow-opacity": 0.98,
+        "arrow-scale": 1.25
       }
     },
     {
       selector: "edge:selected",
       style: {
-        width: 2,
+        width: 3,
         opacity: 1,
         "target-arrow-opacity": 1,
-        "line-color": "#42556f",
-        "target-arrow-color": "#42556f"
+        "line-color": "#111111",
+        "target-arrow-color": "#111111"
       }
     }
   ];

@@ -82,6 +82,38 @@ export class GraphChatPromptBuilder {
     ].join("\n");
   }
 
+  /**
+   * Build a concise explanation prompt for grounded dependency/root-cause
+   * chatbot results. The answer should explain the returned tool data, not
+   * introduce new graph facts.
+   *
+   * @param {string} question
+   * @param {{ role?: string, message?: string, answer?: string, intent?: string, params?: object }[]} history
+   * @param {{ toolTrace: object[], graphData: unknown }} context
+   * @returns {string}
+   */
+  buildGraphResultExplanationPrompt(question, history, context) {
+    return [
+      "You are explaining a system dependency graph result to an operator.",
+      "Use only the provided tool trace and graph data.",
+      "Do not invent systems, edges, protocols, or causes.",
+      "Keep it concise: 2-4 bullets or short sentences.",
+      "For affected-system questions, explain what will be impacted if the named system is down.",
+      "For root-cause questions, explain why the returned upstream systems are possible causes.",
+      "If no systems were returned, say that no matching dependency result was found in the current graph data.",
+      "When returning a list of systems, return them in their own bullet point, for example:",
+      "  - System A",
+      "  - System B",
+      "",
+      `Recent conversation: ${this.serializeHistory(history)}`,
+      `Current user question: ${question}`,
+      `Tool trace: ${JSON.stringify(context.toolTrace || [])}`,
+      `Graph data: ${JSON.stringify(context.graphData ?? null)}`,
+      "",
+      "Return plain text only."
+    ].join("\n");
+  }
+
 }
 
 export const graphChatPromptBuilder = new GraphChatPromptBuilder();

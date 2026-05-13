@@ -1,5 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
-import { GEMINI_MODEL } from "./aiService.js";
+import { explainGraphContext, GEMINI_MODEL } from "./aiService.js";
 import {
   getDownstreamGraph,
   getFullGraph,
@@ -25,6 +25,11 @@ const GRAPH_AGENT_DEFAULT_FOLLOW_UPS = [
   "What systems are affected by AUTH-SVC?",
   "What are the root causes of PAYMENTS-SVC?"
 ];
+const EXPLAINABLE_GRAPH_TOOLS = new Set([
+  "getDownstreamGraph",
+  "listAffectedSystems",
+  "listRootCauses"
+]);
 
 // These are the only tools the read-only graph agent can invoke. They wrap
 // existing graphService.js reads and the shared system reference resolver.
@@ -301,9 +306,9 @@ async function executeGraphAgentTool(toolName, args, question) {
  * @param {any} finalAnswer
  * @param {unknown} lastToolData
  * @param {object[]} toolTrace
- * @returns {{ status: string, intent: string, message: string, answer: string, data: unknown, toolTrace: object[], followUpSuggestions: string[] }}
+ * @returns {{ status: string, intent: string, message: string, answer: string, data: unknown, toolTrace: object[], followUpSuggestions: string[], aiExplanation?: string }}
  */
-function normalizeGraphAgentFinalAnswer(finalAnswer, lastToolData, toolTrace) {
+function normalizeGraphAgentFinalAnswer(finalAnswer, lastToolData, toolTrace, aiExplanation = "") {
   return {
     status: ["ok", "needs_clarification", "unsupported"].includes(finalAnswer?.status)
       ? finalAnswer.status
@@ -313,10 +318,84 @@ function normalizeGraphAgentFinalAnswer(finalAnswer, lastToolData, toolTrace) {
     answer: String(finalAnswer?.answer || "").trim(),
     data: lastToolData,
     toolTrace,
+    aiExplanation,
     followUpSuggestions:
       Array.isArray(finalAnswer?.followUpSuggestions) && finalAnswer.followUpSuggestions.length > 0
         ? finalAnswer.followUpSuggestions.map(item => String(item).trim()).filter(Boolean).slice(0, 3)
         : GRAPH_AGENT_DEFAULT_FOLLOW_UPS
+  };
+}
+
+function shouldExplainGraphToolResult(toolTrace) {
+  return toolTrace.some(item => EXPLAINABLE_GRAPH_TOOLS.has(item?.tool));
+}
+
+async function synthesizeGraphToolExplanation(question, history, toolTrace, graphData) {
+  if (!shouldExplainGraphToolResult(toolTrace)) {
+    return "";
+  }
+
+  try {
+    return await explainGraphContext(buildGraphExplanationContextFromToolResult(toolTrace, graphData));
+  } catch (error) {
+    logGeminiDebug("chat graph explanation failed", error?.message || error);
+    return "";
+  }
+}
+
+function getLatestExplainableToolCall(toolTrace) {
+  return [...toolTrace].reverse().find(item => EXPLAINABLE_GRAPH_TOOLS.has(item?.tool)) || null;
+}
+
+function buildGraphExplanationContextFromToolResult(toolTrace, graphData) {
+  const toolCall = getLatestExplainableToolCall(toolTrace);
+  const selected = String(toolCall?.args?.systemId || "").trim();
+
+  if (toolCall?.tool === "listRootCauses") {
+    return {
+      queryMode: "root-cause-analysis",
+      selected,
+      inspected: null,
+      affected: [],
+      rootCauses: Array.isArray(graphData) ? graphData : [],
+      protocolQuery: "",
+      protocolEdges: [],
+      systemTypeQuery: "",
+      typedSystems: []
+    };
+  }
+
+  if (toolCall?.tool === "getDownstreamGraph") {
+    const nodes = Array.isArray(graphData?.nodes) ? graphData.nodes : [];
+    const edges = Array.isArray(graphData?.edges) ? graphData.edges : [];
+
+    return {
+      queryMode: "impact-analysis",
+      selected,
+      inspected: null,
+      affected: nodes.map(node => node.id).filter(id => id && id !== selected),
+      rootCauses: [],
+      protocolQuery: "",
+      protocolEdges: edges.map(edge => ({
+        fromSystem: edge.from,
+        toSystem: edge.to,
+        protocol: edge.protocol || "AFFECTS"
+      })),
+      systemTypeQuery: "",
+      typedSystems: []
+    };
+  }
+
+  return {
+    queryMode: "impact-analysis",
+    selected,
+    inspected: null,
+    affected: Array.isArray(graphData) ? graphData : [],
+    rootCauses: [],
+    protocolQuery: "",
+    protocolEdges: [],
+    systemTypeQuery: "",
+    typedSystems: []
   };
 }
 
@@ -622,7 +701,13 @@ async function runGraphToolAgent(question, history) {
       logGeminiDebug("graph tool agent response", parsed);
 
       if (parsed?.type === "final_answer") {
-        return normalizeGraphAgentFinalAnswer(parsed, lastToolData, toolTrace);
+        const aiExplanation = await synthesizeGraphToolExplanation(
+          question,
+          history,
+          toolTrace,
+          lastToolData
+        );
+        return normalizeGraphAgentFinalAnswer(parsed, lastToolData, toolTrace, aiExplanation);
       }
 
       if (parsed?.type !== "tool_call") {

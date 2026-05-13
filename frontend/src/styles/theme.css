@@ -1,13 +1,39 @@
-/* CSS variables shared by the Cytoscape theme reader. */
+/* Purple SaaS dashboard theme tokens shared by CSS and Cytoscape. */
 :root {
-  --cy-node-bg: #e3a33b;
-  --cy-node-default-bg: #e7d34f;
-  --cy-node-text: #1b1b1b;
-  --cy-node-bright-text: #1b1b1b;
-  --cy-node-selected-bg: #1f3a63;
-  --cy-node-affected-bg: #d43a3a;
+  --page-bg: #f3f4fb;
+  --hero-bg: #2f14b8;
+  --hero-bg-deep: #26109a;
+  --surface: rgba(255, 255, 255, 0.96);
+  --surface-strong: #ffffff;
+  --surface-soft: #f8f9ff;
+  --surface-raised: #ffffff;
+  --border: rgba(87, 75, 154, 0.12);
+  --border-strong: rgba(69, 51, 191, 0.22);
+  --text: #201d3a;
+  --text-strong: #15122d;
+  --text-muted: #73728b;
+  --text-subtle: #a5a4b7;
+  --accent: #46d7e8;
+  --accent-strong: #15b9d6;
+  --accent-blue: #6e6ff6;
+  --accent-violet: #3418c9;
+  --success: #20c997;
+  --warning: #ffc247;
+  --danger: #ff4f65;
+  --shadow: 0 24px 70px rgba(50, 39, 126, 0.14);
+  --shadow-soft: 0 14px 36px rgba(52, 24, 201, 0.08);
+  --glow: 0 14px 34px rgba(70, 215, 232, 0.18);
+
+  --cy-node-bg: #46d7e8;
+  --cy-node-default-bg: #eef0ff;
+  --cy-node-text: #221f42;
+  --cy-node-bright-text: #10102a;
+  --cy-node-selected-bg: #3418c9;
+  --cy-node-affected-bg: #ff4f65;
   --cy-node-highlight-text: #ffffff;
-  --cy-edge-color: #95a3b5;
+  --cy-edge-color: #111111;
+  --cy-graph-border: rgba(52, 24, 201, 0.18);
+  --cy-edge-text: #111111;
   --cy-node-font-size: 11;
   --cy-edge-font-size: 9;
   --cy-node-size: 96;
