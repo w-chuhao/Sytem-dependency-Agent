@@ -6,6 +6,7 @@ import {
   GET_EDGES_BY_PROTOCOL_QUERY,
   GET_FULL_EDGES_QUERY,
   GET_FULL_NODES_QUERY,
+  GET_PROTOCOLS_QUERY,
   GET_ROOT_CAUSES_QUERY,
   GET_SYSTEM_CANDIDATES_QUERY,
   GET_SYSTEM_TYPES_QUERY,
@@ -160,6 +161,24 @@ export async function listSystemTypes() {
     return result.records
       .map(record => record.get("systemType"))
       .filter(systemType => systemType !== null && systemType !== undefined && systemType !== "");
+  } finally {
+    await session.close();
+  }
+}
+
+/**
+ * Return each distinct stored AFFECTS relationship protocol.
+ *
+ * @returns {Promise<string[]>}
+ */
+export async function listProtocols() {
+  const session = getSession();
+
+  try {
+    const result = await session.run(GET_PROTOCOLS_QUERY);
+    return result.records
+      .map(record => record.get("protocol"))
+      .filter(protocol => protocol !== null && protocol !== undefined && protocol !== "");
   } finally {
     await session.close();
   }

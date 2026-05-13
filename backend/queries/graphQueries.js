@@ -59,6 +59,12 @@ export const GET_SYSTEM_TYPES_QUERY = `
   ORDER BY systemType;
 `;
 
+export const GET_PROTOCOLS_QUERY = `
+  MATCH ()-[r:AFFECTS]->()
+  RETURN DISTINCT coalesce(r.protocol, r.protocal, "AFFECTS") AS protocol
+  ORDER BY protocol
+`;
+
 export const GET_SYSTEM_CANDIDATES_QUERY = `
   MATCH (s:System)
   WITH

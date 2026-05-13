@@ -148,6 +148,113 @@ function renderResultData(result, onUseSuggestion) {
   );
 }
 
+function renderInlineMarkdown(text) {
+  const parts = String(text || "")
+    .split(/(`[^`]+`|\*\*[^*]+\*\*)/g)
+    .filter(Boolean);
+
+  return parts.map((part, index) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return <strong key={index}>{part.slice(2, -2)}</strong>;
+    }
+
+    if (part.startsWith("`") && part.endsWith("`")) {
+      return <code key={index}>{part.slice(1, -1)}</code>;
+    }
+
+    return <span key={index}>{part}</span>;
+  });
+}
+
+function buildMarkdownBlocks(markdown) {
+  const lines = String(markdown || "")
+    .replace(/\r/g, "")
+    .split("\n");
+  const blocks = [];
+  let paragraph = [];
+  let list = null;
+
+  function flushParagraph() {
+    if (paragraph.length === 0) return;
+    blocks.push({ type: "paragraph", text: paragraph.join(" ") });
+    paragraph = [];
+  }
+
+  function flushList() {
+    if (!list) return;
+    blocks.push(list);
+    list = null;
+  }
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+
+    if (!line) {
+      flushParagraph();
+      flushList();
+      continue;
+    }
+
+    const heading = line.match(/^(#{1,4})\s+(.+)$/);
+    if (heading) {
+      flushParagraph();
+      flushList();
+      blocks.push({ type: "heading", text: heading[2] });
+      continue;
+    }
+
+    const unordered = line.match(/^[-*]\s+(.+)$/);
+    const ordered = line.match(/^\d+\.\s+(.+)$/);
+    if (unordered || ordered) {
+      flushParagraph();
+      const type = ordered ? "ordered-list" : "unordered-list";
+      if (!list || list.type !== type) {
+        flushList();
+        list = { type, items: [] };
+      }
+      list.items.push((unordered || ordered)[1]);
+      continue;
+    }
+
+    flushList();
+    paragraph.push(line);
+  }
+
+  flushParagraph();
+  flushList();
+  return blocks;
+}
+
+function renderMarkdown(markdown) {
+  return buildMarkdownBlocks(markdown).map((block, index) => {
+    if (block.type === "heading") {
+      return <h4 key={index}>{renderInlineMarkdown(block.text)}</h4>;
+    }
+
+    if (block.type === "unordered-list") {
+      return (
+        <ul key={index}>
+          {block.items.map((item, itemIndex) => (
+            <li key={itemIndex}>{renderInlineMarkdown(item)}</li>
+          ))}
+        </ul>
+      );
+    }
+
+    if (block.type === "ordered-list") {
+      return (
+        <ol key={index}>
+          {block.items.map((item, itemIndex) => (
+            <li key={itemIndex}>{renderInlineMarkdown(item)}</li>
+          ))}
+        </ol>
+      );
+    }
+
+    return <p key={index}>{renderInlineMarkdown(block.text)}</p>;
+  });
+}
+
 function renderAiExplanation(explanation) {
   const trimmed = String(explanation || "").trim();
 
@@ -158,7 +265,7 @@ function renderAiExplanation(explanation) {
   return (
     <section className="chat-subsection chat-ai-explanation">
       <h3>AI explanation</h3>
-      <p>{trimmed}</p>
+      <div className="chat-ai-explanation-body">{renderMarkdown(trimmed)}</div>
     </section>
   );
 }

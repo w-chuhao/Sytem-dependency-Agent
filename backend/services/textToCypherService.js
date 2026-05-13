@@ -6,6 +6,7 @@ import {
   getSystemById,
   listAffectedSystems,
   listEdgesByProtocol,
+  listProtocols,
   listRootCauses,
   listSystemCandidates,
   listSystems,
@@ -61,6 +62,11 @@ const GRAPH_AGENT_TOOL_SPECS = [
   {
     name: "listSystemTypes",
     description: "List distinct system types in the graph.",
+    args: {}
+  },
+  {
+    name: "listProtocols",
+    description: "List distinct relationship protocols used by AFFECTS edges in the graph.",
     args: {}
   },
   {
@@ -276,6 +282,8 @@ async function executeGraphAgentTool(toolName, args, question) {
     }
     case "listSystemTypes":
       return listSystemTypes();
+    case "listProtocols":
+      return listProtocols();
     case "getEdgesByProtocol":
       return listEdgesByProtocol(String(args?.protocol || "").trim());
     case "getSystemsByType":

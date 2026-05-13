@@ -203,11 +203,46 @@
     #ffffff;
 }
 
-.chat-ai-explanation p {
+.chat-ai-explanation-body {
+  display: grid;
+  gap: 12px;
+}
+
+.chat-ai-explanation-body h4 {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 17px;
+  line-height: 1.35;
+}
+
+.chat-ai-explanation-body p,
+.chat-ai-explanation-body ul,
+.chat-ai-explanation-body ol {
   margin: 0;
   color: var(--text);
   line-height: 1.6;
-  white-space: pre-line;
+}
+
+.chat-ai-explanation-body ul,
+.chat-ai-explanation-body ol {
+  padding-left: 22px;
+}
+
+.chat-ai-explanation-body li {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+}
+
+.chat-ai-explanation-body code {
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: #f0f1fb;
+  color: var(--accent-violet);
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 0.92em;
 }
 
 .chat-candidate-head {
