@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 function renderPrimitive(value) {
   if (typeof value === "boolean") {
@@ -324,20 +324,6 @@ function ChatBubble({ role, children, meta }) {
   );
 }
 
-function renderAssistantMeta(result) {
-  if (!result) {
-    return null;
-  }
-
-  return (
-    <div className="chat-result-meta">
-      <span>{result.status}</span>
-      <span>{result.intent || "No intent"}</span>
-      {result.message ? <span>{result.message}</span> : null}
-    </div>
-  );
-}
-
 export function ChatPanel({
   question,
   history,
@@ -348,7 +334,6 @@ export function ChatPanel({
   error,
   result
 }) {
-  const [expanded, setExpanded] = useState(false);
   const threadRef = useRef(null);
 
   function handleSubmit(event) {
@@ -404,27 +389,13 @@ export function ChatPanel({
             <ChatBubble
               key={`${turn.role}-${index}`}
               role="assistant"
-              meta={isLatestAssistant ? renderAssistantMeta(result) : "Graph assistant"}
+              meta="Graph assistant"
             >
               {turn.answer ? <p>{turn.answer}</p> : null}
               {isLatestAssistant ? renderResultData(result, onUseSuggestion) : null}
               {isLatestAssistant ? renderVerification(result.verification) : null}
               {isLatestAssistant ? renderAiExplanation(result.aiExplanation) : null}
               {isLatestAssistant ? renderFollowUpSuggestions(result.followUpSuggestions, onUseSuggestion) : null}
-              {isLatestAssistant ? (
-                <div className="chat-debug-toggle">
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    onClick={() => setExpanded(current => !current)}
-                  >
-                    {expanded ? "Hide raw result" : "Show raw result"}
-                  </button>
-                  {expanded ? (
-                    <pre className="chat-result-json">{JSON.stringify(result, null, 2)}</pre>
-                  ) : null}
-                </div>
-              ) : null}
             </ChatBubble>
           );
         })}

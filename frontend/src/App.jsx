@@ -666,22 +666,6 @@ function App() {
         result={chatResult}
       />
 
-      <CsvImportPanel
-        csvText={csvText}
-        setCsvText={handleCsvTextChange}
-        importFilename={importFilename}
-        onFileChange={handleCsvFileChange}
-        onPreviewImport={handlePreviewImport}
-        onApplyImport={handleApplyImport}
-        onApplyEditedImport={handleApplyEditedImport}
-        onUpdateImportRow={handleUpdateImportRow}
-        onClearImport={handleClearCsvImport}
-        importLoading={importLoading}
-        importStatus={importStatus}
-        importError={importError}
-        importResult={importResult}
-      />
-
       <div className="meta">
         <div className="legend">
           <span><i className="dot normal" />Normal</span>
@@ -726,6 +710,22 @@ function App() {
           aiError={aiError}
         />
       </div>
+
+      <CsvImportPanel
+        csvText={csvText}
+        setCsvText={handleCsvTextChange}
+        importFilename={importFilename}
+        onFileChange={handleCsvFileChange}
+        onPreviewImport={handlePreviewImport}
+        onApplyImport={handleApplyImport}
+        onApplyEditedImport={handleApplyEditedImport}
+        onUpdateImportRow={handleUpdateImportRow}
+        onClearImport={handleClearCsvImport}
+        importLoading={importLoading}
+        importStatus={importStatus}
+        importError={importError}
+        importResult={importResult}
+      />
 
     </div>
   );
