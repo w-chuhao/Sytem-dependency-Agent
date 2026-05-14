@@ -13,9 +13,25 @@ function normalizeStatus(status) {
 }
 
 function normalizeIssues(issues) {
-  return Array.isArray(issues)
-    ? issues.map(issue => String(issue).trim()).filter(Boolean).slice(0, 5)
-    : [];
+  if (!Array.isArray(issues)) {
+    return [];
+  }
+
+  const normalizedIssues = [];
+
+  for (const issue of issues) {
+    const normalizedIssue = String(issue).trim();
+
+    if (normalizedIssue) {
+      normalizedIssues.push(normalizedIssue);
+    }
+
+    if (normalizedIssues.length === 5) {
+      break;
+    }
+  }
+
+  return normalizedIssues;
 }
 
 function normalizeConfidence(confidence) {
@@ -63,9 +79,14 @@ export class GraphAnswerVerifier {
   normalizeVerification(parsed, fallbackAnswer) {
     const status = normalizeStatus(parsed?.status);
     const correctedAnswer = String(parsed?.correctedAnswer || "").trim();
+    let normalizedStatus = status;
+
+    if (status === "revised" && !correctedAnswer) {
+      normalizedStatus = "unverified";
+    }
 
     return {
-      status: status === "revised" && !correctedAnswer ? "unverified" : status,
+      status: normalizedStatus,
       model: this.model,
       issues: normalizeIssues(parsed?.issues),
       correctedAnswer,
@@ -73,6 +94,17 @@ export class GraphAnswerVerifier {
       originalAnswerChanged: Boolean(
         status === "revised" && correctedAnswer && correctedAnswer !== fallbackAnswer
       )
+    };
+  }
+
+  buildUnverifiedResult(error) {
+    return {
+      status: "unverified",
+      model: this.model,
+      issues: [error?.message || "Verifier failed."],
+      correctedAnswer: "",
+      confidence: 0,
+      originalAnswerChanged: false
     };
   }
 
@@ -98,36 +130,37 @@ export class GraphAnswerVerifier {
   }
 
   logOutcome(verification) {
-    this.logger.log(
-      [
-        "[Verifier]",
-        `status=${verification.status}`,
-        `model=${verification.model}`,
-        `issues=${verification.issues.length}`,
-        `changed=${verification.originalAnswerChanged}`,
-        `confidence=${verification.confidence}`
-      ].join(" ")
+    const status = `status=${verification.status}`;
+    const model = `model=${verification.model}`;
+    const issues = `issues=${verification.issues.length}`;
+    const changed = `changed=${verification.originalAnswerChanged}`;
+    const confidence = `confidence=${verification.confidence}`;
+
+    this.logger.log(`[Verifier] ${status} ${model} ${issues} ${changed} ${confidence}`);
+  }
+
+  async runVerification(input) {
+    const text = await this.modelClient.generateText(
+      this.buildPrompt(input),
+      "graph answer verification"
     );
+
+    return this.normalizeVerification(extractJson(text), input.answer);
   }
 
   async verify({ question, answer, graphData, toolTrace, aiExplanation = "" }) {
     try {
-      const text = await this.modelClient.generateText(
-        this.buildPrompt({ question, answer, graphData, toolTrace, aiExplanation }),
-        "graph answer verification"
-      );
-      const verification = this.normalizeVerification(extractJson(text), answer);
+      const verification = await this.runVerification({
+        question,
+        answer,
+        graphData,
+        toolTrace,
+        aiExplanation
+      });
       this.logOutcome(verification);
       return verification;
     } catch (error) {
-      const verification = {
-        status: "unverified",
-        model: this.model,
-        issues: [error?.message || "Verifier failed."],
-        correctedAnswer: "",
-        confidence: 0,
-        originalAnswerChanged: false
-      };
+      const verification = this.buildUnverifiedResult(error);
       this.logOutcome(verification);
       return verification;
     }

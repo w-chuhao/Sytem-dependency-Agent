@@ -7,9 +7,21 @@ function getLatestSuccessfulToolCall(toolTrace) {
     return null;
   }
 
-  return [...toolTrace]
-    .reverse()
-    .find(item => item?.tool && !isInvalidToolResult(item?.result)) || null;
+  for (let index = toolTrace.length - 1; index >= 0; index -= 1) {
+    const toolCall = toolTrace[index];
+
+    if (!toolCall?.tool) {
+      continue;
+    }
+
+    if (isInvalidToolResult(toolCall.result)) {
+      continue;
+    }
+
+    return toolCall;
+  }
+
+  return null;
 }
 
 function getString(value) {
@@ -23,8 +35,16 @@ function getNodeIdsFromEdges(edges) {
 
   const ids = new Set();
   for (const edge of edges) {
-    const from = getString(edge?.fromSystem || edge?.from);
-    const to = getString(edge?.toSystem || edge?.to);
+    let from = getString(edge?.fromSystem);
+    if (!from) {
+      from = getString(edge?.from);
+    }
+
+    let to = getString(edge?.toSystem);
+    if (!to) {
+      to = getString(edge?.to);
+    }
+
     if (from) ids.add(from);
     if (to) ids.add(to);
   }
@@ -50,7 +70,11 @@ function getNodeIdsFromGraph(graphData, selected) {
   const nodes = Array.isArray(graphData?.nodes) ? graphData.nodes : [];
 
   for (const node of nodes) {
-    const id = getString(node?.id || node?.systemId);
+    let id = getString(node?.id);
+    if (!id) {
+      id = getString(node?.systemId);
+    }
+
     if (id) ids.add(id);
   }
 
@@ -106,7 +130,11 @@ export function buildChatGraphAction(result) {
     }
 
     case "getSystemById": {
-      const selected = getString(result?.data?.systemId || latestTool.args?.systemId);
+      let selected = getString(result?.data?.systemId);
+      if (!selected) {
+        selected = getString(latestTool.args?.systemId);
+      }
+
       if (!selected) return null;
       return {
         type: "select-system",
@@ -119,11 +147,22 @@ export function buildChatGraphAction(result) {
     case "getSystemsByType": {
       const systemType = getString(latestTool.args?.systemType);
       if (!systemType) return null;
+      const nodeIds = [];
+
+      if (Array.isArray(result?.data)) {
+        for (const item of result.data) {
+          const nodeId = getString(item);
+          if (nodeId) {
+            nodeIds.push(nodeId);
+          }
+        }
+      }
+
       return {
         type: "systems-by-type",
         systemTypeQuery: systemType,
         fit: "nodes",
-        nodeIds: Array.isArray(result?.data) ? result.data.map(getString).filter(Boolean) : []
+        nodeIds
       };
     }
 

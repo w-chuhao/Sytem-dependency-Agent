@@ -33,20 +33,50 @@ export class CsvImportRowMapper {
       issues.push(`Invalid propagate value "${propagateValue}". Use only true or false.`);
     }
 
+    let action = "skip";
+    if (sourceSystemId && targetSystemId) {
+      action = "upsert";
+    }
+
+    let confidence = 0.2;
+    if (issues.length === 0) {
+      confidence = 0.65;
+    }
+
     return {
-      action: sourceSystemId && targetSystemId ? "upsert" : "skip",
+      action,
       sourceSystemId,
       sourceSystemType: normalizeSystemType(sourceSystemType),
       targetSystemId,
       targetSystemType: "",
       protocol,
       propagate: propagate ?? true,
-      confidence: issues.length === 0 ? 0.65 : 0.2,
+      confidence,
       issues
     };
   }
 
+  sanitizeIssues(issues) {
+    if (!Array.isArray(issues)) {
+      return [];
+    }
+
+    const normalizedIssues = [];
+
+    for (const issue of issues) {
+      const normalizedIssue = String(issue).trim();
+
+      if (normalizedIssue) {
+        normalizedIssues.push(normalizedIssue);
+      }
+    }
+
+    return normalizedIssues;
+  }
+
   sanitize(record) {
+    const confidence = Number(record?.confidence);
+
     return {
       action: record?.action === "skip" ? "skip" : "upsert",
       sourceSystemId: String(record?.sourceSystemId || "").trim(),
@@ -55,10 +85,8 @@ export class CsvImportRowMapper {
       targetSystemType: normalizeSystemType(record?.targetSystemType),
       protocol: String(record?.protocol || "AFFECTS").trim() || "AFFECTS",
       propagate: typeof record?.propagate === "boolean" ? record.propagate : true,
-      confidence: Number.isFinite(Number(record?.confidence)) ? Number(record.confidence) : 0,
-      issues: Array.isArray(record?.issues)
-        ? record.issues.map(issue => String(issue).trim()).filter(Boolean)
-        : []
+      confidence: Number.isFinite(confidence) ? confidence : 0,
+      issues: this.sanitizeIssues(record?.issues)
     };
   }
 }

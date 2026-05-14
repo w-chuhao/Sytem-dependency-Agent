@@ -2,7 +2,8 @@ import { Fragment } from "react";
 import { PropertyRows } from "./PropertyRows.jsx";
 
 function renderInlineFormatting(text) {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g).filter(Boolean);
+  const rawParts = text.split(/(\*\*[^*]+\*\*)/g);
+  const parts = rawParts.filter(Boolean);
 
   return parts.map((part, index) => {
     if (part.startsWith("**") && part.endsWith("**")) {
@@ -20,22 +21,40 @@ function buildAiBlocks(summary) {
     return [];
   }
 
-  const paragraphs = normalized
-    .split(/\n\s*\n/)
-    .map(block => block.trim())
-    .filter(Boolean);
+  const paragraphs = [];
+
+  for (const rawBlock of normalized.split(/\n\s*\n/)) {
+    const block = rawBlock.trim();
+
+    if (block) {
+      paragraphs.push(block);
+    }
+  }
 
   return paragraphs.map(block => {
-    const lines = block
-      .split("\n")
-      .map(line => line.trim())
-      .filter(Boolean);
+    const lines = [];
+    const bulletLines = [];
 
-    const bulletLines = lines.filter(line => /^[-*]\s+/.test(line));
+    for (const rawLine of block.split("\n")) {
+      const line = rawLine.trim();
+
+      if (!line) {
+        continue;
+      }
+
+      lines.push(line);
+
+      if (/^[-*]\s+/.test(line)) {
+        bulletLines.push(line);
+      }
+    }
+
     if (bulletLines.length === lines.length) {
+      const items = bulletLines.map(line => line.replace(/^[-*]\s+/, "").trim());
+
       return {
         type: "list",
-        items: bulletLines.map(line => line.replace(/^[-*]\s+/, "").trim())
+        items
       };
     }
 

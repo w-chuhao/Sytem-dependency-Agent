@@ -1,11 +1,56 @@
 import { useRef } from "react";
 
+function getImportRowStatus(row) {
+  if (row?.persisted) {
+    return {
+      label: "Imported",
+      className: "imported"
+    };
+  }
+
+  if (row?.issues?.length) {
+    return {
+      label: "Needs edits",
+      className: "invalid"
+    };
+  }
+
+  return {
+    label: "Ready",
+    className: "valid"
+  };
+}
+
+function renderRowOutcome(row, imported, hasIssues) {
+  if (imported) {
+    return (
+      <div className="import-success">
+        Added {row.persisted.sourceSystemId} {"->"} {row.persisted.targetSystemId} using {row.persisted.protocol}.
+      </div>
+    );
+  }
+
+  if (hasIssues) {
+    return (
+      <div className="import-issue-block">
+        <strong>What is wrong</strong>
+        <ul className="import-issues">
+          {row.issues.map(issue => (
+            <li key={issue}>{issue}</li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+
+  return <div className="import-success">No validation issues. This row is ready to add.</div>;
+}
+
 function renderRowPreview(row, onUpdateImportRow) {
   const mapped = row?.mapped || {};
   const imported = Boolean(row?.persisted);
   const hasIssues = Boolean(row?.issues?.length);
-  const statusLabel = imported ? "Imported" : hasIssues ? "Needs edits" : "Ready";
-  const statusClass = imported ? "imported" : hasIssues ? "invalid" : "valid";
+  const status = getImportRowStatus(row);
   const summary = [
     mapped.sourceSystemId || "-",
     "->",
@@ -14,11 +59,11 @@ function renderRowPreview(row, onUpdateImportRow) {
   ].join(" ");
 
   return (
-    <div className={`import-row-card ${statusClass}`} key={row.rowNumber}>
+    <div className={`import-row-card ${status.className}`} key={row.rowNumber}>
       <div className="import-row-head">
         <div>
           <strong>Row {row.rowNumber}</strong>
-          <span className={`import-row-badge ${statusClass}`}>{statusLabel}</span>
+          <span className={`import-row-badge ${status.className}`}>{status.label}</span>
         </div>
         <span>{summary}</span>
       </div>
@@ -27,22 +72,7 @@ function renderRowPreview(row, onUpdateImportRow) {
         <span>Confidence: {typeof mapped.confidence === "number" ? mapped.confidence.toFixed(2) : "0.00"}</span>
         <span>Propagate: {mapped.propagate ? "true" : "false"}</span>
       </div>
-      {imported ? (
-        <div className="import-success">
-          Added {row.persisted.sourceSystemId} {"->"} {row.persisted.targetSystemId} using {row.persisted.protocol}.
-        </div>
-      ) : hasIssues ? (
-        <div className="import-issue-block">
-          <strong>What is wrong</strong>
-          <ul className="import-issues">
-            {row.issues.map(issue => (
-              <li key={issue}>{issue}</li>
-            ))}
-          </ul>
-        </div>
-      ) : (
-        <div className="import-success">No validation issues. This row is ready to add.</div>
-      )}
+      {renderRowOutcome(row, imported, hasIssues)}
       <div className="import-row-editor">
         <label className="field">
           <span>Source</span>

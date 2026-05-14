@@ -149,9 +149,9 @@ function renderResultData(result, onUseSuggestion) {
 }
 
 function renderInlineMarkdown(text) {
-  const parts = String(text || "")
+  const rawParts = String(text || "")
     .split(/(`[^`]+`|\*\*[^*]+\*\*)/g)
-    .filter(Boolean);
+  const parts = rawParts.filter(Boolean);
 
   return parts.map((part, index) => {
     if (part.startsWith("**") && part.endsWith("**")) {
@@ -207,12 +207,20 @@ function buildMarkdownBlocks(markdown) {
     const ordered = line.match(/^\d+\.\s+(.+)$/);
     if (unordered || ordered) {
       flushParagraph();
-      const type = ordered ? "ordered-list" : "unordered-list";
+      let type = "unordered-list";
+      let item = unordered?.[1];
+
+      if (ordered) {
+        type = "ordered-list";
+        item = ordered[1];
+      }
+
       if (!list || list.type !== type) {
         flushList();
         list = { type, items: [] };
       }
-      list.items.push((unordered || ordered)[1]);
+
+      list.items.push(item);
       continue;
     }
 

@@ -21,6 +21,22 @@ import { useGraphData } from "./hooks/useGraphData.js";
 import { buildCsvFromImportRows } from "./utils/csvImportRows.js";
 import { buildEdgePayload, createEmptyEdgeDraft } from "./utils/edgeDrafts.js";
 
+function getActiveMatchCount({ queryMode, affected, rootCauses, protocolEdges, typedSystems }) {
+  if (queryMode === "impact-analysis") {
+    return affected.length;
+  }
+
+  if (queryMode === "root-cause-analysis") {
+    return rootCauses.length;
+  }
+
+  if (queryMode === "edges-by-protocol") {
+    return protocolEdges.length;
+  }
+
+  return typedSystems.length;
+}
+
 // Main page container. This file coordinates state and passes smaller pieces down to components.
 function App() {
   const [queryMode, setQueryMode] = useState("impact-analysis");
@@ -96,8 +112,13 @@ function App() {
   );
   const filteredSystems = useMemo(() => {
     const query = systemQuery.trim().toLowerCase();
-    if (!query) return systems;
-    return systems.filter(id => id.toLowerCase().includes(query));
+
+    if (!query) {
+      return systems;
+    }
+
+    const matchingSystems = systems.filter(id => id.toLowerCase().includes(query));
+    return matchingSystems;
   }, [systems, systemQuery]);
   const modeMeta = QUERY_MODE_META[queryMode];
   const isSystemSelectionMode =
@@ -106,14 +127,13 @@ function App() {
     queryMode === "root-cause-analysis" ? "Failed system" : "Down system";
   const selectedResultsLabel =
     queryMode === "root-cause-analysis" ? "Possible root causes" : "Affected systems";
-  const activeMatchCount =
-    queryMode === "impact-analysis"
-      ? affected.length
-      : queryMode === "root-cause-analysis"
-        ? rootCauses.length
-        : queryMode === "edges-by-protocol"
-          ? protocolEdges.length
-          : typedSystems.length;
+  const activeMatchCount = getActiveMatchCount({
+    queryMode,
+    affected,
+    rootCauses,
+    protocolEdges,
+    typedSystems
+  });
 
   // Build Cytoscape input data from the current graph and active highlight state.
   const elements = useMemo(

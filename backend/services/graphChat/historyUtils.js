@@ -4,13 +4,18 @@ const FOLLOW_UP_HINT_PATTERN =
 
 function normalizeConversationTurn(turn) {
   const role = turn?.role === "assistant" ? "assistant" : "user";
-  const message = String(turn?.message || turn?.content || "").trim();
+  let rawMessage = turn?.message;
+  if (!rawMessage) {
+    rawMessage = turn?.content;
+  }
+
+  const message = String(rawMessage || "").trim();
   const intent = typeof turn?.intent === "string" ? turn.intent : null;
   const answer = String(turn?.answer || "").trim();
   const params = {
-    systemId: turn?.params?.systemId ? String(turn.params.systemId).trim() : null,
-    protocol: turn?.params?.protocol ? String(turn.params.protocol).trim() : null,
-    systemType: turn?.params?.systemType ? String(turn.params.systemType).trim() : null
+    systemId: normalizeOptionalString(turn?.params?.systemId),
+    protocol: normalizeOptionalString(turn?.params?.protocol),
+    systemType: normalizeOptionalString(turn?.params?.systemType)
   };
 
   if (!message && !answer && !intent && !params.systemId && !params.protocol && !params.systemType) {
@@ -26,6 +31,15 @@ function normalizeConversationTurn(turn) {
   };
 }
 
+function normalizeOptionalString(value) {
+  if (!value) {
+    return null;
+  }
+
+  const normalized = String(value).trim();
+  return normalized || null;
+}
+
 // Keep only a short, structured history window so follow-up interpretation can
 // reuse prior graph context without turning the route into an unbounded memory store.
 export function normalizeConversationHistory(history) {
@@ -33,41 +47,87 @@ export function normalizeConversationHistory(history) {
     return [];
   }
 
-  return history
-    .map(normalizeConversationTurn)
-    .filter(Boolean)
-    .slice(-MAX_CONVERSATION_TURNS);
+  const normalizedHistory = [];
+
+  for (const turn of history) {
+    const normalizedTurn = normalizeConversationTurn(turn);
+
+    if (normalizedTurn) {
+      normalizedHistory.push(normalizedTurn);
+    }
+  }
+
+  return normalizedHistory.slice(-MAX_CONVERSATION_TURNS);
+}
+
+function normalizeClassificationStatus(status) {
+  if (status === "ok") {
+    return "ok";
+  }
+
+  if (status === "needs_clarification") {
+    return "needs_clarification";
+  }
+
+  return "unsupported";
+}
+
+function normalizeAlternatives(alternatives) {
+  if (!Array.isArray(alternatives)) {
+    return [];
+  }
+
+  const normalized = [];
+
+  for (const alternative of alternatives) {
+    const value = String(alternative).trim();
+
+    if (value) {
+      normalized.push(value);
+    }
+
+    if (normalized.length === 3) {
+      break;
+    }
+  }
+
+  return normalized;
+}
+
+function normalizeConfidence(confidence) {
+  const parsed = Number(confidence);
+
+  if (!Number.isFinite(parsed)) {
+    return 0;
+  }
+
+  if (parsed < 0) {
+    return 0;
+  }
+
+  if (parsed > 1) {
+    return 1;
+  }
+
+  return parsed;
 }
 
 export function normalizeIntentClassifierOutput(parsed) {
-  const normalized = {
-    status:
-      parsed?.status === "ok" || parsed?.status === "needs_clarification"
-        ? parsed.status
-        : "unsupported",
+  return {
+    status: normalizeClassificationStatus(parsed?.status),
     intent: typeof parsed?.intent === "string" ? parsed.intent : null,
     params: {
-      systemId: parsed?.params?.systemId ? String(parsed.params.systemId).trim() : null,
-      protocol: parsed?.params?.protocol ? String(parsed.params.protocol).trim() : null,
-      systemType: parsed?.params?.systemType ? String(parsed.params.systemType).trim() : null
+      systemId: normalizeOptionalString(parsed?.params?.systemId),
+      protocol: normalizeOptionalString(parsed?.params?.protocol),
+      systemType: normalizeOptionalString(parsed?.params?.systemType)
     },
     message: String(parsed?.message || "").trim(),
     // Confidence lets the backend distinguish a strong semantic route from a
     // weak best guess before deciding whether to execute a fixed graph query.
-    confidence: Number.isFinite(Number(parsed?.confidence)) ? Number(parsed.confidence) : 0,
+    confidence: normalizeConfidence(parsed?.confidence),
     reason: String(parsed?.reason || "").trim(),
-    alternatives: Array.isArray(parsed?.alternatives)
-      ? parsed.alternatives.map(value => String(value).trim()).filter(Boolean).slice(0, 3)
-      : []
+    alternatives: normalizeAlternatives(parsed?.alternatives)
   };
-
-  if (normalized.confidence < 0) {
-    normalized.confidence = 0;
-  } else if (normalized.confidence > 1) {
-    normalized.confidence = 1;
-  }
-
-  return normalized;
 }
 
 function deriveConversationContext(history) {
