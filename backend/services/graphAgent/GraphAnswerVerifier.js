@@ -28,9 +28,10 @@ function normalizeConfidence(confidence) {
 }
 
 export class GraphAnswerVerifier {
-  constructor({ modelClient, model }) {
+  constructor({ modelClient, model, logger = console }) {
     this.modelClient = modelClient;
     this.model = model;
+    this.logger = logger;
   }
 
   /**
@@ -96,15 +97,30 @@ export class GraphAnswerVerifier {
     };
   }
 
+  logOutcome(verification) {
+    this.logger.log(
+      [
+        "[Verifier]",
+        `status=${verification.status}`,
+        `model=${verification.model}`,
+        `issues=${verification.issues.length}`,
+        `changed=${verification.originalAnswerChanged}`,
+        `confidence=${verification.confidence}`
+      ].join(" ")
+    );
+  }
+
   async verify({ question, answer, graphData, toolTrace, aiExplanation = "" }) {
     try {
       const text = await this.modelClient.generateText(
         this.buildPrompt({ question, answer, graphData, toolTrace, aiExplanation }),
         "graph answer verification"
       );
-      return this.normalizeVerification(extractJson(text), answer);
+      const verification = this.normalizeVerification(extractJson(text), answer);
+      this.logOutcome(verification);
+      return verification;
     } catch (error) {
-      return {
+      const verification = {
         status: "unverified",
         model: this.model,
         issues: [error?.message || "Verifier failed."],
@@ -112,6 +128,8 @@ export class GraphAnswerVerifier {
         confidence: 0,
         originalAnswerChanged: false
       };
+      this.logOutcome(verification);
+      return verification;
     }
   }
 }

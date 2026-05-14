@@ -98,6 +98,7 @@ export class GraphChatPromptBuilder {
       "Never invent tool results.",
       "Never claim a write/delete happened, because no write tools exist.",
       "If the request is blocked or unsupported, return a final answer instead of a tool call.",
+      "If a tool result has status invalid_tool_args, either call the same tool again with valid arguments or ask the user for clarification.",
       "If a system name is approximate, call resolveSystemReference first.",
       "Use listProtocols when the user asks what protocols, interfaces, channels, or relationship types exist.",
       "If resolveSystemReference returns status ambiguous, return a final answer with status needs_clarification.",

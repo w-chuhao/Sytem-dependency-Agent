@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GraphAnswerVerifier } from "../services/graphAgent/GraphAnswerVerifier.js";
+import { GraphAnswerVerifier } from "../../../../backend/services/graphAgent/GraphAnswerVerifier.js";
 
 function createVerifier(responseOrError) {
   return new GraphAnswerVerifier({
