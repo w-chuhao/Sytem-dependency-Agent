@@ -12,7 +12,9 @@ import {
   QUERY_MODE_OPTIONS
 } from "./constants/graphOptions.js";
 import { buildGraphElements } from "./graph/elements.js";
+import { buildChatGraphAction } from "./graph/chatGraphAction.js";
 import { GraphInspectionFactory } from "./graph/inspection.js";
+import { buildGraphLayoutOptions } from "./graph/layout.js";
 import { buildStylesheet } from "./graph/stylesheet.js";
 import { readCyTheme } from "./graph/theme.js";
 import { useGraphData } from "./hooks/useGraphData.js";
@@ -228,6 +230,67 @@ function App() {
     cy.center();
   }
 
+  function fitGraphAction(action) {
+    const cy = cyRef.current;
+    if (!cy || !action) return;
+
+    if (action.fit === "selected" && action.selected) {
+      const node = cy.getElementById(action.selected);
+      if (node?.length) {
+        cy.fit(node.closedNeighborhood(), 90);
+        return;
+      }
+    }
+
+    if (action.fit === "nodes" && action.nodeIds?.length) {
+      const collection = action.nodeIds
+        .map(id => cy.getElementById(id))
+        .filter(node => node?.length)
+        .reduce((items, node) => items.union(node), cy.collection());
+
+      if (collection.length) {
+        cy.fit(collection.closedNeighborhood(), 90);
+        return;
+      }
+    }
+
+    cy.fit(cy.elements(), 40);
+  }
+
+  function applyChatGraphAction(result) {
+    const action = buildChatGraphAction(result);
+    if (!action) return;
+
+    if (action.type === "impact-analysis" || action.type === "root-cause-analysis") {
+      setQueryMode(action.type);
+      setSelected(action.selected);
+      setSystemQuery(action.systemQuery);
+      setProtocolQuery("");
+      setSystemTypeQuery("");
+      inspectNode(action.selected);
+    } else if (action.type === "select-system") {
+      setSelected(action.selected);
+      setSystemQuery(action.systemQuery);
+      inspectNode(action.selected);
+    } else if (action.type === "systems-by-type") {
+      setQueryMode("systems-by-type");
+      setSelected("");
+      setSystemQuery("");
+      setProtocolQuery("");
+      setSystemTypeQuery(action.systemTypeQuery);
+      clearInspection();
+    } else if (action.type === "edges-by-protocol") {
+      setQueryMode("edges-by-protocol");
+      setSelected("");
+      setSystemQuery("");
+      setProtocolQuery(action.protocolQuery);
+      setSystemTypeQuery("");
+      clearInspection();
+    }
+
+    window.setTimeout(() => fitGraphAction(action), 150);
+  }
+
   // Collect the exact graph state visible in the UI and send it to the backend.
   // The browser never talks to Gemini directly, which keeps the API key out of
   // frontend code and lets the server control prompt construction.
@@ -272,6 +335,7 @@ function App() {
     try {
       const data = await queryGraph({ question: trimmedQuestion, history: chatHistory });
       setChatResult(data);
+      applyChatGraphAction(data);
       setChatQuestion("");
       // Persist a compact conversation log so later turns can resolve follow-up
       // references like "it" or "what about root causes?" without changing the
@@ -455,42 +519,7 @@ function App() {
     const cy = cyRef.current;
     if (!cy || graph.nodes.length === 0) return;
 
-    // Tune COSE as an actual force layout: spread nodes more aggressively,
-    // disable random starts, and give dense cores more room to settle.
-    cy.layout({
-      name: "cose",
-      fit: true,
-      padding: 72,
-      animate: false,
-      randomize: false,
-      componentSpacing: 160,
-      nodeRepulsion: node => {
-        const id = node.data("id");
-        const status = node.data("status");
-
-        if (selected && id === selected) {
-          return 22000;
-        }
-
-        if (status === "affected") {
-          return 18000;
-        }
-
-        return 14000;
-      },
-      idealEdgeLength: edge => {
-        const source = edge.data("source");
-        const target = edge.data("target");
-        return selected && (source === selected || target === selected) ? 180 : 145;
-      },
-      edgeElasticity: 90,
-      nestingFactor: 0.8,
-      gravity: 0.7,
-      numIter: 1600,
-      initialTemp: 140,
-      coolingFactor: 0.96,
-      minTemp: 1
-    }).run();
+    cy.layout(buildGraphLayoutOptions()).run();
   }, [graph.edges, graph.nodes, selected]);
 
   useEffect(() => {
