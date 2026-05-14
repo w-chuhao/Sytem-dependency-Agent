@@ -12,9 +12,11 @@ import {
   QUERY_MODE_OPTIONS
 } from "./constants/graphOptions.js";
 import { buildGraphElements } from "./graph/elements.js";
+import { GraphInspectionFactory } from "./graph/inspection.js";
 import { buildStylesheet } from "./graph/stylesheet.js";
 import { readCyTheme } from "./graph/theme.js";
 import { useGraphData } from "./hooks/useGraphData.js";
+import { buildCsvFromImportRows } from "./utils/csvImportRows.js";
 import { buildEdgePayload, createEmptyEdgeDraft } from "./utils/edgeDrafts.js";
 
 // Main page container. This file coordinates state and passes smaller pieces down to components.
@@ -86,6 +88,10 @@ function App() {
     () => new Map(graph.edges.map(edge => [`${edge.from}->${edge.to}`, edge])),
     [graph.edges]
   );
+  const inspectionFactory = useMemo(
+    () => new GraphInspectionFactory({ nodeLookup, edgeLookup }),
+    [edgeLookup, nodeLookup]
+  );
   const filteredSystems = useMemo(() => {
     const query = systemQuery.trim().toLowerCase();
     if (!query) return systems;
@@ -126,32 +132,12 @@ function App() {
 
   // Show one node's properties in the telemetry panel.
   function inspectNode(id) {
-    const node = nodeLookup.get(id);
-    setInspected({
-      type: "node",
-      title: id,
-      properties: {
-        systemId: id,
-        ...(node?.properties || {})
-      }
-    });
+    setInspected(inspectionFactory.node(id));
   }
 
   // Show one edge's properties in the telemetry panel.
   function inspectEdge(source, target) {
-    const edge = edgeLookup.get(`${source}->${target}`);
-    setInspected({
-      type: "edge",
-      title: `${source} -> ${target}`,
-      properties: {
-        source,
-        target,
-        protocol: edge?.protocol || "AFFECTS",
-        protocal: edge?.protocal || "",
-        propagate: typeof edge?.propagate === "boolean" ? edge.propagate : true,
-        ...(edge?.properties || {})
-      }
-    });
+    setInspected(inspectionFactory.edge(source, target));
   }
 
   // Clear telemetry when the user clicks empty canvas or resets the search selection.
@@ -395,34 +381,6 @@ function App() {
     await runCsvImport(true);
   }
 
-  function buildCsvFromImportRows(rows) {
-    const headers = [
-      "source_system_id",
-      "target_system_id",
-      "source_system_type",
-      "protocol",
-      "propagate"
-    ];
-    const escapeCell = value => {
-      const text = String(value ?? "");
-      return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, "\"\"")}"` : text;
-    };
-
-    return [
-      headers.join(","),
-      ...rows.map(row => {
-        const mapped = row.mapped || {};
-        return [
-          mapped.sourceSystemId,
-          mapped.targetSystemId,
-          mapped.sourceSystemType,
-          mapped.protocol,
-          typeof mapped.propagate === "boolean" ? String(mapped.propagate) : mapped.propagate
-        ].map(escapeCell).join(",");
-      })
-    ].join("\n");
-  }
-
   function handleUpdateImportRow(rowNumber, field, value) {
     setImportResult(current => {
       if (!current?.rows) {
@@ -564,16 +522,9 @@ function App() {
         return current;
       }
 
-      return {
-        type: "node",
-        title: selectedNode.id,
-        properties: {
-          systemId: selectedNode.id,
-          ...(selectedNode.properties || {})
-        }
-      };
+      return inspectionFactory.node(selectedNode.id);
     });
-  }, [nodeLookup, selected]);
+  }, [inspectionFactory, nodeLookup, selected]);
 
   useEffect(() => {
     if (selected && isSystemSelectionMode) {

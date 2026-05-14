@@ -8,6 +8,59 @@ import {
   getSystemsByType
 } from "../api/graphApi.js";
 
+export class GraphDataLoader {
+  constructor({
+    fetchSystems = getSystems,
+    fetchFullGraph = getFullGraph,
+    fetchAffectedSystems = getAffectedSystems,
+    fetchRootCauses = getRootCauses,
+    fetchEdgesByProtocol = getEdgesByProtocol,
+    fetchSystemsByType = getSystemsByType
+  } = {}) {
+    this.fetchSystems = fetchSystems;
+    this.fetchFullGraph = fetchFullGraph;
+    this.fetchAffectedSystems = fetchAffectedSystems;
+    this.fetchRootCauses = fetchRootCauses;
+    this.fetchEdgesByProtocol = fetchEdgesByProtocol;
+    this.fetchSystemsByType = fetchSystemsByType;
+  }
+
+  async loadSystems() {
+    const data = await this.fetchSystems();
+    return data.systems || [];
+  }
+
+  async loadGraph() {
+    const data = await this.fetchFullGraph();
+    return {
+      nodes: data.nodes || [],
+      edges: data.edges || []
+    };
+  }
+
+  async loadAffectedSystems(systemId) {
+    const data = await this.fetchAffectedSystems(systemId);
+    return data.affected || [];
+  }
+
+  async loadRootCauses(systemId) {
+    const data = await this.fetchRootCauses(systemId);
+    return data.rootCauses || [];
+  }
+
+  async loadEdgesByProtocol(protocol) {
+    const data = await this.fetchEdgesByProtocol(protocol);
+    return data.edges || [];
+  }
+
+  async loadSystemsByType(systemType) {
+    const data = await this.fetchSystemsByType(systemType);
+    return data.systems || [];
+  }
+}
+
+const graphDataLoader = new GraphDataLoader();
+
 /**
  * Load and maintain the graph data required by the main page.
  *
@@ -44,8 +97,7 @@ export function useGraphData({ queryMode, selected, protocolQuery, systemTypeQue
    * @returns {Promise<void>}
    */
   async function loadSystems() {
-    const data = await getSystems();
-    setSystems(data.systems || []);
+    setSystems(await graphDataLoader.loadSystems());
   }
 
   /**
@@ -54,11 +106,7 @@ export function useGraphData({ queryMode, selected, protocolQuery, systemTypeQue
    * @returns {Promise<void>}
    */
   async function loadGraph() {
-    const data = await getFullGraph();
-    setGraph({
-      nodes: data.nodes || [],
-      edges: data.edges || []
-    });
+    setGraph(await graphDataLoader.loadGraph());
   }
 
   /**
@@ -87,8 +135,8 @@ export function useGraphData({ queryMode, selected, protocolQuery, systemTypeQue
 
     setLoading(true);
     setError("");
-    getAffectedSystems(selected)
-      .then(data => setAffected(data.affected || []))
+    graphDataLoader.loadAffectedSystems(selected)
+      .then(setAffected)
       .catch(e => setError(e.message))
       .finally(() => setLoading(false));
   }, [queryMode, selected]);
@@ -106,8 +154,8 @@ export function useGraphData({ queryMode, selected, protocolQuery, systemTypeQue
 
     setLoading(true);
     setError("");
-    getRootCauses(selected)
-      .then(data => setRootCauses(data.rootCauses || []))
+    graphDataLoader.loadRootCauses(selected)
+      .then(setRootCauses)
       .catch(e => setError(e.message))
       .finally(() => setLoading(false));
   }, [queryMode, selected]);
@@ -126,8 +174,8 @@ export function useGraphData({ queryMode, selected, protocolQuery, systemTypeQue
 
     setLoading(true);
     setError("");
-    getEdgesByProtocol(protocol)
-      .then(data => setProtocolEdges(data.edges || []))
+    graphDataLoader.loadEdgesByProtocol(protocol)
+      .then(setProtocolEdges)
       .catch(e => setError(e.message))
       .finally(() => setLoading(false));
   }, [protocolQuery, queryMode]);
@@ -146,8 +194,8 @@ export function useGraphData({ queryMode, selected, protocolQuery, systemTypeQue
 
     setLoading(true);
     setError("");
-    getSystemsByType(systemType)
-      .then(data => setTypedSystems(data.systems || []))
+    graphDataLoader.loadSystemsByType(systemType)
+      .then(setTypedSystems)
       .catch(e => setError(e.message))
       .finally(() => setLoading(false));
   }, [queryMode, systemTypeQuery]);

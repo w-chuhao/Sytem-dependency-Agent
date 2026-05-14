@@ -3,54 +3,86 @@ import { fetchJson } from "./fetchJson.js";
 
 const API_ROOT = API_BASE.replace(/\/graph$/, "");
 
-// Read the list of known systems for the search dropdown.
+export class GraphApiClient {
+  constructor({ graphBaseUrl = API_BASE, apiRoot = API_ROOT, requestJson = fetchJson } = {}) {
+    this.graphBaseUrl = graphBaseUrl;
+    this.apiRoot = apiRoot;
+    this.requestJson = requestJson;
+  }
+
+  getSystems() {
+    return this.requestJson(`${this.graphBaseUrl}/systems`);
+  }
+
+  getFullGraph() {
+    return this.requestJson(`${this.graphBaseUrl}/full`);
+  }
+
+  getAffectedSystems(systemId) {
+    return this.requestJson(`${this.graphBaseUrl}/affected/${encodeURIComponent(systemId)}`);
+  }
+
+  getRootCauses(systemId) {
+    return this.requestJson(`${this.graphBaseUrl}/root-causes/${encodeURIComponent(systemId)}`);
+  }
+
+  getEdgesByProtocol(protocol) {
+    return this.requestJson(`${this.graphBaseUrl}/edges/protocol/${encodeURIComponent(protocol)}`);
+  }
+
+  getSystemsByType(systemType) {
+    return this.requestJson(`${this.graphBaseUrl}/systems/type/${encodeURIComponent(systemType)}`);
+  }
+
+  createSystem(payload) {
+    return this.postJson(`${this.graphBaseUrl}/systems`, payload);
+  }
+
+  importDependenciesCsv(payload) {
+    return this.postJson(`${this.apiRoot}/import/csv`, payload);
+  }
+
+  postJson(url, payload) {
+    return this.requestJson(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(payload)
+    });
+  }
+}
+
+export const graphApiClient = new GraphApiClient();
+
 export function getSystems() {
-  return fetchJson(`${API_BASE}/systems`);
+  return graphApiClient.getSystems();
 }
 
-// Read the full graph used by Cytoscape.
 export function getFullGraph() {
-  return fetchJson(`${API_BASE}/full`);
+  return graphApiClient.getFullGraph();
 }
 
-// Read direct and propagating downstream effects for a selected system.
 export function getAffectedSystems(systemId) {
-  return fetchJson(`${API_BASE}/affected/${encodeURIComponent(systemId)}`);
+  return graphApiClient.getAffectedSystems(systemId);
 }
 
-// Read possible upstream causes for a selected failed system.
 export function getRootCauses(systemId) {
-  return fetchJson(`${API_BASE}/root-causes/${encodeURIComponent(systemId)}`);
+  return graphApiClient.getRootCauses(systemId);
 }
 
-// Read edges filtered to a single relationship protocol.
 export function getEdgesByProtocol(protocol) {
-  return fetchJson(`${API_BASE}/edges/protocol/${encodeURIComponent(protocol)}`);
+  return graphApiClient.getEdgesByProtocol(protocol);
 }
 
-// Read systems filtered by their stored systemType.
 export function getSystemsByType(systemType) {
-  return fetchJson(`${API_BASE}/systems/type/${encodeURIComponent(systemType)}`);
+  return graphApiClient.getSystemsByType(systemType);
 }
 
-// Create or merge one source node plus optional outgoing edges.
 export function createSystem(payload) {
-  return fetchJson(`${API_BASE}/systems`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify(payload)
-  });
+  return graphApiClient.createSystem(payload);
 }
 
-// Preview or apply one CSV import through the backend import pipeline.
 export function importDependenciesCsv(payload) {
-  return fetchJson(`${API_ROOT}/import/csv`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify(payload)
-  });
+  return graphApiClient.importDependenciesCsv(payload);
 }

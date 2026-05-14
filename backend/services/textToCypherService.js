@@ -1,4 +1,3 @@
-import { GoogleGenAI } from "@google/genai";
 import { explainGraphContext, GEMINI_MODEL } from "./aiService.js";
 import {
   getDownstreamGraph,
@@ -13,6 +12,12 @@ import {
   listSystemTypes,
   listSystemsByType
 } from "./graphService.js";
+import { DestructiveGraphRequestPolicy } from "./graphAgent/DestructiveGraphRequestPolicy.js";
+import { GeminiClientFactory } from "./graphAgent/GeminiClientFactory.js";
+import { GraphToolAnswerFormatter } from "./graphAgent/GraphToolAnswerFormatter.js";
+import { GraphToolExecutor } from "./graphAgent/GraphToolExecutor.js";
+import { GraphToolRegistry } from "./graphAgent/GraphToolRegistry.js";
+import { GraphToolResultSummarizer } from "./graphAgent/GraphToolResultSummarizer.js";
 import { graphChatPromptBuilder } from "./graphChat/GraphChatPromptBuilder.js";
 import { normalizeConversationHistory } from "./graphChat/historyUtils.js";
 
@@ -32,95 +37,40 @@ const EXPLAINABLE_GRAPH_TOOLS = new Set([
   "listRootCauses"
 ]);
 
-// These are the only tools the read-only graph agent can invoke. They wrap
-// existing graphService.js reads and the shared system reference resolver.
-const GRAPH_AGENT_TOOL_SPECS = [
-  {
-    name: "resolveSystemReference",
-    description: "Resolve an approximate system or node name to a stored systemId.",
-    args: {
-      rawSystemId: "string"
-    }
-  },
-  {
-    name: "getSystemById",
-    description: "Get one stored system by exact resolved systemId.",
-    args: {
-      systemId: "string"
-    }
-  },
-  {
-    name: "listSystems",
-    description: "List all stored systemIds.",
-    args: {}
-  },
-  {
-    name: "countSystems",
-    description: "Count how many systems exist in the graph.",
-    args: {}
-  },
-  {
-    name: "listSystemTypes",
-    description: "List distinct system types in the graph.",
-    args: {}
-  },
-  {
-    name: "listProtocols",
-    description: "List distinct relationship protocols used by AFFECTS edges in the graph.",
-    args: {}
-  },
-  {
-    name: "getEdgesByProtocol",
-    description: "List direct dependency edges for one protocol.",
-    args: {
-      protocol: "string"
-    }
-  },
-  {
-    name: "getSystemsByType",
-    description: "List systems that match one system type.",
-    args: {
-      systemType: "string"
-    }
-  },
-  {
-    name: "getDownstreamGraph",
-    description: "Get the direct downstream graph for one system.",
-    args: {
-      systemId: "string"
-    }
-  },
-  {
-    name: "listAffectedSystems",
-    description: "List downstream systems affected if one system is down.",
-    args: {
-      systemId: "string"
-    }
-  },
-  {
-    name: "listRootCauses",
-    description: "List upstream root-cause candidates for one system.",
-    args: {
-      systemId: "string"
-    }
-  },
-  {
-    name: "getFullGraph",
-    description: "Return the full graph topology.",
-    args: {}
-  }
-];
+const geminiClientFactory = new GeminiClientFactory();
+const graphToolRegistry = new GraphToolRegistry();
+const graphToolExecutor = new GraphToolExecutor({
+  registry: graphToolRegistry,
+  handlers: new Map([
+    ["resolveSystemReference", (args, question) =>
+      resolveSystemReference(question, String(args?.rawSystemId || "").trim())],
+    ["getSystemById", args => getSystemById(String(args?.systemId || "").trim())],
+    ["listSystems", () => listSystems()],
+    ["countSystems", async () => {
+      const systems = await listSystems();
+      return {
+        count: systems.length,
+        label: "systems"
+      };
+    }],
+    ["listSystemTypes", () => listSystemTypes()],
+    ["listProtocols", () => listProtocols()],
+    ["getEdgesByProtocol", args => listEdgesByProtocol(String(args?.protocol || "").trim())],
+    ["getSystemsByType", args => listSystemsByType(String(args?.systemType || "").trim())],
+    ["getDownstreamGraph", args => getDownstreamGraph(String(args?.systemId || "").trim())],
+    ["listAffectedSystems", args => listAffectedSystems(String(args?.systemId || "").trim())],
+    ["listRootCauses", args => listRootCauses(String(args?.systemId || "").trim())],
+    ["getFullGraph", () => getFullGraph()]
+  ])
+});
+const destructiveGraphRequestPolicy = new DestructiveGraphRequestPolicy();
+const graphToolResultSummarizer = new GraphToolResultSummarizer();
+const graphToolAnswerFormatter = new GraphToolAnswerFormatter({
+  defaultFollowUps: GRAPH_AGENT_DEFAULT_FOLLOW_UPS
+});
 
 function getAiClient() {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-
-  if (!apiKey) {
-    const error = new Error("GEMINI_API_KEY is not configured.");
-    error.status = 500;
-    throw error;
-  }
-
-  return new GoogleGenAI({ apiKey });
+  return geminiClientFactory.create();
 }
 
 function logGeminiCall(purpose) {
@@ -150,27 +100,7 @@ function parseJsonResponse(text) {
  * @returns {{ operation: string, target: string, policy: string, alternatives: string[] } | null}
  */
 function detectDisabledWriteRequest(question) {
-  const normalized = String(question || "").toLowerCase();
-  const asksForDelete = /\b(delete|remove|drop|detach|erase)\b/.test(normalized);
-  const graphTarget = normalized.match(
-    /\b(node|nodes|system|systems|edge|edges|relationship|relationships|dependency|dependencies)\b/
-  )?.[1];
-
-  if (!asksForDelete || !graphTarget) {
-    return null;
-  }
-
-  return {
-    operation: "delete",
-    target: graphTarget,
-    policy:
-      "Delete operations are disabled in the chatbot. The chatbot may inspect the graph and explain supported workflows, but it cannot delete nodes, edges, relationships, dependencies, or systems.",
-    alternatives: [
-      "Use the graph query tools to inspect the node first.",
-      "Use CSV import only for controlled dependency upserts.",
-      "Ask which systems, edges, or dependencies reference the item before making manual database changes."
-    ]
-  };
+  return destructiveGraphRequestPolicy.detect(question);
 }
 
 /**
@@ -194,7 +124,7 @@ function detectDisabledWriteRequest(question) {
  * @returns {{ name: string, description: string, args: Record<string, string> } | null}
  */
 function getGraphAgentToolSpec(toolName) {
-  return GRAPH_AGENT_TOOL_SPECS.find(tool => tool.name === toolName) || null;
+  return graphToolRegistry.get(toolName);
 }
 
 /**
@@ -208,49 +138,7 @@ function getGraphAgentToolSpec(toolName) {
  * @returns {unknown}
  */
 function summarizeToolResultForAgent(result) {
-  if (result === null || result === undefined) {
-    return null;
-  }
-
-  if (Array.isArray(result)) {
-    return {
-      kind: "array",
-      count: result.length,
-      sample: result.slice(0, 5)
-    };
-  }
-
-  if (result?.status && Array.isArray(result?.candidates)) {
-    return {
-      status: result.status,
-      resolvedSystemId: result.resolvedSystemId || null,
-      candidates: result.candidates.slice(0, 5)
-    };
-  }
-
-  if (typeof result === "object") {
-    if (Array.isArray(result?.nodes) && Array.isArray(result?.edges)) {
-      return {
-        kind: "graph",
-        nodeCount: result.nodes.length,
-        edgeCount: result.edges.length,
-        nodeSample: result.nodes.slice(0, 5),
-        edgeSample: result.edges.slice(0, 5)
-      };
-    }
-
-    if (Array.isArray(result?.rows)) {
-      return {
-        columns: result.columns || [],
-        rowCount: result.rowCount || result.rows.length,
-        sampleRows: result.rows.slice(0, 5)
-      };
-    }
-
-    return result;
-  }
-
-  return result;
+  return graphToolResultSummarizer.summarize(result);
 }
 
 /**
@@ -266,42 +154,7 @@ function summarizeToolResultForAgent(result) {
  * @returns {Promise<unknown>}
  */
 async function executeGraphAgentTool(toolName, args, question) {
-  switch (toolName) {
-    case "resolveSystemReference":
-      return resolveSystemReference(question, String(args?.rawSystemId || "").trim());
-    case "getSystemById":
-      return getSystemById(String(args?.systemId || "").trim());
-    case "listSystems":
-      return listSystems();
-    case "countSystems": {
-      const systems = await listSystems();
-      return {
-        count: systems.length,
-        label: "systems"
-      };
-    }
-    case "listSystemTypes":
-      return listSystemTypes();
-    case "listProtocols":
-      return listProtocols();
-    case "getEdgesByProtocol":
-      return listEdgesByProtocol(String(args?.protocol || "").trim());
-    case "getSystemsByType":
-      return listSystemsByType(String(args?.systemType || "").trim());
-    case "getDownstreamGraph":
-      return getDownstreamGraph(String(args?.systemId || "").trim());
-    case "listAffectedSystems":
-      return listAffectedSystems(String(args?.systemId || "").trim());
-    case "listRootCauses":
-      return listRootCauses(String(args?.systemId || "").trim());
-    case "getFullGraph":
-      return getFullGraph();
-    default: {
-      const error = new Error(`Unsupported graph agent tool: ${toolName}`);
-      error.status = 400;
-      throw error;
-    }
-  }
+  return graphToolExecutor.execute(toolName, args, question);
 }
 
 /**
@@ -317,21 +170,12 @@ async function executeGraphAgentTool(toolName, args, question) {
  * @returns {{ status: string, intent: string, message: string, answer: string, data: unknown, toolTrace: object[], followUpSuggestions: string[], aiExplanation?: string }}
  */
 function normalizeGraphAgentFinalAnswer(finalAnswer, lastToolData, toolTrace, aiExplanation = "") {
-  return {
-    status: ["ok", "needs_clarification", "unsupported"].includes(finalAnswer?.status)
-      ? finalAnswer.status
-      : "ok",
-    intent: "graphToolAgent",
-    message: String(finalAnswer?.message || "Answered via read-only graph agent."),
-    answer: String(finalAnswer?.answer || "").trim(),
-    data: lastToolData,
+  return graphToolAnswerFormatter.formatFinalAnswer(
+    finalAnswer,
+    lastToolData,
     toolTrace,
-    aiExplanation,
-    followUpSuggestions:
-      Array.isArray(finalAnswer?.followUpSuggestions) && finalAnswer.followUpSuggestions.length > 0
-        ? finalAnswer.followUpSuggestions.map(item => String(item).trim()).filter(Boolean).slice(0, 3)
-        : GRAPH_AGENT_DEFAULT_FOLLOW_UPS
-  };
+    aiExplanation
+  );
 }
 
 function shouldExplainGraphToolResult(toolTrace) {
@@ -700,7 +544,7 @@ async function runGraphToolAgent(question, history) {
       const response = await ai.models.generateContent({
         model: GEMINI_MODEL,
         contents: graphChatPromptBuilder.buildToolAgentPrompt(question, history, {
-          tools: GRAPH_AGENT_TOOL_SPECS,
+          tools: graphToolRegistry.getAll(),
           toolTrace,
           maxSteps: GRAPH_AGENT_MAX_STEPS - step
         })
