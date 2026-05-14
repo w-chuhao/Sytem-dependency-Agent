@@ -1,6 +1,8 @@
 import { GoogleGenAI } from "@google/genai";
 
 export const GEMINI_MODEL = "gemini-3.1-flash-lite";
+export const GEMINI_VERIFIER_MODEL =
+  process.env.GEMINI_VERIFIER_MODEL?.trim() || "gemini-2.5-flash-lite";
 const RETRYABLE_STATUS_CODES = new Set([429, 500, 503]);
 const MAX_RETRIES = 2;
 const BASE_RETRY_DELAY_MS = 500;

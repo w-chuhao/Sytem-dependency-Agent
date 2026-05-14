@@ -1,4 +1,4 @@
-import { explainGraphContext, GEMINI_MODEL } from "./aiService.js";
+import { explainGraphContext, GEMINI_MODEL, GEMINI_VERIFIER_MODEL } from "./aiService.js";
 import {
   getDownstreamGraph,
   getFullGraph,
@@ -14,6 +14,8 @@ import {
 } from "./graphService.js";
 import { DestructiveGraphRequestPolicy } from "./graphAgent/DestructiveGraphRequestPolicy.js";
 import { GeminiClientFactory } from "./graphAgent/GeminiClientFactory.js";
+import { GeminiModelClient } from "./graphAgent/GeminiModelClient.js";
+import { GraphAnswerVerifier } from "./graphAgent/GraphAnswerVerifier.js";
 import { GraphToolAnswerFormatter } from "./graphAgent/GraphToolAnswerFormatter.js";
 import { GraphToolExecutor } from "./graphAgent/GraphToolExecutor.js";
 import { GraphToolRegistry } from "./graphAgent/GraphToolRegistry.js";
@@ -38,6 +40,18 @@ const EXPLAINABLE_GRAPH_TOOLS = new Set([
 ]);
 
 const geminiClientFactory = new GeminiClientFactory();
+const primaryGeminiModelClient = new GeminiModelClient({
+  clientFactory: geminiClientFactory,
+  model: GEMINI_MODEL
+});
+const verifierGeminiModelClient = new GeminiModelClient({
+  clientFactory: geminiClientFactory,
+  model: GEMINI_VERIFIER_MODEL
+});
+const graphAnswerVerifier = new GraphAnswerVerifier({
+  modelClient: verifierGeminiModelClient,
+  model: GEMINI_VERIFIER_MODEL
+});
 const graphToolRegistry = new GraphToolRegistry();
 const graphToolExecutor = new GraphToolExecutor({
   registry: graphToolRegistry,
@@ -68,14 +82,6 @@ const graphToolResultSummarizer = new GraphToolResultSummarizer();
 const graphToolAnswerFormatter = new GraphToolAnswerFormatter({
   defaultFollowUps: GRAPH_AGENT_DEFAULT_FOLLOW_UPS
 });
-
-function getAiClient() {
-  return geminiClientFactory.create();
-}
-
-function logGeminiCall(purpose) {
-  console.log(`[Gemini] ${purpose} using ${GEMINI_MODEL}`);
-}
 
 function logGeminiDebug(label, value) {
   console.log(`[Gemini] ${label}:`, value);
@@ -351,8 +357,6 @@ async function rankCandidatesWithGemini(question, rawSystemId, candidates) {
   }
 
   try {
-    const ai = getAiClient();
-    logGeminiCall("candidate reranking");
     // Gemini is used here only as a reranker over real Neo4j node IDs. The
     // prompt forbids new IDs, and the parsed result is filtered back against the
     // original candidate list before it can influence scoring.
@@ -366,12 +370,8 @@ async function rankCandidatesWithGemini(question, rawSystemId, candidates) {
       `Candidates: ${JSON.stringify(candidates)}`
     ].join("\n");
 
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: prompt
-    });
-
-    const parsed = parseJsonResponse(response.text);
+    const text = await primaryGeminiModelClient.generateText(prompt, "candidate reranking");
+    const parsed = parseJsonResponse(text);
     return Array.isArray(parsed?.ranked)
       ? parsed.ranked.filter(candidate => candidates.includes(candidate))
       : [];
@@ -535,21 +535,19 @@ export async function resolveSystemReference(question, rawSystemId) {
  */
 async function runGraphToolAgent(question, history) {
   try {
-    const ai = getAiClient();
     const toolTrace = [];
     let lastToolData = null;
 
     for (let step = 0; step < GRAPH_AGENT_MAX_STEPS; step += 1) {
-      logGeminiCall(`graph tool agent step ${step + 1}`);
-      const response = await ai.models.generateContent({
-        model: GEMINI_MODEL,
-        contents: graphChatPromptBuilder.buildToolAgentPrompt(question, history, {
+      const text = await primaryGeminiModelClient.generateText(
+        graphChatPromptBuilder.buildToolAgentPrompt(question, history, {
           tools: graphToolRegistry.getAll(),
           toolTrace,
           maxSteps: GRAPH_AGENT_MAX_STEPS - step
-        })
-      });
-      const parsed = parseJsonResponse(response.text);
+        }),
+        `graph tool agent step ${step + 1}`
+      );
+      const parsed = parseJsonResponse(text);
       logGeminiDebug("graph tool agent response", parsed);
 
       if (parsed?.type === "final_answer") {
@@ -603,14 +601,10 @@ async function runGraphToolAgent(question, history) {
 
 async function synthesizeProductFallbackAnswer(question, history, context) {
   try {
-    const ai = getAiClient();
-    logGeminiCall("product fallback");
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: graphChatPromptBuilder.buildProductFallbackPrompt(question, history, context)
-    });
-
-    const answer = String(response.text || "").trim();
+    const answer = await primaryGeminiModelClient.generateText(
+      graphChatPromptBuilder.buildProductFallbackPrompt(question, history, context),
+      "product fallback"
+    );
     if (answer) {
       return answer;
     }
@@ -620,6 +614,26 @@ async function synthesizeProductFallbackAnswer(question, history, context) {
   }
 
   return `${context.policy} You can still inspect the graph or use the existing controlled import and add-system workflows.`;
+}
+
+async function verifyGraphAgentResult(question, agentResult) {
+  if (!agentResult?.answer || !Array.isArray(agentResult.toolTrace)) {
+    return agentResult;
+  }
+
+  // Verification is best-effort and happens only after the read-only tool agent
+  // has produced a response grounded in real tool output. If the verifier finds
+  // unsupported claims, GraphAnswerVerifier.applyToResult swaps in its corrected
+  // answer; if verification fails, the original answer is preserved.
+  const verification = await graphAnswerVerifier.verify({
+    question,
+    answer: agentResult.answer,
+    graphData: agentResult.data,
+    toolTrace: agentResult.toolTrace,
+    aiExplanation: agentResult.aiExplanation
+  });
+
+  return graphAnswerVerifier.applyToResult(agentResult, verification);
 }
 
 async function synthesizeSafeQueryFailureAnswer(question, history, failureReason) {
@@ -680,7 +694,7 @@ export async function answerGraphQuery(question, history = []) {
   const agentResult = await runGraphToolAgent(question, normalizedHistory);
 
   if (agentResult) {
-    return agentResult;
+    return verifyGraphAgentResult(question, agentResult);
   }
   return {
     status: "unsupported",

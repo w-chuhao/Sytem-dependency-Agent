@@ -270,6 +270,41 @@ function renderAiExplanation(explanation) {
   );
 }
 
+function getVerificationLabel(status) {
+  switch (status) {
+    case "approved":
+      return "Verified";
+    case "revised":
+      return "Revised by verifier";
+    case "unverified":
+      return "Verifier unavailable";
+    default:
+      return "";
+  }
+}
+
+function renderVerification(verification) {
+  const status = String(verification?.status || "").trim();
+  const label = getVerificationLabel(status);
+
+  if (!label) {
+    return null;
+  }
+
+  return (
+    <section className={`chat-subsection chat-verification chat-verification-${status}`}>
+      <h3>{label}</h3>
+      {Array.isArray(verification.issues) && verification.issues.length > 0 ? (
+        <ul>
+          {verification.issues.map((issue, index) => (
+            <li key={`${status}-issue-${index}`}>{issue}</li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
 function ChatBubble({ role, children, meta }) {
   return (
     <article className={`chat-message chat-message-${role}`}>
@@ -365,6 +400,7 @@ export function ChatPanel({
             >
               {turn.answer ? <p>{turn.answer}</p> : null}
               {isLatestAssistant ? renderResultData(result, onUseSuggestion) : null}
+              {isLatestAssistant ? renderVerification(result.verification) : null}
               {isLatestAssistant ? renderAiExplanation(result.aiExplanation) : null}
               {isLatestAssistant ? renderFollowUpSuggestions(result.followUpSuggestions, onUseSuggestion) : null}
               {isLatestAssistant ? (
