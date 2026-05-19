@@ -5,6 +5,9 @@ import { answerGraphQuery } from "../services/textToCypherService.js";
 import { BaseController } from "./BaseController.js";
 
 export class GraphChatController extends BaseController {
+  /**
+   * Stores graph explanation and graph question-answering handlers for the chat routes.
+   */
   constructor({
     explainGraph = explainGraphContext,
     answerGraph = answerGraphQuery
@@ -14,6 +17,9 @@ export class GraphChatController extends BaseController {
     this.answerGraph = answerGraph;
   }
 
+  /**
+   * Builds an AI explanation for the current graph context sent by the frontend.
+   */
   async explain(req, res) {
     const request = new GraphExplanationRequest(req.body);
 
@@ -27,6 +33,9 @@ export class GraphChatController extends BaseController {
     }));
   }
 
+  /**
+   * Answers a natural-language graph question using the graph chat service.
+   */
   async queryGraph(req, res) {
     const request = new GraphChatRequest(req.body);
 

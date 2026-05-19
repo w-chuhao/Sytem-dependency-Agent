@@ -1,4 +1,6 @@
-// Small fetch wrapper that normalizes backend error responses into thrown Errors.
+/**
+ * Fetches JSON from the backend and converts error responses into thrown Errors.
+ */
 export async function fetchJson(url, options) {
   const response = await fetch(url, options);
   const contentType = response.headers.get("content-type") || "";

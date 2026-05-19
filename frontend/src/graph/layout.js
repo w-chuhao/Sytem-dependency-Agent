@@ -1,3 +1,6 @@
+/**
+ * Builds the concentric Cytoscape layout used for the graph's spider-web view.
+ */
 function buildSpiderWebLayout() {
   return {
     name: "concentric",
@@ -16,6 +19,9 @@ function buildSpiderWebLayout() {
   };
 }
 
+/**
+ * Returns the active Cytoscape layout options for graph rendering.
+ */
 export function buildGraphLayoutOptions() {
   return buildSpiderWebLayout();
 }

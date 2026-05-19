@@ -1,3 +1,6 @@
+/**
+ * Parses a verifier JSON response, allowing optional fenced JSON output.
+ */
 function extractJson(text) {
   const trimmed = String(text || "").trim();
   const fenced = trimmed.match(/```json\s*([\s\S]*?)```/i);
@@ -12,6 +15,9 @@ function normalizeStatus(status) {
   return ["approved", "revised", "unverified"].includes(status) ? status : "unverified";
 }
 
+/**
+ * Normalizes verifier issue text and limits the number surfaced to the UI.
+ */
 function normalizeIssues(issues) {
   if (!Array.isArray(issues)) {
     return [];
@@ -34,6 +40,9 @@ function normalizeIssues(issues) {
   return normalizedIssues;
 }
 
+/**
+ * Clamps verifier confidence into the 0 to 1 range.
+ */
 function normalizeConfidence(confidence) {
   const parsed = Number(confidence);
   if (!Number.isFinite(parsed)) {
@@ -44,6 +53,9 @@ function normalizeConfidence(confidence) {
 }
 
 export class GraphAnswerVerifier {
+  /**
+   * Stores the verifier model client and logger.
+   */
   constructor({ modelClient, model, logger = console }) {
     this.modelClient = modelClient;
     this.model = model;
@@ -76,6 +88,9 @@ export class GraphAnswerVerifier {
     ].join("\n");
   }
 
+  /**
+   * Converts parsed verifier JSON into the stable verification response shape.
+   */
   normalizeVerification(parsed, fallbackAnswer) {
     const status = normalizeStatus(parsed?.status);
     const correctedAnswer = String(parsed?.correctedAnswer || "").trim();
@@ -97,6 +112,9 @@ export class GraphAnswerVerifier {
     };
   }
 
+  /**
+   * Builds a safe unverified result when the verifier call or parsing fails.
+   */
   buildUnverifiedResult(error) {
     return {
       status: "unverified",
@@ -129,6 +147,9 @@ export class GraphAnswerVerifier {
     };
   }
 
+  /**
+   * Logs compact verifier metadata for backend diagnostics.
+   */
   logOutcome(verification) {
     const status = `status=${verification.status}`;
     const model = `model=${verification.model}`;
@@ -139,6 +160,9 @@ export class GraphAnswerVerifier {
     this.logger.log(`[Verifier] ${status} ${model} ${issues} ${changed} ${confidence}`);
   }
 
+  /**
+   * Runs the verifier prompt and normalizes its JSON response.
+   */
   async runVerification(input) {
     const text = await this.modelClient.generateText(
       this.buildPrompt(input),
@@ -148,6 +172,9 @@ export class GraphAnswerVerifier {
     return this.normalizeVerification(extractJson(text), input.answer);
   }
 
+  /**
+   * Verifies one graph-agent answer and falls back to an unverified result on error.
+   */
   async verify({ question, answer, graphData, toolTrace, aiExplanation = "" }) {
     try {
       const verification = await this.runVerification({

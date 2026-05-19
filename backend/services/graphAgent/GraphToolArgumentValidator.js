@@ -1,8 +1,14 @@
+/**
+ * Checks that tool arguments are a plain object rather than an array or primitive.
+ */
 function isPlainObject(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
 export class GraphToolArgumentValidator {
+  /**
+   * Builds a standard invalid-argument result for one validation issue.
+   */
   invalid(issue) {
     return {
       valid: false,
@@ -11,6 +17,9 @@ export class GraphToolArgumentValidator {
     };
   }
 
+  /**
+   * Finds arguments supplied by Gemini that are not part of the tool schema.
+   */
   findUnexpectedArgs(toolSpec, args) {
     const expectedArgs = toolSpec.args || {};
     const expectedNames = Object.keys(expectedArgs);
@@ -27,6 +36,9 @@ export class GraphToolArgumentValidator {
     return issues;
   }
 
+  /**
+   * Validates every declared tool argument and returns the normalized argument object.
+   */
   validateExpectedArgs(toolSpec, args, issues) {
     const expectedArgs = toolSpec.args || {};
     const normalizedArgs = {};
@@ -45,6 +57,9 @@ export class GraphToolArgumentValidator {
     return normalizedArgs;
   }
 
+  /**
+   * Validates and trims one required string argument.
+   */
   validateStringArg(toolSpec, name, value, normalizedArgs, issues) {
     if (typeof value !== "string") {
       issues.push(`${toolSpec.name}.${name} must be a string.`);
@@ -60,6 +75,9 @@ export class GraphToolArgumentValidator {
     normalizedArgs[name] = trimmed;
   }
 
+  /**
+   * Validates a full graph tool call against its schema.
+   */
   validate(toolSpec, args) {
     if (!toolSpec) {
       return this.invalid("Tool spec is missing.");

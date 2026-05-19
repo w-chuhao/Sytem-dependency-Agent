@@ -7,10 +7,16 @@ const EDITABLE_IMPORT_HEADERS = [
 ];
 
 class CsvCell {
+  /**
+   * Stores a single value that can later be emitted as a valid CSV cell.
+   */
   constructor(value) {
     this.value = value;
   }
 
+  /**
+   * Serializes the cell, escaping it when CSV syntax requires quoting.
+   */
   toString() {
     const text = String(this.value ?? "");
     return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, "\"\"")}"` : text;
@@ -18,10 +24,16 @@ class CsvCell {
 }
 
 export class CsvImportRows {
+  /**
+   * Stores preview rows returned by the backend for CSV re-serialization.
+   */
   constructor(rows) {
     this.rows = Array.isArray(rows) ? rows : [];
   }
 
+  /**
+   * Converts the import preview rows into editable CSV text.
+   */
   toEditableCsv() {
     return [
       EDITABLE_IMPORT_HEADERS.join(","),
@@ -29,6 +41,9 @@ export class CsvImportRows {
     ].join("\n");
   }
 
+  /**
+   * Serializes one backend import row using the editable import header order.
+   */
   serializeRow(row) {
     const mapped = row.mapped || {};
     const values = {
@@ -45,6 +60,9 @@ export class CsvImportRows {
   }
 }
 
+/**
+ * Builds editable CSV text from backend import preview rows.
+ */
 export function buildCsvFromImportRows(rows) {
   return new CsvImportRows(rows).toEditableCsv();
 }

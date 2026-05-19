@@ -1,9 +1,15 @@
 export class GraphInspectionFactory {
+  /**
+   * Stores graph lookup maps used to build node and edge inspection payloads.
+   */
   constructor({ nodeLookup, edgeLookup }) {
     this.nodeLookup = nodeLookup;
     this.edgeLookup = edgeLookup;
   }
 
+  /**
+   * Builds inspection data for one graph node.
+   */
   node(id) {
     const node = this.nodeLookup.get(id);
 
@@ -17,6 +23,9 @@ export class GraphInspectionFactory {
     };
   }
 
+  /**
+   * Builds inspection data for one graph edge.
+   */
   edge(source, target) {
     const edge = this.edgeLookup.get(`${source}->${target}`);
 

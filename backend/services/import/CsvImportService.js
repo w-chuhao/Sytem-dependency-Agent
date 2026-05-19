@@ -7,6 +7,10 @@ import { EditableCsvBuilder } from "./EditableCsvBuilder.js";
 import { SystemReferenceCanonicalizer } from "./SystemReferenceCanonicalizer.js";
 
 export class CsvImportService {
+  /**
+   * Wires the parser, mapper, validator, canonicalizer, CSV builder, and graph
+   * persistence function used by the import workflow.
+   */
   constructor({
     parser = csvTextParser,
     rowMapper = new CsvImportRowMapper(),
@@ -23,14 +27,24 @@ export class CsvImportService {
     this.persistDependency = persistDependency;
   }
 
+  /**
+   * Runs the import pipeline in preview mode so no dependency rows are written.
+   */
   async previewCsvImport(input) {
     return this.importDependencies({ ...input, apply: false });
   }
 
+  /**
+   * Runs the import pipeline in apply mode so valid rows can be persisted.
+   */
   async applyCsvImport(input) {
     return this.importDependencies({ ...input, apply: true });
   }
 
+  /**
+   * Parses CSV text, maps each row, validates the result, and optionally writes
+   * valid dependency relationships to the graph.
+   */
   async importDependencies(input) {
     const csvText = String(input?.csvText || "");
     const apply = Boolean(input?.apply);
@@ -55,6 +69,9 @@ export class CsvImportService {
     };
   }
 
+  /**
+   * Converts one parsed CSV row into the preview/apply result shown to users.
+   */
   async mapImportRow(raw, index, filename) {
     const rawIssues = this.validator.validateRawRow(raw);
     const heuristicRecord = this.rowMapper.map(raw);
@@ -76,6 +93,10 @@ export class CsvImportService {
     };
   }
 
+  /**
+   * Writes valid mapped rows only when the request is in apply mode and the
+   * entire preview is free of validation errors.
+   */
   async persistValidRows(rows, { apply, hasValidationErrors }) {
     if (!apply || hasValidationErrors) {
       return {

@@ -83,10 +83,16 @@ const graphToolAnswerFormatter = new GraphToolAnswerFormatter({
   defaultFollowUps: GRAPH_AGENT_DEFAULT_FOLLOW_UPS
 });
 
+/**
+ * Logs Gemini-related backend events with a consistent prefix.
+ */
 function logGeminiDebug(label, value) {
   console.log(`[Gemini] ${label}:`, value);
 }
 
+/**
+ * Parses model JSON responses, including responses wrapped in fenced JSON blocks.
+ */
 function parseJsonResponse(text) {
   const trimmed = String(text || "").trim();
   const fenced = trimmed.match(/```json\s*([\s\S]*?)```/i);
@@ -104,6 +110,9 @@ function parseJsonResponse(text) {
  *
  * @param {string} question
  * @returns {{ operation: string, target: string, policy: string, alternatives: string[] } | null}
+ */
+/**
+ * Checks whether a user request asks for disabled graph write/delete behavior.
  */
 function detectDisabledWriteRequest(question) {
   return destructiveGraphRequestPolicy.detect(question);
@@ -129,6 +138,9 @@ function detectDisabledWriteRequest(question) {
  * @param {string} toolName
  * @returns {{ name: string, description: string, args: Record<string, string> } | null}
  */
+/**
+ * Looks up the graph-agent tool schema for one tool name.
+ */
 function getGraphAgentToolSpec(toolName) {
   return graphToolRegistry.get(toolName);
 }
@@ -142,6 +154,9 @@ function getGraphAgentToolSpec(toolName) {
  *
  * @param {unknown} result
  * @returns {unknown}
+ */
+/**
+ * Builds a compact graph tool result summary for the model tool trace.
  */
 function summarizeToolResultForAgent(result) {
   return graphToolResultSummarizer.summarize(result);
@@ -159,6 +174,9 @@ function summarizeToolResultForAgent(result) {
  * @param {string} question
  * @returns {Promise<unknown>}
  */
+/**
+ * Runs a validated graph-agent tool through the shared executor.
+ */
 async function executeGraphAgentTool(toolName, args, question) {
   return graphToolExecutor.execute(toolName, args, question);
 }
@@ -175,6 +193,9 @@ async function executeGraphAgentTool(toolName, args, question) {
  * @param {object[]} toolTrace
  * @returns {{ status: string, intent: string, message: string, answer: string, data: unknown, toolTrace: object[], followUpSuggestions: string[], aiExplanation?: string }}
  */
+/**
+ * Converts a graph-agent final answer into the API response object.
+ */
 function normalizeGraphAgentFinalAnswer(finalAnswer, lastToolData, toolTrace, aiExplanation = "") {
   return graphToolAnswerFormatter.formatFinalAnswer(
     finalAnswer,
@@ -184,10 +205,16 @@ function normalizeGraphAgentFinalAnswer(finalAnswer, lastToolData, toolTrace, ai
   );
 }
 
+/**
+ * Decides whether a tool trace contains data worth explaining with the model.
+ */
 function shouldExplainGraphToolResult(toolTrace) {
   return toolTrace.some(item => EXPLAINABLE_GRAPH_TOOLS.has(item?.tool));
 }
 
+/**
+ * Uses Gemini to add a concise explanation for grounded graph tool results.
+ */
 async function synthesizeGraphToolExplanation(question, history, toolTrace, graphData) {
   if (!shouldExplainGraphToolResult(toolTrace)) {
     return "";
@@ -201,10 +228,16 @@ async function synthesizeGraphToolExplanation(question, history, toolTrace, grap
   }
 }
 
+/**
+ * Finds the most recent graph tool call that can be converted into explanation context.
+ */
 function getLatestExplainableToolCall(toolTrace) {
   return [...toolTrace].reverse().find(item => EXPLAINABLE_GRAPH_TOOLS.has(item?.tool)) || null;
 }
 
+/**
+ * Converts graph-agent tool output into the context shape expected by aiService.
+ */
 function buildGraphExplanationContextFromToolResult(toolTrace, graphData) {
   const toolCall = getLatestExplainableToolCall(toolTrace);
   const selected = String(toolCall?.args?.systemId || "").trim();
@@ -257,12 +290,18 @@ function buildGraphExplanationContextFromToolResult(toolTrace, graphData) {
   };
 }
 
+/**
+ * Escapes user text so it can be safely inserted into a regular expression.
+ */
 function escapeRegex(value) {
   return String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 // Normalize punctuation, spacing, and case so approximate node names can be
 // compared consistently against stored system IDs.
+/**
+ * Produces a compact identifier for fuzzy system ID comparisons.
+ */
 function normalizeIdentifier(value) {
   return String(value || "")
     .toLowerCase()
@@ -270,6 +309,9 @@ function normalizeIdentifier(value) {
     .replace(/[^a-z0-9]+/g, "");
 }
 
+/**
+ * Splits a system identifier into searchable lowercase tokens.
+ */
 function tokenizeIdentifier(value) {
   return String(value || "")
     .toLowerCase()
@@ -278,6 +320,9 @@ function tokenizeIdentifier(value) {
     .filter(Boolean);
 }
 
+/**
+ * Rewrites an approximate user question with a candidate canonical system ID.
+ */
 function buildSuggestedQuestion(intent, originalQuestion, rawSystemId, canonicalSystemId) {
   const escaped = escapeRegex(rawSystemId);
   const replaced = escaped
@@ -302,6 +347,9 @@ function buildSuggestedQuestion(intent, originalQuestion, rawSystemId, canonical
   }
 }
 
+/**
+ * Scores one candidate system ID against the user's raw reference.
+ */
 function scoreSystemCandidate(rawSystemId, candidate) {
   const rawLower = String(rawSystemId || "").toLowerCase().trim();
   const candidateLower = String(candidate || "").toLowerCase().trim();
@@ -351,6 +399,9 @@ function scoreSystemCandidate(rawSystemId, candidate) {
   return { score, reasons };
 }
 
+/**
+ * Asks Gemini to rerank already-grounded Neo4j system candidates.
+ */
 async function rankCandidatesWithGemini(question, rawSystemId, candidates) {
   if (candidates.length <= 1) {
     return [];
@@ -380,6 +431,9 @@ async function rankCandidatesWithGemini(question, rawSystemId, candidates) {
   }
 }
 
+/**
+ * Finds and scores graph system candidates for a free-form system reference.
+ */
 async function findSystemCandidates(question, intent, rawSystemId) {
   // Entity resolution is deliberately grounded in the database before Gemini is
   // involved. Neo4j returns a shortlist, local scoring handles obvious spelling
@@ -533,6 +587,9 @@ export async function resolveSystemReference(question, rawSystemId) {
  * @param {ReturnType<typeof normalizeConversationHistory>} history
  * @returns {Promise<object | null>}
  */
+/**
+ * Runs the bounded read-only graph tool-agent loop for one user question.
+ */
 async function runGraphToolAgent(question, history) {
   try {
     const toolTrace = [];
@@ -599,6 +656,9 @@ async function runGraphToolAgent(question, history) {
   }
 }
 
+/**
+ * Uses Gemini to phrase a safe product/help response without querying the graph.
+ */
 async function synthesizeProductFallbackAnswer(question, history, context) {
   try {
     const answer = await primaryGeminiModelClient.generateText(
@@ -616,6 +676,9 @@ async function synthesizeProductFallbackAnswer(question, history, context) {
   return `${context.policy} You can still inspect the graph or use the existing controlled import and add-system workflows.`;
 }
 
+/**
+ * Verifies a graph-agent answer against its tool trace before returning it.
+ */
 async function verifyGraphAgentResult(question, agentResult) {
   if (!agentResult?.answer || !Array.isArray(agentResult.toolTrace)) {
     return agentResult;
@@ -636,6 +699,9 @@ async function verifyGraphAgentResult(question, agentResult) {
   return graphAnswerVerifier.applyToResult(agentResult, verification);
 }
 
+/**
+ * Builds a safe response when a query cannot be executed.
+ */
 async function synthesizeSafeQueryFailureAnswer(question, history, failureReason) {
   return synthesizeProductFallbackAnswer(question, history, {
     reason: failureReason,
@@ -649,6 +715,9 @@ async function synthesizeSafeQueryFailureAnswer(question, history, failureReason
   });
 }
 
+/**
+ * Builds the response returned when the user asks for a disabled graph write.
+ */
 async function buildDisabledWriteResponse(question, history, disabledRequest) {
   const context = {
     reason: `The user asked to ${disabledRequest.operation} a graph ${disabledRequest.target}.`,
@@ -677,8 +746,10 @@ async function buildDisabledWriteResponse(question, history, disabledRequest) {
   };
 }
 
-// Return the matched routing metadata, the grounded query result, and a short
-// natural-language answer so the frontend can behave more like a chat client.
+/**
+ * Answers one graph-chat question with routing metadata, grounded data, and
+ * user-facing answer text for the frontend chat panel.
+ */
 export async function answerGraphQuery(question, history = []) {
   // Prefer the read-only tool agent first. It can decide which safe backend
   // tool to call without forcing the whole request through a brittle one-shot

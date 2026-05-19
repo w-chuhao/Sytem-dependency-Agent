@@ -1,4 +1,6 @@
-// Form for manually adding one source node and zero or more outgoing edges.
+/**
+ * Renders the form for creating one system and optional outgoing dependency edges.
+ */
 export function AddSystemForm({
   createSystemId,
   setCreateSystemId,

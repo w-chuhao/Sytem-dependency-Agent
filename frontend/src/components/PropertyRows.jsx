@@ -1,6 +1,8 @@
 import { formatPropertyValue } from "../utils/formatters.js";
 
-// Render a simple definition list for node and edge properties.
+/**
+ * Renders node or edge properties as a definition list.
+ */
 export function PropertyRows({ data }) {
   const entries = Object.entries(data || {});
 

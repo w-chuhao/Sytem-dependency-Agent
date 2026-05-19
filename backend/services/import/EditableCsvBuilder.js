@@ -1,4 +1,7 @@
 export class EditableCsvBuilder {
+  /**
+   * Stores the column order used when returning editable CSV content to the UI.
+   */
   constructor(headers = [
     "source_system_id",
     "target_system_id",
@@ -9,6 +12,9 @@ export class EditableCsvBuilder {
     this.headers = headers;
   }
 
+  /**
+   * Serializes mapped import rows back into CSV text with the configured headers.
+   */
   build(rows) {
     return [
       this.headers.join(","),
@@ -16,6 +22,9 @@ export class EditableCsvBuilder {
     ].join("\n");
   }
 
+  /**
+   * Builds one CSV output line from a mapped import row.
+   */
   buildRow(row) {
     const mapped = row.mapped || {};
     const values = {
@@ -31,6 +40,9 @@ export class EditableCsvBuilder {
       .join(",");
   }
 
+  /**
+   * Escapes a CSV cell when it contains quotes, commas, or line breaks.
+   */
   escapeCell(value) {
     const text = String(value ?? "");
     return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, "\"\"")}"` : text;

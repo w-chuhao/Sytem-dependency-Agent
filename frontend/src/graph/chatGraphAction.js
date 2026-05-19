@@ -1,7 +1,13 @@
+/**
+ * Checks whether a graph-agent tool result failed argument validation.
+ */
 function isInvalidToolResult(result) {
   return result?.status === "invalid_tool_args";
 }
 
+/**
+ * Finds the newest successful graph-agent tool call in a trace.
+ */
 function getLatestSuccessfulToolCall(toolTrace) {
   if (!Array.isArray(toolTrace)) {
     return null;
@@ -24,10 +30,16 @@ function getLatestSuccessfulToolCall(toolTrace) {
   return null;
 }
 
+/**
+ * Normalizes optional action values into trimmed strings.
+ */
 function getString(value) {
   return typeof value === "string" ? value.trim() : "";
 }
 
+/**
+ * Extracts unique source and target node IDs from edge results.
+ */
 function getNodeIdsFromEdges(edges) {
   if (!Array.isArray(edges)) {
     return [];
@@ -52,6 +64,9 @@ function getNodeIdsFromEdges(edges) {
   return [...ids];
 }
 
+/**
+ * Extracts highlighted node IDs from root-cause results.
+ */
 function getNodeIdsFromRootCauses(rootCauses, selected) {
   const ids = new Set(selected ? [selected] : []);
 
@@ -65,6 +80,9 @@ function getNodeIdsFromRootCauses(rootCauses, selected) {
   return [...ids];
 }
 
+/**
+ * Extracts highlighted node IDs from a returned graph payload.
+ */
 function getNodeIdsFromGraph(graphData, selected) {
   const ids = new Set(selected ? [selected] : []);
   const nodes = Array.isArray(graphData?.nodes) ? graphData.nodes : [];
@@ -85,6 +103,9 @@ function getNodeIdsFromGraph(graphData, selected) {
  * Convert a grounded chatbot response into the same UI state changes used by
  * the manual graph controls. The model does not get to send arbitrary frontend
  * commands; only known read-only graph tools map to graph actions.
+ */
+/**
+ * Converts a chat result tool trace into frontend graph selection/highlight actions.
  */
 export function buildChatGraphAction(result) {
   const latestTool = getLatestSuccessfulToolCall(result?.toolTrace);

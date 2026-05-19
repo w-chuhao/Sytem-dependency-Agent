@@ -5,6 +5,10 @@ import {
 } from "./csvImportUtils.js";
 
 export class CsvImportRecordValidator {
+  /**
+   * Validates the original CSV row before mapping so missing or malformed fields
+   * can be reported against the user's uploaded data.
+   */
   validateRawRow(rawRow) {
     const issues = [];
     const sourceSystemId = readFirstValue(rawRow, CSV_FIELD_PATTERNS.sourceSystemId);
@@ -33,6 +37,9 @@ export class CsvImportRecordValidator {
     return issues;
   }
 
+  /**
+   * Validates the normalized import record before it is previewed or persisted.
+   */
   validateMappedRecord(record) {
     const issues = [...new Set(record.issues)];
 

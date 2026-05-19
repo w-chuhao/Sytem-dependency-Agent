@@ -1,6 +1,8 @@
 import CytoscapeComponent from "react-cytoscapejs";
 
-// Graph panel wrapper around the Cytoscape canvas and viewport controls.
+/**
+ * Renders the Cytoscape graph canvas and viewport control buttons.
+ */
 export function GraphPanel({ graph, elements, stylesheet, cyRef, fitSelected, resetView }) {
   return (
     <div className="graph">

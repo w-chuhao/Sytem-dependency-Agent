@@ -1,6 +1,9 @@
 import { Fragment } from "react";
 import { PropertyRows } from "./PropertyRows.jsx";
 
+/**
+ * Renders simple bold markdown fragments inside AI summary text.
+ */
 function renderInlineFormatting(text) {
   const rawParts = text.split(/(\*\*[^*]+\*\*)/g);
   const parts = rawParts.filter(Boolean);
@@ -14,6 +17,9 @@ function renderInlineFormatting(text) {
   });
 }
 
+/**
+ * Converts AI summary text into paragraph or list render blocks.
+ */
 function buildAiBlocks(summary) {
   const normalized = summary.replace(/\r/g, "").trim();
 
@@ -65,6 +71,9 @@ function buildAiBlocks(summary) {
   });
 }
 
+/**
+ * Renders the parsed AI explanation blocks for the telemetry panel.
+ */
 function renderAiSummary(summary) {
   const blocks = buildAiBlocks(summary);
 
@@ -95,9 +104,9 @@ function renderAiSummary(summary) {
   );
 }
 
-// Telemetry sidebar for selected properties and query result lists.
-// The AI block stays in this panel because it explains the same active graph
-// context the operator is already reviewing here.
+/**
+ * Renders selected element telemetry, query results, and AI explanation controls.
+ */
 export function ResultsPanel({
   inspected,
   queryMode,

@@ -1,4 +1,7 @@
 export class DestructiveGraphRequestPolicy {
+  /**
+   * Detects delete-like graph requests so the chatbot can refuse unsupported writes.
+   */
   detect(question) {
     const normalized = String(question || "").toLowerCase();
     const asksForDelete = /\b(delete|remove|drop|detach|erase)\b/.test(normalized);

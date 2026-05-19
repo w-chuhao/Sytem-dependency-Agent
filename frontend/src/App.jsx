@@ -21,6 +21,9 @@ import { useGraphData } from "./hooks/useGraphData.js";
 import { buildCsvFromImportRows } from "./utils/csvImportRows.js";
 import { buildEdgePayload, createEmptyEdgeDraft } from "./utils/edgeDrafts.js";
 
+/**
+ * Counts the active result set for the currently selected query mode.
+ */
 function getActiveMatchCount({ queryMode, affected, rootCauses, protocolEdges, typedSystems }) {
   if (queryMode === "impact-analysis") {
     return affected.length;
@@ -38,6 +41,9 @@ function getActiveMatchCount({ queryMode, affected, rootCauses, protocolEdges, t
 }
 
 // Main page container. This file coordinates state and passes smaller pieces down to components.
+/**
+ * Owns the main dependency-graph UI state and wires data, graph, import, and chat flows.
+ */
 function App() {
   const [queryMode, setQueryMode] = useState("impact-analysis");
   const [systemQuery, setSystemQuery] = useState("");
@@ -153,26 +159,41 @@ function App() {
   const stylesheet = useMemo(() => buildStylesheet(cyTheme), [cyTheme]);
 
   // Show one node's properties in the telemetry panel.
+  /**
+   * Opens the telemetry inspector for one graph node.
+   */
   function inspectNode(id) {
     setInspected(inspectionFactory.node(id));
   }
 
   // Show one edge's properties in the telemetry panel.
+  /**
+   * Opens the telemetry inspector for one graph edge.
+   */
   function inspectEdge(source, target) {
     setInspected(inspectionFactory.edge(source, target));
   }
 
   // Clear telemetry when the user clicks empty canvas or resets the search selection.
+  /**
+   * Clears the current node or edge inspection panel.
+   */
   function clearInspection() {
     setInspected(null);
   }
 
   // Add one new relationship row to the form.
+  /**
+   * Adds an empty relationship row to the create-system form.
+   */
   function addEdgeDraft() {
     setEdgeDrafts(current => [...current, createEmptyEdgeDraft()]);
   }
 
   // Update a single field in one relationship row.
+  /**
+   * Updates one field in one relationship draft row.
+   */
   function updateEdgeDraft(edgeId, field, value) {
     setEdgeDrafts(current =>
       current.map(edge => (edge.id === edgeId ? { ...edge, [field]: value } : edge))
@@ -180,11 +201,17 @@ function App() {
   }
 
   // Remove one relationship row from the form.
+  /**
+   * Removes one relationship draft row from the create-system form.
+   */
   function removeEdgeDraft(edgeId) {
     setEdgeDrafts(current => current.filter(edge => edge.id !== edgeId));
   }
 
   // Submit the source node plus any optional outgoing edges to the backend.
+  /**
+   * Submits the create-system form and refreshes graph data after success.
+   */
   async function handleCreateSystem(event) {
     event.preventDefault();
 
@@ -226,6 +253,9 @@ function App() {
   }
 
   // Fit the graph to the selected node and its immediate neighborhood.
+  /**
+   * Fits the Cytoscape viewport around the currently selected node.
+   */
   function fitSelected() {
     const cy = cyRef.current;
     if (!cy) return;
@@ -242,6 +272,9 @@ function App() {
   }
 
   // Reset the graph camera to the full topology.
+  /**
+   * Resets the Cytoscape viewport to fit the whole graph.
+   */
   function resetView() {
     const cy = cyRef.current;
     if (!cy) return;
@@ -250,6 +283,9 @@ function App() {
     cy.center();
   }
 
+  /**
+   * Fits the graph viewport around nodes highlighted by a chat action.
+   */
   function fitGraphAction(action) {
     const cy = cyRef.current;
     if (!cy || !action) return;
@@ -277,6 +313,9 @@ function App() {
     cy.fit(cy.elements(), 40);
   }
 
+  /**
+   * Applies backend chat results to graph selection, filters, and viewport state.
+   */
   function applyChatGraphAction(result) {
     const action = buildChatGraphAction(result);
     if (!action) return;
@@ -314,6 +353,9 @@ function App() {
   // Collect the exact graph state visible in the UI and send it to the backend.
   // The browser never talks to Gemini directly, which keeps the API key out of
   // frontend code and lets the server control prompt construction.
+  /**
+   * Requests an AI explanation for the currently visible graph query results.
+   */
   async function handleExplainResults() {
     setAiLoading(true);
     setAiError("");
@@ -342,6 +384,9 @@ function App() {
   // or the existing graph exploration flow.
   // Share one request path between the normal chat submit action and the
   // candidate-pick action so both stay consistent.
+  /**
+   * Sends a graph-chat question and appends the user/assistant turns to history.
+   */
   async function runGraphChat(question) {
     const trimmedQuestion = question.trim();
     if (!trimmedQuestion) {
@@ -381,6 +426,9 @@ function App() {
 
   // Ask the backend graph chatbot without changing the current manual controls
   // or the existing graph exploration flow.
+  /**
+   * Submits the current chat input text.
+   */
   async function handleGraphChat() {
     await runGraphChat(chatQuestion);
   }
@@ -389,10 +437,16 @@ function App() {
   // finds multiple likely matches.
   // Candidate buttons send back a suggested question that already contains the
   // resolved node ID, which lets the backend execute the intended graph query.
+  /**
+   * Runs a chat question selected from a follow-up suggestion.
+   */
   async function handleSuggestedGraphChat(question) {
     await runGraphChat(question);
   }
 
+  /**
+   * Loads the selected CSV file into state so it can be previewed or imported.
+   */
   async function handleCsvFileChange(event) {
     const file = event.target.files?.[0];
 
@@ -413,6 +467,9 @@ function App() {
     }
   }
 
+  /**
+   * Updates the CSV text field and clears stale preview/import status.
+   */
   function handleCsvTextChange(value) {
     setCsvText(value);
     setImportResult(null);
@@ -420,6 +477,9 @@ function App() {
     setImportStatus("");
   }
 
+  /**
+   * Sends CSV text to the backend in preview or apply mode and updates import feedback.
+   */
   async function runCsvImport(apply) {
     const trimmedCsv = csvText.trim();
     if (!trimmedCsv) {
@@ -457,14 +517,23 @@ function App() {
     }
   }
 
+  /**
+   * Starts a preview run without writing dependency rows to the graph.
+   */
   async function handlePreviewImport() {
     await runCsvImport(false);
   }
 
+  /**
+   * Starts an apply run that writes valid dependency rows to the graph.
+   */
   async function handleApplyImport() {
     await runCsvImport(true);
   }
 
+  /**
+   * Applies inline edits to one preview row and regenerates the editable CSV text.
+   */
   function handleUpdateImportRow(rowNumber, field, value) {
     setImportResult(current => {
       if (!current?.rows) {
@@ -491,6 +560,9 @@ function App() {
     });
   }
 
+  /**
+   * Converts edited preview rows back to CSV and applies that edited import.
+   */
   async function handleApplyEditedImport() {
     if (!importResult?.rows?.length) {
       setImportError("Preview a CSV file before applying edited rows.");
@@ -527,6 +599,9 @@ function App() {
     }
   }
 
+  /**
+   * Clears the loaded CSV text, filename, preview rows, and import messages.
+   */
   function handleClearCsvImport() {
     setCsvText("");
     setImportFilename("");
@@ -543,6 +618,9 @@ function App() {
   }, [graph.edges, graph.nodes, selected]);
 
   useEffect(() => {
+    /**
+     * Closes the system search dropdown when the user clicks outside controls.
+     */
     function handleOutsideClick(event) {
       if (!controlsRef.current?.contains(event.target)) {
         setSearchOpen(false);

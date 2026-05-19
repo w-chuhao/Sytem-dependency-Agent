@@ -14,6 +14,9 @@ export const HELP_INTENTS = new Set([
   "explainSystemTypeFilter"
 ]);
 
+/**
+ * Returns the supported graph-chat prompts and intent names shown to the model/UI.
+ */
 export function getChatbotCapabilities() {
   return {
     prompts: [
@@ -52,6 +55,9 @@ export function getChatbotCapabilities() {
   };
 }
 
+/**
+ * Returns static workflow help for product-support chatbot intents.
+ */
 export function getHelpContent(intent) {
   switch (intent) {
     case "explainAddNode":
@@ -119,6 +125,9 @@ export function getHelpContent(intent) {
   }
 }
 
+/**
+ * Builds a user-facing clarification message for missing graph query parameters.
+ */
 export function buildClarificationAnswer(classification) {
   if (classification.intent === "getEdgesByProtocol") {
     return "I can run that query once you provide the protocol to match.";
@@ -137,14 +146,23 @@ export function buildClarificationAnswer(classification) {
 
 // Low-confidence semantic routes should not be executed blindly. This keeps the
 // system on safe fixed queries while still surfacing Gemini's best guess.
+/**
+ * Decides whether a low-confidence semantic route should ask for clarification.
+ */
 export function shouldClarifyLowConfidence(classification) {
   return classification.status === "ok" && classification.confidence > 0 && classification.confidence < 0.45;
 }
 
+/**
+ * Builds the default message for questions outside supported graph capabilities.
+ */
 export function buildUnsupportedAnswer() {
   return "I can answer graph questions about systems, affected systems, root causes, downstream dependencies, protocols, system types, and the full graph.";
 }
 
+/**
+ * Builds deterministic fallback answer text from intent classification and graph data.
+ */
 export function buildFallbackAnswer(question, classification, data) {
   switch (classification.intent) {
     case "listCapabilities":
@@ -205,6 +223,9 @@ export function buildFallbackAnswer(question, classification, data) {
   }
 }
 
+/**
+ * Builds contextual follow-up suggestions for the completed graph-chat intent.
+ */
 export function buildFollowUpSuggestions(intent, params) {
   switch (intent) {
     case "explainAddNode":

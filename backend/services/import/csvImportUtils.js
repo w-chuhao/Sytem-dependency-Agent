@@ -1,3 +1,6 @@
+/**
+ * Converts CSV boolean text into true, false, or null when the value is invalid.
+ */
 export function parseBoolean(value) {
   const normalized = String(value ?? "").trim().toLowerCase();
 
@@ -12,6 +15,9 @@ export function parseBoolean(value) {
   return null;
 }
 
+/**
+ * Normalizes recognized system type labels while preserving unknown text for validation.
+ */
 export function normalizeSystemType(value) {
   const normalized = String(value || "").trim().toLowerCase();
 
@@ -26,6 +32,9 @@ export function normalizeSystemType(value) {
   return String(value || "").trim();
 }
 
+/**
+ * Converts a CSV header into the normalized snake_case form used for matching.
+ */
 export function normalizeHeader(header) {
   return String(header || "")
     .trim()
@@ -34,6 +43,9 @@ export function normalizeHeader(header) {
     .replace(/^_+|_+$/g, "");
 }
 
+/**
+ * Produces a lowercase alphanumeric identifier for loose system ID comparisons.
+ */
 export function normalizeIdentifier(value) {
   return String(value || "")
     .toLowerCase()
@@ -41,6 +53,9 @@ export function normalizeIdentifier(value) {
     .replace(/[^a-z0-9]+/g, "");
 }
 
+/**
+ * Finds the first non-empty row value whose normalized header matches one of the patterns.
+ */
 export function readFirstValue(row, patterns) {
   for (const [header, value] of Object.entries(row)) {
     if (!value) {

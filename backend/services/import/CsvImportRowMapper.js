@@ -6,10 +6,16 @@ import {
 } from "./csvImportUtils.js";
 
 export class CsvImportRowMapper {
+  /**
+   * Converts a raw CSV row into a sanitized dependency import record.
+   */
   map(rawRow) {
     return this.sanitize(this.buildHeuristicRecord(rawRow));
   }
 
+  /**
+   * Reads known CSV header variants and builds the initial best-effort mapping.
+   */
   buildHeuristicRecord(row) {
     const sourceSystemId = readFirstValue(row, CSV_FIELD_PATTERNS.sourceSystemId);
     const targetSystemId = readFirstValue(row, CSV_FIELD_PATTERNS.targetSystemId);
@@ -56,6 +62,9 @@ export class CsvImportRowMapper {
     };
   }
 
+  /**
+   * Normalizes issue values into a clean string array.
+   */
   sanitizeIssues(issues) {
     if (!Array.isArray(issues)) {
       return [];
@@ -74,6 +83,9 @@ export class CsvImportRowMapper {
     return normalizedIssues;
   }
 
+  /**
+   * Applies defaults and type coercion so downstream validation receives a stable record shape.
+   */
   sanitize(record) {
     const confidence = Number(record?.confidence);
 

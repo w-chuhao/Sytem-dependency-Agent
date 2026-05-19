@@ -9,6 +9,9 @@ import {
 } from "../api/graphApi.js";
 
 export class GraphDataLoader {
+  /**
+   * Stores API loader functions used by the graph data hook.
+   */
   constructor({
     fetchSystems = getSystems,
     fetchFullGraph = getFullGraph,
@@ -25,11 +28,17 @@ export class GraphDataLoader {
     this.fetchSystemsByType = fetchSystemsByType;
   }
 
+  /**
+   * Loads all system IDs from the backend.
+   */
   async loadSystems() {
     const data = await this.fetchSystems();
     return data.systems || [];
   }
 
+  /**
+   * Loads the full graph and normalizes missing arrays.
+   */
   async loadGraph() {
     const data = await this.fetchFullGraph();
     return {
@@ -38,21 +47,33 @@ export class GraphDataLoader {
     };
   }
 
+  /**
+   * Loads affected systems for one selected system.
+   */
   async loadAffectedSystems(systemId) {
     const data = await this.fetchAffectedSystems(systemId);
     return data.affected || [];
   }
 
+  /**
+   * Loads upstream root-cause candidates for one selected system.
+   */
   async loadRootCauses(systemId) {
     const data = await this.fetchRootCauses(systemId);
     return data.rootCauses || [];
   }
 
+  /**
+   * Loads edges filtered by protocol.
+   */
   async loadEdgesByProtocol(protocol) {
     const data = await this.fetchEdgesByProtocol(protocol);
     return data.edges || [];
   }
 
+  /**
+   * Loads systems filtered by type.
+   */
   async loadSystemsByType(systemType) {
     const data = await this.fetchSystemsByType(systemType);
     return data.systems || [];

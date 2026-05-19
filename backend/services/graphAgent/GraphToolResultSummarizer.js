@@ -1,4 +1,7 @@
 export class GraphToolResultSummarizer {
+  /**
+   * Summarizes an array result by count plus a small sample.
+   */
   summarizeArray(result) {
     return {
       kind: "array",
@@ -7,6 +10,9 @@ export class GraphToolResultSummarizer {
     };
   }
 
+  /**
+   * Summarizes system-reference resolution results for tool traces.
+   */
   summarizeCandidateResult(result) {
     const resolvedSystemId = result.resolvedSystemId || null;
 
@@ -17,6 +23,9 @@ export class GraphToolResultSummarizer {
     };
   }
 
+  /**
+   * Summarizes graph payloads by node/edge counts and samples.
+   */
   summarizeGraph(result) {
     return {
       kind: "graph",
@@ -27,6 +36,9 @@ export class GraphToolResultSummarizer {
     };
   }
 
+  /**
+   * Summarizes tabular generated-Cypher results.
+   */
   summarizeRows(result) {
     const columns = result.columns || [];
     const rowCount = result.rowCount || result.rows.length;
@@ -38,6 +50,9 @@ export class GraphToolResultSummarizer {
     };
   }
 
+  /**
+   * Chooses the right summary strategy for any graph tool result.
+   */
   summarize(result) {
     if (result === null || result === undefined) {
       return null;

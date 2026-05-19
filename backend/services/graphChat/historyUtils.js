@@ -2,6 +2,9 @@ const MAX_CONVERSATION_TURNS = 6;
 const FOLLOW_UP_HINT_PATTERN =
   /\b(it|that|this|those|these|them|same|again|also|instead|what about|how about|and)\b/i;
 
+/**
+ * Normalizes one raw conversation turn into the compact history shape.
+ */
 function normalizeConversationTurn(turn) {
   const role = turn?.role === "assistant" ? "assistant" : "user";
   let rawMessage = turn?.message;
@@ -31,6 +34,9 @@ function normalizeConversationTurn(turn) {
   };
 }
 
+/**
+ * Converts optional values into trimmed strings or null.
+ */
 function normalizeOptionalString(value) {
   if (!value) {
     return null;
@@ -60,6 +66,9 @@ export function normalizeConversationHistory(history) {
   return normalizedHistory.slice(-MAX_CONVERSATION_TURNS);
 }
 
+/**
+ * Restricts classifier status values to the supported backend states.
+ */
 function normalizeClassificationStatus(status) {
   if (status === "ok") {
     return "ok";
@@ -72,6 +81,9 @@ function normalizeClassificationStatus(status) {
   return "unsupported";
 }
 
+/**
+ * Normalizes alternative suggestions and limits them to three items.
+ */
 function normalizeAlternatives(alternatives) {
   if (!Array.isArray(alternatives)) {
     return [];
@@ -94,6 +106,9 @@ function normalizeAlternatives(alternatives) {
   return normalized;
 }
 
+/**
+ * Converts classifier confidence into a number between 0 and 1.
+ */
 function normalizeConfidence(confidence) {
   const parsed = Number(confidence);
 
@@ -112,6 +127,9 @@ function normalizeConfidence(confidence) {
   return parsed;
 }
 
+/**
+ * Converts raw classifier JSON into the stable intent-classification shape.
+ */
 export function normalizeIntentClassifierOutput(parsed) {
   return {
     status: normalizeClassificationStatus(parsed?.status),
@@ -130,6 +148,9 @@ export function normalizeIntentClassifierOutput(parsed) {
   };
 }
 
+/**
+ * Extracts the latest reusable graph parameters from prior conversation turns.
+ */
 function deriveConversationContext(history) {
   // Walk backward so follow-up questions reuse the most recent concrete graph
   // parameters. This is what lets "what about root causes?" inherit the prior
@@ -168,10 +189,16 @@ function deriveConversationContext(history) {
   return context;
 }
 
+/**
+ * Detects whether a question likely depends on prior conversation context.
+ */
 function isLikelyFollowUp(question) {
   return FOLLOW_UP_HINT_PATTERN.test(String(question || "").toLowerCase());
 }
 
+/**
+ * Fills missing follow-up parameters from recent conversation context.
+ */
 export function applyConversationFallback(question, classification, history, systemIdIntents) {
   const context = deriveConversationContext(history);
   const next = {

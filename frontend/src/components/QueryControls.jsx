@@ -1,4 +1,6 @@
-// Top control panel for selecting query mode and search/filter inputs.
+/**
+ * Renders query mode, system search, protocol filter, and type filter controls.
+ */
 export function QueryControls({
   controlsRef,
   searchInputRef,

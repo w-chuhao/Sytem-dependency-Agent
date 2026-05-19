@@ -1,6 +1,9 @@
 // Keep prompt construction in one small class so the main chat service can
 // focus on orchestration instead of string assembly.
 export class GraphChatPromptBuilder {
+  /**
+   * Serializes recent structured chat history for inclusion in model prompts.
+   */
   serializeHistory(history) {
     return history.length > 0
       ? JSON.stringify(

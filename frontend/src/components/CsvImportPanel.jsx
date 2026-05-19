@@ -1,5 +1,8 @@
 import { useRef } from "react";
 
+/**
+ * Converts a row's persistence and validation state into display metadata.
+ */
 function getImportRowStatus(row) {
   if (row?.persisted) {
     return {
@@ -21,6 +24,9 @@ function getImportRowStatus(row) {
   };
 }
 
+/**
+ * Renders the success, validation issue, or ready-state message for one preview row.
+ */
 function renderRowOutcome(row, imported, hasIssues) {
   if (imported) {
     return (
@@ -46,6 +52,9 @@ function renderRowOutcome(row, imported, hasIssues) {
   return <div className="import-success">No validation issues. This row is ready to add.</div>;
 }
 
+/**
+ * Renders one editable import preview card, including row metadata and field editors.
+ */
 function renderRowPreview(row, onUpdateImportRow) {
   const mapped = row?.mapped || {};
   const imported = Boolean(row?.persisted);
@@ -124,6 +133,9 @@ function renderRowPreview(row, onUpdateImportRow) {
   );
 }
 
+/**
+ * Renders the CSV upload, preview, edit, apply, and clear controls for dependency imports.
+ */
 export function CsvImportPanel({
   csvText,
   setCsvText,

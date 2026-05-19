@@ -1,4 +1,7 @@
 export class GraphExplanationRequest {
+  /**
+   * Normalizes the graph explanation context sent by the frontend.
+   */
   constructor(body) {
     this.queryMode = String(body?.queryMode || "").trim();
     this.selected = String(body?.selected || "").trim();
@@ -11,10 +14,16 @@ export class GraphExplanationRequest {
     this.typedSystems = Array.isArray(body?.typedSystems) ? body.typedSystems : [];
   }
 
+  /**
+   * Checks that the explanation request identifies the active query mode.
+   */
   get isValid() {
     return Boolean(this.queryMode);
   }
 
+  /**
+   * Produces the AI explanation context object consumed by aiService.
+   */
   toContext() {
     return {
       queryMode: this.queryMode,

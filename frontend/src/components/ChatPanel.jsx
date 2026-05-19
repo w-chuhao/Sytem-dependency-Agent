@@ -1,5 +1,8 @@
 import { useEffect, useRef } from "react";
 
+/**
+ * Renders primitive values in a readable chat-data format.
+ */
 function renderPrimitive(value) {
   if (typeof value === "boolean") {
     return value ? "true" : "false";
@@ -12,6 +15,9 @@ function renderPrimitive(value) {
   return String(value);
 }
 
+/**
+ * Recursively renders arrays, objects, and primitives returned by graph chat.
+ */
 function renderValue(value, keyPrefix = "value") {
   if (Array.isArray(value)) {
     if (value.length === 0) {
@@ -61,6 +67,9 @@ function renderValue(value, keyPrefix = "value") {
   return <span>{renderPrimitive(value)}</span>;
 }
 
+/**
+ * Renders chatbot capability prompts and supported intents.
+ */
 function renderCapabilityData(data) {
   return (
     <div className="chat-capabilities">
@@ -76,6 +85,9 @@ function renderCapabilityData(data) {
   );
 }
 
+/**
+ * Renders ambiguous system candidate choices with suggestion buttons.
+ */
 function renderCandidateChoices(candidates, onUseSuggestion) {
   return (
     <section className="chat-subsection">
@@ -103,6 +115,9 @@ function renderCandidateChoices(candidates, onUseSuggestion) {
   );
 }
 
+/**
+ * Renders clickable follow-up suggestions returned by the backend.
+ */
 function renderFollowUpSuggestions(suggestions, onUseSuggestion) {
   if (!Array.isArray(suggestions) || suggestions.length === 0) {
     return null;
@@ -127,6 +142,9 @@ function renderFollowUpSuggestions(suggestions, onUseSuggestion) {
   );
 }
 
+/**
+ * Chooses the right renderer for structured graph-chat result data.
+ */
 function renderResultData(result, onUseSuggestion) {
   if (Array.isArray(result?.candidates) && result.candidates.length > 0) {
     return renderCandidateChoices(result.candidates, onUseSuggestion);
@@ -148,6 +166,9 @@ function renderResultData(result, onUseSuggestion) {
   );
 }
 
+/**
+ * Renders inline code and bold markdown in chat answers.
+ */
 function renderInlineMarkdown(text) {
   const rawParts = String(text || "")
     .split(/(`[^`]+`|\*\*[^*]+\*\*)/g)
@@ -166,6 +187,9 @@ function renderInlineMarkdown(text) {
   });
 }
 
+/**
+ * Converts backend answer markdown into block objects for controlled rendering.
+ */
 function buildMarkdownBlocks(markdown) {
   const lines = String(markdown || "")
     .replace(/\r/g, "")
@@ -174,12 +198,18 @@ function buildMarkdownBlocks(markdown) {
   let paragraph = [];
   let list = null;
 
+  /**
+   * Flushes accumulated paragraph text into the markdown block list.
+   */
   function flushParagraph() {
     if (paragraph.length === 0) return;
     blocks.push({ type: "paragraph", text: paragraph.join(" ") });
     paragraph = [];
   }
 
+  /**
+   * Flushes the current markdown list into the markdown block list.
+   */
   function flushList() {
     if (!list) return;
     blocks.push(list);
@@ -233,6 +263,9 @@ function buildMarkdownBlocks(markdown) {
   return blocks;
 }
 
+/**
+ * Renders parsed markdown blocks as chat-safe React elements.
+ */
 function renderMarkdown(markdown) {
   return buildMarkdownBlocks(markdown).map((block, index) => {
     if (block.type === "heading") {
@@ -263,6 +296,9 @@ function renderMarkdown(markdown) {
   });
 }
 
+/**
+ * Renders the optional AI explanation attached to a graph-chat answer.
+ */
 function renderAiExplanation(explanation) {
   const trimmed = String(explanation || "").trim();
 
@@ -278,6 +314,9 @@ function renderAiExplanation(explanation) {
   );
 }
 
+/**
+ * Maps verifier status codes to user-facing labels.
+ */
 function getVerificationLabel(status) {
   switch (status) {
     case "approved":
@@ -291,6 +330,9 @@ function getVerificationLabel(status) {
   }
 }
 
+/**
+ * Renders verifier status, confidence, and issue details for a chat answer.
+ */
 function renderVerification(verification) {
   const status = String(verification?.status || "").trim();
   const label = getVerificationLabel(status);
@@ -313,6 +355,9 @@ function renderVerification(verification) {
   );
 }
 
+/**
+ * Renders one user or assistant message bubble.
+ */
 function ChatBubble({ role, children, meta }) {
   return (
     <article className={`chat-message chat-message-${role}`}>
@@ -324,6 +369,9 @@ function ChatBubble({ role, children, meta }) {
   );
 }
 
+/**
+ * Renders the graph chatbot thread, input box, and response metadata.
+ */
 export function ChatPanel({
   question,
   history,
@@ -336,11 +384,17 @@ export function ChatPanel({
 }) {
   const threadRef = useRef(null);
 
+  /**
+   * Handles form submission by preventing page reload and delegating to the caller.
+   */
   function handleSubmit(event) {
     event.preventDefault();
     onSubmit();
   }
 
+  /**
+   * Submits the chat form on Enter while allowing Shift+Enter line breaks.
+   */
   function handleKeyDown(event) {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();

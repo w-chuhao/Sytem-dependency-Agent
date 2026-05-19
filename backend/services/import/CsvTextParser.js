@@ -1,6 +1,9 @@
 import { normalizeHeader } from "./csvImportUtils.js";
 
 export class CsvTextParser {
+  /**
+   * Splits CSV text into normalized headers and row objects.
+   */
   parse(csvText) {
     const normalizedText = String(csvText || "").replace(/^\uFEFF/, "");
     const lines = normalizedText
@@ -24,6 +27,9 @@ export class CsvTextParser {
     return { headers, rows };
   }
 
+  /**
+   * Splits a single CSV line while preserving commas and escaped quotes inside quoted cells.
+   */
   splitLine(line) {
     const cells = [];
     let current = "";
@@ -59,6 +65,9 @@ export class CsvTextParser {
 
 export const csvTextParser = new CsvTextParser();
 
+/**
+ * Public helper for callers that only need CSV text parsing.
+ */
 export function parseCsvText(csvText) {
   return csvTextParser.parse(csvText);
 }

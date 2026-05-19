@@ -2,6 +2,9 @@ const RETRYABLE_STATUS_CODES = new Set([429, 500, 503]);
 const MAX_RETRIES = 2;
 const BASE_RETRY_DELAY_MS = 500;
 
+/**
+ * Waits for a retry delay before another Gemini request attempt.
+ */
 function delay(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
@@ -29,6 +32,9 @@ function getErrorStatus(error) {
   return null;
 }
 
+/**
+ * Converts Gemini SDK errors into stable API errors with user-facing messages.
+ */
 function normalizeGeminiError(error) {
   const status = getErrorStatus(error);
 
@@ -60,6 +66,9 @@ function normalizeGeminiError(error) {
 }
 
 export class GeminiModelClient {
+  /**
+   * Stores Gemini generation dependencies and retry configuration.
+   */
   constructor({
     clientFactory,
     model,
@@ -74,6 +83,9 @@ export class GeminiModelClient {
     this.retryDelayMs = retryDelayMs;
   }
 
+  /**
+   * Resolves the model name, supporting static strings or lazy provider functions.
+   */
   getModel() {
     return typeof this.model === "function" ? this.model() : this.model;
   }
