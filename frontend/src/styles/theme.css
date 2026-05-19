@@ -24,8 +24,9 @@
   --shadow-soft: 0 14px 36px rgba(52, 24, 201, 0.08);
   --glow: 0 14px 34px rgba(70, 215, 232, 0.18);
 
-  --cy-node-bg: #46d7e8;
-  --cy-node-default-bg: #eef0ff;
+  --cy-node-internal-bg: #2FAF7A;
+  --cy-node-external-bg: #D9A441;
+  --cy-node-default-bg: #EEF0FF;
   --cy-node-text: #221f42;
   --cy-node-bright-text: #10102a;
   --cy-node-selected-bg: #3418c9;

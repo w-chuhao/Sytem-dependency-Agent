@@ -2,14 +2,13 @@
  * Map a stored system type into a smaller visual tier used by Cytoscape styling.
  *
  * @param {string | undefined} systemType
- * @returns {"default" | "all-star"}
+ * @returns {"default" | "internal" | "external"}
  */
 export function getNodeTier(systemType) {
   const normalized = String(systemType || "").trim().toLowerCase();
 
-  if (!normalized) return "default";
-  if (normalized.includes("non")) return "default";
-  if (normalized.includes("all")) return "all-star";
+  if (normalized === "internal") return "internal";
+  if (normalized === "external") return "external";
 
   return "default";
 }

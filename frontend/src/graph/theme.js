@@ -5,7 +5,8 @@
  * visual tokens directly inside React components.
  *
  * @returns {{
- *   nodeBg: string,
+ *   nodeInternalBg: string,
+ *   nodeExternalBg: string,
  *   nodeDefaultBg: string,
  *   nodeText: string,
  *   nodeBrightText: string,
@@ -31,8 +32,9 @@ export function readCyTheme() {
   };
 
   return {
-    nodeBg: get("--cy-node-bg", "#e3a33b"),
-    nodeDefaultBg: get("--cy-node-default-bg", "#e7d34f"),
+    nodeInternalBg: get("--cy-node-internal-bg", "#2FAF7A"),
+    nodeExternalBg: get("--cy-node-external-bg", "#D9A441"),
+    nodeDefaultBg: get("--cy-node-default-bg", "#EEF0FF"),
     nodeText: get("--cy-node-text", "#1b1b1b"),
     nodeBrightText: get("--cy-node-bright-text", "#1b1b1b"),
     nodeSelectedBg: get("--cy-node-selected-bg", "#1f3a63"),

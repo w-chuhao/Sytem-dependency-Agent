@@ -5,7 +5,8 @@
  * or edge styling without mixing presentation rules into the main app component.
  *
  * @param {{
- *   nodeBg: string,
+ *   nodeInternalBg: string,
+ *   nodeExternalBg: string,
  *   nodeDefaultBg: string,
  *   nodeText: string,
  *   nodeBrightText: string,
@@ -43,9 +44,17 @@ export function buildStylesheet(cyTheme) {
       }
     },
     {
-      selector: "node[nodeTier = 'all-star']",
+      selector: "node[nodeTier = 'internal']",
       style: {
-        "background-color": cyTheme.nodeBg,
+        "background-color": cyTheme.nodeInternalBg,
+        color: cyTheme.nodeBrightText,
+        "border-color": cyTheme.graphBorder
+      }
+    },
+    {
+      selector: "node[nodeTier = 'external']",
+      style: {
+        "background-color": cyTheme.nodeExternalBg,
         color: cyTheme.nodeBrightText,
         "border-color": cyTheme.graphBorder
       }
