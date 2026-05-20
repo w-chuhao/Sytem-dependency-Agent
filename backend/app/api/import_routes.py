@@ -1,0 +1,48 @@
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+
+from ..services.csv_import_service import CsvImportService
+
+
+def get_csv_import_service() -> CsvImportService:
+    return CsvImportService()
+
+
+router = APIRouter(prefix="/api/import")
+
+
+@router.post("/csv")
+async def import_csv(
+    request: Request,
+    service: CsvImportService = Depends(get_csv_import_service),
+) -> dict[str, Any]:
+    payload = await _read_import_payload(request)
+
+    if not payload["csvText"]:
+        raise HTTPException(status_code=400, detail="csvText is required.")
+
+    result = service.import_dependencies(payload)
+    return {
+        **result,
+        "mode": "apply" if payload["apply"] else "preview",
+    }
+
+
+async def _read_import_payload(request: Request) -> dict[str, Any]:
+    content_type = request.headers.get("content-type", "")
+
+    if content_type.startswith("text/csv") or content_type.startswith("text/plain"):
+        body = (await request.body()).decode("utf-8")
+        return {
+            "csvText": body.strip(),
+            "filename": str(request.query_params.get("filename") or ""),
+            "apply": str(request.query_params.get("apply") or "").lower() == "true",
+        }
+
+    body = await request.json()
+    return {
+        "csvText": str((body or {}).get("csvText") or "").strip(),
+        "filename": str((body or {}).get("filename") or ""),
+        "apply": bool((body or {}).get("apply")),
+    }

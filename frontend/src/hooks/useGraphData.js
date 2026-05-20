@@ -143,6 +143,62 @@ export function useGraphData({ queryMode, selected, protocolQuery, systemTypeQue
     refreshAll().catch(e => setError(e.message));
   }, []);
 
+  async function loadAffectedSystemsForSelectedNode() {
+    setLoading(true);
+    setError("");
+
+    try {
+      const affectedSystems = await graphDataLoader.loadAffectedSystems(selected);
+      setAffected(affectedSystems);
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loadRootCausesForSelectedNode() {
+    setLoading(true);
+    setError("");
+
+    try {
+      const rootCauseSystems = await graphDataLoader.loadRootCauses(selected);
+      setRootCauses(rootCauseSystems);
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loadProtocolEdges(protocol) {
+    setLoading(true);
+    setError("");
+
+    try {
+      const edges = await graphDataLoader.loadEdgesByProtocol(protocol);
+      setProtocolEdges(edges);
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loadSystemsMatchingType(systemType) {
+    setLoading(true);
+    setError("");
+
+    try {
+      const systemsByType = await graphDataLoader.loadSystemsByType(systemType);
+      setTypedSystems(systemsByType);
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   useEffect(() => {
     if (queryMode !== "impact-analysis") {
       setAffected([]);
@@ -154,12 +210,7 @@ export function useGraphData({ queryMode, selected, protocolQuery, systemTypeQue
       return;
     }
 
-    setLoading(true);
-    setError("");
-    graphDataLoader.loadAffectedSystems(selected)
-      .then(setAffected)
-      .catch(e => setError(e.message))
-      .finally(() => setLoading(false));
+    loadAffectedSystemsForSelectedNode();
   }, [queryMode, selected]);
 
   useEffect(() => {
@@ -173,12 +224,7 @@ export function useGraphData({ queryMode, selected, protocolQuery, systemTypeQue
       return;
     }
 
-    setLoading(true);
-    setError("");
-    graphDataLoader.loadRootCauses(selected)
-      .then(setRootCauses)
-      .catch(e => setError(e.message))
-      .finally(() => setLoading(false));
+    loadRootCausesForSelectedNode();
   }, [queryMode, selected]);
 
   useEffect(() => {
@@ -193,12 +239,7 @@ export function useGraphData({ queryMode, selected, protocolQuery, systemTypeQue
       return;
     }
 
-    setLoading(true);
-    setError("");
-    graphDataLoader.loadEdgesByProtocol(protocol)
-      .then(setProtocolEdges)
-      .catch(e => setError(e.message))
-      .finally(() => setLoading(false));
+    loadProtocolEdges(protocol);
   }, [protocolQuery, queryMode]);
 
   useEffect(() => {
@@ -213,12 +254,7 @@ export function useGraphData({ queryMode, selected, protocolQuery, systemTypeQue
       return;
     }
 
-    setLoading(true);
-    setError("");
-    graphDataLoader.loadSystemsByType(systemType)
-      .then(setTypedSystems)
-      .catch(e => setError(e.message))
-      .finally(() => setLoading(false));
+    loadSystemsMatchingType(systemType);
   }, [queryMode, systemTypeQuery]);
 
   return {

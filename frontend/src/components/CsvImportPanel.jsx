@@ -152,7 +152,10 @@ export function CsvImportPanel({
   importResult
 }) {
   const fileInputRef = useRef(null);
-  const previewRows = Array.isArray(importResult?.rows) ? importResult.rows.slice(0, 6) : [];
+  const importRows = Array.isArray(importResult?.rows) ? importResult.rows : [];
+  const previewRows = importRows.slice(0, 6);
+  const rowsWithErrors = importRows.filter(row => row.issues?.length).length;
+  const hiddenRowCount = importRows.length - previewRows.length;
 
   function handleClearImport() {
     if (fileInputRef.current) {
@@ -233,14 +236,14 @@ export function CsvImportPanel({
             <span><strong>{importResult.parsedRowCount}</strong> rows parsed</span>
             <span><strong>{importResult.importedCount}</strong> rows imported</span>
             <span><strong>{importResult.skippedCount}</strong> rows skipped</span>
-            <span><strong>{importResult.rows.filter(row => row.issues?.length).length}</strong> rows with errors</span>
+            <span><strong>{rowsWithErrors}</strong> rows with errors</span>
           </div>
           <div className="import-row-grid">
             {previewRows.map(row => renderRowPreview(row, onUpdateImportRow))}
           </div>
-          {importResult.rows?.length > previewRows.length ? (
+          {hiddenRowCount > 0 ? (
             <div className="form-status">
-              Showing {previewRows.length} of {importResult.rows.length} rows.
+              Showing {previewRows.length} of {importRows.length} rows.
             </div>
           ) : null}
         </div>

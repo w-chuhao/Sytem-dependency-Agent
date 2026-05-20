@@ -1,0 +1,208 @@
+import re
+from dataclasses import dataclass
+from typing import Any
+
+from .graph_agent import extract_json
+from .graph_service import GraphService
+from .ai_service import GeminiTextClient
+
+
+def normalize_identifier(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", str(value or "").lower().strip())
+
+
+def tokenize_identifier(value: str) -> list[str]:
+    return [
+        token
+        for token in re.split(r"[^a-z0-9]+", str(value or "").lower())
+        if token
+    ]
+
+
+@dataclass
+class CandidateScore:
+    system_id: str
+    score: int
+    reasons: list[str]
+
+
+class SystemReferenceResolver:
+    def __init__(
+        self,
+        graph_service: GraphService | None = None,
+        candidate_limit: int = 40,
+        model_client: GeminiTextClient | None = None,
+    ):
+        self.graph_service = graph_service or GraphService()
+        self.candidate_limit = candidate_limit
+        self.model_client = model_client or GeminiTextClient()
+
+    def resolve(self, question: str, raw_system_id: str) -> dict[str, Any]:
+        trimmed = str(raw_system_id or "").strip()
+        if not trimmed:
+            return {"status": "new_node", "resolvedSystemId": None, "candidates": []}
+
+        db_candidates = self.graph_service.list_system_candidates(trimmed, self.candidate_limit)
+        candidate_pool = db_candidates or self.graph_service.list_systems()
+        exact_match = next(
+            (
+                system_id
+                for system_id in candidate_pool
+                if system_id.lower() == trimmed.lower()
+            ),
+            None,
+        )
+
+        if exact_match:
+            return {"status": "resolved", "resolvedSystemId": exact_match, "candidates": []}
+
+        scored = self._score_candidates(trimmed, candidate_pool, db_candidates, question)
+        scored = self._apply_gemini_ranking(question, trimmed, scored)
+        if not scored:
+            return {"status": "new_node", "resolvedSystemId": None, "candidates": []}
+
+        top_candidate = scored[0]
+        second_candidate = scored[1] if len(scored) > 1 else None
+        normalized_top_match = normalize_identifier(top_candidate["systemId"]) == normalize_identifier(trimmed)
+        score_gap = top_candidate["score"] - (second_candidate["score"] if second_candidate else 0)
+
+        if normalized_top_match or top_candidate["score"] >= 140 or score_gap >= 25:
+            return {
+                "status": "resolved",
+                "resolvedSystemId": top_candidate["systemId"],
+                "candidates": scored,
+            }
+
+        return {"status": "ambiguous", "resolvedSystemId": None, "candidates": scored}
+
+    def _score_candidates(
+        self,
+        raw_system_id: str,
+        candidate_pool: list[str],
+        db_candidates: list[str],
+        question: str,
+    ) -> list[dict[str, Any]]:
+        scored: list[dict[str, Any]] = []
+        for index, system_id in enumerate(candidate_pool):
+            candidate_score = self._score_one(raw_system_id, system_id)
+            db_rank_boost = max(0, 20 - index * 2) if db_candidates else 0
+            score = candidate_score.score + db_rank_boost
+            if score <= 0:
+                continue
+
+            reasons = candidate_score.reasons
+            if db_rank_boost:
+                reasons = [*reasons, f"Neo4j shortlist rank boost +{db_rank_boost}"]
+
+            scored.append(
+                {
+                    "systemId": system_id,
+                    "score": score,
+                    "reasons": reasons,
+                    "suggestedQuestion": self._build_suggested_question(
+                        question,
+                        raw_system_id,
+                        system_id,
+                    ),
+                }
+            )
+
+        return sorted(scored, key=lambda item: (-item["score"], item["systemId"]))[:6]
+
+    def _apply_gemini_ranking(
+        self,
+        question: str,
+        raw_system_id: str,
+        scored: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        if len(scored) <= 1:
+            return scored
+
+        candidates = [candidate["systemId"] for candidate in scored]
+        try:
+            prompt = "\n".join(
+                [
+                    "Choose the most likely system IDs from the provided candidates.",
+                    "Use only the candidate IDs given. Do not invent new IDs.",
+                    'Return JSON only in the shape { "ranked": ["ID1", "ID2"] }.',
+                    "Prefer the candidate that best fits the full user sentence, not just the closest spelling.",
+                    f"User question: {question}",
+                    f"Requested system reference: {raw_system_id}",
+                    f"Candidates: {candidates}",
+                ]
+            )
+            parsed = extract_json(self.model_client.generate_text(prompt, "candidate reranking"))
+            ranking = parsed.get("ranked") if isinstance(parsed, dict) else []
+            gemini_ranking = [candidate for candidate in ranking if candidate in candidates] if isinstance(ranking, list) else []
+        except Exception:
+            gemini_ranking = []
+
+        reranked = []
+        for candidate in scored:
+            gemini_index = gemini_ranking.index(candidate["systemId"]) if candidate["systemId"] in gemini_ranking else -1
+            gemini_boost = 20 - gemini_index * 4 if gemini_index >= 0 else 0
+            reasons = list(candidate["reasons"])
+            if gemini_index >= 0:
+                reasons.append(f"Gemini ranked #{gemini_index + 1}")
+            reranked.append({**candidate, "score": candidate["score"] + gemini_boost, "reasons": reasons})
+
+        return sorted(reranked, key=lambda item: (-item["score"], item["systemId"]))
+
+    def _score_one(self, raw_system_id: str, candidate: str) -> CandidateScore:
+        raw_lower = str(raw_system_id or "").lower().strip()
+        candidate_lower = str(candidate or "").lower().strip()
+        raw_normalized = normalize_identifier(raw_system_id)
+        candidate_normalized = normalize_identifier(candidate)
+        raw_tokens = tokenize_identifier(raw_system_id)
+        candidate_tokens = tokenize_identifier(candidate)
+        reasons: list[str] = []
+        score = 0
+
+        if not raw_lower or not candidate_lower:
+            return CandidateScore(candidate, score, reasons)
+
+        if candidate_lower == raw_lower:
+            score += 100
+            reasons.append("Exact case-insensitive match")
+
+        if candidate_normalized == raw_normalized:
+            score += 90
+            reasons.append("Normalized name match")
+
+        if raw_lower in candidate_lower or candidate_lower in raw_lower:
+            score += 45
+            reasons.append("Direct text overlap")
+
+        if raw_normalized and candidate_normalized and (
+            raw_normalized in candidate_normalized
+            or candidate_normalized in raw_normalized
+        ):
+            score += 35
+            reasons.append("Normalized partial match")
+
+        if raw_tokens:
+            overlap = len([token for token in raw_tokens if token in candidate_tokens])
+            if overlap:
+                score += round((overlap / len(raw_tokens)) * 30)
+                reasons.append(f"Token overlap {overlap}/{len(raw_tokens)}")
+
+        return CandidateScore(candidate, score, reasons)
+
+    def _build_suggested_question(
+        self,
+        original_question: str,
+        raw_system_id: str,
+        canonical_system_id: str,
+    ) -> str:
+        if raw_system_id:
+            replaced = re.sub(
+                re.escape(raw_system_id),
+                canonical_system_id,
+                original_question,
+                count=1,
+                flags=re.IGNORECASE,
+            )
+            if replaced and replaced != original_question:
+                return replaced
+
+        return f"Show system {canonical_system_id}."

@@ -1,6 +1,7 @@
 import { fetchJson } from "./fetchJson.js";
+import { API_ROOT } from "../constants/graphOptions.js";
 
-const AI_API_BASE = "http://localhost:3001/api/ai";
+const AI_API_BASE = import.meta.env.VITE_AI_API_BASE || `${API_ROOT}/ai`;
 
 /**
  * Requests an AI explanation for the current graph context.

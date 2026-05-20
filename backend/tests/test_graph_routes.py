@@ -1,0 +1,128 @@
+from fastapi.testclient import TestClient
+
+from backend.app.api.graph_routes import get_graph_service
+from backend.app.main import create_app
+
+
+class StubGraphService:
+    def __init__(self, affected):
+        self.affected = affected
+        self.received_system_id = None
+        self.created_payload = None
+
+    def list_affected_systems(self, system_id):
+        self.received_system_id = system_id
+        return self.affected
+
+    def create_system_with_dependencies(self, payload):
+        self.created_payload = payload
+        return {"system": {"systemId": payload["systemId"], "properties": {}}, "edgeCount": len(payload["edges"])}
+
+    def list_systems(self):
+        return ["source-system", "target-system"]
+
+    def list_edges_by_protocol(self, protocol):
+        return [{"fromSystem": "source-system", "toSystem": "target-system", "protocol": protocol}]
+
+    def list_systems_by_type(self, system_type):
+        return [f"{system_type}-system"]
+
+    def get_downstream_graph(self, system_id):
+        return {"nodes": [{"id": system_id}], "edges": []}
+
+    def list_root_causes(self, system_id):
+        return [{"systemId": "root-system", "minHops": 1}]
+
+    def get_full_graph(self):
+        return {"nodes": [{"id": "source-system"}], "edges": []}
+
+
+def make_client(service):
+    app = create_app()
+    app.dependency_overrides[get_graph_service] = lambda: service
+    return TestClient(app)
+
+
+def test_affected_endpoint_returns_service_result():
+    service = StubGraphService(["system-a", "system-b"])
+    client = make_client(service)
+
+    response = client.get("/api/graph/affected/system-a")
+
+    assert response.status_code == 200
+    assert response.json() == {"affected": ["system-a", "system-b"]}
+    assert service.received_system_id == "system-a"
+
+
+def test_health_endpoint_returns_ok():
+    app = create_app()
+    client = TestClient(app)
+
+    response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json() == {"ok": True}
+
+
+def test_graph_routes_match_express_response_shapes():
+    service = StubGraphService(["target-system"])
+    client = make_client(service)
+
+    assert client.get("/api/graph/systems").json() == {"systems": ["source-system", "target-system"]}
+    assert client.get("/api/graph/edges/protocol/HTTP").json() == {
+        "edges": [{"fromSystem": "source-system", "toSystem": "target-system", "protocol": "HTTP"}]
+    }
+    assert client.get("/api/graph/systems/type/Internal").json() == {"systems": ["Internal-system"]}
+    assert client.get("/api/graph/downstream/source-system").json() == {
+        "nodes": [{"id": "source-system"}],
+        "edges": [],
+    }
+    assert client.get("/api/graph/root-causes/source-system").json() == {
+        "rootCauses": [{"systemId": "root-system", "minHops": 1}]
+    }
+    assert client.get("/api/graph/full").json() == {
+        "nodes": [{"id": "source-system"}],
+        "edges": [],
+    }
+
+
+def test_create_system_route_returns_created_payload():
+    service = StubGraphService([])
+    client = make_client(service)
+
+    response = client.post(
+        "/api/graph/systems",
+        json={
+            "systemId": "source-system",
+            "systemType": "Internal",
+            "edges": [{"targetSystemId": "target-system", "protocol": "HTTP", "propagate": True}],
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json() == {
+        "system": {"systemId": "source-system", "properties": {}},
+        "edgeCount": 1,
+    }
+    assert service.created_payload["systemId"] == "source-system"
+
+
+def test_affected_endpoint_accepts_url_encoded_system_ids():
+    service = StubGraphService(["target-system"])
+    client = make_client(service)
+
+    response = client.get("/api/graph/affected/source%20system")
+
+    assert response.status_code == 200
+    assert response.json() == {"affected": ["target-system"]}
+    assert service.received_system_id == "source system"
+
+
+def test_affected_endpoint_returns_empty_list():
+    service = StubGraphService([])
+    client = make_client(service)
+
+    response = client.get("/api/graph/affected/unknown-system")
+
+    assert response.status_code == 200
+    assert response.json() == {"affected": []}

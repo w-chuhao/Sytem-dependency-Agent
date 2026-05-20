@@ -40,7 +40,6 @@ function getActiveMatchCount({ queryMode, affected, rootCauses, protocolEdges, t
   return typedSystems.length;
 }
 
-// Main page container. This file coordinates state and passes smaller pieces down to components.
 /**
  * Owns the main dependency-graph UI state and wires data, graph, import, and chat flows.
  */
@@ -158,60 +157,32 @@ function App() {
   // Build Cytoscape styling once per theme read.
   const stylesheet = useMemo(() => buildStylesheet(cyTheme), [cyTheme]);
 
-  // Show one node's properties in the telemetry panel.
-  /**
-   * Opens the telemetry inspector for one graph node.
-   */
   function inspectNode(id) {
     setInspected(inspectionFactory.node(id));
   }
 
-  // Show one edge's properties in the telemetry panel.
-  /**
-   * Opens the telemetry inspector for one graph edge.
-   */
   function inspectEdge(source, target) {
     setInspected(inspectionFactory.edge(source, target));
   }
 
-  // Clear telemetry when the user clicks empty canvas or resets the search selection.
-  /**
-   * Clears the current node or edge inspection panel.
-   */
   function clearInspection() {
     setInspected(null);
   }
 
-  // Add one new relationship row to the form.
-  /**
-   * Adds an empty relationship row to the create-system form.
-   */
   function addEdgeDraft() {
     setEdgeDrafts(current => [...current, createEmptyEdgeDraft()]);
   }
 
-  // Update a single field in one relationship row.
-  /**
-   * Updates one field in one relationship draft row.
-   */
   function updateEdgeDraft(edgeId, field, value) {
     setEdgeDrafts(current =>
       current.map(edge => (edge.id === edgeId ? { ...edge, [field]: value } : edge))
     );
   }
 
-  // Remove one relationship row from the form.
-  /**
-   * Removes one relationship draft row from the create-system form.
-   */
   function removeEdgeDraft(edgeId) {
     setEdgeDrafts(current => current.filter(edge => edge.id !== edgeId));
   }
 
-  // Submit the source node plus any optional outgoing edges to the backend.
-  /**
-   * Submits the create-system form and refreshes graph data after success.
-   */
   async function handleCreateSystem(event) {
     event.preventDefault();
 
@@ -252,10 +223,6 @@ function App() {
     }
   }
 
-  // Fit the graph to the selected node and its immediate neighborhood.
-  /**
-   * Fits the Cytoscape viewport around the currently selected node.
-   */
   function fitSelected() {
     const cy = cyRef.current;
     if (!cy) return;
@@ -271,10 +238,6 @@ function App() {
     cy.fit(cy.elements(), 40);
   }
 
-  // Reset the graph camera to the full topology.
-  /**
-   * Resets the Cytoscape viewport to fit the whole graph.
-   */
   function resetView() {
     const cy = cyRef.current;
     if (!cy) return;
@@ -477,6 +440,57 @@ function App() {
     setImportStatus("");
   }
 
+  function countRowsWithIssues(rows) {
+    return rows.filter(row => row.issues?.length).length;
+  }
+
+  function buildCsvImportStatus(data, apply) {
+    if (data.hasValidationErrors) {
+      const issueCount = countRowsWithIssues(data.rows);
+      return `Validation found issues in ${issueCount} row(s). Fix them before applying.`;
+    }
+
+    if (apply) {
+      return `Imported ${data.importedCount} row(s); ${data.skippedCount} skipped.`;
+    }
+
+    return `Previewed ${data.parsedRowCount} row(s).`;
+  }
+
+  function buildEditedCsvImportStatus(data) {
+    if (data.hasValidationErrors) {
+      const issueCount = countRowsWithIssues(data.rows);
+      return `Validation found issues in ${issueCount} row(s). Fix them before applying.`;
+    }
+
+    return `Imported ${data.importedCount} edited row(s); ${data.skippedCount} skipped.`;
+  }
+
+  async function submitCsvImport(csvTextToImport, apply, buildStatusMessage) {
+    setImportLoading(true);
+    setImportError("");
+    setImportStatus("");
+
+    try {
+      const data = await importDependenciesCsv({
+        csvText: csvTextToImport,
+        filename: importFilename,
+        apply
+      });
+
+      setImportResult(data);
+      setImportStatus(buildStatusMessage(data));
+
+      if (apply && data.importedCount > 0) {
+        await refreshAll();
+      }
+    } catch (error) {
+      setImportError(error.message);
+    } finally {
+      setImportLoading(false);
+    }
+  }
+
   /**
    * Sends CSV text to the backend in preview or apply mode and updates import feedback.
    */
@@ -487,34 +501,7 @@ function App() {
       return;
     }
 
-    setImportLoading(true);
-    setImportError("");
-    setImportStatus("");
-
-    try {
-      const data = await importDependenciesCsv({
-        csvText: trimmedCsv,
-        filename: importFilename,
-        apply
-      });
-
-      setImportResult(data);
-      setImportStatus(
-        data.hasValidationErrors
-          ? `Validation found issues in ${data.rows.filter(row => row.issues?.length).length} row(s). Fix them before applying.`
-          : apply
-          ? `Imported ${data.importedCount} row(s); ${data.skippedCount} skipped.`
-          : `Previewed ${data.parsedRowCount} row(s).`
-      );
-
-      if (apply && data.importedCount > 0) {
-        await refreshAll();
-      }
-    } catch (error) {
-      setImportError(error.message);
-    } finally {
-      setImportLoading(false);
-    }
+    await submitCsvImport(trimmedCsv, apply, data => buildCsvImportStatus(data, apply));
   }
 
   /**
@@ -571,32 +558,7 @@ function App() {
 
     const editedCsv = buildCsvFromImportRows(importResult.rows);
     setCsvText(editedCsv);
-    setImportLoading(true);
-    setImportError("");
-    setImportStatus("");
-
-    try {
-      const data = await importDependenciesCsv({
-        csvText: editedCsv,
-        filename: importFilename,
-        apply: true
-      });
-
-      setImportResult(data);
-      setImportStatus(
-        data.hasValidationErrors
-          ? `Validation found issues in ${data.rows.filter(row => row.issues?.length).length} row(s). Fix them before applying.`
-          : `Imported ${data.importedCount} edited row(s); ${data.skippedCount} skipped.`
-      );
-
-      if (data.importedCount > 0) {
-        await refreshAll();
-      }
-    } catch (error) {
-      setImportError(error.message);
-    } finally {
-      setImportLoading(false);
-    }
+    await submitCsvImport(editedCsv, true, buildEditedCsvImportStatus);
   }
 
   /**

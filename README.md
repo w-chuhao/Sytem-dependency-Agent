@@ -1,6 +1,6 @@
 # System Dependency Viewer
 
-Small full-stack app for exploring system dependency propagation in Neo4j. The frontend is a Vite + React app and the backend is an Express API backed by Neo4j.
+Small full-stack app for exploring system dependency propagation in Neo4j. The frontend is a Vite + React app and the backend is a FastAPI service backed by Neo4j.
 
 ## Features
 - Searchable system selector fed from Neo4j
@@ -11,17 +11,18 @@ Small full-stack app for exploring system dependency propagation in Neo4j. The f
 
 ## Tech stack
 - Frontend: Vite, React, Cytoscape
-- Backend: Express, Neo4j Driver
+- Backend: FastAPI, Neo4j Python Driver
 - Database: Neo4j (Aura or self-hosted)
 
 ## Project structure
 ```
-backend/   Express API + Neo4j queries
+backend/   FastAPI API + Neo4j queries
 frontend/  Vite + React UI
 ```
 
 ## Prerequisites
 - Node.js 18+ (recommended)
+- Python 3.13+
 - A Neo4j database with `System` nodes and `AFFECTS` relationships
 
 Expected graph model:
@@ -36,16 +37,18 @@ Create `backend/.env` with your Neo4j connection details:
 NEO4J_URI=neo4j+s://your-instance.databases.neo4j.io
 NEO4J_USER=neo4j
 NEO4J_PASSWORD=your_password
-PORT=3001
+PORT=8000
 GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.1-flash-lite
+GEMINI_VERIFIER_MODEL=gemini-2.5-flash-lite
 SYSTEM_CANDIDATE_POOL_LIMIT=40
 ```
 
 Install and start:
 ```
 cd backend
-npm install
-npm run start
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 ### 2) Frontend
@@ -59,7 +62,7 @@ npm run dev
 Open the app at the Vite dev URL (typically `http://localhost:5173`).
 
 ## API
-Base URL: `http://localhost:3001`
+Base URL: `http://localhost:8000`
 
 - `GET /health`
   Health check.
@@ -89,25 +92,27 @@ Base URL: `http://localhost:3001`
   Sends the current UI graph context to Gemini and returns a short explanation.
 
 - `POST /api/ai/query-graph`
-  Maps a natural-language chat question to one supported graph intent, executes
-  the matching fixed Neo4j query, and returns the structured data plus a concise
-  answer. Gemini classifies and summarizes, but it does not generate executable
-  Cypher. See `docs/chatbot.md` for the detailed flow.
+  Runs the Gemini read-only graph tool agent, executes only approved Python
+  graph tools, verifies the answer with `GEMINI_VERIFIER_MODEL`, and returns
+  structured data plus a concise answer.
 
 - `POST /api/import/csv`
   Imports dependency rows from CSV text. Send JSON like:
-  `{ "csvText": "...", "filename": "systems.csv", "apply": false, "useAi": true }`
+  `{ "csvText": "...", "filename": "systems.csv", "apply": false }`
   to preview mappings first, then resend with `apply: true` to persist the rows.
 
 ## Notes
-- Frontend requests are hardcoded to `http://localhost:3001`.
-- Add `GEMINI_API_KEY` to `backend/.env` to enable the AI explanation endpoint.
-- Add `GEMINI_API_KEY` to `backend/.env` to enable AI-assisted CSV row mapping during import.
+- Frontend requests default to `http://localhost:8000/api`.
+- Override the frontend backend with `VITE_API_ROOT`, `VITE_GRAPH_API_BASE`, or `VITE_AI_API_BASE`.
+- Add `GEMINI_API_KEY` to `backend/.env` to enable graph chat, candidate reranking, answer verification, and graph explanations.
 - Optional: `SYSTEM_CANDIDATE_POOL_LIMIT` controls how many Neo4j node IDs are
   shortlisted before Gemini reranks ambiguous system references.
-- The Graph Chat implementation is documented in `docs/chatbot.md`. The
-  important design point is that user intents map to predefined read-only
-  Cypher constants rather than arbitrary model-generated Cypher.
+- The Python Graph Chat implementation uses a bounded read-only tool loop and
+  predefined graph tools rather than arbitrary model-generated Cypher.
+- The long-term architecture direction is documented in
+  `docs/future-architecture.md`. Future changes should keep the dependency graph
+  as the center of the product while preparing for Kubernetes discovery,
+  observability integrations, incident detection, and typed AI tooling.
 - The visualization renders the full graph and highlights the current query matches in the UI.
 
 ## Development tips

@@ -1,0 +1,73 @@
+from fastapi.testclient import TestClient
+
+from backend.app.api.import_routes import get_csv_import_service
+from backend.app.main import create_app
+
+
+class StubCsvImportService:
+    def __init__(self):
+        self.payload = None
+
+    def import_dependencies(self, payload):
+        self.payload = payload
+        return {
+            "parsedRowCount": 1,
+            "importedCount": 0,
+            "skippedCount": 1,
+            "hasValidationErrors": False,
+            "editableCsv": "source_system_id,target_system_id",
+            "rows": [],
+        }
+
+
+def make_client(service):
+    app = create_app()
+    app.dependency_overrides[get_csv_import_service] = lambda: service
+    return TestClient(app)
+
+
+def test_import_csv_json_payload_returns_preview_mode():
+    service = StubCsvImportService()
+    client = make_client(service)
+
+    response = client.post(
+        "/api/import/csv",
+        json={"csvText": "source,target\nA,B", "filename": "deps.csv", "apply": False},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["mode"] == "preview"
+    assert service.payload == {
+        "csvText": "source,target\nA,B",
+        "filename": "deps.csv",
+        "apply": False,
+    }
+
+
+def test_import_csv_raw_text_payload_returns_apply_mode():
+    service = StubCsvImportService()
+    client = make_client(service)
+
+    response = client.post(
+        "/api/import/csv?filename=deps.csv&apply=true",
+        content="source,target\nA,B",
+        headers={"Content-Type": "text/csv"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["mode"] == "apply"
+    assert service.payload == {
+        "csvText": "source,target\nA,B",
+        "filename": "deps.csv",
+        "apply": True,
+    }
+
+
+def test_import_csv_rejects_missing_csv_text():
+    service = StubCsvImportService()
+    client = make_client(service)
+
+    response = client.post("/api/import/csv", json={"csvText": ""})
+
+    assert response.status_code == 400
+    assert response.json() == {"error": "csvText is required."}

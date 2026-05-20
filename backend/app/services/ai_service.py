@@ -1,0 +1,137 @@
+import time
+from typing import Any
+
+from ..core.config import get_settings
+
+RETRYABLE_STATUS_CODES = {429, 500, 503}
+
+
+class GeminiTextClient:
+    def __init__(
+        self,
+        model: str | None = None,
+        max_retries: int = 2,
+        retry_delay_seconds: float = 0.5,
+    ):
+        self.settings = get_settings()
+        self.model = model or self.settings.gemini_model
+        self.max_retries = max_retries
+        self.retry_delay_seconds = retry_delay_seconds
+
+    def generate_text(self, prompt: str, purpose: str = "generation") -> str:
+        if not self.settings.gemini_api_key:
+            raise RuntimeError("GEMINI_API_KEY is not configured.")
+
+        try:
+            from google import genai
+        except ImportError:
+            raise RuntimeError("google-genai is not installed.")
+
+        client = genai.Client(api_key=self.settings.gemini_api_key)
+
+        for attempt in range(self.max_retries + 1):
+            try:
+                print(f"[Gemini] {purpose} using {self.model}")
+                response = client.models.generate_content(
+                    model=self.model,
+                    contents=prompt,
+                )
+                return str(getattr(response, "text", "") or "").strip()
+            except Exception as error:
+                status = self._get_error_status(error)
+                if status not in RETRYABLE_STATUS_CODES or attempt >= self.max_retries:
+                    raise self._normalize_error(error) from error
+                time.sleep(self.retry_delay_seconds * (2 ** attempt))
+
+        raise RuntimeError("Gemini request failed after retries.")
+
+    def _get_error_status(self, error: Exception) -> int | None:
+        candidates = [
+            getattr(error, "status", None),
+            getattr(error, "status_code", None),
+            getattr(error, "code", None),
+            getattr(getattr(error, "response", None), "status_code", None),
+            getattr(getattr(error, "response", None), "status", None),
+        ]
+        for candidate in candidates:
+            try:
+                parsed = int(candidate)
+            except (TypeError, ValueError):
+                continue
+            if 400 <= parsed <= 599:
+                return parsed
+        return None
+
+    def _normalize_error(self, error: Exception) -> RuntimeError:
+        status = self._get_error_status(error)
+        if status in {401, 403}:
+            return RuntimeError("Gemini rejected the API key or project configuration.")
+        if status == 429:
+            return RuntimeError("Gemini rate limit reached. Retry in a moment.")
+        if status in {500, 503}:
+            return RuntimeError("Gemini is temporarily unavailable. Retry in a moment.")
+        return RuntimeError(str(error) or "Gemini request failed.")
+
+
+class GraphExplanationService:
+    def __init__(self, model_client: GeminiTextClient | None = None):
+        self.model_client = model_client or GeminiTextClient()
+
+    def explain_graph_context(self, context: dict[str, Any]) -> str:
+        prompt = self._build_graph_explanation_prompt(context)
+        try:
+            explanation = self.model_client.generate_text(prompt, "graph explanation")
+        except Exception:
+            explanation = ""
+        return explanation or self._build_deterministic_explanation(context)
+
+    def _build_graph_explanation_prompt(self, context: dict[str, Any]) -> str:
+        return "\n".join(
+            [
+                "You are helping explain dependency graph results to an operator.",
+                "Keep the answer concise, factual, and easy to scan.",
+                "Use short paragraphs or a short bullet list.",
+                "If the provided data is sparse, explicitly say what is missing instead of inventing details.",
+                "",
+                f"Query mode: {context.get('queryMode') or 'unknown'}",
+                f"Selected system: {context.get('selected') or 'none'}",
+                f"Inspected element: {context.get('inspected') or 'none'}",
+                f"Affected systems: {context.get('affected') or []}",
+                f"Root causes: {context.get('rootCauses') or []}",
+                f"Protocol filter: {context.get('protocolQuery') or 'none'}",
+                f"Protocol edges: {context.get('protocolEdges') or []}",
+                f"System type filter: {context.get('systemTypeQuery') or 'none'}",
+                f"Typed systems: {context.get('typedSystems') or []}",
+                "",
+                "Explain what the current result means, what stands out, and what the operator should inspect next.",
+            ]
+        )
+
+    def _build_deterministic_explanation(self, context: dict[str, Any]) -> str:
+        query_mode = context.get("queryMode")
+        selected = context.get("selected") or "the selected system"
+
+        if query_mode == "impact-analysis":
+            affected = context.get("affected") or []
+            if not affected:
+                return f"No downstream affected systems are currently shown for {selected}."
+            return f"{selected} has {len(affected)} downstream affected system(s): {', '.join(affected)}."
+
+        if query_mode == "root-cause-analysis":
+            root_causes = context.get("rootCauses") or []
+            if not root_causes:
+                return f"No upstream root-cause candidates are currently shown for {selected}."
+            names = ", ".join(item.get("systemId", "") for item in root_causes if item.get("systemId"))
+            return f"{selected} has {len(root_causes)} possible root-cause candidate(s): {names}."
+
+        if query_mode == "edges-by-protocol":
+            edges = context.get("protocolEdges") or []
+            protocol = context.get("protocolQuery") or "the selected protocol"
+            return f"{len(edges)} edge(s) match {protocol}."
+
+        if query_mode == "systems-by-type":
+            systems = context.get("typedSystems") or []
+            system_type = context.get("systemTypeQuery") or "the selected type"
+            return f"{len(systems)} system(s) match {system_type}."
+
+        return "The graph result is available, but there is not enough context to explain a specific query mode."
