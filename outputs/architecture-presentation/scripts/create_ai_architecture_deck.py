@@ -49,6 +49,47 @@ def common_header(title: str, subtitle: str, badge: str, start_id: int = 2) -> t
     return "\n".join(content), start_id + 5
 
 
+def problem_statement_slide() -> str:
+    header, sid = common_header(
+        "Problem Statement",
+        "Operations teams need a faster way to ask dependency questions when a system is unhealthy or down.",
+        "AI-powered graph queries",
+    )
+    body = [
+        header,
+        rect_shape(sid, "Problem panel", 0.68, 1.32, 5.85, 4.88, "FFFFFF", "DDE1F0", "roundRect"),
+        text_shape(sid + 1, "Problem label", 1.02, 1.66, 1.45, 0.16, "CURRENT GAP", 8, "3418C9", True),
+        text_shape(sid + 2, "Problem title", 1.02, 2.02, 4.85, 0.32, "Dependency impact is hard to answer quickly.", 15, "15122D", True),
+        text_shape(sid + 3, "Problem body 1", 1.02, 2.62, 4.85, 0.36,
+                   "System dependency relationships are stored in a backend graph database, but users still need an easier query layer.",
+                   10, "4D4B63"),
+        text_shape(sid + 4, "Problem body 2", 1.02, 3.24, 4.85, 0.36,
+                   "When one system is down, teams need to identify downstream impact, related internal systems, and probable root causes.",
+                   10, "4D4B63"),
+        text_shape(sid + 5, "Problem body 3", 1.02, 3.86, 4.85, 0.36,
+                   "The goal is a web app that lets users ask natural-language questions and receive grounded graph answers.",
+                   10, "4D4B63"),
+        rect_shape(sid + 6, "Stack ribbon", 1.02, 5.28, 4.9, 0.45, "F2F0FF", "D7D1FF", "roundRect"),
+        text_shape(sid + 7, "Stack ribbon text", 1.22, 5.43, 4.5, 0.14,
+                   "Web stack: Vite + React frontend, Node.js + Express backend, Neo4j graph database",
+                   8, "3418C9", True),
+        rect_shape(sid + 8, "Query panel", 6.84, 1.32, 5.74, 4.88, "15122D", "15122D", "roundRect"),
+        text_shape(sid + 9, "Query label", 7.18, 1.66, 1.62, 0.16, "QUERY EXAMPLES", 8, "46D7E8", True),
+        text_shape(sid + 10, "Query title", 7.18, 2.02, 4.7, 0.32, "Ask impact and diagnostic questions directly.", 15, "FFFFFF", True),
+        text_shape(sid + 11, "Query 1", 7.18, 2.66, 4.78, 0.2, "1. If System A is down, what downstream systems are affected?", 10, "E8EAF6", True),
+        text_shape(sid + 12, "Query 2", 7.18, 3.13, 4.78, 0.2, "2. List all internal systems and their dependency relationships.", 10, "E8EAF6", True),
+        text_shape(sid + 13, "Query 3", 7.18, 3.6, 4.78, 0.2, "3. Find the probable root cause from upstream dependency paths.", 10, "E8EAF6", True),
+        text_shape(sid + 14, "Future label", 7.18, 4.43, 1.25, 0.16, "FUTURE", 8, "D9A441", True),
+        text_shape(sid + 15, "Future body", 7.18, 4.78, 4.78, 0.46,
+                   "Connect a second data layer for system logs, then use AI to detect patterns and predict whether a system may go down.",
+                   10, "FFFFFF"),
+        text_shape(sid + 16, "Problem footer", 0.72, 7.05, 11.85, 0.2,
+                   "Outcome: a safer natural-language interface over graph dependencies, without exposing direct database control to users.",
+                   8, "4D4B63"),
+    ]
+    return slide_xml("\n".join(body))
+
+
 def overview_slide() -> str:
     header, sid = common_header(
         "Project Architecture Overview",
@@ -159,7 +200,7 @@ def slide_rels(has_image: bool) -> str:
 def write_static_parts(zf: zipfile.ZipFile) -> None:
     slide_overrides = "\n".join(
         f'<Override PartName="/ppt/slides/slide{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>'
-        for i in range(1, 4)
+        for i in range(1, 5)
     )
     write_file(zf, "[Content_Types].xml", f"""
       <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -193,14 +234,14 @@ def write_static_parts(zf: zipfile.ZipFile) -> None:
     write_file(zf, "docProps/app.xml", """
       <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
       <Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">
-        <Application>Microsoft PowerPoint</Application><PresentationFormat>Widescreen</PresentationFormat><Slides>3</Slides>
+        <Application>Microsoft PowerPoint</Application><PresentationFormat>Widescreen</PresentationFormat><Slides>4</Slides>
       </Properties>
     """)
     write_file(zf, "ppt/presentation.xml", f"""
       <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
       <p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
         <p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>
-        <p:sldIdLst><p:sldId id="256" r:id="rId2"/><p:sldId id="257" r:id="rId3"/><p:sldId id="258" r:id="rId4"/></p:sldIdLst>
+        <p:sldIdLst><p:sldId id="256" r:id="rId2"/><p:sldId id="257" r:id="rId3"/><p:sldId id="258" r:id="rId4"/><p:sldId id="259" r:id="rId5"/></p:sldIdLst>
         <p:sldSz cx="{SLIDE_W}" cy="{SLIDE_H}" type="wide"/><p:notesSz cx="6858000" cy="9144000"/>
       </p:presentation>
     """)
@@ -211,7 +252,8 @@ def write_static_parts(zf: zipfile.ZipFile) -> None:
         <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/>
         <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide2.xml"/>
         <Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide3.xml"/>
-        <Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>
+        <Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide4.xml"/>
+        <Relationship Id="rId6" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>
       </Relationships>
     """)
     write_file(zf, "ppt/slideMasters/slideMaster1.xml", """
@@ -259,12 +301,14 @@ def main() -> None:
         OUTPUT.unlink()
     with zipfile.ZipFile(OUTPUT, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         write_static_parts(zf)
-        write_file(zf, "ppt/slides/slide1.xml", overview_slide())
-        write_file(zf, "ppt/slides/slide2.xml", diagram_slide())
-        write_file(zf, "ppt/slides/slide3.xml", process_slide())
+        write_file(zf, "ppt/slides/slide1.xml", problem_statement_slide())
+        write_file(zf, "ppt/slides/slide2.xml", overview_slide())
+        write_file(zf, "ppt/slides/slide3.xml", diagram_slide())
+        write_file(zf, "ppt/slides/slide4.xml", process_slide())
         write_file(zf, "ppt/slides/_rels/slide1.xml.rels", slide_rels(False))
-        write_file(zf, "ppt/slides/_rels/slide2.xml.rels", slide_rels(True))
-        write_file(zf, "ppt/slides/_rels/slide3.xml.rels", slide_rels(False))
+        write_file(zf, "ppt/slides/_rels/slide2.xml.rels", slide_rels(False))
+        write_file(zf, "ppt/slides/_rels/slide3.xml.rels", slide_rels(True))
+        write_file(zf, "ppt/slides/_rels/slide4.xml.rels", slide_rels(False))
         shutil.copyfile(IMAGE, OUTPUT.parent / "image1.png")
         zf.write(OUTPUT.parent / "image1.png", "ppt/media/image1.png")
         (OUTPUT.parent / "image1.png").unlink()
