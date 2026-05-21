@@ -55,28 +55,48 @@ class DownstreamGraphProjection:
         if not path:
             return
 
-        for segment in path.segments:
-            start_properties = dict(segment.start)
-            end_properties = dict(segment.end)
-            relationship_properties = dict(segment.relationship)
-            source = start_properties.get("systemId")
-            target = end_properties.get("systemId")
-            protocol = (
-                relationship_properties.get("protocol")
-                or relationship_properties.get("protocal")
-                or "AFFECTS"
-            )
+        for start, relationship, end in self._iter_path_segments(path):
+            self._add_relationship(start, relationship, end)
 
-            if not source or not target:
-                continue
+    # Yields path triples across Neo4j driver versions and test doubles.
+    def _iter_path_segments(self, path: Any) -> list[tuple[Any, Any, Any]]:
+        if hasattr(path, "segments"):
+            return [
+                (segment.start, segment.relationship, segment.end)
+                for segment in path.segments
+            ]
 
-            self.nodes[source] = {"id": source}
-            self.nodes[target] = {"id": target}
-            self.edges[f"{source}->{target}"] = {
-                "from": source,
-                "to": target,
-                "protocol": protocol,
-            }
+        nodes = list(getattr(path, "nodes", []) or [])
+        relationships = list(getattr(path, "relationships", []) or [])
+        return [
+            (nodes[index], relationship, nodes[index + 1])
+            for index, relationship in enumerate(relationships)
+            if index + 1 < len(nodes)
+        ]
+
+    # Adds one relationship triple to the projection if both endpoint IDs exist.
+    def _add_relationship(self, start: Any, relationship: Any, end: Any) -> None:
+        start_properties = dict(start)
+        end_properties = dict(end)
+        relationship_properties = dict(relationship)
+        source = start_properties.get("systemId")
+        target = end_properties.get("systemId")
+        protocol = (
+            relationship_properties.get("protocol")
+            or relationship_properties.get("protocal")
+            or "AFFECTS"
+        )
+
+        if not source or not target:
+            return
+
+        self.nodes[source] = {"id": source}
+        self.nodes[target] = {"id": target}
+        self.edges[f"{source}->{target}"] = {
+            "from": source,
+            "to": target,
+            "protocol": protocol,
+        }
 
     # Builds the final serialized representation from accumulated rows.
     def build(self) -> dict[str, list[dict[str, Any]]]:

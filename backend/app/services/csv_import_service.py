@@ -10,7 +10,7 @@ from .csv_import_utils import (
     read_first_value,
 )
 from .graph_service import GraphService
-from .system_reference import SystemReferenceResolver, normalize_identifier
+from .system_reference_resolver import SystemReferenceResolver, normalize_identifier
 
 
 # Parses raw CSV text into normalized headers and row dictionaries.

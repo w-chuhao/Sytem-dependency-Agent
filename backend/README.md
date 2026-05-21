@@ -32,8 +32,7 @@ python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 - `POST /api/ai/explain`
 - `POST /api/ai/query-graph`
 
-The chat route uses a bounded Gemini read-only tool loop. Gemini can choose only
-approved Python graph tools, and final answers are checked by
-`GEMINI_VERIFIER_MODEL`. Future multi-step agent workflows should use
-LangGraph/LangChain patterns when the current bounded tool loop is no longer
-enough.
+The chat route uses a LangChain-backed read-only graph agent with approved
+Python graph tools. The public response shape stays stable for the frontend, and
+final answers are checked by `GEMINI_VERIFIER_MODEL`. Future multi-step agent
+workflows should move this LangChain tool layer into LangGraph workflows.

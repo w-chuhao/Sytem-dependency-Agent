@@ -1,27 +1,184 @@
+import re
 from typing import Any
 
-from .ai_service import GeminiTextClient, GraphExplanationService
-from .graph_agent import (
+from .ai_model_service import GeminiTextClient, GraphExplanationService
+from .graph_agent_support import (
     DestructiveGraphRequestPolicy,
     GraphAnswerVerifier,
     GraphChatPromptBuilder,
-    GraphToolAnswerFormatter,
-    GraphToolExecutor,
-    GraphToolRegistry,
-    GraphToolResultSummarizer,
     extract_json,
 )
+from .langgraph_graph_agent import LangGraphGraphAgentRunner
 from .graph_service import GraphService
-from .system_reference import SystemReferenceResolver
+from .system_reference_resolver import SystemReferenceResolver
 
 
-GRAPH_AGENT_MAX_STEPS = 5
 DEFAULT_FOLLOW_UPS = [
     "List systems.",
     "What systems are affected by AUTH-SVC?",
     "What are the root causes of PAYMENTS-SVC?",
 ]
 EXPLAINABLE_GRAPH_TOOLS = {"getDownstreamGraph", "listAffectedSystems", "listRootCauses"}
+
+
+# Decides whether a prompt should use graph tools before model-only fallback.
+class GraphToolRoutingPolicy:
+    GRAPH_TERMS = (
+        "system",
+        "systems",
+        "service",
+        "services",
+        "node",
+        "nodes",
+        "graph",
+        "dependency",
+        "dependencies",
+        "dependent",
+        "depends",
+        "downstream",
+        "upstream",
+        "affected",
+        "impact",
+        "root cause",
+        "root-cause",
+        "root causes",
+        "protocol",
+        "protocols",
+        "edge",
+        "edges",
+        "relationship",
+        "relationships",
+        "inventory",
+    )
+
+    GENERIC_PATTERNS = (
+        r"^(hi|hello|hey|thanks|thank you)\b",
+        r"\b(what can you do|help|how do i use|capabilities)\b",
+    )
+
+    GRAPH_INTENT_PATTERNS = (
+        r"\b(how many|count|total number|number of)\b.*\b(system|systems|service|services|node|nodes|dependencies|edges|protocols)\b",
+        r"\b(system|systems|service|services|node|nodes|dependencies|edges|protocols)\b.*\b(how many|count|total|number of)\b",
+        r"\b(list|show|find|search|get|which|what are|what is)\b.*\b(system|systems|service|services|node|nodes|graph|protocol|protocols|edge|edges|dependency|dependencies)\b",
+        r"\b(system|systems|service|services|node|nodes|graph|protocol|protocols|edge|edges|dependency|dependencies)\b.*\b(list|show|find|search|get|which|what are|what is)\b",
+        r"\b(dependency|dependencies|dependent|depends|downstream|upstream|affected|impact)\b",
+        r"\b(root cause|root-cause|root causes|caused by|cause of)\b",
+        r"\b(protocol|protocols|edge|edges|relationship|relationships)\b",
+        r"\b(what happens|what will happen|happen|happens|impact)\b.*\b(down|fails|failed|failure|breaks|outage|disruption)\b",
+        r"\b(down|fails|failed|failure|breaks|outage|disruption)\b.*\b(what happens|what will happen|happen|happens|impact|affected)\b",
+    )
+
+    # Returns True for high-confidence graph questions and False when routing is inconclusive.
+    def has_graph_intent(self, question: str) -> bool:
+        normalized = str(question or "").lower().strip()
+        if not normalized:
+            return False
+        if any(re.search(pattern, normalized) for pattern in self.GRAPH_INTENT_PATTERNS):
+            return True
+        return any(term in normalized for term in self.GRAPH_TERMS)
+
+    # Returns True for high-confidence generic chat that should not spend model calls on routing.
+    def has_generic_intent(self, question: str) -> bool:
+        normalized = str(question or "").lower().strip()
+        if not normalized:
+            return False
+        return any(re.search(pattern, normalized) for pattern in self.GENERIC_PATTERNS)
+
+    # Returns a deterministic direct tool operation for simple graph inventory prompts.
+    def select_direct_tool(self, question: str) -> str | None:
+        normalized = str(question or "").lower().strip()
+        if re.search(r"\b(list|show|which|what|what are|get)\b", normalized) and re.search(
+            r"\b(system types|service types|types)\b",
+            normalized,
+        ):
+            return "listSystemTypes"
+        if re.search(r"\b(how many|count|total number|number of)\b", normalized) and re.search(
+            r"\b(system|systems|service|services|node|nodes)\b",
+            normalized,
+        ):
+            return "countSystems"
+        if re.search(r"\b(list|show|which|what are|get)\b", normalized) and re.search(
+            r"\b(system|systems|service|services|node|nodes)\b",
+            normalized,
+        ):
+            return "listSystems"
+        if re.search(r"\b(list|show|which|what are|get)\b", normalized) and re.search(
+            r"\b(protocol|protocols|interfaces|channels)\b",
+            normalized,
+        ):
+            return "listProtocols"
+        return None
+
+
+# Uses the configured text model to classify prompts that deterministic rules cannot route.
+class GraphIntentClassifier:
+    ROUTES = {"graph_query", "generic_chat", "needs_clarification", "unsupported"}
+
+    # Initializes the classifier with the same model client used by chat fallback.
+    def __init__(self, model_client: GeminiTextClient | None = None):
+        self.model_client = model_client or GeminiTextClient()
+
+    # Returns a structured routing decision, falling back to generic chat when classification fails.
+    def classify(self, question: str, history: list[dict[str, Any]]) -> dict[str, Any]:
+        try:
+            parsed = extract_json(
+                self.model_client.generate_text(
+                    self._build_prompt(question, history),
+                    "graph intent classification",
+                )
+            )
+        except Exception as error:
+            return {
+                "route": "generic_chat",
+                "confidence": 0,
+                "reason": str(error) or "Intent classifier failed.",
+                "possibleGraphIntent": "unknown",
+            }
+
+        if not isinstance(parsed, dict):
+            return {
+                "route": "generic_chat",
+                "confidence": 0,
+                "reason": "Intent classifier returned a non-object response.",
+                "possibleGraphIntent": "unknown",
+            }
+
+        route = str(parsed.get("route") or "").strip()
+        if route not in self.ROUTES:
+            route = "generic_chat"
+
+        try:
+            confidence = float(parsed.get("confidence", 0))
+        except (TypeError, ValueError):
+            confidence = 0
+
+        return {
+            "route": route,
+            "confidence": max(0, min(1, confidence)),
+            "reason": str(parsed.get("reason") or "").strip(),
+            "possibleGraphIntent": str(parsed.get("possibleGraphIntent") or "unknown").strip() or "unknown",
+        }
+
+    # Builds a bounded JSON-only classifier prompt.
+    def _build_prompt(self, question: str, history: list[dict[str, Any]]) -> str:
+        return "\n".join(
+            [
+                "Classify whether the user's message should use the dependency graph tools.",
+                "The product is a system dependency graph viewer with read-only graph tools for systems, services, nodes, dependencies, affected/downstream impact, upstream root causes, protocols, edges, system types, and graph summaries.",
+                "Classify natural phrasing as graph_query when it asks what breaks, who is hit, what is impacted, what depends on something, why something failed, or asks about graph inventory.",
+                "Classify greetings, thanks, general product help, or unrelated questions as generic_chat.",
+                "Classify unclear graph references without enough detail as needs_clarification.",
+                "Never approve writes, deletes, updates, or database mutation. Those are handled by a separate safety layer.",
+                'Return JSON only in this shape: { "route": "graph_query|generic_chat|needs_clarification|unsupported", "confidence": 0.0, "reason": "...", "possibleGraphIntent": "impact_analysis|root_cause|inventory|protocol_filter|system_lookup|graph_summary|unknown" }',
+                "",
+                f"Recent conversation: {self._serialize_history(history)}",
+                f"Current user message: {question}",
+            ]
+        )
+
+    # Serializes recent history compactly for route classification.
+    def _serialize_history(self, history: list[dict[str, Any]]) -> str:
+        return GraphChatPromptBuilder().serialize_history(history)
 
 
 # Coordinates destructive-request checks, tool execution, model answers, and verification.
@@ -34,6 +191,9 @@ class GraphChatService:
         verifier: GraphAnswerVerifier | None = None,
         prompt_builder: GraphChatPromptBuilder | None = None,
         explanation_service: GraphExplanationService | None = None,
+        agent_runner: LangGraphGraphAgentRunner | None = None,
+        routing_policy: GraphToolRoutingPolicy | None = None,
+        intent_classifier: GraphIntentClassifier | None = None,
     ):
         self.graph_service = graph_service or GraphService()
         self.model_client = model_client or GeminiTextClient()
@@ -41,11 +201,10 @@ class GraphChatService:
         self.prompt_builder = prompt_builder or GraphChatPromptBuilder()
         self.explanation_service = explanation_service or GraphExplanationService()
         self.resolver = SystemReferenceResolver(self.graph_service)
-        self.registry = GraphToolRegistry()
-        self.executor = GraphToolExecutor(self.registry, self._build_tool_handlers())
         self.destructive_policy = DestructiveGraphRequestPolicy()
-        self.summarizer = GraphToolResultSummarizer()
-        self.answer_formatter = GraphToolAnswerFormatter(DEFAULT_FOLLOW_UPS)
+        self.agent_runner = agent_runner or LangGraphGraphAgentRunner()
+        self.routing_policy = routing_policy or GraphToolRoutingPolicy()
+        self.intent_classifier = intent_classifier or GraphIntentClassifier(self.model_client)
 
     # Answers one graph-chat question with structured data and explanation metadata.
     def answer_graph_query(self, question: str, history: list[dict[str, Any]] | None = None) -> dict[str, Any]:
@@ -58,9 +217,17 @@ class GraphChatService:
         if disabled_write_request:
             return self._build_disabled_write_response(normalized_question, normalized_history, disabled_write_request)
 
+        route_decision = self._classify_route(normalized_question, normalized_history)
+        if route_decision["route"] != "graph_query":
+            return self._build_non_graph_response(normalized_question, normalized_history, route_decision)
+
         agent_result = self._run_graph_tool_agent(normalized_question, normalized_history)
         if agent_result:
             return self._verify_graph_agent_result(normalized_question, agent_result)
+
+        direct_tool_response = self._run_direct_graph_tool(normalized_question, force=True)
+        if direct_tool_response:
+            return self._verify_graph_agent_result(normalized_question, direct_tool_response)
 
         return {
             "status": "unsupported",
@@ -75,99 +242,202 @@ class GraphChatService:
             "followUpSuggestions": DEFAULT_FOLLOW_UPS,
         }
 
-    # Builds the mapping from allowed tool names to graph service methods.
-    def _build_tool_handlers(self) -> dict[str, Any]:
-        return {
-            "resolveSystemReference": lambda args, question: self.resolver.resolve(
-                question,
-                str(args.get("rawSystemId") or "").strip(),
-            ),
-            "getSystemById": lambda args, _question: self.graph_service.get_system_by_id(str(args.get("systemId") or "").strip()),
-            "listSystems": lambda _args, _question: self.graph_service.list_systems(),
-            "countSystems": self._count_systems,
-            "listSystemTypes": lambda _args, _question: self.graph_service.list_system_types(),
-            "listProtocols": lambda _args, _question: self.graph_service.list_protocols(),
-            "getEdgesByProtocol": lambda args, _question: self.graph_service.list_edges_by_protocol(str(args.get("protocol") or "").strip()),
-            "getSystemsByType": lambda args, _question: self.graph_service.list_systems_by_type(str(args.get("systemType") or "").strip()),
-            "getDownstreamGraph": lambda args, _question: self.graph_service.get_downstream_graph(str(args.get("systemId") or "").strip()),
-            "listAffectedSystems": lambda args, _question: self.graph_service.list_affected_systems(str(args.get("systemId") or "").strip()),
-            "listRootCauses": lambda args, _question: self.graph_service.list_root_causes(str(args.get("systemId") or "").strip()),
-            "getFullGraph": lambda _args, _question: self.graph_service.get_full_graph(),
-        }
-
-    # Returns the current number of indexed systems.
-    def _count_systems(self, _args: dict[str, Any], _question: str) -> dict[str, Any]:
-        systems = self.graph_service.list_systems()
-        return {"count": len(systems), "label": "systems"}
-
-    # Runs the constrained tool-calling loop for one graph-chat question.
+    # Runs the LangGraph tool loop for one graph-chat question.
     def _run_graph_tool_agent(self, question: str, history: list[dict[str, Any]]) -> dict[str, Any] | None:
         try:
-            tool_trace: list[dict[str, Any]] = []
-            last_tool_data = None
+            agent_result = self.agent_runner.run(
+                question,
+                history,
+                self.graph_service,
+                self.resolver,
+            )
+            agent_result["aiExplanation"] = self._synthesize_graph_tool_explanation(
+                question,
+                history,
+                agent_result.get("toolTrace") or [],
+                agent_result.get("data"),
+            )
+            if not agent_result.get("followUpSuggestions"):
+                agent_result["followUpSuggestions"] = DEFAULT_FOLLOW_UPS
+            return agent_result
+        except Exception as error:
+            print("[LangGraph] graph tool agent failed:", str(error))
+            return None
 
-            for step in range(GRAPH_AGENT_MAX_STEPS):
-                text = self.model_client.generate_text(
-                    self.prompt_builder.build_tool_agent_prompt(
-                        question,
-                        history,
-                        {
-                            "tools": self.registry.get_all(),
-                            "toolTrace": tool_trace,
-                            "maxSteps": GRAPH_AGENT_MAX_STEPS - step,
-                        },
-                    ),
-                    f"graph tool agent step {step + 1}",
-                )
-                parsed = extract_json(text)
-                print("[Gemini] graph tool agent response:", parsed)
+    # Executes simple read-only graph tools without waiting for an LLM tool-selection loop.
+    def _run_direct_graph_tool(self, question: str, force: bool = False) -> dict[str, Any] | None:
+        tool_name = self.routing_policy.select_direct_tool(question)
+        if not tool_name:
+            return None
 
-                if parsed.get("type") == "final_answer":
-                    ai_explanation = self._synthesize_graph_tool_explanation(
-                        question,
-                        history,
-                        tool_trace,
-                        last_tool_data,
-                    )
-                    return self.answer_formatter.format_final_answer(
-                        parsed,
-                        last_tool_data,
-                        tool_trace,
-                        ai_explanation,
-                    )
+        try:
+            print("[GraphTool] direct graph tool selected:", {"tool": tool_name, "question": question})
+            actual_tool_name = tool_name
+            if tool_name == "countSystems":
+                systems = self.graph_service.list_systems()
+                data = {"count": len(systems), "label": "systems"}
+                answer = f"You have {len(systems)} systems currently registered in the inventory."
+            elif tool_name == "listSystems":
+                systems = self.graph_service.list_systems()
+                data = systems
+                answer = self._format_list_answer("systems", systems)
+            elif tool_name == "listProtocols":
+                protocols = self.graph_service.list_protocols()
+                data = protocols
+                answer = self._format_list_answer("protocols", protocols)
+            elif tool_name == "listSystemTypes":
+                system_types = self.graph_service.list_system_types()
+                data = system_types
+                answer = self._format_list_answer("system types", system_types)
+            else:
+                return None
+        except Exception as error:
+            if force:
+                print("[GraphTool] direct graph tool failed:", str(error))
+            return None
 
-                if parsed.get("type") != "tool_call":
-                    return None
+        response = {
+            "status": "ok",
+            "intent": "graphToolAgent",
+            "message": "Answered via read-only graph tool.",
+            "answer": answer,
+            "data": data,
+            "toolTrace": [
+                {
+                    "step": 1,
+                    "tool": actual_tool_name,
+                    "args": {},
+                    "reason": "Selected by deterministic graph routing before model fallback.",
+                    "result": self._summarize_direct_tool_result(data),
+                }
+            ],
+            "aiExplanation": "",
+            "followUpSuggestions": DEFAULT_FOLLOW_UPS,
+        }
+        print(
+            "[GraphTool] direct graph tool response:",
+            {
+                "tool": actual_tool_name,
+                "answer": response["answer"],
+                "result": response["toolTrace"][0]["result"],
+            },
+        )
+        return response
 
-                tool_name = str(parsed.get("tool") or "").strip()
-                if not self.registry.get(tool_name):
-                    return None
+    # Formats a direct list-tool answer without inventing missing data.
+    def _format_list_answer(self, label: str, values: list[Any]) -> str:
+        if not values:
+            return f"No {label} are currently registered in the graph."
+        bullets = "\n".join(f"- {value}" for value in values)
+        return f"The registered {label} are:\n{bullets}"
 
-                tool_args = parsed.get("args") if isinstance(parsed.get("args"), dict) else {}
-                tool_result = self.executor.execute(tool_name, tool_args, question)
-                last_tool_data = tool_result
-                tool_trace.append(
-                    {
-                        "step": step + 1,
-                        "tool": tool_name,
-                        "args": tool_args,
-                        "reason": str(parsed.get("reason") or "").strip(),
-                        "result": self.summarizer.summarize(tool_result),
-                    }
-                )
+    # Builds compact direct-tool trace metadata for frontend and verifier use.
+    def _summarize_direct_tool_result(self, data: Any) -> Any:
+        if isinstance(data, list):
+            return {"kind": "array", "count": len(data), "sample": data[:5]}
+        return data
 
+    # Classifies whether the request should enter the graph-agent tool loop.
+    def _classify_route(self, question: str, history: list[dict[str, Any]]) -> dict[str, Any]:
+        if self.routing_policy.has_generic_intent(question):
             return {
-                "status": "unsupported",
-                "intent": "graphToolAgent",
-                "message": "The graph agent reached its tool-call limit before finishing.",
-                "answer": "I could not finish the graph lookup within the allowed tool steps. Rephrase the question more specifically or ask for one smaller graph lookup.",
-                "data": last_tool_data,
-                "toolTrace": tool_trace,
+                "route": "generic_chat",
+                "confidence": 1,
+                "reason": "Matched deterministic generic chat pattern.",
+                "possibleGraphIntent": "unknown",
+            }
+        if self.routing_policy.has_graph_intent(question):
+            return {
+                "route": "graph_query",
+                "confidence": 1,
+                "reason": "Matched deterministic graph intent pattern.",
+                "possibleGraphIntent": "unknown",
+            }
+        return self.intent_classifier.classify(question, history)
+
+    # Sends non-graph questions to GenAI without exposing graph tools.
+    def _build_non_graph_response(
+        self,
+        question: str,
+        history: list[dict[str, Any]],
+        route_decision: dict[str, Any],
+    ) -> dict[str, Any]:
+        if route_decision["route"] == "needs_clarification":
+            answer = self._synthesize_product_fallback_answer(
+                question,
+                history,
+                {
+                    "reason": route_decision.get("reason") or "The intent classifier needs more graph-specific detail.",
+                    "policy": "Ask for the missing graph detail without claiming database results were found.",
+                    "alternatives": [
+                        "Ask about a specific system ID.",
+                        "Ask for affected systems, root causes, protocols, or system types.",
+                        "Ask to list systems first.",
+                    ],
+                },
+            )
+            return {
+                "status": "needs_clarification",
+                "intent": "routeNeedsClarification",
+                "message": "The chatbot needs a more specific graph question.",
+                "answer": answer,
+                "data": None,
+                "toolTrace": [],
+                "aiExplanation": "",
+                "routeDecision": route_decision,
                 "followUpSuggestions": DEFAULT_FOLLOW_UPS,
             }
-        except Exception as error:
-            print("[Gemini] graph tool agent failed:", str(error))
-            return None
+
+        if route_decision["route"] == "unsupported":
+            answer = self._synthesize_product_fallback_answer(
+                question,
+                history,
+                {
+                    "reason": route_decision.get("reason") or "The intent classifier marked the request unsupported.",
+                    "policy": "Explain that this request is outside the graph chatbot's supported read-only scope.",
+                    "alternatives": [
+                        "Ask about dependency graph inventory.",
+                        "Ask which systems are affected by a specific system.",
+                        "Ask for upstream root-cause candidates.",
+                    ],
+                },
+            )
+            return {
+                "status": "unsupported",
+                "intent": "routeUnsupported",
+                "message": "The chatbot cannot support this request.",
+                "answer": answer,
+                "data": None,
+                "toolTrace": [],
+                "aiExplanation": "",
+                "routeDecision": route_decision,
+                "followUpSuggestions": DEFAULT_FOLLOW_UPS,
+            }
+
+        answer = self._synthesize_product_fallback_answer(
+            question,
+            history,
+            {
+                "reason": route_decision.get("reason") or "The user asked a generic question that does not require graph tools.",
+                "policy": "Answer conversationally as the system dependency viewer assistant. Do not claim graph query results were found.",
+                "alternatives": [
+                    "List systems.",
+                    "Ask what systems are affected by a specific system.",
+                    "Ask for root-cause candidates for a specific system.",
+                ],
+            },
+        )
+        return {
+            "status": "ok",
+            "intent": "genericChat",
+            "message": "Answered without graph tool execution.",
+            "answer": answer,
+            "data": None,
+            "toolTrace": [],
+            "aiExplanation": "",
+            "routeDecision": route_decision,
+            "followUpSuggestions": DEFAULT_FOLLOW_UPS,
+        }
 
     # Asks the explanation service to describe the graph result behind an answer.
     def _synthesize_graph_tool_explanation(
@@ -180,10 +450,18 @@ class GraphChatService:
         if not any(item.get("tool") in EXPLAINABLE_GRAPH_TOOLS for item in tool_trace):
             return ""
 
+        context = self._build_graph_explanation_context_from_tool_result(tool_trace, graph_data)
+        context.update(
+            {
+                "question": question,
+                "history": history,
+                "toolTrace": tool_trace,
+                "graphData": graph_data,
+            }
+        )
         try:
-            return self.explanation_service.explain_graph_context(
-                self._build_graph_explanation_context_from_tool_result(tool_trace, graph_data)
-            )
+            print("[Gemini] graph explanation using configured explanation model")
+            return self.explanation_service.explain_tool_result(context)
         except Exception as error:
             print("[Gemini] chat graph explanation failed:", str(error))
             return ""

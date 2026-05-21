@@ -3,7 +3,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from ..services.ai_service import GraphExplanationService
+from ..services.ai_model_service import GraphExplanationService
 from ..services.graph_chat_service import GraphChatService
 
 

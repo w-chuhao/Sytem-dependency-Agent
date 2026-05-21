@@ -16,6 +16,50 @@ function renderPrimitive(value) {
 }
 
 /**
+ * Extracts a displayable system identifier from graph node-like objects.
+ */
+function getSystemId(value) {
+  if (!value || typeof value !== "object") {
+    return "";
+  }
+
+  return String(value.systemId || value.id || value.properties?.systemId || "").trim();
+}
+
+/**
+ * Returns system IDs from graph-shaped chat data without exposing full properties.
+ */
+function getSystemIdsFromResultData(data) {
+  if (Array.isArray(data)) {
+    return data.map(getSystemId).filter(Boolean);
+  }
+
+  if (Array.isArray(data?.nodes)) {
+    return data.nodes.map(getSystemId).filter(Boolean);
+  }
+
+  const singleSystemId = getSystemId(data);
+  return singleSystemId ? [singleSystemId] : [];
+}
+
+/**
+ * Renders a compact system identifier list for graph chat results.
+ */
+function renderSystemList(systemIds) {
+  if (systemIds.length === 0) {
+    return <div className="status">No systems returned.</div>;
+  }
+
+  return (
+    <ul className="chat-list">
+      {systemIds.map(systemId => (
+        <li key={systemId}>{systemId}</li>
+      ))}
+    </ul>
+  );
+}
+
+/**
  * Recursively renders arrays, objects, and primitives returned by graph chat.
  */
 function renderValue(value, keyPrefix = "value") {
@@ -156,6 +200,16 @@ function renderResultData(result, onUseSuggestion) {
 
   if (result.intent === "listCapabilities") {
     return renderCapabilityData(result.data);
+  }
+
+  const systemIds = getSystemIdsFromResultData(result.data);
+  if (systemIds.length > 0) {
+    return (
+      <section className="chat-subsection">
+        <h3>Systems</h3>
+        {renderSystemList(systemIds)}
+      </section>
+    );
   }
 
   return (

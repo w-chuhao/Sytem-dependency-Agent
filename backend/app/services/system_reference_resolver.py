@@ -2,9 +2,9 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from .graph_agent import extract_json
+from .graph_agent_support import extract_json
 from .graph_service import GraphService
-from .ai_service import GeminiTextClient
+from .ai_model_service import GeminiTextClient
 
 
 # Normalizes identifiers for stable comparison and fuzzy matching.
@@ -21,6 +21,31 @@ def tokenize_identifier(value: str) -> list[str]:
     ]
 
 
+# Computes a bounded Levenshtein edit distance for typo-tolerant exact matching.
+def edit_distance(left: str, right: str, max_distance: int = 2) -> int:
+    if left == right:
+        return 0
+    if abs(len(left) - len(right)) > max_distance:
+        return max_distance + 1
+
+    previous = list(range(len(right) + 1))
+    for left_index, left_char in enumerate(left, start=1):
+        current = [left_index]
+        row_min = current[0]
+        for right_index, right_char in enumerate(right, start=1):
+            insert_cost = current[right_index - 1] + 1
+            delete_cost = previous[right_index] + 1
+            replace_cost = previous[right_index - 1] + (left_char != right_char)
+            value = min(insert_cost, delete_cost, replace_cost)
+            current.append(value)
+            row_min = min(row_min, value)
+        if row_min > max_distance:
+            return max_distance + 1
+        previous = current
+
+    return previous[-1]
+
+
 @dataclass
 # Stores one candidate system match and its ranking details.
 class CandidateScore:
@@ -31,6 +56,10 @@ class CandidateScore:
 
 # Resolves user-provided system references to canonical graph system IDs.
 class SystemReferenceResolver:
+    AUTO_RESOLVE_EDIT_DISTANCE = 2
+    MIN_NOT_FOUND_CANDIDATE_SCORE = 20
+    MIN_AMBIGUOUS_CANDIDATE_SCORE = 55
+
     # Initializes the object with its dependencies and local state.
     def __init__(
         self,
@@ -42,44 +71,95 @@ class SystemReferenceResolver:
         self.candidate_limit = candidate_limit
         self.model_client = model_client or GeminiTextClient()
 
-    # Ranks candidate system IDs and returns resolved, ambiguous, or missing status.
+    # Ranks candidate system IDs and returns resolved, ambiguous, or not-found status.
     def resolve(self, question: str, raw_system_id: str) -> dict[str, Any]:
         trimmed = str(raw_system_id or "").strip()
         if not trimmed:
-            return {"status": "new_node", "resolvedSystemId": None, "candidates": []}
+            return self._not_found_response(trimmed, [])
 
         db_candidates = self.graph_service.list_system_candidates(trimmed, self.candidate_limit)
         candidate_pool = db_candidates or self.graph_service.list_systems()
-        exact_match = next(
-            (
-                system_id
-                for system_id in candidate_pool
-                if system_id.lower() == trimmed.lower()
-            ),
-            None,
-        )
-
+        exact_match = self._find_exact_or_normalized_match(trimmed, candidate_pool)
         if exact_match:
-            return {"status": "resolved", "resolvedSystemId": exact_match, "candidates": []}
+            return self._resolved_response(exact_match, "Exact or normalized match")
 
         scored = self._score_candidates(trimmed, candidate_pool, db_candidates, question)
-        scored = self._apply_gemini_ranking(question, trimmed, scored)
         if not scored:
-            return {"status": "new_node", "resolvedSystemId": None, "candidates": []}
+            return self._not_found_response(trimmed, [])
 
         top_candidate = scored[0]
-        second_candidate = scored[1] if len(scored) > 1 else None
-        normalized_top_match = normalize_identifier(top_candidate["systemId"]) == normalize_identifier(trimmed)
-        score_gap = top_candidate["score"] - (second_candidate["score"] if second_candidate else 0)
+        typo_distance = edit_distance(
+            normalize_identifier(trimmed),
+            normalize_identifier(top_candidate["systemId"]),
+            self.AUTO_RESOLVE_EDIT_DISTANCE,
+        )
 
-        if normalized_top_match or top_candidate["score"] >= 140 or score_gap >= 25:
-            return {
-                "status": "resolved",
-                "resolvedSystemId": top_candidate["systemId"],
-                "candidates": scored,
-            }
+        if typo_distance <= self.AUTO_RESOLVE_EDIT_DISTANCE:
+            return self._resolved_response(
+                top_candidate["systemId"],
+                f"Small typo distance {typo_distance}",
+                scored,
+            )
 
-        return {"status": "ambiguous", "resolvedSystemId": None, "candidates": scored}
+        ranked = self._apply_gemini_ranking(question, trimmed, scored)
+        if top_candidate["score"] < self.MIN_NOT_FOUND_CANDIDATE_SCORE:
+            return self._not_found_response(trimmed, ranked[:1])
+        if top_candidate["score"] < self.MIN_AMBIGUOUS_CANDIDATE_SCORE:
+            return self._not_found_response(trimmed, ranked[:3])
+
+        return {
+            "status": "ambiguous",
+            "message": self._build_not_found_message(trimmed, ranked),
+            "resolvedSystemId": None,
+            "closestSystemId": ranked[0]["systemId"] if ranked else None,
+            "candidates": ranked,
+        }
+
+    # Finds an exact match after case and separator normalization.
+    def _find_exact_or_normalized_match(self, raw_system_id: str, candidate_pool: list[str]) -> str | None:
+        raw_lower = raw_system_id.lower()
+        raw_normalized = normalize_identifier(raw_system_id)
+        for system_id in candidate_pool:
+            if system_id.lower() == raw_lower:
+                return system_id
+            if normalize_identifier(system_id) == raw_normalized:
+                return system_id
+        return None
+
+    # Builds a resolved response with optional match diagnostics.
+    def _resolved_response(
+        self,
+        system_id: str,
+        reason: str,
+        candidates: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        return {
+            "status": "resolved",
+            "resolvedSystemId": system_id,
+            "candidates": candidates or [],
+            "matchReason": reason,
+        }
+
+    # Builds a not-found response that can still suggest the closest known node.
+    def _not_found_response(
+        self,
+        raw_system_id: str,
+        candidates: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        return {
+            "status": "not_found",
+            "message": self._build_not_found_message(raw_system_id, candidates),
+            "resolvedSystemId": None,
+            "closestSystemId": candidates[0]["systemId"] if candidates else None,
+            "candidates": candidates,
+        }
+
+    # Formats the resolver message used by the graph agent for clarification answers.
+    def _build_not_found_message(self, raw_system_id: str, candidates: list[dict[str, Any]]) -> str:
+        raw_label = raw_system_id or "the requested system"
+        if candidates:
+            return f"System '{raw_label}' was not found in the graph. The closest known system is '{candidates[0]['systemId']}'."
+        return f"System '{raw_label}' was not found in the graph."
 
     # Scores candidate IDs against the raw user reference.
     def _score_candidates(

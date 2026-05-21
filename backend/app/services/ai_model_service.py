@@ -1,4 +1,5 @@
 import time
+import json
 from typing import Any
 
 from ..core.config import get_settings
@@ -93,6 +94,15 @@ class GraphExplanationService:
             explanation = ""
         return explanation or self._build_deterministic_explanation(context)
 
+    # Explains an agent tool result using the exact trace and graph data as grounding.
+    def explain_tool_result(self, context: dict[str, Any]) -> str:
+        prompt = self._build_tool_result_explanation_prompt(context)
+        try:
+            explanation = self.model_client.generate_text(prompt, "graph tool explanation")
+        except Exception:
+            explanation = ""
+        return explanation or self._build_deterministic_explanation(context)
+
     # Builds the model prompt for explaining visible graph data.
     def _build_graph_explanation_prompt(self, context: dict[str, Any]) -> str:
         return "\n".join(
@@ -113,6 +123,34 @@ class GraphExplanationService:
                 f"Typed systems: {context.get('typedSystems') or []}",
                 "",
                 "Explain what the current result means, what stands out, and what the operator should inspect next.",
+                "In the explanation, group the systems according to their system types.",
+            ]
+        )
+
+    # Builds a stricter prompt for chatbot explanations grounded in executed tools.
+    def _build_tool_result_explanation_prompt(self, context: dict[str, Any]) -> str:
+        return "\n".join(
+            [
+                "You are explaining a read-only graph tool result to an operator.",
+                "Use only the provided tool trace and graph data.",
+                "Do not say no results, no dependencies, or empty graph if graphData contains systems, nodes, edges, or affected/root-cause rows.",
+                "Do not invent systems, protocols, owners, causes, severity, health status, or business impact.",
+                "Write a polished operator-facing explanation with short sections.",
+                "Use this structure when useful:",
+                "- Impact Analysis Summary: <selected system>",
+                "- Key Observations",
+                "- Recommended Next Steps",
+                "Recommended next steps may suggest what to inspect next, but must not claim logs, alerts, metrics, or root causes were found unless they appear in the provided data.",
+                "Keep it concise and grounded. Prefer specific system IDs from the graph data.",
+                "",
+                f"User question: {context.get('question') or ''}",
+                f"Query mode: {context.get('queryMode') or 'unknown'}",
+                f"Selected system: {context.get('selected') or 'none'}",
+                f"Affected systems: {context.get('affected') or []}",
+                f"Root causes: {context.get('rootCauses') or []}",
+                f"Protocol edges: {context.get('protocolEdges') or []}",
+                f"Tool trace: {json.dumps(context.get('toolTrace') or [])}",
+                f"Graph data: {json.dumps(context.get('graphData'))}",
             ]
         )
 

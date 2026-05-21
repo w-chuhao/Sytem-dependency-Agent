@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from backend.app.api.ai_routes import (
+from backend.app.api.graph_ai_routes import (
     get_graph_chat_service,
     get_graph_explanation_service,
 )

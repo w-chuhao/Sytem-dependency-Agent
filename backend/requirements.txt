@@ -3,5 +3,8 @@ uvicorn[standard]
 neo4j
 pydantic-settings
 google-genai
+langchain
+langgraph
+langchain-google-genai
 pytest
 httpx

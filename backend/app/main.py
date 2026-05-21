@@ -4,7 +4,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from .api.ai_routes import router as ai_router
+from .api.graph_ai_routes import router as graph_ai_router
 from .api.graph_routes import router as graph_router
 from .api.import_routes import router as import_router
 from .core.neo4j import close_driver
@@ -46,7 +46,7 @@ def create_app() -> FastAPI:
         return JSONResponse(status_code=500, content={"error": str(exc) or "Server error."})
 
     app.include_router(graph_router)
-    app.include_router(ai_router)
+    app.include_router(graph_ai_router)
     app.include_router(import_router)
     return app
 

@@ -1,8 +1,36 @@
 from backend.app.services.graph_chat_service import GraphChatService
+from backend.app.services.langgraph_graph_agent import (
+    DependencyGraphToolProvider,
+    GraphAgentRunContext,
+    LangGraphGraphAgentRunner,
+    LANGGRAPH_GRAPH_AGENT_PROMPT,
+)
 
 
 # Provides a test double used to isolate behavior in this test module.
 class StubGraphService:
+    # Returns deterministic systems for inventory-routing tests.
+    def list_systems(self):
+        return ["AUTH-SVC", "PAYMENTS-SVC", "ORDERS-SVC"]
+
+    # Returns one system with properties for closest-tool loop tests.
+    def get_system_by_id(self, system_id):
+        return {"systemId": system_id, "properties": {"systemType": "Internal"}}
+
+    # Returns deterministic system types for direct tool tests.
+    def list_system_types(self):
+        return ["External", "Internal"]
+
+    # Returns full graph metadata for closest-tool loop tests.
+    def get_full_graph(self):
+        return {
+            "nodes": [
+                {"id": "AUTH-SVC", "properties": {"systemType": "Internal"}},
+                {"id": "PAYMENTS-SVC", "properties": {"systemType": "External"}},
+            ],
+            "edges": [],
+        }
+
     # Returns a deterministic affected-system list for service tests.
     def list_affected_systems(self, system_id):
         assert system_id == "AUTH-SVC"
@@ -10,34 +38,81 @@ class StubGraphService:
 
 
 # Provides a test double used to isolate behavior in this test module.
-class StubModelClient:
+class StubAgentRunner:
     # Initializes the test double with local state.
+    def __init__(self):
+        self.question = None
+        self.history = None
+
+    # Returns a deterministic graph-agent response for chat-service tests.
+    def run(self, question, history, graph_service, _resolver):
+        self.question = question
+        self.history = history
+        data = graph_service.list_affected_systems("AUTH-SVC")
+        return {
+            "status": "ok",
+            "intent": "graphToolAgent",
+            "message": "Answered via read-only graph agent.",
+            "answer": "AUTH-SVC affects PAYMENTS-SVC.",
+            "data": data,
+            "toolTrace": [
+                {
+                    "step": 1,
+                    "tool": "listAffectedSystems",
+                    "args": {"systemId": "AUTH-SVC"},
+                    "reason": "Selected by LangGraph tool loop.",
+                    "result": {"kind": "array", "count": 1, "sample": data},
+                }
+            ],
+            "followUpSuggestions": ["Show system AUTH-SVC."],
+        }
+
+
+# Provides an agent runner that fails so fallback direct tools can be tested.
+class FailingAgentRunner:
+    def __init__(self):
+        self.question = None
+
+    def run(self, question, _history, _graph_service, _resolver):
+        self.question = question
+        raise RuntimeError("agent unavailable")
+
+
+# Provides deterministic product-fallback text for generic chat tests.
+class StubModelClient:
     def __init__(self):
         self.prompts = []
 
-    # Returns the next configured model response for chat-service tests.
     def generate_text(self, prompt, purpose="generation"):
         self.prompts.append((purpose, prompt))
-        if purpose == "graph tool agent step 1":
-            return """
-            {
-              "type": "tool_call",
-              "tool": "listAffectedSystems",
-              "args": { "systemId": "AUTH-SVC" },
-              "reason": "The user asked for downstream affected systems."
-            }
-            """
-        if purpose == "graph tool agent step 2":
-            return """
-            {
-              "type": "final_answer",
-              "status": "ok",
-              "message": "Answered via read-only graph agent.",
-              "answer": "AUTH-SVC affects PAYMENTS-SVC.",
-              "followUpSuggestions": ["Show system AUTH-SVC."]
-            }
-            """
-        return ""
+        return "Hello. Ask me about systems, dependencies, impact, or root causes."
+
+
+# Provides deterministic classifier output before product fallback text.
+class ClassifierThenFallbackModelClient:
+    def __init__(self, classifier_response):
+        self.classifier_response = classifier_response
+        self.prompts = []
+
+    def generate_text(self, prompt, purpose="generation"):
+        self.prompts.append((purpose, prompt))
+        if purpose == "graph intent classification":
+            return self.classifier_response
+        return "This is a general product answer."
+
+
+# Provides deterministic graph-agent model decisions for LangGraph loop tests.
+class SequenceModelClient:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.prompts = []
+        self.model = "test-model"
+
+    def generate_text(self, prompt, purpose="generation"):
+        self.prompts.append((purpose, prompt))
+        if not self.responses:
+            raise AssertionError("No model response configured.")
+        return self.responses.pop(0)
 
 
 # Provides a test double used to isolate behavior in this test module.
@@ -66,20 +141,22 @@ class StubVerifier:
 # Provides a test double used to isolate behavior in this test module.
 class StubExplanationService:
     # Returns a deterministic explanation for route tests.
-    def explain_graph_context(self, context):
+    def explain_tool_result(self, context):
         assert context["queryMode"] == "impact-analysis"
+        assert context["graphData"] == ["PAYMENTS-SVC"]
+        assert context["toolTrace"][0]["tool"] == "listAffectedSystems"
         return "PAYMENTS-SVC is downstream of AUTH-SVC."
 
 
 # Verifies that graph chat service runs tool loop and verifier.
 def test_graph_chat_service_runs_tool_loop_and_verifier():
-    model_client = StubModelClient()
+    agent_runner = StubAgentRunner()
     verifier = StubVerifier()
     service = GraphChatService(
         graph_service=StubGraphService(),
-        model_client=model_client,
         verifier=verifier,
         explanation_service=StubExplanationService(),
+        agent_runner=agent_runner,
     )
 
     result = service.answer_graph_query("What systems are affected by AUTH-SVC?", [])
@@ -91,7 +168,296 @@ def test_graph_chat_service_runs_tool_loop_and_verifier():
     assert result["aiExplanation"] == "PAYMENTS-SVC is downstream of AUTH-SVC."
     assert result["verification"]["status"] == "approved"
     assert verifier.input["graphData"] == ["PAYMENTS-SVC"]
-    assert [purpose for purpose, _prompt in model_client.prompts] == [
-        "graph tool agent step 1",
-        "graph tool agent step 2",
+    assert agent_runner.question == "What systems are affected by AUTH-SVC?"
+    assert agent_runner.history == []
+
+
+# Verifies that greetings do not trigger graph tool calls or result data.
+def test_graph_chat_service_handles_greeting_without_graph_lookup():
+    agent_runner = StubAgentRunner()
+    model_client = StubModelClient()
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        model_client=model_client,
+        verifier=StubVerifier(),
+        explanation_service=StubExplanationService(),
+        agent_runner=agent_runner,
+    )
+
+    result = service.answer_graph_query("hi", [])
+
+    assert result["intent"] == "genericChat"
+    assert result["answer"] == "Hello. Ask me about systems, dependencies, impact, or root causes."
+    assert result["data"] is None
+    assert result["toolTrace"] == []
+    assert agent_runner.question is None
+    assert model_client.prompts[0][0] == "product fallback"
+
+
+# Verifies that direct graph tools are fallback-only when the agent cannot run safely.
+def test_graph_chat_service_uses_direct_tool_only_after_agent_failure():
+    agent_runner = FailingAgentRunner()
+    model_client = StubModelClient()
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        model_client=model_client,
+        verifier=StubVerifier(),
+        explanation_service=StubExplanationService(),
+        agent_runner=agent_runner,
+    )
+
+    result = service.answer_graph_query("how many systems do i have in total", [])
+
+    assert result["intent"] == "graphToolAgent"
+    assert result["answer"] == "You have 3 systems currently registered in the inventory."
+    assert result["data"] == {"count": 3, "label": "systems"}
+    assert result["toolTrace"][0]["tool"] == "countSystems"
+    assert agent_runner.question == "how many systems do i have in total"
+    assert model_client.prompts == []
+
+
+# Verifies that exact type prompts use fallback direct tools only when the agent fails.
+def test_graph_chat_service_lists_system_types_after_agent_failure():
+    agent_runner = FailingAgentRunner()
+    model_client = StubModelClient()
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        model_client=model_client,
+        verifier=StubVerifier(),
+        explanation_service=StubExplanationService(),
+        agent_runner=agent_runner,
+    )
+
+    result = service.answer_graph_query("what types of systems do I have", [])
+
+    assert result["intent"] == "graphToolAgent"
+    assert result["answer"] == "The registered system types are:\n- External\n- Internal"
+    assert result["data"] == ["External", "Internal"]
+    assert result["toolTrace"][0]["tool"] == "listSystemTypes"
+    assert agent_runner.question == "what types of systems do I have"
+    assert model_client.prompts == []
+
+
+# Verifies that impact wording routes to graph tools even when the system name is natural language.
+def test_graph_chat_service_routes_human_named_system_impact_question_to_graph_tools():
+    agent_runner = StubAgentRunner()
+    model_client = StubModelClient()
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        model_client=model_client,
+        verifier=StubVerifier(),
+        explanation_service=StubExplanationService(),
+        agent_runner=agent_runner,
+    )
+
+    result = service.answer_graph_query("what will happen if exam soft is down", [])
+
+    assert result["intent"] == "graphToolAgent"
+    assert result["data"] == ["PAYMENTS-SVC"]
+    assert agent_runner.question == "what will happen if exam soft is down"
+    assert model_client.prompts == []
+
+
+# Verifies that ambiguous phrasing can be routed into graph tools by the LLM classifier.
+def test_graph_chat_service_uses_llm_classifier_for_ambiguous_graph_prompt():
+    agent_runner = StubAgentRunner()
+    model_client = ClassifierThenFallbackModelClient(
+        '{"route":"graph_query","confidence":0.92,"reason":"Asks what is hit when a service dies.","possibleGraphIntent":"impact_analysis"}'
+    )
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        model_client=model_client,
+        verifier=StubVerifier(),
+        explanation_service=StubExplanationService(),
+        agent_runner=agent_runner,
+    )
+
+    result = service.answer_graph_query("if auth dies, who gets hit?", [])
+
+    assert result["intent"] == "graphToolAgent"
+    assert result["data"] == ["PAYMENTS-SVC"]
+    assert agent_runner.question == "if auth dies, who gets hit?"
+    assert model_client.prompts[0][0] == "graph intent classification"
+
+
+# Verifies that the LLM classifier can keep unrelated prompts out of graph tools.
+def test_graph_chat_service_uses_llm_classifier_for_ambiguous_generic_prompt():
+    agent_runner = StubAgentRunner()
+    model_client = ClassifierThenFallbackModelClient(
+        '{"route":"generic_chat","confidence":0.88,"reason":"Not asking about graph data.","possibleGraphIntent":"unknown"}'
+    )
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        model_client=model_client,
+        verifier=StubVerifier(),
+        explanation_service=StubExplanationService(),
+        agent_runner=agent_runner,
+    )
+
+    result = service.answer_graph_query("tell me about the app", [])
+
+    assert result["intent"] == "genericChat"
+    assert result["data"] is None
+    assert result["toolTrace"] == []
+    assert result["routeDecision"]["route"] == "generic_chat"
+    assert agent_runner.question is None
+    assert [item[0] for item in model_client.prompts] == [
+        "graph intent classification",
+        "product fallback",
     ]
+
+
+# Verifies that graph tools are exposed through the provider.
+def test_graph_tool_provider_registers_graph_tools():
+    context = GraphAgentRunContext(
+        graph_service=StubGraphService(),
+        resolver=None,
+        question="What systems are affected by AUTH-SVC?",
+    )
+    tools = DependencyGraphToolProvider().build_tools(context)
+
+    tool_names = {tool.name for tool in tools}
+
+    assert "listAffectedSystems" in tool_names
+    assert "getFullGraph" in tool_names
+
+
+# Verifies the explicit LangGraph loop records a multi-step tool trace.
+def test_langgraph_agent_runs_multi_step_tool_loop():
+    model_client = SequenceModelClient(
+        [
+            '{"type":"tool_call","tool":"resolveSystemReference","args":{"rawSystemId":"auth"},"reason":"Resolve approximate system."}',
+            '{"type":"tool_call","tool":"listAffectedSystems","args":{"systemId":"AUTH-SVC"},"reason":"Find downstream systems."}',
+            '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.","answer":"AUTH-SVC affects PAYMENTS-SVC.","followUpSuggestions":["Show AUTH-SVC."],"intent":"graphToolAgent"}',
+        ]
+    )
+    runner = LangGraphGraphAgentRunner(model_client=model_client)
+
+    result = runner.run("What is affected by auth?", [], StubGraphService(), resolver_stub())
+
+    assert result["status"] == "ok"
+    assert result["answer"] == "AUTH-SVC affects PAYMENTS-SVC."
+    assert result["data"] == ["PAYMENTS-SVC"]
+    assert [item["tool"] for item in result["toolTrace"]] == ["resolveSystemReference", "listAffectedSystems"]
+    assert len(model_client.prompts) == 3
+
+
+# Verifies closest-tool derivation can be driven by the model through the explicit loop.
+def test_langgraph_agent_supports_closest_tool_flow():
+    model_client = SequenceModelClient(
+        [
+            '{"type":"tool_call","tool":"getFullGraph","args":{},"reason":"Need graph-wide node metadata."}',
+            '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.","answer":"The graph includes Internal and External system types.","followUpSuggestions":[],"intent":"graphToolAgent"}',
+        ]
+    )
+    runner = LangGraphGraphAgentRunner(model_client=model_client)
+
+    result = runner.run("What types of systems do I have?", [], StubGraphService(), resolver_stub())
+
+    assert result["status"] == "ok"
+    assert result["toolTrace"][0]["tool"] == "getFullGraph"
+    assert result["data"]["nodes"][0]["properties"]["systemType"] == "Internal"
+    assert "Internal and External" in result["answer"]
+
+
+# Verifies max-step protection returns unsupported with preserved tool trace.
+def test_langgraph_agent_stops_at_max_steps_with_trace():
+    model_client = SequenceModelClient(
+        [
+            '{"type":"tool_call","tool":"countSystems","args":{},"reason":"Count systems."}',
+        ]
+    )
+    runner = LangGraphGraphAgentRunner(model_client=model_client, max_steps=1)
+
+    result = runner.run("How many systems?", [], StubGraphService(), resolver_stub())
+
+    assert result["status"] == "unsupported"
+    assert result["toolTrace"][0]["tool"] == "countSystems"
+    assert result["data"] == {"count": 3, "label": "systems"}
+
+
+# Verifies invalid tool names fail safely without running arbitrary operations.
+def test_langgraph_agent_rejects_invalid_tool_name():
+    model_client = SequenceModelClient(
+        [
+            '{"type":"tool_call","tool":"deleteEverything","args":{},"reason":"Bad tool."}',
+        ]
+    )
+    runner = LangGraphGraphAgentRunner(model_client=model_client)
+
+    result = runner.run("Delete graph?", [], StubGraphService(), resolver_stub())
+
+    assert result["status"] == "unsupported"
+    assert result["toolTrace"] == []
+    assert "Unsupported graph agent tool" in result["answer"]
+
+
+# Verifies invalid tool arguments are recorded safely and do not execute arbitrary fallback logic.
+def test_langgraph_agent_records_invalid_tool_args_safely():
+    model_client = SequenceModelClient(
+        [
+            '{"type":"tool_call","tool":"listAffectedSystems","args":{},"reason":"Missing required system id."}',
+        ]
+    )
+    runner = LangGraphGraphAgentRunner(model_client=model_client, max_steps=1)
+
+    result = runner.run("What is affected?", [], StubGraphService(), resolver_stub())
+
+    assert result["status"] == "unsupported"
+    assert result["toolTrace"][0]["tool"] == "listAffectedSystems"
+    assert result["toolTrace"][0]["result"]["status"] == "invalid_tool_args"
+    assert result["data"]["status"] == "invalid_tool_args"
+
+
+# Verifies unresolved references stop the agent before it queries the closest candidate.
+def test_langgraph_agent_stops_when_system_reference_is_not_found():
+    class NotFoundResolver:
+        def resolve(self, question, raw_system_id):
+            return {
+                "status": "not_found",
+                "message": "System 'auth svc' was not found in the graph. The closest known system is 'HELIOS_AUTH'.",
+                "resolvedSystemId": None,
+                "closestSystemId": "HELIOS_AUTH",
+                "candidates": [
+                    {
+                        "systemId": "HELIOS_AUTH",
+                        "score": 28,
+                        "reasons": ["Token overlap 1/2"],
+                        "suggestedQuestion": question.replace(raw_system_id, "HELIOS_AUTH"),
+                    }
+                ],
+            }
+
+    model_client = SequenceModelClient(
+        [
+            '{"type":"tool_call","tool":"resolveSystemReference","args":{"rawSystemId":"auth svc"},"reason":"Resolve approximate system."}',
+        ]
+    )
+    runner = LangGraphGraphAgentRunner(model_client=model_client)
+
+    result = runner.run("is auth svc a system in this database?", [], StubGraphService(), NotFoundResolver())
+
+    assert result["status"] == "needs_clarification"
+    assert "auth svc" in result["answer"]
+    assert "HELIOS_AUTH" in result["answer"]
+    assert result["data"]["status"] == "not_found"
+    assert result["candidates"][0]["systemId"] == "HELIOS_AUTH"
+    assert [item["tool"] for item in result["toolTrace"]] == ["resolveSystemReference"]
+    assert len(model_client.prompts) == 1
+
+
+# Verifies that LangGraph is instructed to use closest tools and derive grounded answers.
+def test_langgraph_prompt_includes_closest_tool_workflow():
+    assert "Closest-tool workflow:" in LANGGRAPH_GRAPH_AGENT_PROMPT
+    assert "choose the closest read-only tool" in LANGGRAPH_GRAPH_AGENT_PROMPT
+    assert "derive counts, distinct values, groups, or summaries from tool results" in LANGGRAPH_GRAPH_AGENT_PROMPT
+    assert "Use getFullGraph when the question needs graph-wide node or edge metadata" in LANGGRAPH_GRAPH_AGENT_PROMPT
+    assert "Do not continue with that closest candidate unless the user explicitly chooses it" in LANGGRAPH_GRAPH_AGENT_PROMPT
+
+
+def resolver_stub():
+    class ResolverStub:
+        def resolve(self, _question, _raw_system_id):
+            return {"status": "resolved", "resolvedSystemId": "AUTH-SVC", "candidates": []}
+
+    return ResolverStub()
