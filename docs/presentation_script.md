@@ -16,7 +16,7 @@ In future, we can extend this by connecting another data layer for system logs. 
 
 First is the frontend experience. The React and Vite web app gives users a chat panel, a graph view, and CSV import tools.
 
-Second is backend orchestration. In the current codebase, the backend is implemented with FastAPI in Python. Earlier we considered a Node.js backend, but the current implementation uses Python services because it gives us a cleaner path toward stronger agent frameworks such as PydanticAI later.
+Second is backend orchestration. In the current codebase, the backend is implemented with FastAPI in Python. Earlier we considered a Node.js backend, but the current implementation uses Python services because it gives us a cleaner path toward stronger agent workflows with LangGraph and LangChain later.
 
 Third is the graph truth source. The backend talks to Neo4j through `GraphService` and `Neo4jGraphRepository`. Neo4j stores `System` nodes and directed `AFFECTS` relationships. The relationship also stores fields like `protocol` and `propagate`, which help us understand how impact should travel through the dependency graph.
 

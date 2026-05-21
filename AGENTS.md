@@ -23,8 +23,10 @@ Prefer designs that support these long-term components:
 - Observability integrations for logs, metrics, events, and eventually traces.
 - Detection and incident layer for rule-based health signals, anomaly signals,
   incident creation, affected-service linking, and timeline construction.
-- AI layer with typed tools and structured outputs for graph questions, incident
-  explanation, log summarization, runbook search, and root-cause workflows.
+- AI layer built around LangGraph workflow orchestration and LangChain
+  model/tool/retrieval components, with typed tools and structured outputs for
+  graph questions, incident explanation, log summarization, runbook search, and
+  root-cause workflows.
 
 ## Engineering Preferences
 
@@ -42,7 +44,8 @@ Prefer designs that support these long-term components:
   architecture. Add seams and abstractions only when they reduce current risk or
   clearly prepare a near-term feature.
 - Avoid one-off prompt logic for AI features. Prefer constrained tools,
-  predefined query operations, schema validation, and structured responses.
+  predefined query operations, schema validation, structured responses, and
+  explicit LangGraph state transitions for multi-step workflows.
 - Keep model-generated database queries out of the execution path unless they
   are constrained, validated, and explicitly approved by the backend.
 - Treat the dependency graph as the center of the product: logs, metrics,
@@ -66,6 +69,8 @@ Prefer designs that support these long-term components:
 - Logs: Loki, OpenSearch, or ClickHouse integration.
 - Metrics: Prometheus or VictoriaMetrics integration.
 - Traces: Tempo or Jaeger later.
-- AI orchestration: Pydantic AI for typed tool-calling first, LlamaIndex for
-  document/runbook/incident retrieval, and LangGraph later if multi-step
-  incident workflows become necessary.
+- AI orchestration: LangGraph as the primary workflow engine for graph Q&A,
+  incident investigation, and root-cause workflows; LangChain for chat model
+  wrappers, tool definitions, structured output, retrieval, and integrations.
+  Simple one-step agents may use LangChain directly, but durable multi-step
+  investigations should be modeled as LangGraph workflows.

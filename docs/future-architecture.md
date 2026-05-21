@@ -149,14 +149,19 @@ The AI layer should sit on top of reliable data pipelines. It should use
 controlled tools and structured responses rather than free-form access to
 production systems.
 
-Recommended progression:
+Recommended direction:
 
-1. Pydantic AI for typed tool-calling and structured graph/incident answers.
-2. LlamaIndex for retrieving runbooks, architecture docs, past incidents, and
-   relevant log chunks.
-3. LangGraph only when investigation becomes a multi-step stateful workflow,
-   such as collecting health, checking recent deployments, reviewing logs,
-   searching past incidents, and producing a root-cause hypothesis.
+- Use LangGraph as the primary workflow engine for graph Q&A, incident
+  investigation, and root-cause workflows.
+- Use LangChain components inside LangGraph for chat model wrappers, tool
+  definitions, structured output, retrieval, and integrations.
+- Simple one-step graph answers may use LangChain directly, but workflows that
+  collect health, check deployments, review logs, query metrics, search past
+  incidents, and produce a root-cause hypothesis should be modeled as LangGraph
+  stateful workflows.
+- Keep all AI tools constrained behind backend services. Do not allow
+  model-generated database queries or direct production-system access unless
+  constrained, validated, and explicitly approved.
 
 Useful AI tools may include:
 
