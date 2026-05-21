@@ -24,6 +24,7 @@ CSV_FIELD_PATTERNS = {
 }
 
 
+# Converts common string boolean values into bool or None.
 def parse_boolean(value: Any) -> bool | None:
     normalized = str(value if value is not None else "").strip().lower()
     if normalized == "true":
@@ -33,6 +34,7 @@ def parse_boolean(value: Any) -> bool | None:
     return None
 
 
+# Normalizes system type text into Internal or External when recognized.
 def normalize_system_type(value: Any) -> str:
     text = str(value or "").strip()
     normalized = text.lower()
@@ -43,10 +45,12 @@ def normalize_system_type(value: Any) -> str:
     return text
 
 
+# Normalizes a CSV header for field-pattern matching.
 def normalize_header(header: Any) -> str:
     return re.sub(r"^_+|_+$", "", re.sub(r"[^a-z0-9]+", "_", str(header or "").strip().lower()))
 
 
+# Returns the first non-empty value matching any candidate CSV field name.
 def read_first_value(row: dict[str, Any], patterns: list[re.Pattern]) -> str:
     for header, value in row.items():
         if not value:

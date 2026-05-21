@@ -13,7 +13,9 @@ from .graph_service import GraphService
 from .system_reference import SystemReferenceResolver, normalize_identifier
 
 
+# Parses raw CSV text into normalized headers and row dictionaries.
 class CsvTextParser:
+    # Reads CSV text and returns normalized headers plus non-empty rows.
     def parse(self, csv_text: str) -> dict[str, Any]:
         normalized_text = str(csv_text or "").lstrip("\ufeff")
         reader = csv.reader(io.StringIO(normalized_text))
@@ -34,10 +36,13 @@ class CsvTextParser:
         return {"headers": headers, "rows": parsed_rows}
 
 
+# Maps raw CSV rows into dependency import records.
 class CsvImportRowMapper:
+    # Builds and sanitizes a dependency import record from one raw row.
     def map(self, raw_row: dict[str, Any]) -> dict[str, Any]:
         return self.sanitize(self.build_heuristic_record(raw_row))
 
+    # Infers dependency fields from known CSV header patterns.
     def build_heuristic_record(self, row: dict[str, Any]) -> dict[str, Any]:
         source_system_id = read_first_value(row, CSV_FIELD_PATTERNS["sourceSystemId"])
         target_system_id = read_first_value(row, CSV_FIELD_PATTERNS["targetSystemId"])
@@ -68,6 +73,7 @@ class CsvImportRowMapper:
             "issues": issues,
         }
 
+    # Normalizes a mapped import record into the expected backend shape.
     def sanitize(self, record: dict[str, Any]) -> dict[str, Any]:
         confidence = record.get("confidence")
         try:
@@ -88,7 +94,9 @@ class CsvImportRowMapper:
         }
 
 
+# Validates raw and mapped CSV import rows before persistence.
 class CsvImportRecordValidator:
+    # Reports missing or malformed fields in the original CSV row.
     def validate_raw_row(self, raw_row: dict[str, Any]) -> list[str]:
         issues = []
         source_system_id = read_first_value(raw_row, CSV_FIELD_PATTERNS["sourceSystemId"])
@@ -109,6 +117,7 @@ class CsvImportRecordValidator:
 
         return issues
 
+    # Reports issues remaining after a row has been mapped and canonicalized.
     def validate_mapped_record(self, record: dict[str, Any]) -> list[str]:
         issues = list(dict.fromkeys(record.get("issues", [])))
         if record.get("action") == "skip":
@@ -126,7 +135,9 @@ class CsvImportRecordValidator:
         return issues
 
 
+# Builds a corrected CSV document from editable preview rows.
 class EditableCsvBuilder:
+    # Initializes the object with its dependencies and local state.
     def __init__(self):
         self.headers = [
             "source_system_id",
@@ -136,6 +147,7 @@ class EditableCsvBuilder:
             "propagate",
         ]
 
+    # Builds the final serialized representation from accumulated rows.
     def build(self, rows: list[dict[str, Any]]) -> str:
         output = io.StringIO()
         writer = csv.writer(output, lineterminator="\n")
@@ -156,10 +168,13 @@ class EditableCsvBuilder:
         return output.getvalue().rstrip("\n")
 
 
+# Resolves imported system references against known graph system IDs.
 class SystemReferenceCanonicalizer:
+    # Initializes the object with its dependencies and local state.
     def __init__(self, resolver: SystemReferenceResolver | None = None):
         self.resolver = resolver or SystemReferenceResolver()
 
+    # Canonicalizes source and target IDs while preserving validation issues.
     def canonicalize(
         self,
         raw_row: dict[str, Any],
@@ -175,6 +190,7 @@ class SystemReferenceCanonicalizer:
 
         return {**resolved_record, "issues": issues}
 
+    # Resolves one source or target system reference and records ambiguity.
     def _canonicalize_field(
         self,
         resolved_record: dict[str, Any],
@@ -204,7 +220,9 @@ class SystemReferenceCanonicalizer:
             issues.append(f'{label} system "{resolved_record[field]}" is ambiguous. Top matches: {top_matches}.')
 
 
+# Coordinates CSV parsing, mapping, validation, duplicate detection, and persistence.
 class CsvImportService:
+    # Initializes the object with its dependencies and local state.
     def __init__(
         self,
         graph_service: GraphService | None = None,
@@ -223,6 +241,7 @@ class CsvImportService:
         )
         self.editable_csv_builder = editable_csv_builder or EditableCsvBuilder()
 
+    # Previews or applies CSV dependency rows and returns row-level outcomes.
     def import_dependencies(self, payload: dict[str, Any]) -> dict[str, Any]:
         csv_text = str(payload.get("csvText") or "")
         apply = bool(payload.get("apply"))
@@ -246,6 +265,7 @@ class CsvImportService:
             "rows": mapped_rows,
         }
 
+    # Converts one parsed CSV row into preview data with mapped fields and issues.
     def map_import_row(self, raw_row: dict[str, Any], index: int, filename: str) -> dict[str, Any]:
         raw_issues = self.validator.validate_raw_row(raw_row)
         heuristic_record = self.row_mapper.map(raw_row)
@@ -263,6 +283,7 @@ class CsvImportService:
             "persisted": None,
         }
 
+    # Flags duplicate dependency rows within one CSV import batch.
     def mark_duplicate_rows(self, rows: list[dict[str, Any]]) -> None:
         first_row_by_key: dict[tuple[str, str, str, bool], int] = {}
 
@@ -284,6 +305,7 @@ class CsvImportService:
             self.add_unique_issue(row, duplicate_issue)
             self.add_unique_issue(mapped, duplicate_issue)
 
+    # Builds a normalized key used to detect duplicate dependency rows.
     def build_duplicate_key(self, mapped: dict[str, Any]) -> tuple[str, str, str, bool] | None:
         source_system_id = str(mapped.get("sourceSystemId") or "").strip().lower()
         target_system_id = str(mapped.get("targetSystemId") or "").strip().lower()
@@ -295,11 +317,13 @@ class CsvImportService:
 
         return (source_system_id, target_system_id, protocol, propagate)
 
+    # Adds a validation issue only if it is not already present.
     def add_unique_issue(self, target: dict[str, Any], issue: str) -> None:
         issues = target.setdefault("issues", [])
         if issue not in issues:
             issues.append(issue)
 
+    # Writes valid mapped rows when apply mode is enabled.
     def persist_valid_rows(
         self,
         rows: list[dict[str, Any]],

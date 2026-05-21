@@ -7,6 +7,7 @@ from ..services.ai_service import GraphExplanationService
 from ..services.graph_chat_service import GraphChatService
 
 
+# Validates the graph state payload used to request an AI explanation.
 class GraphExplanationRequest(BaseModel):
     queryMode: str = ""
     selected: str = ""
@@ -19,15 +20,18 @@ class GraphExplanationRequest(BaseModel):
     typedSystems: list[Any] = Field(default_factory=list)
 
 
+# Validates a graph-chat question and the compact conversation history.
 class GraphChatRequest(BaseModel):
     question: str = ""
     history: list[dict[str, Any]] = Field(default_factory=list)
 
 
+# Builds the explanation service dependency for AI routes.
 def get_graph_explanation_service() -> GraphExplanationService:
     return GraphExplanationService()
 
 
+# Builds the graph-chat service dependency for AI routes.
 def get_graph_chat_service() -> GraphChatService:
     return GraphChatService()
 
@@ -35,6 +39,7 @@ def get_graph_chat_service() -> GraphChatService:
 router = APIRouter(prefix="/api/ai")
 
 
+# Returns an explanation for the current graph context.
 @router.post("/explain")
 def explain_graph_context(
     request: GraphExplanationRequest,
@@ -46,6 +51,7 @@ def explain_graph_context(
     return {"text": service.explain_graph_context(request.model_dump())}
 
 
+# Validates a graph-chat request and returns the structured tool-grounded answer.
 @router.post("/query-graph")
 def query_graph(
     request: GraphChatRequest,

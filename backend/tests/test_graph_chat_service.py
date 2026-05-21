@@ -1,16 +1,21 @@
 from backend.app.services.graph_chat_service import GraphChatService
 
 
+# Provides a test double used to isolate behavior in this test module.
 class StubGraphService:
+    # Returns a deterministic affected-system list for service tests.
     def list_affected_systems(self, system_id):
         assert system_id == "AUTH-SVC"
         return ["PAYMENTS-SVC"]
 
 
+# Provides a test double used to isolate behavior in this test module.
 class StubModelClient:
+    # Initializes the test double with local state.
     def __init__(self):
         self.prompts = []
 
+    # Returns the next configured model response for chat-service tests.
     def generate_text(self, prompt, purpose="generation"):
         self.prompts.append((purpose, prompt))
         if purpose == "graph tool agent step 1":
@@ -35,10 +40,13 @@ class StubModelClient:
         return ""
 
 
+# Provides a test double used to isolate behavior in this test module.
 class StubVerifier:
+    # Initializes the test double with local state.
     def __init__(self):
         self.input = None
 
+    # Returns a deterministic verifier response for chat-service tests.
     def verify(self, input_data):
         self.input = input_data
         return {
@@ -50,16 +58,20 @@ class StubVerifier:
             "originalAnswerChanged": False,
         }
 
+    # Applies verifier metadata to a fake chat result.
     def apply_to_result(self, agent_result, verification):
         return {**agent_result, "verification": verification}
 
 
+# Provides a test double used to isolate behavior in this test module.
 class StubExplanationService:
+    # Returns a deterministic explanation for route tests.
     def explain_graph_context(self, context):
         assert context["queryMode"] == "impact-analysis"
         return "PAYMENTS-SVC is downstream of AUTH-SVC."
 
 
+# Verifies that graph chat service runs tool loop and verifier.
 def test_graph_chat_service_runs_tool_loop_and_verifier():
     model_client = StubModelClient()
     verifier = StubVerifier()

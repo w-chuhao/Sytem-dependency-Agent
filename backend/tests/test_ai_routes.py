@@ -7,20 +7,26 @@ from backend.app.api.ai_routes import (
 from backend.app.main import create_app
 
 
+# Provides a test double used to isolate behavior in this test module.
 class StubExplanationService:
+    # Initializes the test double with local state.
     def __init__(self):
         self.context = None
 
+    # Returns a deterministic explanation for route tests.
     def explain_graph_context(self, context):
         self.context = context
         return "Explanation text."
 
 
+# Provides a test double used to isolate behavior in this test module.
 class StubChatService:
+    # Initializes the test double with local state.
     def __init__(self):
         self.question = None
         self.history = None
 
+    # Returns a deterministic graph-chat response for route tests.
     def answer_graph_query(self, question, history):
         self.question = question
         self.history = history
@@ -35,6 +41,7 @@ class StubChatService:
         }
 
 
+# Builds a FastAPI test client with route dependencies overridden.
 def make_client(explanation_service=None, chat_service=None):
     app = create_app()
     if explanation_service:
@@ -44,6 +51,7 @@ def make_client(explanation_service=None, chat_service=None):
     return TestClient(app)
 
 
+# Verifies that explain route returns text.
 def test_explain_route_returns_text():
     service = StubExplanationService()
     client = make_client(explanation_service=service)
@@ -55,6 +63,7 @@ def test_explain_route_returns_text():
     assert service.context["queryMode"] == "impact-analysis"
 
 
+# Verifies that explain route rejects missing query mode.
 def test_explain_route_rejects_missing_query_mode():
     client = make_client(explanation_service=StubExplanationService())
 
@@ -64,6 +73,7 @@ def test_explain_route_rejects_missing_query_mode():
     assert response.json() == {"error": "queryMode is required."}
 
 
+# Verifies that query graph route returns chat result.
 def test_query_graph_route_returns_chat_result():
     service = StubChatService()
     client = make_client(chat_service=service)
@@ -79,6 +89,7 @@ def test_query_graph_route_returns_chat_result():
     assert service.history == [{"role": "user", "message": "Hi"}]
 
 
+# Verifies that query graph route rejects missing question.
 def test_query_graph_route_rejects_missing_question():
     client = make_client(chat_service=StubChatService())
 

@@ -2,6 +2,7 @@ from collections.abc import Mapping
 from typing import Any
 
 
+# Recursively converts Neo4j driver values into JSON-serializable Python values.
 def to_plain_value(value: Any) -> Any:
     if value is None or isinstance(value, str | int | float | bool):
         return value

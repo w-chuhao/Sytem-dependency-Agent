@@ -143,6 +143,9 @@ export function useGraphData({ queryMode, selected, protocolQuery, systemTypeQue
     refreshAll().catch(e => setError(e.message));
   }, []);
 
+  /**
+   * Loads impact-analysis results for the currently selected system.
+   */
   async function loadAffectedSystemsForSelectedNode() {
     setLoading(true);
     setError("");
@@ -157,6 +160,9 @@ export function useGraphData({ queryMode, selected, protocolQuery, systemTypeQue
     }
   }
 
+  /**
+   * Loads root-cause candidates for the currently selected system.
+   */
   async function loadRootCausesForSelectedNode() {
     setLoading(true);
     setError("");
@@ -171,6 +177,9 @@ export function useGraphData({ queryMode, selected, protocolQuery, systemTypeQue
     }
   }
 
+  /**
+   * Loads graph edges matching the active protocol filter.
+   */
   async function loadProtocolEdges(protocol) {
     setLoading(true);
     setError("");
@@ -185,6 +194,9 @@ export function useGraphData({ queryMode, selected, protocolQuery, systemTypeQue
     }
   }
 
+  /**
+   * Loads systems matching the active system-type filter.
+   */
   async function loadSystemsMatchingType(systemType) {
     setLoading(true);
     setError("");

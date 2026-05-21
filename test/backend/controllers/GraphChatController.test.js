@@ -10,6 +10,9 @@ before(async () => {
   ({ GraphChatController } = await import("../../../backend/controllers/GraphChatController.js"));
 });
 
+/**
+ * Builds a minimal Express-like response object for controller assertions.
+ */
 function createResponse() {
   return {
     statusCode: 200,

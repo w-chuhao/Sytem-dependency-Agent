@@ -6,7 +6,9 @@ from ..core.config import get_settings
 RETRYABLE_STATUS_CODES = {429, 500, 503}
 
 
+# Wraps calls to the configured Gemini text generation API.
 class GeminiTextClient:
+    # Initializes the object with its dependencies and local state.
     def __init__(
         self,
         model: str | None = None,
@@ -18,6 +20,7 @@ class GeminiTextClient:
         self.max_retries = max_retries
         self.retry_delay_seconds = retry_delay_seconds
 
+    # Sends a prompt to Gemini and returns the generated text.
     def generate_text(self, prompt: str, purpose: str = "generation") -> str:
         if not self.settings.gemini_api_key:
             raise RuntimeError("GEMINI_API_KEY is not configured.")
@@ -45,6 +48,7 @@ class GeminiTextClient:
 
         raise RuntimeError("Gemini request failed after retries.")
 
+    # Extracts an HTTP-like status from Gemini SDK exceptions.
     def _get_error_status(self, error: Exception) -> int | None:
         candidates = [
             getattr(error, "status", None),
@@ -62,6 +66,7 @@ class GeminiTextClient:
                 return parsed
         return None
 
+    # Converts Gemini SDK exceptions into concise runtime errors.
     def _normalize_error(self, error: Exception) -> RuntimeError:
         status = self._get_error_status(error)
         if status in {401, 403}:
@@ -73,10 +78,13 @@ class GeminiTextClient:
         return RuntimeError(str(error) or "Gemini request failed.")
 
 
+# Creates deterministic or model-generated explanations for visible graph state.
 class GraphExplanationService:
+    # Initializes the object with its dependencies and local state.
     def __init__(self, model_client: GeminiTextClient | None = None):
         self.model_client = model_client or GeminiTextClient()
 
+    # Returns an explanation for the current graph context.
     def explain_graph_context(self, context: dict[str, Any]) -> str:
         prompt = self._build_graph_explanation_prompt(context)
         try:
@@ -85,6 +93,7 @@ class GraphExplanationService:
             explanation = ""
         return explanation or self._build_deterministic_explanation(context)
 
+    # Builds the model prompt for explaining visible graph data.
     def _build_graph_explanation_prompt(self, context: dict[str, Any]) -> str:
         return "\n".join(
             [
@@ -107,6 +116,7 @@ class GraphExplanationService:
             ]
         )
 
+    # Creates a fallback explanation when model access is unavailable.
     def _build_deterministic_explanation(self, context: dict[str, Any]) -> str:
         query_mode = context.get("queryMode")
         selected = context.get("selected") or "the selected system"

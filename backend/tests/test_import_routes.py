@@ -4,10 +4,13 @@ from backend.app.api.import_routes import get_csv_import_service
 from backend.app.main import create_app
 
 
+# Provides a test double used to isolate behavior in this test module.
 class StubCsvImportService:
+    # Initializes the test double with local state.
     def __init__(self):
         self.payload = None
 
+    # Supports test behavior for import_dependencies.
     def import_dependencies(self, payload):
         self.payload = payload
         return {
@@ -20,12 +23,14 @@ class StubCsvImportService:
         }
 
 
+# Builds a FastAPI test client with route dependencies overridden.
 def make_client(service):
     app = create_app()
     app.dependency_overrides[get_csv_import_service] = lambda: service
     return TestClient(app)
 
 
+# Verifies that import csv json payload returns preview mode.
 def test_import_csv_json_payload_returns_preview_mode():
     service = StubCsvImportService()
     client = make_client(service)
@@ -44,6 +49,7 @@ def test_import_csv_json_payload_returns_preview_mode():
     }
 
 
+# Verifies that import csv raw text payload returns apply mode.
 def test_import_csv_raw_text_payload_returns_apply_mode():
     service = StubCsvImportService()
     client = make_client(service)
@@ -63,6 +69,7 @@ def test_import_csv_raw_text_payload_returns_apply_mode():
     }
 
 
+# Verifies that import csv rejects missing csv text.
 def test_import_csv_rejects_missing_csv_text():
     service = StubCsvImportService()
     client = make_client(service)

@@ -6,6 +6,7 @@ from .config import Settings, get_settings
 _driver = None
 
 
+# Creates or reuses the shared Neo4j driver for database access.
 def get_driver(settings: Settings | None = None):
     global _driver
 
@@ -29,10 +30,12 @@ def get_driver(settings: Settings | None = None):
     return _driver
 
 
+# Opens a Neo4j session from the shared driver.
 def get_session():
     return get_driver().session()
 
 
+# Closes the shared Neo4j driver during application shutdown.
 def close_driver() -> None:
     global _driver
 

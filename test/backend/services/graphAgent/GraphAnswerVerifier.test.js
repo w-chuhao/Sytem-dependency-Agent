@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { GraphAnswerVerifier } from "../../../../backend/services/graphAgent/GraphAnswerVerifier.js";
 
+/**
+ * Builds a verifier with a stubbed model client response or failure.
+ */
 function createVerifier(responseOrError) {
   return new GraphAnswerVerifier({
     model: "gemini-2.5-flash-lite",

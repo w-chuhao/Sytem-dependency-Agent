@@ -157,32 +157,53 @@ function App() {
   // Build Cytoscape styling once per theme read.
   const stylesheet = useMemo(() => buildStylesheet(cyTheme), [cyTheme]);
 
+  /**
+   * Shows the inspection panel for a graph node.
+   */
   function inspectNode(id) {
     setInspected(inspectionFactory.node(id));
   }
 
+  /**
+   * Shows the inspection panel for a graph edge.
+   */
   function inspectEdge(source, target) {
     setInspected(inspectionFactory.edge(source, target));
   }
 
+  /**
+   * Clears the current graph inspection details.
+   */
   function clearInspection() {
     setInspected(null);
   }
 
+  /**
+   * Adds an editable dependency edge row to the create-system form.
+   */
   function addEdgeDraft() {
     setEdgeDrafts(current => [...current, createEmptyEdgeDraft()]);
   }
 
+  /**
+   * Updates one field in an editable dependency edge row.
+   */
   function updateEdgeDraft(edgeId, field, value) {
     setEdgeDrafts(current =>
       current.map(edge => (edge.id === edgeId ? { ...edge, [field]: value } : edge))
     );
   }
 
+  /**
+   * Removes an editable dependency edge row from the create-system form.
+   */
   function removeEdgeDraft(edgeId) {
     setEdgeDrafts(current => current.filter(edge => edge.id !== edgeId));
   }
 
+  /**
+   * Validates the create-system form, persists the system, and refreshes graph data.
+   */
   async function handleCreateSystem(event) {
     event.preventDefault();
 
@@ -223,6 +244,9 @@ function App() {
     }
   }
 
+  /**
+   * Fits the graph viewport around the selected node or the full graph.
+   */
   function fitSelected() {
     const cy = cyRef.current;
     if (!cy) return;
@@ -238,6 +262,9 @@ function App() {
     cy.fit(cy.elements(), 40);
   }
 
+  /**
+   * Restores the graph viewport to the default centered full-graph view.
+   */
   function resetView() {
     const cy = cyRef.current;
     if (!cy) return;
@@ -440,10 +467,16 @@ function App() {
     setImportStatus("");
   }
 
+  /**
+   * Counts import preview rows that currently have validation issues.
+   */
   function countRowsWithIssues(rows) {
     return rows.filter(row => row.issues?.length).length;
   }
 
+  /**
+   * Builds the status message for a raw CSV preview or apply request.
+   */
   function buildCsvImportStatus(data, apply) {
     if (data.hasValidationErrors) {
       const issueCount = countRowsWithIssues(data.rows);
@@ -457,6 +490,9 @@ function App() {
     return `Previewed ${data.parsedRowCount} row(s).`;
   }
 
+  /**
+   * Builds the status message after applying edited preview rows.
+   */
   function buildEditedCsvImportStatus(data) {
     if (data.hasValidationErrors) {
       const issueCount = countRowsWithIssues(data.rows);
@@ -466,6 +502,9 @@ function App() {
     return `Imported ${data.importedCount} edited row(s); ${data.skippedCount} skipped.`;
   }
 
+  /**
+   * Sends CSV text to the import API and updates UI state from the response.
+   */
   async function submitCsvImport(csvTextToImport, apply, buildStatusMessage) {
     setImportLoading(true);
     setImportError("");
@@ -644,6 +683,7 @@ function App() {
     if (!cy) return;
 
     // Wire Cytoscape interactions back into React state.
+    // Select and inspect the tapped graph node.
     const handleNodeTap = event => {
       const id = event.target.data("id");
       if (typeof id !== "string") return;
@@ -652,6 +692,7 @@ function App() {
       inspectNode(id);
     };
 
+    // Inspect the tapped relationship without changing the selected node.
     const handleEdgeTap = event => {
       const source = event.target.data("source");
       const target = event.target.data("target");
@@ -659,6 +700,7 @@ function App() {
       inspectEdge(source, target);
     };
 
+    // Clear inspection when the user taps empty graph canvas space.
     const handleCanvasTap = event => {
       if (event.target === cy) {
         clearInspection();

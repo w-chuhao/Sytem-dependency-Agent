@@ -3,6 +3,7 @@ from functools import lru_cache
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+# Holds runtime configuration loaded from environment variables.
 class Settings(BaseSettings):
     neo4j_uri: str = ""
     neo4j_user: str = ""
@@ -20,6 +21,7 @@ class Settings(BaseSettings):
     )
 
 
+# Returns the cached application settings instance.
 @lru_cache
 def get_settings() -> Settings:
     return Settings()

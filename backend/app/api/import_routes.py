@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from ..services.csv_import_service import CsvImportService
 
 
+# Builds the CSV import service dependency for import routes.
 def get_csv_import_service() -> CsvImportService:
     return CsvImportService()
 
@@ -12,6 +13,7 @@ def get_csv_import_service() -> CsvImportService:
 router = APIRouter(prefix="/api/import")
 
 
+# Reads an import payload and previews or applies dependency rows from CSV text.
 @router.post("/csv")
 async def import_csv(
     request: Request,
@@ -29,6 +31,7 @@ async def import_csv(
     }
 
 
+# Normalizes JSON or raw-text CSV import requests into one payload shape.
 async def _read_import_payload(request: Request) -> dict[str, Any]:
     content_type = request.headers.get("content-type", "")
 

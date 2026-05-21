@@ -7,10 +7,12 @@ from .graph_service import GraphService
 from .ai_service import GeminiTextClient
 
 
+# Normalizes identifiers for stable comparison and fuzzy matching.
 def normalize_identifier(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", str(value or "").lower().strip())
 
 
+# Splits identifiers into comparable search tokens.
 def tokenize_identifier(value: str) -> list[str]:
     return [
         token
@@ -20,13 +22,16 @@ def tokenize_identifier(value: str) -> list[str]:
 
 
 @dataclass
+# Stores one candidate system match and its ranking details.
 class CandidateScore:
     system_id: str
     score: int
     reasons: list[str]
 
 
+# Resolves user-provided system references to canonical graph system IDs.
 class SystemReferenceResolver:
+    # Initializes the object with its dependencies and local state.
     def __init__(
         self,
         graph_service: GraphService | None = None,
@@ -37,6 +42,7 @@ class SystemReferenceResolver:
         self.candidate_limit = candidate_limit
         self.model_client = model_client or GeminiTextClient()
 
+    # Ranks candidate system IDs and returns resolved, ambiguous, or missing status.
     def resolve(self, question: str, raw_system_id: str) -> dict[str, Any]:
         trimmed = str(raw_system_id or "").strip()
         if not trimmed:
@@ -75,6 +81,7 @@ class SystemReferenceResolver:
 
         return {"status": "ambiguous", "resolvedSystemId": None, "candidates": scored}
 
+    # Scores candidate IDs against the raw user reference.
     def _score_candidates(
         self,
         raw_system_id: str,
@@ -109,6 +116,7 @@ class SystemReferenceResolver:
 
         return sorted(scored, key=lambda item: (-item["score"], item["systemId"]))[:6]
 
+    # Lets Gemini rerank ambiguous candidates when model access is available.
     def _apply_gemini_ranking(
         self,
         question: str,
@@ -148,6 +156,7 @@ class SystemReferenceResolver:
 
         return sorted(reranked, key=lambda item: (-item["score"], item["systemId"]))
 
+    # Scores one candidate using exact, substring, and token similarity signals.
     def _score_one(self, raw_system_id: str, candidate: str) -> CandidateScore:
         raw_lower = str(raw_system_id or "").lower().strip()
         candidate_lower = str(candidate or "").lower().strip()
@@ -188,6 +197,7 @@ class SystemReferenceResolver:
 
         return CandidateScore(candidate, score, reasons)
 
+    # Builds a follow-up question that includes the resolved candidate ID.
     def _build_suggested_question(
         self,
         original_question: str,

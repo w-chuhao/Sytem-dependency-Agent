@@ -24,7 +24,9 @@ DEFAULT_FOLLOW_UPS = [
 EXPLAINABLE_GRAPH_TOOLS = {"getDownstreamGraph", "listAffectedSystems", "listRootCauses"}
 
 
+# Coordinates destructive-request checks, tool execution, model answers, and verification.
 class GraphChatService:
+    # Initializes the object with its dependencies and local state.
     def __init__(
         self,
         graph_service: GraphService | None = None,
@@ -45,6 +47,7 @@ class GraphChatService:
         self.summarizer = GraphToolResultSummarizer()
         self.answer_formatter = GraphToolAnswerFormatter(DEFAULT_FOLLOW_UPS)
 
+    # Answers one graph-chat question with structured data and explanation metadata.
     def answer_graph_query(self, question: str, history: list[dict[str, Any]] | None = None) -> dict[str, Any]:
         normalized_question = str(question or "").strip()
         normalized_history = self._normalize_history(history)
@@ -72,6 +75,7 @@ class GraphChatService:
             "followUpSuggestions": DEFAULT_FOLLOW_UPS,
         }
 
+    # Builds the mapping from allowed tool names to graph service methods.
     def _build_tool_handlers(self) -> dict[str, Any]:
         return {
             "resolveSystemReference": lambda args, question: self.resolver.resolve(
@@ -91,10 +95,12 @@ class GraphChatService:
             "getFullGraph": lambda _args, _question: self.graph_service.get_full_graph(),
         }
 
+    # Returns the current number of indexed systems.
     def _count_systems(self, _args: dict[str, Any], _question: str) -> dict[str, Any]:
         systems = self.graph_service.list_systems()
         return {"count": len(systems), "label": "systems"}
 
+    # Runs the constrained tool-calling loop for one graph-chat question.
     def _run_graph_tool_agent(self, question: str, history: list[dict[str, Any]]) -> dict[str, Any] | None:
         try:
             tool_trace: list[dict[str, Any]] = []
@@ -163,6 +169,7 @@ class GraphChatService:
             print("[Gemini] graph tool agent failed:", str(error))
             return None
 
+    # Asks the explanation service to describe the graph result behind an answer.
     def _synthesize_graph_tool_explanation(
         self,
         question: str,
@@ -181,6 +188,7 @@ class GraphChatService:
             print("[Gemini] chat graph explanation failed:", str(error))
             return ""
 
+    # Builds a graph explanation context object from a successful tool result.
     def _build_graph_explanation_context_from_tool_result(
         self,
         tool_trace: list[dict[str, Any]],
@@ -239,6 +247,7 @@ class GraphChatService:
             "typedSystems": [],
         }
 
+    # Runs answer verification when a verifier is configured.
     def _verify_graph_agent_result(self, question: str, agent_result: dict[str, Any]) -> dict[str, Any]:
         if not agent_result.get("answer") or not isinstance(agent_result.get("toolTrace"), list):
             return agent_result
@@ -254,6 +263,7 @@ class GraphChatService:
         )
         return self.verifier.apply_to_result(agent_result, verification)
 
+    # Answers capability or product questions without graph tool execution.
     def _synthesize_product_fallback_answer(
         self,
         question: str,
@@ -271,6 +281,7 @@ class GraphChatService:
             pass
         return f"{context.get('policy')} You can still inspect the graph or use the existing controlled import and add-system workflows."
 
+    # Builds a helpful response when graph query execution cannot proceed.
     def _synthesize_safe_query_failure_answer(
         self,
         question: str,
@@ -291,6 +302,7 @@ class GraphChatService:
             },
         )
 
+    # Returns a safe response for write or destructive graph requests.
     def _build_disabled_write_response(
         self,
         question: str,
@@ -322,6 +334,7 @@ class GraphChatService:
             ],
         }
 
+    # Normalizes chat history into a compact list of recent turns.
     def _normalize_history(self, history: Any) -> list[dict[str, Any]]:
         if not isinstance(history, list):
             return []
@@ -354,6 +367,7 @@ class GraphChatService:
 
         return normalized[-6:]
 
+    # Normalizes optional string fields from request history.
     def _normalize_optional_string(self, value: Any) -> str | None:
         if not value:
             return None

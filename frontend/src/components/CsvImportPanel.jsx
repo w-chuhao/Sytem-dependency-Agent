@@ -157,6 +157,9 @@ export function CsvImportPanel({
   const rowsWithErrors = importRows.filter(row => row.issues?.length).length;
   const hiddenRowCount = importRows.length - previewRows.length;
 
+  /**
+   * Clears the native file input before delegating import-state cleanup.
+   */
   function handleClearImport() {
     if (fileInputRef.current) {
       fileInputRef.current.value = "";

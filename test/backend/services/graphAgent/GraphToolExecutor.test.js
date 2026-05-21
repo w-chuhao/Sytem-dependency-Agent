@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { GraphToolExecutor } from "../../../../backend/services/graphAgent/GraphToolExecutor.js";
 
+/**
+ * Builds a small registry lookup around graph tool specs for executor tests.
+ */
 function createRegistry(specs) {
   const byName = new Map(specs.map(spec => [spec.name, spec]));
   return {

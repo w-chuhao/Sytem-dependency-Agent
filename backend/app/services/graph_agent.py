@@ -54,6 +54,7 @@ GRAPH_AGENT_TOOL_SPECS = [
 ]
 
 
+# Extracts the first JSON object from model output text.
 def extract_json(text: str) -> Any:
     trimmed = str(text or "").strip()
     fenced = re.search(r"```json\s*([\s\S]*?)```", trimmed, re.IGNORECASE)
@@ -61,7 +62,9 @@ def extract_json(text: str) -> Any:
     return json.loads(candidate)
 
 
+# Detects graph-chat questions that appear to request writes or destructive actions.
 class DestructiveGraphRequestPolicy:
+    # Returns the first destructive-operation warning found in a question.
     def detect(self, question: str) -> dict[str, Any] | None:
         normalized = str(question or "").lower()
         asks_for_delete = re.search(r"\b(delete|remove|drop|detach|erase)\b", normalized)
@@ -83,19 +86,25 @@ class DestructiveGraphRequestPolicy:
         }
 
 
+# Stores the graph tools that the chat agent is allowed to call.
 class GraphToolRegistry:
+    # Initializes the object with its dependencies and local state.
     def __init__(self, tool_specs: list[dict[str, Any]] | None = None):
         self.tool_specs = tool_specs or GRAPH_AGENT_TOOL_SPECS
         self.tool_specs_by_name = {tool["name"]: tool for tool in self.tool_specs}
 
+    # Returns every registered graph tool definition.
     def get_all(self) -> list[dict[str, Any]]:
         return self.tool_specs
 
+    # Returns one registered graph tool definition by name.
     def get(self, tool_name: str) -> dict[str, Any] | None:
         return self.tool_specs_by_name.get(tool_name)
 
 
+# Validates model-selected tool names and arguments before execution.
 class GraphToolArgumentValidator:
+    # Returns sanitized tool arguments or a structured validation error.
     def validate(self, tool_spec: dict[str, Any] | None, args: Any) -> dict[str, Any]:
         if not tool_spec:
             return self._invalid("Tool spec is missing.")
@@ -126,11 +135,14 @@ class GraphToolArgumentValidator:
 
         return {"valid": len(issues) == 0, "args": normalized_args, "issues": issues}
 
+    # Builds a consistent validation error payload.
     def _invalid(self, issue: str) -> dict[str, Any]:
         return {"valid": False, "args": {}, "issues": [issue]}
 
 
+# Executes only registered read-only graph tools with validated arguments.
 class GraphToolExecutor:
+    # Initializes the object with its dependencies and local state.
     def __init__(
         self,
         registry: GraphToolRegistry,
@@ -141,6 +153,7 @@ class GraphToolExecutor:
         self.handlers = handlers
         self.validator = validator or GraphToolArgumentValidator()
 
+    # Runs one approved graph tool call and returns a structured result.
     def execute(self, tool_name: str, args: dict[str, Any], question: str) -> Any:
         handler = self.handlers.get(tool_name)
         tool_spec = self.registry.get(tool_name)
@@ -158,7 +171,9 @@ class GraphToolExecutor:
         return handler(validation["args"], question)
 
 
+# Creates compact summaries of graph tool results for prompts and responses.
 class GraphToolResultSummarizer:
+    # Summarizes a tool result according to intent-specific response needs.
     def summarize(self, result: Any) -> Any:
         if result is None:
             return None
@@ -189,10 +204,13 @@ class GraphToolResultSummarizer:
         return result
 
 
+# Formats successful graph tool output into direct user-facing answers.
 class GraphToolAnswerFormatter:
+    # Initializes the object with its dependencies and local state.
     def __init__(self, default_follow_ups: list[str]):
         self.default_follow_ups = default_follow_ups
 
+    # Builds the final answer text for a graph-chat result.
     def format_final_answer(
         self,
         final_answer: dict[str, Any],
@@ -212,6 +230,7 @@ class GraphToolAnswerFormatter:
             "followUpSuggestions": self._format_follow_ups(final_answer.get("followUpSuggestions")),
         }
 
+    # Suggests useful next questions for the completed graph-chat intent.
     def _format_follow_ups(self, suggestions: Any) -> list[str]:
         if not isinstance(suggestions, list) or not suggestions:
             return self.default_follow_ups
@@ -219,7 +238,9 @@ class GraphToolAnswerFormatter:
         return normalized[:3] or self.default_follow_ups
 
 
+# Builds bounded prompts for the graph tool agent and product fallback path.
 class GraphChatPromptBuilder:
+    # Converts recent conversation turns into compact prompt context.
     def serialize_history(self, history: list[dict[str, Any]]) -> str:
         if not history:
             return "[]"
@@ -236,6 +257,7 @@ class GraphChatPromptBuilder:
             ]
         )
 
+    # Builds a non-tool prompt for product or capability questions.
     def build_product_fallback_prompt(
         self,
         question: str,
@@ -261,6 +283,7 @@ class GraphChatPromptBuilder:
             ]
         )
 
+    # Builds the constrained tool-selection prompt for graph questions.
     def build_tool_agent_prompt(
         self,
         question: str,
@@ -323,12 +346,15 @@ class GraphChatPromptBuilder:
         )
 
 
+# Verifies model-written graph answers against the structured tool result.
 class GraphAnswerVerifier:
+    # Initializes the object with its dependencies and local state.
     def __init__(self, model_client: GeminiTextClient | None = None, model: str | None = None):
         settings = get_settings()
         self.model = model or settings.gemini_verifier_model
         self.model_client = model_client or GeminiTextClient(model=self.model)
 
+    # Asks the verifier model to approve, revise, or mark an answer unverified.
     def verify(self, input_data: dict[str, Any]) -> dict[str, Any]:
         try:
             text = self.model_client.generate_text(
@@ -350,11 +376,13 @@ class GraphAnswerVerifier:
             self._log_outcome(verification)
             return verification
 
+    # Applies verifier feedback to the graph-chat result payload.
     def apply_to_result(self, agent_result: dict[str, Any], verification: dict[str, Any]) -> dict[str, Any]:
         if verification.get("status") == "revised" and verification.get("correctedAnswer"):
             return {**agent_result, "answer": verification["correctedAnswer"], "verification": verification}
         return {**agent_result, "verification": verification}
 
+    # Builds the verifier prompt from question, answer, and tool result data.
     def _build_prompt(self, input_data: dict[str, Any]) -> str:
         return "\n".join(
             [
@@ -377,6 +405,7 @@ class GraphAnswerVerifier:
             ]
         )
 
+    # Normalizes verifier model output into a stable verification object.
     def _normalize_verification(self, parsed: Any, fallback_answer: str) -> dict[str, Any]:
         status = parsed.get("status") if isinstance(parsed, dict) else None
         if status not in {"approved", "revised", "unverified"}:
@@ -402,6 +431,7 @@ class GraphAnswerVerifier:
             "originalAnswerChanged": bool(status == "revised" and corrected_answer and corrected_answer != fallback_answer),
         }
 
+    # Logs verifier status for operational visibility.
     def _log_outcome(self, verification: dict[str, Any]) -> None:
         print(
             "[Verifier] "
