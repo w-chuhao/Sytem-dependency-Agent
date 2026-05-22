@@ -4,7 +4,6 @@ import {
   getEdgesByProtocol,
   getFullGraph,
   getRootCauses,
-  getSystems,
   getSystemsByType
 } from "../api/graphApi.js";
 
@@ -13,27 +12,17 @@ export class GraphDataLoader {
    * Stores API loader functions used by the graph data hook.
    */
   constructor({
-    fetchSystems = getSystems,
     fetchFullGraph = getFullGraph,
     fetchAffectedSystems = getAffectedSystems,
     fetchRootCauses = getRootCauses,
     fetchEdgesByProtocol = getEdgesByProtocol,
     fetchSystemsByType = getSystemsByType
   } = {}) {
-    this.fetchSystems = fetchSystems;
     this.fetchFullGraph = fetchFullGraph;
     this.fetchAffectedSystems = fetchAffectedSystems;
     this.fetchRootCauses = fetchRootCauses;
     this.fetchEdgesByProtocol = fetchEdgesByProtocol;
     this.fetchSystemsByType = fetchSystemsByType;
-  }
-
-  /**
-   * Loads all system IDs from the backend.
-   */
-  async loadSystems() {
-    const data = await this.fetchSystems();
-    return data.systems || [];
   }
 
   /**
@@ -85,12 +74,11 @@ const graphDataLoader = new GraphDataLoader();
 /**
  * Load and maintain the graph data required by the main page.
  *
- * The hook owns the async fetching logic for the search list, full graph, and the
- * per-query result sets so the page component can stay focused on UI coordination.
+ * The hook owns the async fetching logic for the full graph and per-query result
+ * sets so the page component can stay focused on UI coordination.
  *
  * @param {{ queryMode: string, selected: string, protocolQuery: string, systemTypeQuery: string }} input
  * @returns {{
- *   systems: string[],
  *   graph: { nodes: any[], edges: any[] },
  *   affected: string[],
  *   rootCauses: { systemId: string, minHops: number }[],
@@ -98,12 +86,10 @@ const graphDataLoader = new GraphDataLoader();
  *   typedSystems: string[],
  *   loading: boolean,
  *   error: string,
- *   setError: (value: string) => void,
  *   refreshAll: () => Promise<void>
  * }}
  */
 export function useGraphData({ queryMode, selected, protocolQuery, systemTypeQuery }) {
-  const [systems, setSystems] = useState([]);
   const [graph, setGraph] = useState({ nodes: [], edges: [] });
   const [affected, setAffected] = useState([]);
   const [rootCauses, setRootCauses] = useState([]);
@@ -111,15 +97,6 @@ export function useGraphData({ queryMode, selected, protocolQuery, systemTypeQue
   const [typedSystems, setTypedSystems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-
-  /**
-   * Load the search dropdown system ids.
-   *
-   * @returns {Promise<void>}
-   */
-  async function loadSystems() {
-    setSystems(await graphDataLoader.loadSystems());
-  }
 
   /**
    * Load the full graph used by Cytoscape.
@@ -131,12 +108,12 @@ export function useGraphData({ queryMode, selected, protocolQuery, systemTypeQue
   }
 
   /**
-   * Refresh both the search list and the graph after a write operation.
+   * Refresh the graph after import or other data changes.
    *
    * @returns {Promise<void>}
    */
   async function refreshAll() {
-    await Promise.all([loadSystems(), loadGraph()]);
+    await loadGraph();
   }
 
   useEffect(() => {
@@ -270,7 +247,6 @@ export function useGraphData({ queryMode, selected, protocolQuery, systemTypeQue
   }, [queryMode, systemTypeQuery]);
 
   return {
-    systems,
     graph,
     affected,
     rootCauses,
@@ -278,7 +254,6 @@ export function useGraphData({ queryMode, selected, protocolQuery, systemTypeQue
     typedSystems,
     loading,
     error,
-    setError,
     refreshAll
   };
 }

@@ -69,7 +69,6 @@ h1 {
 .controls-heading p,
 .panel-caption,
 .status,
-.system-empty,
 .empty-properties,
 .property-row dd {
   color: var(--text-muted);

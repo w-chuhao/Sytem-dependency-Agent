@@ -14,13 +14,6 @@ export class GraphApiClient {
   }
 
   /**
-   * Fetches every system node available in the graph.
-   */
-  getSystems() {
-    return this.requestJson(`${this.graphBaseUrl}/systems`);
-  }
-
-  /**
    * Fetches the complete graph for visualization.
    */
   getFullGraph() {
@@ -56,13 +49,6 @@ export class GraphApiClient {
   }
 
   /**
-   * Creates or updates a system node through the graph API.
-   */
-  createSystem(payload) {
-    return this.postJson(`${this.graphBaseUrl}/systems`, payload);
-  }
-
-  /**
    * Sends CSV import data to the backend preview/apply endpoint.
    */
   importDependenciesCsv(payload) {
@@ -84,13 +70,6 @@ export class GraphApiClient {
 }
 
 export const graphApiClient = new GraphApiClient();
-
-/**
- * Public helper for fetching all systems with the singleton API client.
- */
-export function getSystems() {
-  return graphApiClient.getSystems();
-}
 
 /**
  * Public helper for fetching the full graph with the singleton API client.
@@ -125,13 +104,6 @@ export function getEdgesByProtocol(protocol) {
  */
 export function getSystemsByType(systemType) {
   return graphApiClient.getSystemsByType(systemType);
-}
-
-/**
- * Public helper for creating a system with the singleton API client.
- */
-export function createSystem(payload) {
-  return graphApiClient.createSystem(payload);
 }
 
 /**

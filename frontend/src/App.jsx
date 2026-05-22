@@ -1,16 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { explainGraphContext, queryGraph } from "./api/aiApi.js";
-import { createSystem, importDependenciesCsv } from "./api/graphApi.js";
+import { importDependenciesCsv } from "./api/graphApi.js";
 import { ChatPanel } from "./components/ChatPanel.jsx";
 import { CsvImportPanel } from "./components/CsvImportPanel.jsx";
 import { GraphPanel } from "./components/GraphPanel.jsx";
 import { ResultsPanel } from "./components/ResultsPanel.jsx";
-import {
-  NBA_PROTOCOL_OPTIONS,
-  NBA_SYSTEM_TYPE_OPTIONS,
-  QUERY_MODE_META,
-  QUERY_MODE_OPTIONS
-} from "./constants/graphOptions.js";
+import { QUERY_MODE_META } from "./constants/graphOptions.js";
 import { buildGraphElements } from "./graph/elements.js";
 import { buildChatGraphAction } from "./graph/chatGraphAction.js";
 import { GraphInspectionFactory } from "./graph/inspection.js";
@@ -19,7 +14,6 @@ import { buildStylesheet } from "./graph/stylesheet.js";
 import { readCyTheme } from "./graph/theme.js";
 import { useGraphData } from "./hooks/useGraphData.js";
 import { buildCsvFromImportRows } from "./utils/csvImportRows.js";
-import { buildEdgePayload, createEmptyEdgeDraft } from "./utils/edgeDrafts.js";
 
 /**
  * Counts the active result set for the currently selected query mode.
@@ -45,17 +39,10 @@ function getActiveMatchCount({ queryMode, affected, rootCauses, protocolEdges, t
  */
 function App() {
   const [queryMode, setQueryMode] = useState("impact-analysis");
-  const [systemQuery, setSystemQuery] = useState("");
   const [protocolQuery, setProtocolQuery] = useState("");
   const [systemTypeQuery, setSystemTypeQuery] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
   const [selected, setSelected] = useState("");
   const [inspected, setInspected] = useState(null);
-  const [createSystemId, setCreateSystemId] = useState("");
-  const [createSystemType, setCreateSystemType] = useState(NBA_SYSTEM_TYPE_OPTIONS[0]);
-  const [edgeDrafts, setEdgeDrafts] = useState([]);
-  const [createStatus, setCreateStatus] = useState("");
-  const [creating, setCreating] = useState(false);
   const [aiSummary, setAiSummary] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState("");
@@ -72,12 +59,9 @@ function App() {
   const [importError, setImportError] = useState("");
   const [importResult, setImportResult] = useState(null);
   const cyRef = useRef(null);
-  const controlsRef = useRef(null);
-  const searchInputRef = useRef(null);
   const cyTheme = useState(() => readCyTheme())[0];
 
   const {
-    systems,
     graph,
     affected,
     rootCauses,
@@ -85,7 +69,6 @@ function App() {
     typedSystems,
     loading,
     error,
-    setError,
     refreshAll
   } = useGraphData({ queryMode, selected, protocolQuery, systemTypeQuery });
 
@@ -116,21 +99,7 @@ function App() {
     () => new GraphInspectionFactory({ nodeLookup, edgeLookup }),
     [edgeLookup, nodeLookup]
   );
-  const filteredSystems = useMemo(() => {
-    const query = systemQuery.trim().toLowerCase();
-
-    if (!query) {
-      return systems;
-    }
-
-    const matchingSystems = systems.filter(id => id.toLowerCase().includes(query));
-    return matchingSystems;
-  }, [systems, systemQuery]);
   const modeMeta = QUERY_MODE_META[queryMode];
-  const isSystemSelectionMode =
-    queryMode === "impact-analysis" || queryMode === "root-cause-analysis";
-  const selectedSystemLabel =
-    queryMode === "root-cause-analysis" ? "Failed system" : "Down system";
   const selectedResultsLabel =
     queryMode === "root-cause-analysis" ? "Possible root causes" : "Affected systems";
   const activeMatchCount = getActiveMatchCount({
@@ -177,72 +146,6 @@ function App() {
    */
   function clearInspection() {
     setInspected(null);
-  }
-
-  /**
-   * Adds an editable dependency edge row to the create-system form.
-   */
-  function addEdgeDraft() {
-    setEdgeDrafts(current => [...current, createEmptyEdgeDraft()]);
-  }
-
-  /**
-   * Updates one field in an editable dependency edge row.
-   */
-  function updateEdgeDraft(edgeId, field, value) {
-    setEdgeDrafts(current =>
-      current.map(edge => (edge.id === edgeId ? { ...edge, [field]: value } : edge))
-    );
-  }
-
-  /**
-   * Removes an editable dependency edge row from the create-system form.
-   */
-  function removeEdgeDraft(edgeId) {
-    setEdgeDrafts(current => current.filter(edge => edge.id !== edgeId));
-  }
-
-  /**
-   * Validates the create-system form, persists the system, and refreshes graph data.
-   */
-  async function handleCreateSystem(event) {
-    event.preventDefault();
-
-    const systemId = createSystemId.trim();
-    const systemType = createSystemType.trim();
-
-    if (!systemId || !systemType) {
-      setCreateStatus("Source system ID and source system type are required.");
-      return;
-    }
-
-    const edges = buildEdgePayload(edgeDrafts);
-    const invalidEdge = edges.some(edge => !edge.targetSystemId || !edge.protocol);
-    if (invalidEdge) {
-      setCreateStatus("Each relationship row needs a target system ID and protocol.");
-      return;
-    }
-
-    setCreating(true);
-    setCreateStatus("");
-    setError("");
-
-    try {
-      await createSystem({ systemId, systemType, edges });
-      await refreshAll();
-      setCreateSystemId("");
-      setCreateSystemType(NBA_SYSTEM_TYPE_OPTIONS[0]);
-      setEdgeDrafts([]);
-      setCreateStatus(
-        edges.length
-          ? `Saved ${systemId} and merged ${edges.length} relationship(s).`
-          : `Saved ${systemId}.`
-      );
-    } catch (error) {
-      setCreateStatus(error.message);
-    } finally {
-      setCreating(false);
-    }
   }
 
   /**
@@ -314,25 +217,21 @@ function App() {
     if (action.type === "impact-analysis" || action.type === "root-cause-analysis") {
       setQueryMode(action.type);
       setSelected(action.selected);
-      setSystemQuery(action.systemQuery);
       setProtocolQuery("");
       setSystemTypeQuery("");
       inspectNode(action.selected);
     } else if (action.type === "select-system") {
       setSelected(action.selected);
-      setSystemQuery(action.systemQuery);
       inspectNode(action.selected);
     } else if (action.type === "systems-by-type") {
       setQueryMode("systems-by-type");
       setSelected("");
-      setSystemQuery("");
       setProtocolQuery("");
       setSystemTypeQuery(action.systemTypeQuery);
       clearInspection();
     } else if (action.type === "edges-by-protocol") {
       setQueryMode("edges-by-protocol");
       setSelected("");
-      setSystemQuery("");
       setProtocolQuery(action.protocolQuery);
       setSystemTypeQuery("");
       clearInspection();
@@ -371,8 +270,8 @@ function App() {
     }
   }
 
-  // Ask the backend graph chatbot without changing the current manual controls
-  // or the existing graph exploration flow.
+  // Ask the backend graph chatbot without changing the current graph view until
+  // a grounded graph action is returned.
   // Share one request path between the normal chat submit action and the
   // candidate-pick action so both stay consistent.
   /**
@@ -416,8 +315,6 @@ function App() {
     }
   }
 
-  // Ask the backend graph chatbot without changing the current manual controls
-  // or the existing graph exploration flow.
   /**
    * Submits the current chat input text.
    */
@@ -621,23 +518,6 @@ function App() {
   }, [graph.edges, graph.nodes, selected]);
 
   useEffect(() => {
-    /**
-     * Closes the system search dropdown when the user clicks outside controls.
-     */
-    function handleOutsideClick(event) {
-      if (!controlsRef.current?.contains(event.target)) {
-        setSearchOpen(false);
-      }
-    }
-
-    // Close the search suggestion list when the user clicks outside the controls.
-    document.addEventListener("mousedown", handleOutsideClick);
-    return () => {
-      document.removeEventListener("mousedown", handleOutsideClick);
-    };
-  }, []);
-
-  useEffect(() => {
     if (!selected) {
       setInspected(current => (current?.type === "edge" ? current : null));
       return;
@@ -655,12 +535,6 @@ function App() {
       return inspectionFactory.node(selectedNode.id);
     });
   }, [inspectionFactory, nodeLookup, selected]);
-
-  useEffect(() => {
-    if (selected && isSystemSelectionMode) {
-      setSearchOpen(false);
-    }
-  }, [isSystemSelectionMode, selected]);
 
   useEffect(() => {
     // The AI summary only describes one exact state of the graph. If the user
@@ -690,7 +564,6 @@ function App() {
       const id = event.target.data("id");
       if (typeof id !== "string") return;
       setSelected(id);
-      setSystemQuery(id);
       inspectNode(id);
     };
 

@@ -2,20 +2,7 @@
 export const API_ROOT = import.meta.env.VITE_API_ROOT || "http://localhost:8000/api";
 export const API_BASE = import.meta.env.VITE_GRAPH_API_BASE || `${API_ROOT}/graph`;
 
-// Relationship values shown in the form and used in query filters.
-export const NBA_PROTOCOL_OPTIONS = ["Rivals", "Non-Rivals", "Teammates"];
-// Player categories used by the node form and node-type filter.
-export const NBA_SYSTEM_TYPE_OPTIONS = ["All-Star", "Non All-Star"];
-
-// Query mode selector options for the main control panel.
-export const QUERY_MODE_OPTIONS = [
-  { value: "impact-analysis", label: "Affected systems" },
-  { value: "root-cause-analysis", label: "Possible root causes" },
-  { value: "edges-by-protocol", label: "Edges by protocol" },
-  { value: "systems-by-type", label: "Systems by type" }
-];
-
-// Copy shown in the hero area based on the active graph query mode.
+// Copy shown in the hero area based on the active chat-driven graph query mode.
 export const QUERY_MODE_META = {
   "impact-analysis": {
     eyebrow: "Impact Scan",

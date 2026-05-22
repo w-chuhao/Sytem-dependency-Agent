@@ -100,9 +100,9 @@ function getNodeIdsFromGraph(graphData, selected) {
 }
 
 /**
- * Convert a grounded chatbot response into the same UI state changes used by
- * the manual graph controls. The model does not get to send arbitrary frontend
- * commands; only known read-only graph tools map to graph actions.
+ * Convert a grounded chatbot response into constrained graph UI state changes.
+ * The model does not get to send arbitrary frontend commands; only known
+ * read-only graph tools map to graph actions.
  */
 /**
  * Converts a chat result tool trace into frontend graph selection/highlight actions.
@@ -121,7 +121,6 @@ export function buildChatGraphAction(result) {
       return {
         type: "impact-analysis",
         selected,
-        systemQuery: selected,
         fit: "selected"
       };
     }
@@ -132,7 +131,6 @@ export function buildChatGraphAction(result) {
       return {
         type: "impact-analysis",
         selected,
-        systemQuery: selected,
         fit: "nodes",
         nodeIds: getNodeIdsFromGraph(result?.data, selected)
       };
@@ -144,7 +142,6 @@ export function buildChatGraphAction(result) {
       return {
         type: "root-cause-analysis",
         selected,
-        systemQuery: selected,
         fit: "nodes",
         nodeIds: getNodeIdsFromRootCauses(result?.data, selected)
       };
@@ -160,7 +157,6 @@ export function buildChatGraphAction(result) {
       return {
         type: "select-system",
         selected,
-        systemQuery: selected,
         fit: "selected"
       };
     }
