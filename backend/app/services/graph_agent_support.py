@@ -104,6 +104,7 @@ class GraphChatPromptBuilder:
                 "Do not claim you changed the database.",
                 "Do not generate Cypher.",
                 "If the backend could not safely run a query, say that plainly without inventing graph facts.",
+                "If asked on what can you do, describe the graph query and explanation tools, describe that you can import through a csv file, and say you cannot make manual database changes.",
                 "Keep the answer concise and useful.",
                 "",
                 f"Recent conversation: {self.serialize_history(history)}",

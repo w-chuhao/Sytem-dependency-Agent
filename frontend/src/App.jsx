@@ -60,6 +60,7 @@ function App() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState("");
   const [chatQuestion, setChatQuestion] = useState("");
+  const [chatPendingQuestion, setChatPendingQuestion] = useState("");
   const [chatHistory, setChatHistory] = useState([]);
   const [chatResult, setChatResult] = useState(null);
   const [chatLoading, setChatLoading] = useState(false);
@@ -384,6 +385,8 @@ function App() {
       return;
     }
 
+    setChatPendingQuestion(trimmedQuestion);
+    setChatQuestion("");
     setChatLoading(true);
     setChatError("");
 
@@ -391,7 +394,6 @@ function App() {
       const data = await queryGraph({ question: trimmedQuestion, history: chatHistory });
       setChatResult(data);
       applyChatGraphAction(data);
-      setChatQuestion("");
       // Persist a compact conversation log so later turns can resolve follow-up
       // references like "it" or "what about root causes?" without changing the
       // existing graph controls or storing arbitrary long transcripts.
@@ -407,9 +409,9 @@ function App() {
         }
       ].slice(-12));
     } catch (error) {
-      setChatQuestion(trimmedQuestion);
       setChatError(error.message);
     } finally {
+      setChatPendingQuestion("");
       setChatLoading(false);
     }
   }
@@ -739,6 +741,7 @@ function App() {
 
       <ChatPanel
         question={chatQuestion}
+        pendingQuestion={chatPendingQuestion}
         history={chatHistory}
         setQuestion={setChatQuestion}
         onSubmit={handleGraphChat}

@@ -13,6 +13,9 @@ MERGE_EDGE_QUERY = """
     r.propagate = $propagate
 """
 
+# Persists one imported dependency row as graph structure.
+# The CSV import stores System nodes and AFFECTS edges directly in Neo4j; it
+# does not create text chunks, embeddings, or vector-search records.
 UPSERT_DEPENDENCY_ROW_QUERY = """
   MERGE (source:System {systemId: $sourceSystemId})
   FOREACH (_ IN CASE WHEN $sourceSystemType <> "" THEN [1] ELSE [] END |

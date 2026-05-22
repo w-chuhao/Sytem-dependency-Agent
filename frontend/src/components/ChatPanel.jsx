@@ -428,6 +428,7 @@ function ChatBubble({ role, children, meta }) {
  */
 export function ChatPanel({
   question,
+  pendingQuestion,
   history,
   setQuestion,
   onSubmit,
@@ -443,6 +444,9 @@ export function ChatPanel({
    */
   function handleSubmit(event) {
     event.preventDefault();
+    if (loading || !question.trim()) {
+      return;
+    }
     onSubmit();
   }
 
@@ -508,10 +512,10 @@ export function ChatPanel({
           );
         })}
 
-        {loading && question.trim() ? (
+        {loading && pendingQuestion ? (
           <>
             <ChatBubble role="user" meta="You">
-              <p>{question.trim()}</p>
+              <p>{pendingQuestion}</p>
             </ChatBubble>
             <ChatBubble role="assistant" meta="Graph assistant">
               <div className="chat-typing">
@@ -539,6 +543,7 @@ export function ChatPanel({
             onKeyDown={handleKeyDown}
             placeholder="Ask about affected systems, root causes, protocols, or node details..."
             rows={1}
+            disabled={loading}
           />
         </label>
 

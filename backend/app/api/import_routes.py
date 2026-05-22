@@ -13,7 +13,8 @@ def get_csv_import_service() -> CsvImportService:
 router = APIRouter(prefix="/api/import")
 
 
-# Reads an import payload and previews or applies dependency rows from CSV text.
+# Entry point for structured dependency ingestion.
+# This imports graph rows only; it does not chunk text or build embeddings.
 @router.post("/csv")
 async def import_csv(
     request: Request,
@@ -31,7 +32,9 @@ async def import_csv(
     }
 
 
-# Normalizes JSON or raw-text CSV import requests into one payload shape.
+# Normalizes JSON or raw-text CSV import requests into one payload shape so the
+# service can run the same preview/apply pipeline for both frontend uploads and
+# direct text/csv API calls.
 async def _read_import_payload(request: Request) -> dict[str, Any]:
     content_type = request.headers.get("content-type", "")
 

@@ -14,6 +14,8 @@ from .system_reference_resolver import SystemReferenceResolver, normalize_identi
 
 
 # Parses raw CSV text into normalized headers and row dictionaries.
+# This is the first ingestion step: raw CSV becomes structured row data, not
+# text chunks for vector search.
 class CsvTextParser:
     # Reads CSV text and returns normalized headers plus non-empty rows.
     def parse(self, csv_text: str) -> dict[str, Any]:
@@ -37,6 +39,8 @@ class CsvTextParser:
 
 
 # Maps raw CSV rows into dependency import records.
+# Header matching is intentionally heuristic so common source/target column
+# names can be accepted without requiring one exact CSV format.
 class CsvImportRowMapper:
     # Builds and sanitizes a dependency import record from one raw row.
     def map(self, raw_row: dict[str, Any]) -> dict[str, Any]:
@@ -169,6 +173,8 @@ class EditableCsvBuilder:
 
 
 # Resolves imported system references against known graph system IDs.
+# Canonicalization keeps imported relationships attached to stable System
+# identifiers, which is more useful for graph traversal than storing aliases.
 class SystemReferenceCanonicalizer:
     # Initializes the object with its dependencies and local state.
     def __init__(self, resolver: SystemReferenceResolver | None = None):
@@ -220,7 +226,8 @@ class SystemReferenceCanonicalizer:
             issues.append(f'{label} system "{resolved_record[field]}" is ambiguous. Top matches: {top_matches}.')
 
 
-# Coordinates CSV parsing, mapping, validation, duplicate detection, and persistence.
+# Coordinates CSV parsing, mapping, validation, duplicate detection, and
+# persistence. This is the current ingestion pipeline for dependency data.
 class CsvImportService:
     # Initializes the object with its dependencies and local state.
     def __init__(
@@ -249,6 +256,8 @@ class CsvImportService:
         parsed = self.parser.parse(csv_text)
         mapped_rows = []
 
+        # Preview and apply use the same mapping/validation path so the user
+        # sees the exact rows that would be written before persistence occurs.
         for index, raw_row in enumerate(parsed["rows"]):
             mapped_rows.append(self.map_import_row(raw_row, index, filename))
 
@@ -330,6 +339,8 @@ class CsvImportService:
         apply: bool,
         has_validation_errors: bool,
     ) -> dict[str, int]:
+        # The import is all-or-nothing for validation errors: one bad row keeps
+        # the batch in preview/edit mode instead of partially updating Neo4j.
         if not apply or has_validation_errors:
             return {"importedCount": 0, "skippedCount": len(rows)}
 

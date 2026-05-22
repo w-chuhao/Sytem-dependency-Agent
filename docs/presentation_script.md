@@ -2,11 +2,9 @@
 
 ## Slide 1: Problem Statement
 
-"The problem we are solving is that system dependency information is hard to query quickly during an incident.
+"This web app helps teams retrieve system dependency information quickly during incidents, when manual querying can be slow and inconvenient. It also provides a simpler way to add new system nodes and dependency relationships to the database.
 
-Today, if one system is unhealthy or down, the operations team needs to know what downstream systems may be affected, what internal systems exist, and which upstream systems could be possible root causes.
-
-This project turns that into a web application where users can ask questions in natural language. Behind the scenes, the application still relies on the backend graph database as the source of truth. The AI does not directly control the database; it helps translate the user's question into safe backend-owned graph queries.
+Users can ask questions to our chatbot in natural language, helps translate the user's question into safe backend-owned graph queries. Allowing non technical staffs to be able to query the database also
 
 In future, we can extend this by connecting another data layer for system logs. That would let us move from dependency lookup into prediction, where the system can detect patterns and warn when a system may be at risk of going down."
 
@@ -14,9 +12,9 @@ In future, we can extend this by connecting another data layer for system logs. 
 
 "At a high level, the system has four parts.
 
-First is the frontend experience. The React and Vite web app gives users a chat panel, a graph view, and CSV import tools.
+First is the frontend. The Reactjs and Vitejs web app gives users a chat panel, a graph view, and CSV import tools.
 
-Second is backend orchestration. In the current codebase, the backend is implemented with FastAPI in Python. Earlier we considered a Node.js backend, but the current implementation uses Python services because it gives us a cleaner path toward stronger agent workflows with LangGraph and LangChain later.
+Second is backend. In the current codebase, the backend is implemented with FastAPI in Python. Earlier we considered a Node.js backend, but the current implementation uses Python services because it gives us a cleaner path toward stronger agent workflows with LangGraph and LangChain later, allow easier integration of databases and ai/ml libraries in the future.
 
 Third is the graph truth source. The backend talks to Neo4j through `GraphService` and `Neo4jGraphRepository`. Neo4j stores `System` nodes and directed `AFFECTS` relationships. The relationship also stores fields like `protocol` and `propagate`, which help us understand how impact should travel through the dependency graph.
 
@@ -46,13 +44,50 @@ After the backend receives the graph result, the answer is generated and returne
 
 ## Slide 5: What Is An AI Agent?
 
-"The key idea here is that an AI agent is not just an LLM.
+"Both generative AI and AI agents use LLMs such as GPT, Claude, or Gemini, but they are used differently.
 
-The LLM is the reasoning part. It reads the user's question, understands the intent, and decides what information is needed.
+Generative AI is mainly input-output based. The user gives a prompt, and the model generates a response from the information available in the prompt and its model knowledge. For example, a user can ask, “Generate a plan for my birthday party,” and the model will produce a suggested plan.
 
-The tools are the controlled action part. In this project, the tools are backend functions mapped to specific graph operations, such as listing systems, finding affected systems, finding root causes, or getting a downstream graph.
+An AI agent goes further. It uses the LLM as a reasoning layer, but it can also call tools to complete a task. The agent reads the user’s request, understands the intent, decides which tools are needed, and uses them to gather information or take action. For example, for the same birthday party request, an agent could check the user’s calendar, create an event, open a notes app, add a grocery list, search online for supplies, or even purchase items if it has permission.
 
-So the AI agent is the combination of the LLM plus these safe tools. The LLM cannot directly write Cypher or directly change Neo4j. It can only request one of the approved backend tools, and the backend validates and executes that request."
+For our project, an AI agent is more suitable than basic generative AI because the system depends on live and structured operational data. With simple generative AI, we would need to constantly feed updated graph data, logs, metrics, incidents, and system information into the prompt. This is inefficient and unreliable as the platform grows.
+
+With an AI agent, the data can remain in the proper systems: Neo4j for dependency graphs, Postgres for incidents and application records, OpenSearch for logs or metrics, and other tools in the future. The agent can decide which tool or database to query based on the user’s question. For example, if the user asks about affected systems, the agent can query the graph database. If the user asks about recent errors or predict whether the system will be down, it can query the log store.
+
+This makes the agent approach more scalable and practical for our platform. The AI does not need to “remember” everything. Instead, it retrieves current information from the right source, uses controlled tools, and can combine multiple steps to answer complex operational questions such as impact analysis, root-cause investigation, incident explanation, and dependency troubleshooting."
+
+
+
+## Slide 7: AI Agent Architecture
+
+"This architecture view shows the same workflow as a system diagram.
+
+On the left, the user prompt enters the frontend UI. The frontend has the chat panel, graph view, and CSV import UI. The browser does not call Gemini directly; this keeps the API key and prompt construction on the backend.
+
+The request goes from the frontend to the backend API. In the current code, the route is `/api/ai/query-graph`. The backend then passes the request into `GraphChatService`, which coordinates safety checks, hybrid routing, agent execution, fallback handling, and verification.
+
+Inside the service, the first important component is the hybrid prompt router. It decides whether the prompt should enter the graph-tool workflow. This combines simple deterministic checks for obvious graph or generic prompts with Gemini classification for ambiguous prompts.
+
+If the prompt enters the graph workflow, LangGraph becomes the main orchestrator. It controls the model-decision state, the tool-execution state, and the finalization state. The Gemini primary model chooses the next tool action, but it is connected to the LangGraph and LangChain tool layer, not directly to Neo4j.
+
+LangChain provides the typed tool layer. Those tools go into Graph Services. Graph Services call the Neo4j repository, and the repository runs backend-owned Cypher queries. Neo4j sends back graph facts: systems, dependency edges, affected systems, root-cause candidates, protocols, and graph topology.
+
+The graph facts flow back to the agent as tool results. The agent may call another tool, or it may produce a final answer. If the system reference resolver says a name is not found or ambiguous, the agent stops and asks for confirmation instead of guessing and continuing.
+
+That final answer is then checked by the verifier model against the tool trace and graph data. This means we have a second model pass whose purpose is not to be creative, but to remove unsupported claims.
+
+Finally, the frontend receives a grounded answer plus structured data. This is why the UI can display both the natural-language explanation and graph highlights. The safety boundary is that users only interact with the web app; all graph access goes through approved backend tools, and the chatbot cannot write directly to Neo4j."
+
+
+## Closing
+
+"In the future, easy to scale as we can just add more tools to achieve our objectives."
+
+
+
+
+
+
 
 ## Slide 6: Prompt Processing Flow
 
@@ -97,27 +132,6 @@ Step 14: if the verifier finds unsupported claims, it can revise the answer. If 
 Step 15: the frontend receives that structured response. `ChatPanel` renders the answer, candidates, and verification status, while `buildChatGraphAction` maps the latest successful tool call into graph UI actions, such as selecting a system, switching to impact analysis mode, or fitting the graph to affected nodes."
 
 
-## Slide 7: AI Agent Architecture
-
-"This architecture view shows the same workflow as a system diagram.
-
-On the left, the user prompt enters the frontend UI. The frontend has the chat panel, graph view, and CSV import UI. The browser does not call Gemini directly; this keeps the API key and prompt construction on the backend.
-
-The request goes from the frontend to the backend API. In the current code, the route is `/api/ai/query-graph`. The backend then passes the request into `GraphChatService`, which coordinates safety checks, hybrid routing, agent execution, fallback handling, and verification.
-
-Inside the service, the first important component is the hybrid prompt router. It decides whether the prompt should enter the graph-tool workflow. This combines simple deterministic checks for obvious graph or generic prompts with Gemini classification for ambiguous prompts.
-
-If the prompt enters the graph workflow, LangGraph becomes the main orchestrator. It controls the model-decision state, the tool-execution state, and the finalization state. The Gemini primary model chooses the next tool action, but it is connected to the LangGraph and LangChain tool layer, not directly to Neo4j.
-
-LangChain provides the typed tool layer. Those tools go into Graph Services. Graph Services call the Neo4j repository, and the repository runs backend-owned Cypher queries. Neo4j sends back graph facts: systems, dependency edges, affected systems, root-cause candidates, protocols, and graph topology.
-
-The graph facts flow back to the agent as tool results. The agent may call another tool, or it may produce a final answer. If the system reference resolver says a name is not found or ambiguous, the agent stops and asks for confirmation instead of guessing and continuing.
-
-That final answer is then checked by the verifier model against the tool trace and graph data. This means we have a second model pass whose purpose is not to be creative, but to remove unsupported claims.
-
-Finally, the frontend receives a grounded answer plus structured data. This is why the UI can display both the natural-language explanation and graph highlights. The safety boundary is that users only interact with the web app; all graph access goes through approved backend tools, and the chatbot cannot write directly to Neo4j."
-
-
 ## Slide 8: Overall Future Architecture Plan
 
 "This final architecture view shows how the current dependency graph chatbot can evolve into a fuller observability and dependency intelligence platform.
@@ -139,12 +153,3 @@ At the bottom is ingestion. Kubernetes discovery workers can populate runtime ob
 Finally, there is a tracing and governance layer. Tool calls, model inputs, model outputs, route decisions, verification results, and audit records should be logged. This is important because operational AI needs to be explainable. During an incident, users should be able to see not only the final answer, but also what tools were called and what evidence supported the answer.
 
 So the final plan is not just a chatbot. It is a graph-first operations intelligence platform, where AI helps investigate system behavior, but the backend still owns the tools, the data boundaries, and the evidence trail."
-
-
-## Closing
-
-"To summarize, the project is an AI-assisted dependency graph explorer today, and it is designed to grow into a broader observability intelligence platform.
-
-The frontend provides the user experience. The backend owns the safety boundary, routing decision, and graph tools. Gemini helps classify ambiguous prompts, choose safe tools, and explain the result. Neo4j remains the source of truth for dependency relationships. The verifier checks that the final answer is grounded before the result is shown back to the user.
-
-This gives us a practical current solution for impact analysis and root-cause exploration, while also setting up the future direction: logs, metrics, Kubernetes resources, alerts, incidents, documents, and AI explanations all linked back to stable system IDs in the graph."
