@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { explainGraphContext, queryGraph } from "./api/aiApi.js";
 import { importDependenciesCsv } from "./api/graphApi.js";
-import { ChatPanel } from "./components/ChatPanel.jsx";
-import { CsvImportPanel } from "./components/CsvImportPanel.jsx";
-import { GraphPanel } from "./components/GraphPanel.jsx";
-import { ResultsPanel } from "./components/ResultsPanel.jsx";
-import { QUERY_MODE_META } from "./constants/graphOptions.js";
+import { DashboardShell } from "./components/DashboardShell.jsx";
+import { GraphWorkspace } from "./components/GraphWorkspace.jsx";
+import { ImportWorkspace } from "./components/ImportWorkspace.jsx";
 import { buildGraphElements } from "./graph/elements.js";
 import { buildChatGraphAction } from "./graph/chatGraphAction.js";
 import { GraphInspectionFactory } from "./graph/inspection.js";
@@ -99,7 +98,6 @@ function App() {
     () => new GraphInspectionFactory({ nodeLookup, edgeLookup }),
     [edgeLookup, nodeLookup]
   );
-  const modeMeta = QUERY_MODE_META[queryMode];
   const selectedResultsLabel =
     queryMode === "root-cause-analysis" ? "Possible root causes" : "Affected systems";
   const activeMatchCount = getActiveMatchCount({
@@ -597,95 +595,74 @@ function App() {
   }, [edgeLookup, nodeLookup]);
 
   return (
-    <div className="page">
-      <header className="hero">
-        <div className="hero-copy">
-          <div className="eyebrow">{modeMeta.eyebrow}</div>
-          <h1>System Impact Matrix</h1>
-          <p className="hero-title">{modeMeta.title}</p>
-          <p className="hero-description">{modeMeta.description}</p>
-        </div>
-        <div className="hero-signal">
-          <span className="signal-label">Graph uplink</span>
-          <strong>{graph.nodes.length ? "Live" : "Booting"}</strong>
-          <span>{graph.nodes.length} nodes indexed</span>
-        </div>
-      </header>
-
-      <ChatPanel
-        question={chatQuestion}
-        pendingQuestion={chatPendingQuestion}
-        history={chatHistory}
-        setQuestion={setChatQuestion}
-        onSubmit={handleGraphChat}
-        onUseSuggestion={handleSuggestedGraphChat}
-        loading={chatLoading}
-        error={chatError}
-        result={chatResult}
-      />
-
-      <div className="meta">
-        <div className="legend">
-          <span><i className="dot normal" />Normal</span>
-          <span><i className="dot selected" />Selected system</span>
-          <span><i className="dot affected" />Query match</span>
-        </div>
-        <div className="counts">
-          <span><strong>{graph.nodes.length}</strong> systems</span>
-          <span><strong>{graph.edges.length}</strong> links</span>
-          <span><strong>{activeMatchCount}</strong> active matches</span>
-          <span><strong>{selected || "None"}</strong> selection</span>
-        </div>
-      </div>
-
-      {error ? <div className="error">{error}</div> : null}
-      {loading ? <div className="status">Loading...</div> : null}
-
-      <div className="layout">
-        <GraphPanel
-          graph={graph}
-          elements={elements}
-          stylesheet={stylesheet}
-          cyRef={cyRef}
-          fitSelected={fitSelected}
-          resetView={resetView}
-        />
-        <ResultsPanel
-          inspected={inspected}
-          queryMode={queryMode}
-          selected={selected}
-          loading={loading}
-          affected={affected}
-          rootCauses={rootCauses}
-          protocolQuery={protocolQuery}
-          protocolEdges={protocolEdges}
-          systemTypeQuery={systemTypeQuery}
-          typedSystems={typedSystems}
-          selectedResultsLabel={selectedResultsLabel}
-          onExplain={handleExplainResults}
-          aiSummary={aiSummary}
-          aiLoading={aiLoading}
-          aiError={aiError}
-        />
-      </div>
-
-      <CsvImportPanel
-        csvText={csvText}
-        setCsvText={handleCsvTextChange}
-        importFilename={importFilename}
-        onFileChange={handleCsvFileChange}
-        onPreviewImport={handlePreviewImport}
-        onApplyImport={handleApplyImport}
-        onApplyEditedImport={handleApplyEditedImport}
-        onUpdateImportRow={handleUpdateImportRow}
-        onClearImport={handleClearCsvImport}
-        importLoading={importLoading}
-        importStatus={importStatus}
-        importError={importError}
-        importResult={importResult}
-      />
-
-    </div>
+    <BrowserRouter>
+      <DashboardShell graph={graph} activeMatchCount={activeMatchCount} selected={selected}>
+        {/* Keep routes thin: App owns shared state, route components own presentation. */}
+        <Routes>
+          <Route path="/" element={<Navigate to="/graph" replace />} />
+          <Route
+            path="/graph"
+            element={
+              <GraphWorkspace
+                graph={graph}
+                elements={elements}
+                stylesheet={stylesheet}
+                cyRef={cyRef}
+                fitSelected={fitSelected}
+                resetView={resetView}
+                inspected={inspected}
+                queryMode={queryMode}
+                selected={selected}
+                loading={loading}
+                affected={affected}
+                rootCauses={rootCauses}
+                protocolQuery={protocolQuery}
+                protocolEdges={protocolEdges}
+                systemTypeQuery={systemTypeQuery}
+                typedSystems={typedSystems}
+                selectedResultsLabel={selectedResultsLabel}
+                onExplain={handleExplainResults}
+                aiSummary={aiSummary}
+                aiLoading={aiLoading}
+                aiError={aiError}
+                activeMatchCount={activeMatchCount}
+                error={error}
+                chatQuestion={chatQuestion}
+                chatPendingQuestion={chatPendingQuestion}
+                chatHistory={chatHistory}
+                setChatQuestion={setChatQuestion}
+                onGraphChat={handleGraphChat}
+                onSuggestedGraphChat={handleSuggestedGraphChat}
+                chatLoading={chatLoading}
+                chatError={chatError}
+                chatResult={chatResult}
+              />
+            }
+          />
+          <Route
+            path="/import"
+            element={
+              <ImportWorkspace
+                csvText={csvText}
+                setCsvText={handleCsvTextChange}
+                importFilename={importFilename}
+                onFileChange={handleCsvFileChange}
+                onPreviewImport={handlePreviewImport}
+                onApplyImport={handleApplyImport}
+                onApplyEditedImport={handleApplyEditedImport}
+                onUpdateImportRow={handleUpdateImportRow}
+                onClearImport={handleClearCsvImport}
+                importLoading={importLoading}
+                importStatus={importStatus}
+                importError={importError}
+                importResult={importResult}
+              />
+            }
+          />
+          <Route path="*" element={<Navigate to="/graph" replace />} />
+        </Routes>
+      </DashboardShell>
+    </BrowserRouter>
   );
 }
 

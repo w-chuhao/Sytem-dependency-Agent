@@ -1,3 +1,18 @@
+.control-deck {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-soft);
+}
+
+.import-deck {
+  margin: 0;
+}
+
 .controls {
   display: flex;
   align-items: flex-end;
@@ -74,7 +89,7 @@ textarea:focus {
 .secondary-button,
 .graph-actions button {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 8px;
   padding: 10px 14px;
   min-height: 40px;
   font-size: 14px;
@@ -92,7 +107,7 @@ textarea:focus {
 
 .secondary-button,
 .graph-actions button {
-  background: linear-gradient(180deg, #f8f9ff, #eef0ff);
+  background: #ffffff;
   color: var(--text-strong);
 }
 
@@ -168,7 +183,7 @@ textarea:focus {
   gap: 10px;
   padding: 14px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 8px;
   background: #ffffff;
 }
 
@@ -271,9 +286,11 @@ textarea:focus {
 }
 
 @media (max-width: 720px) {
+  .control-deck,
   .field,
   .field-compact,
   .field-search {
+    grid-template-columns: 1fr;
     min-width: 0;
     width: 100%;
   }

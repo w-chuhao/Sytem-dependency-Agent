@@ -1,8 +1,12 @@
 .results {
-  max-height: 70vh;
+  max-height: 72vh;
   overflow: auto;
   padding: 16px;
-  scrollbar-color: rgba(52, 24, 201, 0.28) #f4f5fb;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-soft);
+  scrollbar-color: rgba(100, 116, 139, 0.38) #f4f5fb;
 }
 
 .results-section {
@@ -17,7 +21,7 @@
   margin-top: 12px;
   margin-bottom: 12px;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--surface-soft);
   color: var(--text);
@@ -67,10 +71,8 @@
   margin-top: 12px;
   padding: 14px 16px;
   border: 1px solid rgba(70, 215, 232, 0.34);
-  border-radius: 14px;
-  background:
-    radial-gradient(circle at top left, rgba(70, 215, 232, 0.16), transparent 42%),
-    #ffffff;
+  border-radius: 8px;
+  background: #ffffff;
   color: var(--text);
   line-height: 1.6;
   font-size: 14px;

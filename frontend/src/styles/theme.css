@@ -1,28 +1,29 @@
-/* Purple SaaS dashboard theme tokens shared by CSS and Cytoscape. */
+/* Operations dashboard theme tokens shared by CSS and Cytoscape. */
 :root {
-  --page-bg: #f3f4fb;
-  --hero-bg: #2f14b8;
-  --hero-bg-deep: #26109a;
-  --surface: rgba(255, 255, 255, 0.96);
+  --page-bg: #f5f7fa;
+  --nav-bg: #ffffff;
+  --hero-bg: #f5f7fa;
+  --hero-bg-deep: #e9edf3;
+  --surface: #ffffff;
   --surface-strong: #ffffff;
-  --surface-soft: #f8f9ff;
+  --surface-soft: #f8fafc;
   --surface-raised: #ffffff;
-  --border: rgba(87, 75, 154, 0.12);
-  --border-strong: rgba(69, 51, 191, 0.22);
-  --text: #201d3a;
-  --text-strong: #15122d;
-  --text-muted: #73728b;
-  --text-subtle: #a5a4b7;
-  --accent: #46d7e8;
-  --accent-strong: #15b9d6;
-  --accent-blue: #6e6ff6;
-  --accent-violet: #3418c9;
-  --success: #20c997;
-  --warning: #ffc247;
+  --border: #dce3ec;
+  --border-strong: #bfccda;
+  --text: #263241;
+  --text-strong: #111827;
+  --text-muted: #64748b;
+  --text-subtle: #94a3b8;
+  --accent: #38bdf8;
+  --accent-strong: #0369a1;
+  --accent-blue: #2563eb;
+  --accent-violet: #4f46e5;
+  --success: #10b981;
+  --warning: #f59e0b;
   --danger: #ff4f65;
-  --shadow: 0 24px 70px rgba(50, 39, 126, 0.14);
-  --shadow-soft: 0 14px 36px rgba(52, 24, 201, 0.08);
-  --glow: 0 14px 34px rgba(70, 215, 232, 0.18);
+  --shadow: 0 16px 42px rgba(15, 23, 42, 0.08);
+  --shadow-soft: 0 8px 22px rgba(15, 23, 42, 0.06);
+  --glow: 0 10px 26px rgba(56, 189, 248, 0.16);
 
   --cy-node-internal-bg: #2FAF7A;
   --cy-node-external-bg: #D9A441;
