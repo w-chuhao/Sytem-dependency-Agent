@@ -14,7 +14,7 @@ In future, we can extend this by connecting another data layer for system logs. 
 
 First is the frontend. The Reactjs and Vitejs web app gives users a chat panel, a graph view, and CSV import tools.
 
-Second is backend. In the current codebase, the backend is implemented with FastAPI in Python. Earlier we considered a Node.js backend, but the current implementation uses Python services because it gives us a cleaner path toward stronger agent workflows with LangGraph and LangChain later, allow easier integration of databases and ai/ml libraries in the future.
+Second is backend. In the current codebase, the backend is implemented with FastAPI in Python because Python services because it gives us a cleaner path toward stronger agent workflows with LangGraph and LangChain later, allow easier integration of databases and ai/ml libraries in the future.
 
 Third is the graph truth source. The backend talks to Neo4j through `GraphService` and `Neo4jGraphRepository`. Neo4j stores `System` nodes and directed `AFFECTS` relationships. The relationship also stores fields like `protocol` and `propagate`, which help us understand how impact should travel through the dependency graph.
 
