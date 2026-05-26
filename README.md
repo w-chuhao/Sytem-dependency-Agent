@@ -51,6 +51,16 @@ python -m pip install -r requirements.txt
 python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
+If you are already inside the `backend` folder, run:
+```
+python -m uvicorn app.main:app --reload
+```
+
+From the project root, you can also start the backend with:
+```
+python -m uvicorn backend.app.main:app --reload
+```
+
 ### 2) Frontend
 Install and start:
 ```

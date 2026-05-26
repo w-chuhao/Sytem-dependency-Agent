@@ -5,6 +5,7 @@ from typing import Any
 from .graph_agent_support import extract_json
 from .graph_service import GraphService
 from .ai_model_service import GeminiTextClient
+from .constants import CANDIDATE_RERANKING_INSTRUCTIONS
 
 
 # Normalizes identifiers for stable comparison and fuzzy matching.
@@ -210,10 +211,7 @@ class SystemReferenceResolver:
         try:
             prompt = "\n".join(
                 [
-                    "Choose the most likely system IDs from the provided candidates.",
-                    "Use only the candidate IDs given. Do not invent new IDs.",
-                    'Return JSON only in the shape { "ranked": ["ID1", "ID2"] }.',
-                    "Prefer the candidate that best fits the full user sentence, not just the closest spelling.",
+                    *CANDIDATE_RERANKING_INSTRUCTIONS,
                     f"User question: {question}",
                     f"Requested system reference: {raw_system_id}",
                     f"Candidates: {candidates}",

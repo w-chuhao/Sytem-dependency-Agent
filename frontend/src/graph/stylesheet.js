@@ -16,10 +16,10 @@
  *   edgeColor: string,
  *   graphBorder: string,
  *   edgeText: string,
- *   nodeFontSize: number,
- *   edgeFontSize: number,
- *   nodeSize: number,
- *   labelMaxWidth: number
+ *   nodePrimaryBorder: string,
+ *   nodeSelectedBorder: string,
+ *   nodeAffectedBorder: string,
+ *   edgeFontSize: number
  * }} cyTheme
  * @returns {object[]}
  */
@@ -33,14 +33,43 @@ export function buildStylesheet(cyTheme) {
         "text-valign": "center",
         "text-halign": "center",
         "text-wrap": "wrap",
-        "text-max-width": `${cyTheme.labelMaxWidth}px`,
-        color: cyTheme.nodeText,
-        "font-size": `${cyTheme.nodeFontSize}px`,
+        "text-max-width": "data(labelWidth)",
+        color: cyTheme.nodeBrightText,
+        "font-size": "data(labelSize)",
         "min-zoomed-font-size": 7,
-        width: cyTheme.nodeSize,
-        height: cyTheme.nodeSize,
-        "border-width": 1.5,
-        "border-color": cyTheme.graphBorder
+        width: "data(nodeSize)",
+        height: "data(nodeSize)",
+        "border-width": 2,
+        "border-color": "rgba(255, 255, 255, 0.78)",
+        "overlay-padding": 6,
+        "transition-property": "background-color, border-color, width, height, opacity",
+        "transition-duration": "150ms"
+      }
+    },
+    {
+      selector: "node[nodeRole = 'standard']",
+      style: {
+        "text-valign": "center",
+        "text-margin-y": 0,
+        "text-background-opacity": 0,
+        "text-background-padding": 0,
+        "line-height": 1.08
+      }
+    },
+    {
+      selector: "node[nodeRole = 'large']",
+      style: {
+        "border-width": 2.5,
+        "line-height": 1.08
+      }
+    },
+    {
+      selector: "node[nodeRole = 'primary']",
+      style: {
+        "border-width": 4,
+        "border-color": cyTheme.nodePrimaryBorder,
+        "font-weight": "800",
+        "line-height": 1.08
       }
     },
     {
@@ -67,25 +96,26 @@ export function buildStylesheet(cyTheme) {
         "background-color": cyTheme.nodeSelectedBg,
         color: cyTheme.nodeHighlightText,
         "font-weight": "700",
-        "border-width": 3,
-        "border-color": "#d9f7ff"
+        "border-width": 4,
+        "border-color": cyTheme.nodeSelectedBorder
       }
     },
     {
       selector: "node[status = 'affected']",
       style: {
+        label: "data(label)",
         "background-color": cyTheme.nodeAffectedBg,
         color: cyTheme.nodeHighlightText,
         "font-weight": "700",
-        "border-width": 2.5,
-        "border-color": "#ffd2dc"
+        "border-width": 3,
+        "border-color": cyTheme.nodeAffectedBorder
       }
     },
     {
       selector: "edge",
       style: {
-        label: "data(label)",
-        "min-zoomed-font-size": 8,
+        label: "",
+        "min-zoomed-font-size": 10,
         "curve-style": "bezier",
         "target-arrow-shape": "triangle",
         "target-arrow-color": cyTheme.edgeColor,
@@ -94,16 +124,17 @@ export function buildStylesheet(cyTheme) {
         color: cyTheme.edgeText,
         "text-rotation": "autorotate",
         "text-margin-y": -8,
-        width: 2.2,
-        opacity: 0.9,
+        width: 1.35,
+        opacity: 0.62,
         "target-arrow-opacity": 0.98,
-        "arrow-scale": 1.25
+        "arrow-scale": 0.9
       }
     },
     {
       selector: "edge:selected",
       style: {
-        width: 3,
+        label: "data(label)",
+        width: 2.8,
         opacity: 1,
         "target-arrow-opacity": 1,
         "line-color": "#111111",

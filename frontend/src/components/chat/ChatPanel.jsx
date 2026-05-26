@@ -1,0 +1,135 @@
+import { useEffect, useRef } from "react";
+import { ChatAiExplanation } from "./ChatAiExplanation.jsx";
+import { ChatBubble } from "./ChatBubble.jsx";
+import { ChatFollowUps } from "./ChatFollowUps.jsx";
+import { ChatResultData } from "./ChatResultData.jsx";
+import { ChatToolTrace } from "./ChatToolTrace.jsx";
+import { ChatVerification } from "./ChatVerification.jsx";
+
+/**
+ * Renders the graph chatbot thread, input box, and response metadata.
+ */
+export function ChatPanel({
+  question,
+  pendingQuestion,
+  history,
+  setQuestion,
+  onSubmit,
+  onUseSuggestion,
+  loading,
+  error,
+  result
+}) {
+  const threadRef = useRef(null);
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    if (loading || !question.trim()) {
+      return;
+    }
+    onSubmit();
+  }
+
+  function handleKeyDown(event) {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      if (!loading && question.trim()) {
+        onSubmit();
+      }
+    }
+  }
+
+  useEffect(() => {
+    const thread = threadRef.current;
+    if (!thread) return;
+    thread.scrollTop = thread.scrollHeight;
+  }, [history, loading, result, error]);
+
+  return (
+    <section className="chat-panel">
+      <div className="chat-panel-head">
+        <div>
+          <h2>Graph Chat</h2>
+          <p className="panel-caption">
+            Ask in plain language. The backend stays grounded in graph queries while the UI behaves like a real chat.
+          </p>
+        </div>
+      </div>
+
+      <div className="chat-thread" ref={threadRef}>
+        {history.length === 0 && !loading ? (
+          <div className="chat-empty-state">
+            <p>Start with something like “What systems are affected by PAYMENTS-SVC?”</p>
+          </div>
+        ) : null}
+
+        {history.map((turn, index) => {
+          if (turn.role === "user") {
+            return (
+              <ChatBubble key={`${turn.role}-${index}`} role="user" meta="You">
+                <p>{turn.message}</p>
+              </ChatBubble>
+            );
+          }
+
+          const isLatestAssistant = index === history.length - 1 && turn.role === "assistant" && result;
+
+          return (
+            <ChatBubble key={`${turn.role}-${index}`} role="assistant" meta="Graph assistant">
+              {turn.answer ? <p>{turn.answer}</p> : null}
+              {isLatestAssistant ? <ChatToolTrace toolTrace={result.toolTrace} /> : null}
+              {isLatestAssistant ? <ChatResultData result={result} onUseSuggestion={onUseSuggestion} /> : null}
+              {isLatestAssistant ? <ChatVerification verification={result.verification} /> : null}
+              {isLatestAssistant ? <ChatAiExplanation explanation={result.aiExplanation} /> : null}
+              {isLatestAssistant ? (
+                <ChatFollowUps suggestions={result.followUpSuggestions} onUseSuggestion={onUseSuggestion} />
+              ) : null}
+            </ChatBubble>
+          );
+        })}
+
+        {loading && pendingQuestion ? (
+          <>
+            <ChatBubble role="user" meta="You">
+              <p>{pendingQuestion}</p>
+            </ChatBubble>
+            <ChatBubble role="assistant" meta="Graph assistant">
+              <div className="chat-typing">
+                <span />
+                <span />
+                <span />
+              </div>
+            </ChatBubble>
+          </>
+        ) : null}
+
+        {error ? (
+          <ChatBubble role="assistant" meta="Graph assistant">
+            <div className="error">{error}</div>
+          </ChatBubble>
+        ) : null}
+      </div>
+
+      <form className="chat-form" onSubmit={handleSubmit}>
+        <label className="chat-field">
+          <span>Message</span>
+          <textarea
+            value={question}
+            onChange={event => setQuestion(event.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="Ask about affected systems, root causes, protocols, or node details..."
+            rows={1}
+            disabled={loading}
+          />
+        </label>
+
+        <div className="chat-actions">
+          <span className="chat-submit-hint">Press Enter to send. Use Shift+Enter for a new line.</span>
+          <button className="primary-button" type="submit" disabled={loading || !question.trim()}>
+            {loading ? "Thinking..." : "Send"}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}

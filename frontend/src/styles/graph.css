@@ -1,12 +1,12 @@
 .graph {
   min-height: 72vh;
-  padding: 16px 16px 20px;
+  padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 12px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 8px;
   box-shadow: var(--shadow-soft);
   border-color: var(--border);
 }
@@ -26,15 +26,11 @@
 
 .graph-canvas {
   flex: 1 1 auto;
-  min-height: 600px;
+  min-height: 660px;
   width: 100%;
-  border-radius: 8px;
+  border-radius: 6px;
   border: 1px solid var(--border);
-  background:
-    linear-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 163, 184, 0.12) 1px, transparent 1px),
-    #fbfcff;
-  background-size: 34px 34px, 34px 34px, auto;
+  background: #fafbfc;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
   overflow: hidden;
 }

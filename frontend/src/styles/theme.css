@@ -25,19 +25,21 @@
   --shadow-soft: 0 8px 22px rgba(15, 23, 42, 0.06);
   --glow: 0 10px 26px rgba(56, 189, 248, 0.16);
 
-  --cy-node-internal-bg: #2FAF7A;
-  --cy-node-external-bg: #D9A441;
-  --cy-node-default-bg: #EEF0FF;
-  --cy-node-text: #221f42;
-  --cy-node-bright-text: #10102a;
-  --cy-node-selected-bg: #3418c9;
-  --cy-node-affected-bg: #ff4f65;
+  --cy-node-internal-bg: #1f8fa4;
+  --cy-node-external-bg: #bf6f8f;
+  --cy-node-default-bg: #3f4247;
+  --cy-node-text: #15181d;
+  --cy-node-bright-text: #f7f8fa;
+  --cy-node-primary-border: #15171a;
+  --cy-node-selected-bg: #c9473f;
+  --cy-node-selected-border: #ffffff;
+  --cy-node-affected-bg: #9cae31;
+  --cy-node-affected-border: #dce78a;
   --cy-node-highlight-text: #ffffff;
-  --cy-edge-color: #111111;
-  --cy-graph-border: rgba(52, 24, 201, 0.18);
-  --cy-edge-text: #111111;
-  --cy-node-font-size: 11;
-  --cy-edge-font-size: 9;
-  --cy-node-size: 96;
-  --cy-label-max-width: 78;
+  --cy-edge-color: rgba(61, 64, 70, 0.54);
+  --cy-graph-border: rgba(255, 255, 255, 0.9);
+  --cy-edge-text: #3f4650;
+  --cy-node-font-size: 10;
+  --cy-edge-font-size: 8;
+  --cy-label-max-width: 92;
 }

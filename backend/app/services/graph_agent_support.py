@@ -3,6 +3,7 @@ import re
 from typing import Any
 
 from ..core.config import get_settings
+from .constants import GRAPH_ANSWER_VERIFIER_INSTRUCTIONS, PRODUCT_FALLBACK_INSTRUCTIONS
 from .ai_model_service import GeminiTextClient
 
 
@@ -99,13 +100,7 @@ class GraphChatPromptBuilder:
     ) -> str:
         return "\n".join(
             [
-                "You are the chatbot for a system dependency viewer project.",
-                "Answer the user's request conversationally and directly.",
-                "Do not claim you changed the database.",
-                "Do not generate Cypher.",
-                "If the backend could not safely run a query, say that plainly without inventing graph facts.",
-                "If asked on what can you do, describe the graph query and explanation tools, describe that you can import through a csv file, and say you cannot make manual database changes.",
-                "Keep the answer concise and useful.",
+                *PRODUCT_FALLBACK_INSTRUCTIONS,
                 "",
                 f"Recent conversation: {self.serialize_history(history)}",
                 f"Current user question: {question}",
@@ -158,16 +153,7 @@ class GraphAnswerVerifier:
     def _build_prompt(self, input_data: dict[str, Any]) -> str:
         return "\n".join(
             [
-                "You are a verifier for a read-only Neo4j dependency graph chatbot.",
-                "Check whether the draft answer is fully grounded in the provided tool trace and graph data.",
-                "The tool trace and graph data are the only source of graph truth.",
-                "Flag invented systems, protocols, causes, severity, owners, operational status, or business impact.",
-                "Preserve useful wording when it is grounded.",
-                "If the draft is grounded, approve it.",
-                "If unsupported claims exist, revise the answer so every claim is supported by the provided data.",
-                "If you cannot verify because the inputs are malformed or insufficient, return unverified.",
-                "Return JSON only in this exact shape:",
-                '{ "status": "approved|revised|unverified", "issues": ["..."], "correctedAnswer": "...", "confidence": 0.0 }',
+                *GRAPH_ANSWER_VERIFIER_INSTRUCTIONS,
                 "",
                 f"Question: {input_data.get('question')}",
                 f"Draft answer: {input_data.get('answer')}",

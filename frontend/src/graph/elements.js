@@ -1,4 +1,4 @@
-import { formatNodeLabel } from "../utils/formatters.js";
+import { wrapNodeLabel } from "../utils/formatters.js";
 import { getNodeStatus, getNodeTier } from "./status.js";
 
 /**
@@ -27,24 +27,48 @@ export function buildGraphElements({
   typedSystemSet,
   rootCauseSet
 }) {
+  const nodeDegrees = new Map(graph.nodes.map(node => [node.id, 0]));
+
+  graph.edges.forEach(edge => {
+    nodeDegrees.set(edge.from, (nodeDegrees.get(edge.from) || 0) + 1);
+    nodeDegrees.set(edge.to, (nodeDegrees.get(edge.to) || 0) + 1);
+  });
+
+  const sortedNodesByDegree = [...nodeDegrees.entries()].sort((a, b) => b[1] - a[1]);
+  const sortedDegrees = sortedNodesByDegree.map(([, degree]) => degree);
+  const primaryNodeId = sortedNodesByDegree[0]?.[1] > 0 ? sortedNodesByDegree[0][0] : "";
+  const largeDegree = sortedDegrees[Math.min(4, sortedDegrees.length - 1)] || 0;
+
   return [
-    ...graph.nodes.map(node => ({
-      data: {
-        id: node.id,
-        label: formatNodeLabel(node.id),
-        nodeTier: getNodeTier(node.properties?.systemType),
-        properties: node.properties || {},
-        status: getNodeStatus({
+    ...graph.nodes.map(node => {
+      const degree = nodeDegrees.get(node.id) || 0;
+      const isPrimary = node.id === primaryNodeId;
+      const isLarge = isPrimary || (degree >= 3 && degree >= largeDegree);
+      const wrapLength = isPrimary ? 15 : isLarge ? 13 : 10;
+
+      return {
+        data: {
           id: node.id,
-          selected,
-          queryMode,
-          affectedSet,
-          protocolNodeSet,
-          typedSystemSet,
-          rootCauseSet
-        })
-      }
-    })),
+          label: wrapNodeLabel(node.id, wrapLength),
+          degree,
+          nodeTier: getNodeTier(node.properties?.systemType),
+          nodeRole: isPrimary ? "primary" : isLarge ? "large" : "standard",
+          nodeSize: isPrimary ? 108 : isLarge ? 82 : 54,
+          labelSize: isPrimary ? 13 : isLarge ? 11 : 8,
+          labelWidth: isPrimary ? 96 : isLarge ? 76 : 52,
+          properties: node.properties || {},
+          status: getNodeStatus({
+            id: node.id,
+            selected,
+            queryMode,
+            affectedSet,
+            protocolNodeSet,
+            typedSystemSet,
+            rootCauseSet
+          })
+        }
+      };
+    }),
     ...graph.edges.map(edge => ({
       data: {
         id: `${edge.from}->${edge.to}`,

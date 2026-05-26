@@ -151,11 +151,19 @@
 }
 
 .dot.normal {
-  background: var(--accent);
+  background: var(--cy-node-default-bg);
+}
+
+.dot.internal {
+  background: var(--cy-node-internal-bg);
+}
+
+.dot.external {
+  background: var(--cy-node-external-bg);
 }
 
 .dot.selected {
-  background: var(--accent-violet);
+  background: var(--cy-node-selected-bg);
 }
 
 .dot.affected {

@@ -3,6 +3,12 @@ import json
 from typing import Any
 
 from ..core.config import get_settings
+from .constants import (
+    GRAPH_CONTEXT_FIELDS,
+    GRAPH_EXPLANATION_INSTRUCTIONS,
+    GRAPH_EXPLANATION_TASK_INSTRUCTIONS,
+    TOOL_RESULT_EXPLANATION_INSTRUCTIONS,
+)
 
 RETRYABLE_STATUS_CODES = {429, 500, 503}
 
@@ -20,18 +26,14 @@ class GeminiTextClient:
         self.model = model or self.settings.gemini_model
         self.max_retries = max_retries
         self.retry_delay_seconds = retry_delay_seconds
+        self._client = None
 
     # Sends a prompt to Gemini and returns the generated text.
     def generate_text(self, prompt: str, purpose: str = "generation") -> str:
         if not self.settings.gemini_api_key:
             raise RuntimeError("GEMINI_API_KEY is not configured.")
 
-        try:
-            from google import genai
-        except ImportError:
-            raise RuntimeError("google-genai is not installed.")
-
-        client = genai.Client(api_key=self.settings.gemini_api_key)
+        client = self._get_client()
 
         for attempt in range(self.max_retries + 1):
             try:
@@ -48,6 +50,19 @@ class GeminiTextClient:
                 time.sleep(self.retry_delay_seconds * (2 ** attempt))
 
         raise RuntimeError("Gemini request failed after retries.")
+
+    # Lazily creates the SDK client once so repeated model calls can reuse connections.
+    def _get_client(self):
+        if self._client is not None:
+            return self._client
+
+        try:
+            from google import genai
+        except ImportError:
+            raise RuntimeError("google-genai is not installed.")
+
+        self._client = genai.Client(api_key=self.settings.gemini_api_key)
+        return self._client
 
     # Extracts an HTTP-like status from Gemini SDK exceptions.
     def _get_error_status(self, error: Exception) -> int | None:
@@ -105,25 +120,17 @@ class GraphExplanationService:
 
     # Builds the model prompt for explaining visible graph data.
     def _build_graph_explanation_prompt(self, context: dict[str, Any]) -> str:
+        context_lines = [
+            f"{label}: {context.get(key) or fallback}"
+            for label, key, fallback in GRAPH_CONTEXT_FIELDS
+        ]
         return "\n".join(
             [
-                "You are helping explain dependency graph results to an operator.",
-                "Keep the answer concise, factual, and easy to scan.",
-                "Use short paragraphs or a short bullet list.",
-                "If the provided data is sparse, explicitly say what is missing instead of inventing details.",
+                *GRAPH_EXPLANATION_INSTRUCTIONS,
                 "",
-                f"Query mode: {context.get('queryMode') or 'unknown'}",
-                f"Selected system: {context.get('selected') or 'none'}",
-                f"Inspected element: {context.get('inspected') or 'none'}",
-                f"Affected systems: {context.get('affected') or []}",
-                f"Root causes: {context.get('rootCauses') or []}",
-                f"Protocol filter: {context.get('protocolQuery') or 'none'}",
-                f"Protocol edges: {context.get('protocolEdges') or []}",
-                f"System type filter: {context.get('systemTypeQuery') or 'none'}",
-                f"Typed systems: {context.get('typedSystems') or []}",
+                *context_lines,
                 "",
-                "Explain what the current result means, what stands out, and what the operator should inspect next.",
-                "In the explanation, group the systems according to their system types.",
+                *GRAPH_EXPLANATION_TASK_INSTRUCTIONS,
             ]
         )
 
@@ -131,17 +138,7 @@ class GraphExplanationService:
     def _build_tool_result_explanation_prompt(self, context: dict[str, Any]) -> str:
         return "\n".join(
             [
-                "You are explaining a read-only graph tool result to an operator.",
-                "Use only the provided tool trace and graph data.",
-                "Do not say no results, no dependencies, or empty graph if graphData contains systems, nodes, edges, or affected/root-cause rows.",
-                "Do not invent systems, protocols, owners, causes, severity, health status, or business impact.",
-                "Write a polished operator-facing explanation with short sections.",
-                "Use this structure when useful:",
-                "- Impact Analysis Summary: <selected system>",
-                "- Key Observations",
-                "- Recommended Next Steps",
-                "Recommended next steps may suggest what to inspect next, but must not claim logs, alerts, metrics, or root causes were found unless they appear in the provided data.",
-                "Keep it concise and grounded. Prefer specific system IDs from the graph data.",
+                *TOOL_RESULT_EXPLANATION_INSTRUCTIONS,
                 "",
                 f"User question: {context.get('question') or ''}",
                 f"Query mode: {context.get('queryMode') or 'unknown'}",

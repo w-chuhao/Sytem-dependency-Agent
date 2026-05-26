@@ -1,4 +1,4 @@
-import { ChatPanel } from "./ChatPanel.jsx";
+import { ChatPanel } from "./chat/ChatPanel.jsx";
 import { GraphPanel } from "./GraphPanel.jsx";
 import { ResultsPanel } from "./ResultsPanel.jsx";
 
@@ -43,7 +43,9 @@ export function GraphWorkspace({
     <main className="graph-workspace">
       <section className="graph-status-row" aria-label="Graph summary">
         <div className="legend">
-          <span><i className="dot normal" />Normal</span>
+          <span><i className="dot internal" />Internal</span>
+          <span><i className="dot external" />External</span>
+          <span><i className="dot normal" />Unclassified</span>
           <span><i className="dot selected" />Selected system</span>
           <span><i className="dot affected" />Query match</span>
         </div>

@@ -68,6 +68,50 @@ class StubAgentRunner:
         }
 
 
+# Provides a deterministic one-tool lookup response for verifier policy tests.
+class SimpleLookupAgentRunner:
+    def run(self, _question, _history, _graph_service, _resolver):
+        return {
+            "status": "ok",
+            "intent": "graphToolAgent",
+            "message": "Answered via read-only graph agent.",
+            "answer": "AUTH-SVC is an Internal system.",
+            "data": {"systemId": "AUTH-SVC", "properties": {"systemType": "Internal"}},
+            "toolTrace": [
+                {
+                    "step": 1,
+                    "tool": "getSystemById",
+                    "args": {"systemId": "AUTH-SVC"},
+                    "reason": "Selected by LangGraph tool loop.",
+                    "result": {"systemId": "AUTH-SVC", "properties": {"systemType": "Internal"}},
+                }
+            ],
+            "followUpSuggestions": [],
+        }
+
+
+# Provides a one-tool answer with causal wording that should still be verified.
+class RiskyWordingAgentRunner:
+    def run(self, _question, _history, _graph_service, _resolver):
+        return {
+            "status": "ok",
+            "intent": "graphToolAgent",
+            "message": "Answered via read-only graph agent.",
+            "answer": "AUTH-SVC likely has impact because PAYMENTS-SVC is downstream.",
+            "data": {"systemId": "AUTH-SVC", "properties": {"systemType": "Internal"}},
+            "toolTrace": [
+                {
+                    "step": 1,
+                    "tool": "getSystemById",
+                    "args": {"systemId": "AUTH-SVC"},
+                    "reason": "Selected by LangGraph tool loop.",
+                    "result": {"systemId": "AUTH-SVC", "properties": {"systemType": "Internal"}},
+                }
+            ],
+            "followUpSuggestions": [],
+        }
+
+
 # Provides an agent runner that fails so fallback direct tools can be tested.
 class FailingAgentRunner:
     def __init__(self):
@@ -172,6 +216,40 @@ def test_graph_chat_service_runs_tool_loop_and_verifier():
     assert agent_runner.history == []
 
 
+# Verifies that simple exact lookup answers avoid the extra verifier model call.
+def test_graph_chat_service_skips_verifier_for_simple_lookup():
+    verifier = StubVerifier()
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        verifier=verifier,
+        explanation_service=StubExplanationService(),
+        agent_runner=SimpleLookupAgentRunner(),
+    )
+
+    result = service.answer_graph_query("Show system AUTH-SVC.", [])
+
+    assert result["status"] == "ok"
+    assert result["toolTrace"][0]["tool"] == "getSystemById"
+    assert "verification" not in result
+    assert verifier.input is None
+
+
+# Verifies that risky causal wording still gets verifier coverage.
+def test_graph_chat_service_verifies_risky_wording():
+    verifier = StubVerifier()
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        verifier=verifier,
+        explanation_service=StubExplanationService(),
+        agent_runner=RiskyWordingAgentRunner(),
+    )
+
+    result = service.answer_graph_query("What is the impact of AUTH-SVC?", [])
+
+    assert result["verification"]["status"] == "approved"
+    assert verifier.input["answer"] == "AUTH-SVC likely has impact because PAYMENTS-SVC is downstream."
+
+
 # Verifies that greetings do not trigger graph tool calls or result data.
 def test_graph_chat_service_handles_greeting_without_graph_lookup():
     agent_runner = StubAgentRunner()
@@ -212,6 +290,7 @@ def test_graph_chat_service_uses_direct_tool_only_after_agent_failure():
     assert result["answer"] == "You have 3 systems currently registered in the inventory."
     assert result["data"] == {"count": 3, "label": "systems"}
     assert result["toolTrace"][0]["tool"] == "countSystems"
+    assert "verification" not in result
     assert agent_runner.question == "how many systems do i have in total"
     assert model_client.prompts == []
 
@@ -234,6 +313,7 @@ def test_graph_chat_service_lists_system_types_after_agent_failure():
     assert result["answer"] == "The registered system types are:\n- External\n- Internal"
     assert result["data"] == ["External", "Internal"]
     assert result["toolTrace"][0]["tool"] == "listSystemTypes"
+    assert "verification" not in result
     assert agent_runner.question == "what types of systems do I have"
     assert model_client.prompts == []
 
@@ -340,6 +420,29 @@ def test_langgraph_agent_runs_multi_step_tool_loop():
     assert result["data"] == ["PAYMENTS-SVC"]
     assert [item["tool"] for item in result["toolTrace"]] == ["resolveSystemReference", "listAffectedSystems"]
     assert len(model_client.prompts) == 3
+
+
+# Verifies that one runner can serve multiple requests without rebuilding its workflow.
+def test_langgraph_agent_reuses_compiled_graph_between_runs():
+    model_client = SequenceModelClient(
+        [
+            '{"type":"tool_call","tool":"countSystems","args":{},"reason":"Count systems."}',
+            '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.","answer":"There are 3 systems.","followUpSuggestions":[],"intent":"graphToolAgent"}',
+            '{"type":"tool_call","tool":"listAffectedSystems","args":{"systemId":"AUTH-SVC"},"reason":"Find affected systems."}',
+            '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.","answer":"AUTH-SVC affects PAYMENTS-SVC.","followUpSuggestions":[],"intent":"graphToolAgent"}',
+        ]
+    )
+    runner = LangGraphGraphAgentRunner(model_client=model_client)
+    compiled_graph = runner.graph
+    tool_map = runner.tool_map
+
+    first = runner.run("How many systems?", [], StubGraphService(), resolver_stub())
+    second = runner.run("What is affected by AUTH-SVC?", [], StubGraphService(), resolver_stub())
+
+    assert runner.graph is compiled_graph
+    assert runner.tool_map is tool_map
+    assert first["data"] == {"count": 3, "label": "systems"}
+    assert second["data"] == ["PAYMENTS-SVC"]
 
 
 # Verifies closest-tool derivation can be driven by the model through the explicit loop.

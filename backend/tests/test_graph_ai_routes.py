@@ -97,3 +97,15 @@ def test_query_graph_route_rejects_missing_question():
 
     assert response.status_code == 400
     assert response.json() == {"error": "question is required."}
+
+
+# Verifies that production dependencies reuse service instances between requests.
+def test_ai_route_dependencies_are_cached():
+    get_graph_explanation_service.cache_clear()
+    get_graph_chat_service.cache_clear()
+
+    explanation_service = get_graph_explanation_service()
+    chat_service = get_graph_chat_service()
+
+    assert get_graph_explanation_service() is explanation_service
+    assert get_graph_chat_service() is chat_service

@@ -1,0 +1,179 @@
+import { useCallback, useState } from "react";
+import { importDependenciesCsv } from "../api/graphApi.js";
+import { buildCsvFromImportRows } from "../utils/csvImportRows.js";
+
+function countRowsWithIssues(rows) {
+  return rows.filter(row => row.issues?.length).length;
+}
+
+function buildCsvImportStatus(data, apply) {
+  if (data.hasValidationErrors) {
+    const issueCount = countRowsWithIssues(data.rows);
+    return `Validation found issues in ${issueCount} row(s). Fix them before applying.`;
+  }
+
+  if (apply) {
+    return `Imported ${data.importedCount} row(s); ${data.skippedCount} skipped.`;
+  }
+
+  return `Previewed ${data.parsedRowCount} row(s).`;
+}
+
+function buildEditedCsvImportStatus(data) {
+  if (data.hasValidationErrors) {
+    const issueCount = countRowsWithIssues(data.rows);
+    return `Validation found issues in ${issueCount} row(s). Fix them before applying.`;
+  }
+
+  return `Imported ${data.importedCount} edited row(s); ${data.skippedCount} skipped.`;
+}
+
+/**
+ * Owns CSV file loading, preview/apply requests, row edits, and import feedback.
+ */
+export function useCsvImport({ refreshAll } = {}) {
+  const [csvText, setCsvText] = useState("");
+  const [importFilename, setImportFilename] = useState("");
+  const [importLoading, setImportLoading] = useState(false);
+  const [importStatus, setImportStatus] = useState("");
+  const [importError, setImportError] = useState("");
+  const [importResult, setImportResult] = useState(null);
+
+  const handleCsvFileChange = useCallback(async event => {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+
+    setImportFilename(file.name);
+    setImportError("");
+
+    try {
+      const text = await file.text();
+      setCsvText(text);
+      setImportResult(null);
+      setImportStatus(`Loaded ${file.name}.`);
+    } catch {
+      setImportError("Failed to read the selected CSV file.");
+    }
+  }, []);
+
+  const handleCsvTextChange = useCallback(value => {
+    setCsvText(value);
+    setImportResult(null);
+    setImportError("");
+    setImportStatus("");
+  }, []);
+
+  const submitCsvImport = useCallback(
+    async (csvTextToImport, apply, buildStatusMessage) => {
+      setImportLoading(true);
+      setImportError("");
+      setImportStatus("");
+
+      try {
+        const data = await importDependenciesCsv({
+          csvText: csvTextToImport,
+          filename: importFilename,
+          apply
+        });
+
+        setImportResult(data);
+        setImportStatus(buildStatusMessage(data));
+
+        if (apply && data.importedCount > 0) {
+          await refreshAll?.();
+        }
+      } catch (error) {
+        setImportError(error.message);
+      } finally {
+        setImportLoading(false);
+      }
+    },
+    [importFilename, refreshAll]
+  );
+
+  const runCsvImport = useCallback(
+    async apply => {
+      const trimmedCsv = csvText.trim();
+      if (!trimmedCsv) {
+        setImportError("Paste CSV content or load a CSV file first.");
+        return;
+      }
+
+      await submitCsvImport(trimmedCsv, apply, data => buildCsvImportStatus(data, apply));
+    },
+    [csvText, submitCsvImport]
+  );
+
+  const handlePreviewImport = useCallback(async () => {
+    await runCsvImport(false);
+  }, [runCsvImport]);
+
+  const handleApplyImport = useCallback(async () => {
+    await runCsvImport(true);
+  }, [runCsvImport]);
+
+  const handleUpdateImportRow = useCallback((rowNumber, field, value) => {
+    setImportResult(current => {
+      if (!current?.rows) {
+        return current;
+      }
+
+      const rows = current.rows.map(row =>
+        row.rowNumber === rowNumber
+          ? {
+              ...row,
+              mapped: {
+                ...row.mapped,
+                [field]: value
+              }
+            }
+          : row
+      );
+
+      return {
+        ...current,
+        rows,
+        editableCsv: buildCsvFromImportRows(rows)
+      };
+    });
+  }, []);
+
+  const handleApplyEditedImport = useCallback(async () => {
+    if (!importResult?.rows?.length) {
+      setImportError("Preview a CSV file before applying edited rows.");
+      return;
+    }
+
+    const editedCsv = buildCsvFromImportRows(importResult.rows);
+    setCsvText(editedCsv);
+    await submitCsvImport(editedCsv, true, buildEditedCsvImportStatus);
+  }, [importResult, submitCsvImport]);
+
+  const handleClearCsvImport = useCallback(() => {
+    setCsvText("");
+    setImportFilename("");
+    setImportResult(null);
+    setImportError("");
+    setImportStatus("Removed CSV import file and cleared preview.");
+  }, []);
+
+  return {
+    importProps: {
+      csvText,
+      setCsvText: handleCsvTextChange,
+      importFilename,
+      onFileChange: handleCsvFileChange,
+      onPreviewImport: handlePreviewImport,
+      onApplyImport: handleApplyImport,
+      onApplyEditedImport: handleApplyEditedImport,
+      onUpdateImportRow: handleUpdateImportRow,
+      onClearImport: handleClearCsvImport,
+      importLoading,
+      importStatus,
+      importError,
+      importResult
+    }
+  };
+}

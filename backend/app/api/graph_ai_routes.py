@@ -1,4 +1,5 @@
 from typing import Any
+from functools import lru_cache
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -27,11 +28,13 @@ class GraphChatRequest(BaseModel):
 
 
 # Builds the explanation service dependency for AI routes.
+@lru_cache
 def get_graph_explanation_service() -> GraphExplanationService:
     return GraphExplanationService()
 
 
 # Builds the graph-chat service dependency for AI routes.
+@lru_cache
 def get_graph_chat_service() -> GraphChatService:
     return GraphChatService()
 
