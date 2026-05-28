@@ -1,0 +1,82 @@
+from dataclasses import dataclass
+from typing import Any
+
+
+@dataclass(frozen=True)
+class ToolMetadata:
+    domain: str
+    mode: str
+    risk: str
+    requires_resolved_system: bool = False
+
+
+@dataclass(frozen=True)
+class ToolExecutionDecision:
+    allowed: bool
+    status: str = "ok"
+    error_type: str | None = None
+    message: str = ""
+    metadata: ToolMetadata | None = None
+
+
+GRAPH_TOOL_METADATA: dict[str, ToolMetadata] = {
+    "resolveSystemReference": ToolMetadata(domain="graph", mode="read_only", risk="low"),
+    "getSystemById": ToolMetadata(domain="graph", mode="read_only", risk="low", requires_resolved_system=True),
+    "listSystems": ToolMetadata(domain="graph", mode="read_only", risk="low"),
+    "countSystems": ToolMetadata(domain="graph", mode="read_only", risk="low"),
+    "listSystemTypes": ToolMetadata(domain="graph", mode="read_only", risk="low"),
+    "listProtocols": ToolMetadata(domain="graph", mode="read_only", risk="low"),
+    "getEdgesByProtocol": ToolMetadata(domain="graph", mode="read_only", risk="low"),
+    "getSystemsByType": ToolMetadata(domain="graph", mode="read_only", risk="low"),
+    "getDownstreamGraph": ToolMetadata(domain="graph", mode="read_only", risk="medium", requires_resolved_system=True),
+    "listAffectedSystems": ToolMetadata(domain="graph", mode="read_only", risk="medium", requires_resolved_system=True),
+    "listRootCauses": ToolMetadata(domain="graph", mode="read_only", risk="medium", requires_resolved_system=True),
+    "getFullGraph": ToolMetadata(domain="graph", mode="read_only", risk="medium"),
+}
+
+
+class ToolExecutionGuard:
+    def __init__(self, metadata_by_tool: dict[str, ToolMetadata] | None = None):
+        self.metadata_by_tool = metadata_by_tool or GRAPH_TOOL_METADATA
+
+    def validate(self, tool_name: str, tool: Any, args: Any) -> ToolExecutionDecision:
+        if not tool_name or tool is None:
+            return self._reject("invalid_tool_name", f"Unsupported graph agent tool: {tool_name}")
+
+        metadata = self.metadata_by_tool.get(tool_name)
+        if metadata is None:
+            return self._reject("unsupported_domain", f"No execution metadata is registered for tool: {tool_name}")
+
+        if metadata.mode != "read_only":
+            return self._reject("unsupported_domain", f"Tool is not read-only: {tool_name}", metadata)
+
+        if not isinstance(args, dict):
+            return self._reject("invalid_tool_args", f"Tool arguments must be an object for {tool_name}.", metadata)
+
+        if metadata.requires_resolved_system and "systemId" in args and not str(args.get("systemId") or "").strip():
+            return self._reject("missing_required_resolution", f"{tool_name} requires a non-empty resolved systemId.", metadata)
+
+        return ToolExecutionDecision(allowed=True, metadata=metadata)
+
+    def _reject(
+        self,
+        error_type: str,
+        message: str,
+        metadata: ToolMetadata | None = None,
+    ) -> ToolExecutionDecision:
+        return ToolExecutionDecision(
+            allowed=False,
+            status="error",
+            error_type=error_type,
+            message=message,
+            metadata=metadata,
+        )
+
+
+def build_tool_error_result(tool_name: str, decision: ToolExecutionDecision) -> dict[str, Any]:
+    return {
+        "status": decision.error_type or "tool_execution_error",
+        "tool": tool_name,
+        "message": decision.message,
+        "issues": [decision.message] if decision.message else [],
+    }

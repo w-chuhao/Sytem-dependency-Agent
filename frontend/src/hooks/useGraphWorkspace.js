@@ -3,7 +3,6 @@ import { explainGraphContext } from "../api/aiApi.js";
 import { buildChatGraphAction } from "../graph/chatGraphAction.js";
 import { buildGraphElements } from "../graph/elements.js";
 import { GraphInspectionFactory } from "../graph/inspection.js";
-import { buildGraphLayoutOptions } from "../graph/layout.js";
 import { buildStylesheet } from "../graph/stylesheet.js";
 import { readCyTheme } from "../graph/theme.js";
 import {
@@ -203,12 +202,6 @@ export function useGraphWorkspace() {
     systemTypeQuery,
     typedSystems
   ]);
-
-  useEffect(() => {
-    const cy = cyRef.current;
-    if (!cy || graph.nodes.length === 0) return;
-    cy.layout(buildGraphLayoutOptions()).run();
-  }, [graph.edges, graph.nodes]);
 
   useEffect(() => {
     if (!selected) {

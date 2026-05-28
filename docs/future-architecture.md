@@ -50,10 +50,9 @@ The backend should own stable APIs for:
 - alerts and incidents
 - AI chat and tool execution
 
-Near-term changes can continue using the existing Express backend. Future Python
-services, such as FastAPI workers or AI services, should be introduced only when
-they provide a clear benefit for Kubernetes integrations, ML/anomaly detection,
-or typed AI orchestration.
+Near-term changes should continue using the existing FastAPI backend. Additional
+workers or services should be introduced only when they provide a clear benefit
+for Kubernetes integrations, ML/anomaly detection, or typed AI orchestration.
 
 ## Graph Data Layer
 
@@ -163,6 +162,49 @@ Recommended direction:
   model-generated database queries or direct production-system access unless
   constrained, validated, and explicitly approved.
 
+The preferred agent architecture is a single LangGraph workflow with typed
+tools, not an orchestrator agent managing one autonomous agent per database. The
+current implementation starts this direction with `backend/app/services/ai_agent`:
+one generalized investigation workflow, dependency graph tools as the first tool
+provider, and empty extension providers for future observability, incident,
+runbook, and memory tools. The future investigation flow should look like this:
+
+```text
+User request
+  -> input guardrails
+  -> intent router
+  -> LangGraph workflow state
+  -> long-term memory retrieval when persistence is added
+  -> planner
+  -> typed graph/log/metric/incident/runbook tools
+  -> evidence normalization
+  -> verifier
+  -> frontend-ready response with references
+  -> persistence of messages, traces, evidence, and memory summaries when SQL is added
+```
+
+Neo4j, log stores, metrics stores, Postgres memory, runbooks, and incidents are
+data sources behind backend services and typed tools. The workflow should route,
+plan, call tools, merge evidence, verify claims, and return structured
+references. Separate autonomous agents should only be introduced later as
+separate workflows for genuinely distinct domains, not as one agent per storage
+system.
+
+The current runtime should keep tool-use checks lightweight: static tool
+metadata, deterministic pre-execution validation, stable tool error statuses,
+and structured `toolTrace`/evidence entries. These checks do not require extra
+model calls, external services, or a database. They should catch unknown tools,
+non-read-only tools, malformed arguments, blank system IDs, unsupported future
+domains, and runtime failures before they become misleading answers.
+
+When SQL persistence is added, agent observability should persist the same
+runtime shape rather than inventing a separate audit model. Useful tables will
+likely include `agent_runs`, `tool_calls`, `tool_errors`,
+`evidence_references`, and `answer_verifications`, linked to chat threads,
+messages, and stable system IDs where available. This makes wrong-tool choices,
+retries, partial evidence, verifier revisions, and unsupported-domain decisions
+auditable over time.
+
 Useful AI tools may include:
 
 - `get_service_graph(service_id)`
@@ -172,6 +214,8 @@ Useful AI tools may include:
 - `get_related_incidents(service_id)`
 - `search_runbooks(query)`
 - `explain_dependency_path(source_id, target_id)`
+- `retrieve_relevant_memories(service_id, query)`
 
 AI output should include structured references to systems, nodes, edges, logs,
-metrics, and incidents so the frontend can show evidence and highlight the graph.
+metrics, incidents, runbooks, and memories so the frontend can show evidence and
+highlight the graph.

@@ -1,25 +1,25 @@
 from typing import Any, Protocol
 
-from .graph_agent_context import GraphAgentRunContext, get_current_run_context
-from .graph_agent_schemas import ProtocolArgs, ResolveSystemReferenceArgs, SystemIdArgs, SystemTypeArgs
+from .context import AgentRunContext, get_current_run_context
+from .schemas import ProtocolArgs, ResolveSystemReferenceArgs, SystemIdArgs, SystemTypeArgs
 
 
-class GraphToolProvider(Protocol):
-    def build_tools(self, context: GraphAgentRunContext | None = None) -> list[Any]:
-        """Build LangChain-compatible tools."""
+class ToolProvider(Protocol):
+    def build_tools(self, context: AgentRunContext | None = None) -> list[Any]:
+        """Build LangChain-compatible tools for one backend data source."""
 
 
 class DependencyGraphToolProvider:
-    def build_tools(self, context: GraphAgentRunContext | None = None) -> list[Any]:
+    def build_tools(self, context: AgentRunContext | None = None) -> list[Any]:
         try:
             from langchain_core.tools import StructuredTool
         except ImportError as error:
             raise RuntimeError("langchain is not installed.") from error
 
-        def get_context() -> GraphAgentRunContext:
+        def get_context() -> AgentRunContext:
             current = context or get_current_run_context()
             if current is None:
-                raise RuntimeError("Graph agent tool context is not available.")
+                raise RuntimeError("Investigation agent tool context is not available.")
             return current
 
         def resolve_system_reference(rawSystemId: str) -> dict[str, Any]:

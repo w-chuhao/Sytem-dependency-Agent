@@ -1,33 +1,37 @@
 import json
+import time
 from typing import Any
 
 from ..ai_model_service import GeminiTextClient
 from ..graph_agent_support import GraphToolResultSummarizer, extract_json
 from ..graph_service import GraphService
 from ..system_reference_resolver import SystemReferenceResolver
-from .constants import GRAPH_AGENT_MAX_STEPS, LANGGRAPH_GRAPH_AGENT_PROMPT
-from .graph_agent_context import (
-    GraphAgentRunContext,
+from .constants import AGENT_MAX_STEPS, INVESTIGATION_AGENT_PROMPT
+from .context import (
+    AgentRunContext,
     get_current_run_context,
     record_tool_result,
     reset_current_run_context,
     set_current_run_context,
 )
-from .dependency_graph_tools import DependencyGraphToolProvider, GraphToolProvider
-from .graph_agent_schemas import GraphAgentFinalAnswer, GraphAgentState
+from .schemas import AgentFinalAnswer, AgentState
+from .tool_execution_guard import ToolExecutionGuard, build_tool_error_result
+from .tool_providers import DependencyGraphToolProvider, ToolProvider
 
 
-class LangGraphGraphAgentRunner:
+class LangGraphInvestigationAgentRunner:
     def __init__(
         self,
-        tool_providers: list[GraphToolProvider] | None = None,
+        tool_providers: list[ToolProvider] | None = None,
         summarizer: GraphToolResultSummarizer | None = None,
         model_client: GeminiTextClient | None = None,
-        max_steps: int = GRAPH_AGENT_MAX_STEPS,
+        execution_guard: ToolExecutionGuard | None = None,
+        max_steps: int = AGENT_MAX_STEPS,
     ):
         self.tool_providers = tool_providers or [DependencyGraphToolProvider()]
         self.summarizer = summarizer or GraphToolResultSummarizer()
         self.model_client = model_client or GeminiTextClient()
+        self.execution_guard = execution_guard or ToolExecutionGuard()
         self.max_steps = max_steps
         self.tools = self._build_tools()
         self.tool_map = {tool.name: tool for tool in self.tools}
@@ -41,7 +45,7 @@ class LangGraphGraphAgentRunner:
         graph_service: GraphService,
         resolver: SystemReferenceResolver,
     ) -> dict[str, Any]:
-        context = GraphAgentRunContext(
+        context = AgentRunContext(
             graph_service=graph_service,
             resolver=resolver,
             question=question,
@@ -53,9 +57,15 @@ class LangGraphGraphAgentRunner:
                 {
                     "question": question,
                     "history": history,
+                    "intent": "graph_query",
+                    "plan": [],
+                    "evidence": [],
+                    "references": [],
                     "availableTools": self.available_tools,
                     "toolTrace": [],
                     "lastToolData": None,
+                    "answerDraft": {},
+                    "verification": {},
                     "stepCount": 0,
                     "maxSteps": self.max_steps,
                     "status": "running",
@@ -71,6 +81,8 @@ class LangGraphGraphAgentRunner:
             "answer": final_answer.answer.strip(),
             "data": context.last_tool_data,
             "toolTrace": context.tool_trace,
+            "evidence": context.evidence,
+            "references": context.references,
             "followUpSuggestions": final_answer.followUpSuggestions,
         }
         if isinstance(context.last_tool_data, dict) and isinstance(context.last_tool_data.get("candidates"), list):
@@ -83,19 +95,22 @@ class LangGraphGraphAgentRunner:
         except ImportError as error:
             raise RuntimeError("langgraph is required.") from error
 
-        workflow = StateGraph(GraphAgentState)
-        # LangGraph owns the loop; this service owns tool validation and response shape.
+        workflow = StateGraph(AgentState)
+        # LangGraph owns the loop; backend services own tool validation and response shape.
+        workflow.add_node("prepare_request", self._prepare_request_node)
         workflow.add_node("model_decision", lambda state: self._model_decision_node(state))
         workflow.add_node("execute_tool", lambda state: self._execute_tool_node(state))
+        workflow.add_node("normalize_evidence", self._normalize_evidence_node)
         workflow.add_node("finalize", self._finalize_node)
         workflow.add_node("unsupported", self._unsupported_node)
-        workflow.set_entry_point("model_decision")
+        workflow.set_entry_point("prepare_request")
+        workflow.add_edge("prepare_request", "model_decision")
         workflow.add_conditional_edges(
             "model_decision",
             self._route_after_model_decision,
             {
                 "execute_tool": "execute_tool",
-                "finalize": "finalize",
+                "finalize": "normalize_evidence",
                 "unsupported": "unsupported",
             },
         )
@@ -104,67 +119,137 @@ class LangGraphGraphAgentRunner:
             self._route_after_tool_execution,
             {
                 "model_decision": "model_decision",
-                "finalize": "finalize",
+                "finalize": "normalize_evidence",
                 "unsupported": "unsupported",
             },
         )
+        workflow.add_edge("normalize_evidence", "finalize")
         workflow.add_edge("finalize", END)
         workflow.add_edge("unsupported", END)
         return workflow.compile()
 
-    def _model_decision_node(self, state: GraphAgentState) -> GraphAgentState:
+    def _prepare_request_node(self, state: AgentState) -> AgentState:
+        return {
+            **state,
+            "intent": state.get("intent") or "graph_query",
+            "plan": state.get("plan") or [],
+            "evidence": state.get("evidence") or [],
+            "references": state.get("references") or [],
+            "answerDraft": state.get("answerDraft") or {},
+            "verification": state.get("verification") or {},
+        }
+
+    def _model_decision_node(self, state: AgentState) -> AgentState:
         step = int(state.get("stepCount") or 0) + 1
         model = getattr(self.model_client, "model", None) or "configured model"
-        print(f"[Gemini] graph tool agent step {step} using {model}")
+        print(f"[Gemini] investigation agent step {step} using {model}")
         text = self.model_client.generate_text(
             self._build_step_prompt(state),
-            f"graph tool agent step {step}",
+            f"investigation agent step {step}",
         )
         parsed = extract_json(text)
-        print("[Gemini] graph tool agent response:", parsed)
+        print("[Gemini] investigation agent response:", parsed)
 
         if parsed.get("type") == "tool_call":
             return {**state, "stepCount": step, "nextAction": parsed, "status": "tool_call"}
         if parsed.get("type") == "final_answer":
-            return {**state, "stepCount": step, "finalAnswer": parsed, "status": "final_answer"}
+            return {**state, "stepCount": step, "finalAnswer": parsed, "answerDraft": parsed, "status": "final_answer"}
         return {
             **state,
             "stepCount": step,
             "status": "unsupported",
-            "reason": "The graph agent returned an unsupported output shape.",
+            "reason": "The investigation agent returned an unsupported output shape.",
         }
 
     def _execute_tool_node(
         self,
-        state: GraphAgentState,
-    ) -> GraphAgentState:
+        state: AgentState,
+    ) -> AgentState:
         context = get_current_run_context()
         if context is None:
-            return {**state, "status": "unsupported", "reason": "Graph agent run context is missing."}
+            return {**state, "status": "unsupported", "reason": "Investigation agent run context is missing."}
 
         action = state.get("nextAction") or {}
         tool_name = str(action.get("tool") or "").strip()
         tool = self.tool_map.get(tool_name)
-        if not tool:
-            return {**state, "status": "unsupported", "reason": f"Unsupported graph agent tool: {tool_name}"}
-
         args = action.get("args") if isinstance(action.get("args"), dict) else {}
         reason = str(action.get("reason") or "Selected by LangGraph tool loop.").strip()
+
+        decision = self.execution_guard.validate(tool_name, tool, args)
+        if not decision.allowed:
+            result = build_tool_error_result(tool_name, decision)
+            record_tool_result(
+                context,
+                self.summarizer,
+                tool_name,
+                args,
+                result,
+                reason,
+                status="error",
+                error_type=decision.error_type,
+            )
+            return {
+                **state,
+                "toolTrace": context.tool_trace,
+                "evidence": context.evidence,
+                "references": context.references,
+                "lastToolData": context.last_tool_data,
+                "nextAction": {},
+                "status": "unsupported",
+                "reason": decision.message,
+            }
+
+        started_at = time.perf_counter()
         try:
             result = tool.invoke(args)
         except Exception as error:
+            error_type = self._classify_tool_exception(error)
             result = {
-                "status": "invalid_tool_args",
+                "status": error_type,
                 "tool": tool_name,
-                "message": f"Invalid arguments for {tool_name}.",
+                "message": self._build_tool_error_message(tool_name, error_type),
                 "issues": [str(error) or "Tool invocation failed."],
             }
+            duration_ms = self._elapsed_ms(started_at)
+            record_tool_result(
+                context,
+                self.summarizer,
+                tool_name,
+                args,
+                result,
+                reason,
+                status="error",
+                error_type=error_type,
+                duration_ms=duration_ms,
+            )
+            return {
+                **state,
+                "toolTrace": context.tool_trace,
+                "evidence": context.evidence,
+                "references": context.references,
+                "lastToolData": context.last_tool_data,
+                "nextAction": {},
+                "status": "tool_executed",
+            }
 
-        record_tool_result(context, self.summarizer, tool_name, args, result, reason)
+        duration_ms = self._elapsed_ms(started_at)
+        record_tool_result(
+            context,
+            self.summarizer,
+            tool_name,
+            args,
+            result,
+            reason,
+            status="ok",
+            error_type=None,
+            duration_ms=duration_ms,
+        )
         if tool_name == "resolveSystemReference" and isinstance(result, dict) and result.get("status") != "resolved":
             return {
                 **state,
                 "toolTrace": context.tool_trace,
+                "evidence": context.evidence,
+                "references": context.references,
                 "lastToolData": context.last_tool_data,
                 "nextAction": {},
                 "status": "final_answer",
@@ -173,10 +258,26 @@ class LangGraphGraphAgentRunner:
         return {
             **state,
             "toolTrace": context.tool_trace,
+            "evidence": context.evidence,
+            "references": context.references,
             "lastToolData": context.last_tool_data,
             "nextAction": {},
             "status": "tool_executed",
         }
+
+    def _classify_tool_exception(self, error: Exception) -> str:
+        error_type_name = type(error).__name__.lower()
+        if "validation" in error_type_name or "schema" in error_type_name:
+            return "invalid_tool_args"
+        return "tool_runtime_error"
+
+    def _build_tool_error_message(self, tool_name: str, error_type: str) -> str:
+        if error_type == "invalid_tool_args":
+            return f"Invalid arguments for {tool_name}."
+        return f"{tool_name} failed during execution."
+
+    def _elapsed_ms(self, started_at: float) -> int:
+        return max(0, round((time.perf_counter() - started_at) * 1000))
 
     def _build_reference_resolution_answer(self, result: dict[str, Any]) -> dict[str, Any]:
         status = str(result.get("status") or "not_found")
@@ -202,13 +303,25 @@ class LangGraphGraphAgentRunner:
             "intent": "graphToolAgent",
         }
 
-    def _finalize_node(self, state: GraphAgentState) -> GraphAgentState:
+    def _normalize_evidence_node(self, state: AgentState) -> AgentState:
+        context = get_current_run_context()
+        if context is None:
+            return state
+        return {
+            **state,
+            "toolTrace": context.tool_trace,
+            "evidence": context.evidence,
+            "references": context.references,
+            "lastToolData": context.last_tool_data,
+        }
+
+    def _finalize_node(self, state: AgentState) -> AgentState:
         return state
 
-    def _unsupported_node(self, state: GraphAgentState) -> GraphAgentState:
+    def _unsupported_node(self, state: AgentState) -> AgentState:
         if state.get("finalAnswer"):
             return state
-        reason = state.get("reason") or "The graph agent could not complete this request safely."
+        reason = state.get("reason") or "The investigation agent could not complete this request safely."
         return {
             **state,
             "status": "unsupported",
@@ -222,7 +335,7 @@ class LangGraphGraphAgentRunner:
             },
         }
 
-    def _route_after_model_decision(self, state: GraphAgentState) -> str:
+    def _route_after_model_decision(self, state: AgentState) -> str:
         status = state.get("status")
         if status == "tool_call":
             return "execute_tool"
@@ -230,12 +343,12 @@ class LangGraphGraphAgentRunner:
             return "finalize"
         return "unsupported"
 
-    def _route_after_tool_execution(self, state: GraphAgentState) -> str:
+    def _route_after_tool_execution(self, state: AgentState) -> str:
         if state.get("status") == "unsupported":
             return "unsupported"
         if state.get("status") == "final_answer":
             return "finalize"
-        if int(state.get("stepCount") or 0) >= int(state.get("maxSteps") or GRAPH_AGENT_MAX_STEPS):
+        if int(state.get("stepCount") or 0) >= int(state.get("maxSteps") or AGENT_MAX_STEPS):
             return "unsupported"
         return "model_decision"
 
@@ -260,11 +373,15 @@ class LangGraphGraphAgentRunner:
             )
         return descriptions
 
-    def _build_step_prompt(self, state: GraphAgentState) -> str:
+    def _build_step_prompt(self, state: AgentState) -> str:
         return "\n".join(
             [
-                LANGGRAPH_GRAPH_AGENT_PROMPT.strip(),
+                INVESTIGATION_AGENT_PROMPT.strip(),
                 "",
+                f"Workflow intent: {state.get('intent') or 'graph_query'}",
+                f"Current plan: {json.dumps(state.get('plan') or [])}",
+                f"Evidence gathered: {json.dumps(state.get('evidence') or [])}",
+                f"References gathered: {json.dumps(state.get('references') or [])}",
                 f"Max remaining tool steps: {max(0, int(state.get('maxSteps') or 0) - int(state.get('stepCount') or 0))}",
                 f"Available tools: {json.dumps(state.get('availableTools') or [])}",
                 f"Executed tool trace: {json.dumps(state.get('toolTrace') or [])}",
@@ -289,17 +406,17 @@ class LangGraphGraphAgentRunner:
             ]
         )
 
-    def _extract_final_answer(self, result: Any) -> GraphAgentFinalAnswer:
+    def _extract_final_answer(self, result: Any) -> AgentFinalAnswer:
         parsed = result.get("finalAnswer") if isinstance(result, dict) else None
         if not isinstance(parsed, dict):
-            return GraphAgentFinalAnswer(
+            return AgentFinalAnswer(
                 status="unsupported",
-                message="The graph agent returned an unsupported output shape.",
-                answer="The graph agent returned an unsupported output shape.",
+                message="The investigation agent returned an unsupported output shape.",
+                answer="The investigation agent returned an unsupported output shape.",
             )
-        return GraphAgentFinalAnswer(
+        return AgentFinalAnswer(
             status=str(parsed.get("status") or "ok"),
-            message=str(parsed.get("message") or "Answered via read-only graph agent."),
+            message=str(parsed.get("message") or "Answered via read-only investigation agent."),
             answer=str(parsed.get("answer") or "").strip(),
             followUpSuggestions=[
                 str(item).strip()

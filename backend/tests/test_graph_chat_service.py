@@ -1,9 +1,10 @@
 from backend.app.services.graph_chat_service import GraphChatService
-from backend.app.services.langgraph_graph_agent import (
+from backend.app.services.ai_agent import (
     DependencyGraphToolProvider,
-    GraphAgentRunContext,
-    LangGraphGraphAgentRunner,
-    LANGGRAPH_GRAPH_AGENT_PROMPT,
+    GRAPH_TOOL_METADATA,
+    AgentRunContext,
+    INVESTIGATION_AGENT_PROMPT,
+    LangGraphInvestigationAgentRunner,
 )
 
 
@@ -389,7 +390,7 @@ def test_graph_chat_service_uses_llm_classifier_for_ambiguous_generic_prompt():
 
 # Verifies that graph tools are exposed through the provider.
 def test_graph_tool_provider_registers_graph_tools():
-    context = GraphAgentRunContext(
+    context = AgentRunContext(
         graph_service=StubGraphService(),
         resolver=None,
         question="What systems are affected by AUTH-SVC?",
@@ -402,6 +403,14 @@ def test_graph_tool_provider_registers_graph_tools():
     assert "getFullGraph" in tool_names
 
 
+# Verifies static metadata exists for the current graph tool surface.
+def test_graph_tool_metadata_registers_current_tools():
+    assert GRAPH_TOOL_METADATA["listAffectedSystems"].domain == "graph"
+    assert GRAPH_TOOL_METADATA["listAffectedSystems"].mode == "read_only"
+    assert GRAPH_TOOL_METADATA["listAffectedSystems"].requires_resolved_system is True
+    assert GRAPH_TOOL_METADATA["countSystems"].requires_resolved_system is False
+
+
 # Verifies the explicit LangGraph loop records a multi-step tool trace.
 def test_langgraph_agent_runs_multi_step_tool_loop():
     model_client = SequenceModelClient(
@@ -411,7 +420,7 @@ def test_langgraph_agent_runs_multi_step_tool_loop():
             '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.","answer":"AUTH-SVC affects PAYMENTS-SVC.","followUpSuggestions":["Show AUTH-SVC."],"intent":"graphToolAgent"}',
         ]
     )
-    runner = LangGraphGraphAgentRunner(model_client=model_client)
+    runner = LangGraphInvestigationAgentRunner(model_client=model_client)
 
     result = runner.run("What is affected by auth?", [], StubGraphService(), resolver_stub())
 
@@ -419,6 +428,12 @@ def test_langgraph_agent_runs_multi_step_tool_loop():
     assert result["answer"] == "AUTH-SVC affects PAYMENTS-SVC."
     assert result["data"] == ["PAYMENTS-SVC"]
     assert [item["tool"] for item in result["toolTrace"]] == ["resolveSystemReference", "listAffectedSystems"]
+    assert [item["status"] for item in result["toolTrace"]] == ["ok", "ok"]
+    assert all(item["errorType"] is None for item in result["toolTrace"])
+    assert all(isinstance(item["durationMs"], int) for item in result["toolTrace"])
+    assert [item["tool"] for item in result["evidence"]] == ["resolveSystemReference", "listAffectedSystems"]
+    assert [item["status"] for item in result["evidence"]] == ["ok", "ok"]
+    assert result["references"] == []
     assert len(model_client.prompts) == 3
 
 
@@ -432,7 +447,7 @@ def test_langgraph_agent_reuses_compiled_graph_between_runs():
             '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.","answer":"AUTH-SVC affects PAYMENTS-SVC.","followUpSuggestions":[],"intent":"graphToolAgent"}',
         ]
     )
-    runner = LangGraphGraphAgentRunner(model_client=model_client)
+    runner = LangGraphInvestigationAgentRunner(model_client=model_client)
     compiled_graph = runner.graph
     tool_map = runner.tool_map
 
@@ -453,7 +468,7 @@ def test_langgraph_agent_supports_closest_tool_flow():
             '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.","answer":"The graph includes Internal and External system types.","followUpSuggestions":[],"intent":"graphToolAgent"}',
         ]
     )
-    runner = LangGraphGraphAgentRunner(model_client=model_client)
+    runner = LangGraphInvestigationAgentRunner(model_client=model_client)
 
     result = runner.run("What types of systems do I have?", [], StubGraphService(), resolver_stub())
 
@@ -463,6 +478,31 @@ def test_langgraph_agent_supports_closest_tool_flow():
     assert "Internal and External" in result["answer"]
 
 
+# Verifies the generalized workflow prompt carries future-ready state fields.
+def test_investigation_agent_prompt_includes_workflow_state():
+    runner = LangGraphInvestigationAgentRunner(model_client=SequenceModelClient([]))
+
+    prompt = runner._build_step_prompt(
+        {
+            "question": "What is affected by AUTH-SVC?",
+            "history": [],
+            "intent": "graph_query",
+            "plan": [],
+            "evidence": [],
+            "references": [],
+            "availableTools": [],
+            "toolTrace": [],
+            "stepCount": 0,
+            "maxSteps": 5,
+        }
+    )
+
+    assert "Workflow intent: graph_query" in prompt
+    assert "Current plan:" in prompt
+    assert "Evidence gathered:" in prompt
+    assert "References gathered:" in prompt
+
+
 # Verifies max-step protection returns unsupported with preserved tool trace.
 def test_langgraph_agent_stops_at_max_steps_with_trace():
     model_client = SequenceModelClient(
@@ -470,7 +510,7 @@ def test_langgraph_agent_stops_at_max_steps_with_trace():
             '{"type":"tool_call","tool":"countSystems","args":{},"reason":"Count systems."}',
         ]
     )
-    runner = LangGraphGraphAgentRunner(model_client=model_client, max_steps=1)
+    runner = LangGraphInvestigationAgentRunner(model_client=model_client, max_steps=1)
 
     result = runner.run("How many systems?", [], StubGraphService(), resolver_stub())
 
@@ -486,12 +526,15 @@ def test_langgraph_agent_rejects_invalid_tool_name():
             '{"type":"tool_call","tool":"deleteEverything","args":{},"reason":"Bad tool."}',
         ]
     )
-    runner = LangGraphGraphAgentRunner(model_client=model_client)
+    runner = LangGraphInvestigationAgentRunner(model_client=model_client)
 
     result = runner.run("Delete graph?", [], StubGraphService(), resolver_stub())
 
     assert result["status"] == "unsupported"
-    assert result["toolTrace"] == []
+    assert result["toolTrace"][0]["tool"] == "deleteEverything"
+    assert result["toolTrace"][0]["status"] == "error"
+    assert result["toolTrace"][0]["errorType"] == "invalid_tool_name"
+    assert result["toolTrace"][0]["result"]["status"] == "invalid_tool_name"
     assert "Unsupported graph agent tool" in result["answer"]
 
 
@@ -502,14 +545,35 @@ def test_langgraph_agent_records_invalid_tool_args_safely():
             '{"type":"tool_call","tool":"listAffectedSystems","args":{},"reason":"Missing required system id."}',
         ]
     )
-    runner = LangGraphGraphAgentRunner(model_client=model_client, max_steps=1)
+    runner = LangGraphInvestigationAgentRunner(model_client=model_client, max_steps=1)
 
     result = runner.run("What is affected?", [], StubGraphService(), resolver_stub())
 
     assert result["status"] == "unsupported"
     assert result["toolTrace"][0]["tool"] == "listAffectedSystems"
+    assert result["toolTrace"][0]["status"] == "error"
+    assert result["toolTrace"][0]["errorType"] == "invalid_tool_args"
     assert result["toolTrace"][0]["result"]["status"] == "invalid_tool_args"
     assert result["data"]["status"] == "invalid_tool_args"
+
+
+# Verifies blank system IDs are rejected before graph tool execution.
+def test_langgraph_agent_rejects_blank_system_id_before_tool_execution():
+    model_client = SequenceModelClient(
+        [
+            '{"type":"tool_call","tool":"listAffectedSystems","args":{"systemId":"   "},"reason":"Find affected systems."}',
+        ]
+    )
+    runner = LangGraphInvestigationAgentRunner(model_client=model_client)
+
+    result = runner.run("What is affected?", [], StubGraphService(), resolver_stub())
+
+    assert result["status"] == "unsupported"
+    assert result["toolTrace"][0]["tool"] == "listAffectedSystems"
+    assert result["toolTrace"][0]["status"] == "error"
+    assert result["toolTrace"][0]["errorType"] == "missing_required_resolution"
+    assert result["toolTrace"][0]["result"]["status"] == "missing_required_resolution"
+    assert result["data"]["status"] == "missing_required_resolution"
 
 
 # Verifies unresolved references stop the agent before it queries the closest candidate.
@@ -536,7 +600,7 @@ def test_langgraph_agent_stops_when_system_reference_is_not_found():
             '{"type":"tool_call","tool":"resolveSystemReference","args":{"rawSystemId":"auth svc"},"reason":"Resolve approximate system."}',
         ]
     )
-    runner = LangGraphGraphAgentRunner(model_client=model_client)
+    runner = LangGraphInvestigationAgentRunner(model_client=model_client)
 
     result = runner.run("is auth svc a system in this database?", [], StubGraphService(), NotFoundResolver())
 
@@ -551,11 +615,11 @@ def test_langgraph_agent_stops_when_system_reference_is_not_found():
 
 # Verifies that LangGraph is instructed to use closest tools and derive grounded answers.
 def test_langgraph_prompt_includes_closest_tool_workflow():
-    assert "Closest-tool workflow:" in LANGGRAPH_GRAPH_AGENT_PROMPT
-    assert "choose the closest read-only tool" in LANGGRAPH_GRAPH_AGENT_PROMPT
-    assert "derive counts, distinct values, groups, or summaries from tool results" in LANGGRAPH_GRAPH_AGENT_PROMPT
-    assert "Use getFullGraph when the question needs graph-wide node or edge metadata" in LANGGRAPH_GRAPH_AGENT_PROMPT
-    assert "Do not continue with that closest candidate unless the user explicitly chooses it" in LANGGRAPH_GRAPH_AGENT_PROMPT
+    assert "Closest-tool workflow:" in INVESTIGATION_AGENT_PROMPT
+    assert "choose the closest read-only tool" in INVESTIGATION_AGENT_PROMPT
+    assert "derive counts, distinct values, groups, or summaries from tool results" in INVESTIGATION_AGENT_PROMPT
+    assert "Use getFullGraph when the question needs graph-wide node or edge metadata" in INVESTIGATION_AGENT_PROMPT
+    assert "Do not continue with that closest candidate unless the user explicitly chooses it" in INVESTIGATION_AGENT_PROMPT
 
 
 def resolver_stub():

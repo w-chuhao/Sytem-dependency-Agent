@@ -7,7 +7,7 @@ from ..graph_agent_support import (
     GraphChatPromptBuilder,
 )
 from ..graph_service import GraphService
-from ..langgraph_graph_agent import LangGraphGraphAgentRunner
+from ..ai_agent import LangGraphInvestigationAgentRunner
 from ..system_reference_resolver import SystemReferenceResolver
 from .constants import DEFAULT_FOLLOW_UPS
 from .intent_routing import GraphIntentClassifier, GraphToolRoutingPolicy
@@ -26,7 +26,7 @@ class GraphChatService:
         verifier: GraphAnswerVerifier | None = None,
         prompt_builder: GraphChatPromptBuilder | None = None,
         explanation_service: GraphExplanationService | None = None,
-        agent_runner: LangGraphGraphAgentRunner | None = None,
+        agent_runner: LangGraphInvestigationAgentRunner | None = None,
         routing_policy: GraphToolRoutingPolicy | None = None,
         intent_classifier: GraphIntentClassifier | None = None,
         response_factory: GraphChatResponseFactory | None = None,
@@ -41,7 +41,7 @@ class GraphChatService:
         self.explanation_service = explanation_service or GraphExplanationService()
         self.resolver = SystemReferenceResolver(self.graph_service)
         self.destructive_policy = DestructiveGraphRequestPolicy()
-        self.agent_runner = agent_runner or LangGraphGraphAgentRunner()
+        self.agent_runner = agent_runner or LangGraphInvestigationAgentRunner()
         self.routing_policy = routing_policy or GraphToolRoutingPolicy()
         self.intent_classifier = intent_classifier or GraphIntentClassifier(self.model_client)
         self.response_factory = response_factory or GraphChatResponseFactory(
@@ -107,7 +107,7 @@ class GraphChatService:
                 agent_result["followUpSuggestions"] = DEFAULT_FOLLOW_UPS
             return agent_result
         except Exception as error:
-            print("[LangGraph] graph tool agent failed:", str(error))
+            print("[LangGraph] investigation agent failed:", str(error))
             return None
 
     # Executes simple read-only graph tools without waiting for an LLM tool-selection loop.

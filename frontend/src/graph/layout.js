@@ -9,7 +9,7 @@ function buildDependencyMapLayout() {
     animate: false,
     avoidOverlap: true,
     nodeDimensionsIncludeLabels: true,
-    randomize: true,
+    randomize: false,
     componentSpacing: 180,
     nodeRepulsion: node => {
       const role = node.data("nodeRole");
@@ -32,6 +32,33 @@ function buildDependencyMapLayout() {
     coolingFactor: 0.95,
     minTemp: 1
   };
+}
+
+/**
+ * Seeds nodes with stable positions so the force layout converges consistently.
+ */
+export function applyStableLayoutSeed(cy) {
+  const nodes = cy.nodes().sort((a, b) => {
+    const degreeDelta = b.connectedEdges().length - a.connectedEdges().length;
+    if (degreeDelta !== 0) return degreeDelta;
+    return String(a.id()).localeCompare(String(b.id()));
+  });
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  const spacing = 170;
+
+  nodes.forEach((node, index) => {
+    if (index === 0) {
+      node.position({ x: 0, y: 0 });
+      return;
+    }
+
+    const radius = spacing * Math.sqrt(index);
+    const angle = index * goldenAngle;
+    node.position({
+      x: Math.cos(angle) * radius,
+      y: Math.sin(angle) * radius
+    });
+  });
 }
 
 /**
