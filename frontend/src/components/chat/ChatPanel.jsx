@@ -3,7 +3,6 @@ import { ChatAiExplanation } from "./ChatAiExplanation.jsx";
 import { ChatBubble } from "./ChatBubble.jsx";
 import { ChatFollowUps } from "./ChatFollowUps.jsx";
 import { ChatResultData } from "./ChatResultData.jsx";
-import { ChatToolTrace } from "./ChatToolTrace.jsx";
 import { ChatVerification } from "./ChatVerification.jsx";
 
 /**
@@ -77,7 +76,6 @@ export function ChatPanel({
           return (
             <ChatBubble key={`${turn.role}-${index}`} role="assistant" meta="Graph assistant">
               {turn.answer ? <p>{turn.answer}</p> : null}
-              {isLatestAssistant ? <ChatToolTrace toolTrace={result.toolTrace} /> : null}
               {isLatestAssistant ? <ChatResultData result={result} onUseSuggestion={onUseSuggestion} /> : null}
               {isLatestAssistant ? <ChatVerification verification={result.verification} /> : null}
               {isLatestAssistant ? <ChatAiExplanation explanation={result.aiExplanation} /> : null}
