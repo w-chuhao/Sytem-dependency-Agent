@@ -130,6 +130,8 @@ class Neo4jGraphRepository:
             return [value for value in values if value not in ("", None)]
         return values
 
+    # System node operations.
+
     # Merges a system node and any submitted dependency relationships.
     def create_system_with_dependencies(self, payload: dict[str, Any]) -> dict[str, Any]:
         system_id = payload["systemId"]
@@ -170,10 +172,6 @@ class Neo4jGraphRepository:
     def list_system_types(self) -> list[str]:
         return self._run_scalar_list(GET_SYSTEM_TYPES_QUERY, "systemType", omit_empty=True)
 
-    # Returns distinct dependency protocol values from graph relationships.
-    def list_protocols(self) -> list[str]:
-        return self._run_scalar_list(GET_PROTOCOLS_QUERY, "protocol", omit_empty=True)
-
     # Returns likely system IDs for fuzzy or partial user references.
     def list_system_candidates(self, raw_system_id: str, limit: int = 40) -> list[str]:
         query_lower = str(raw_system_id or "").lower().strip()
@@ -195,6 +193,16 @@ class Neo4jGraphRepository:
             },
         )
 
+    # Returns systems matching the requested system type filter.
+    def list_systems_by_type(self, system_type: str) -> list[str]:
+        return self._run_scalar_list(
+            GET_SYSTEMS_BY_TYPE_QUERY,
+            "systemId",
+            {"systemType": system_type},
+        )
+
+    # Relationship edge operations.
+
     # Merges one dependency import row into source, target, and relationship data.
     def upsert_dependency_row(self, payload: dict[str, Any]) -> dict[str, Any]:
         with self._session_factory() as session:
@@ -213,6 +221,10 @@ class Neo4jGraphRepository:
             )
             return self._map_dependency_row(_result_records(result)[0])
 
+    # Returns distinct dependency protocol values from graph relationships.
+    def list_protocols(self) -> list[str]:
+        return self._run_scalar_list(GET_PROTOCOLS_QUERY, "protocol", omit_empty=True)
+
     # Returns graph edges whose protocol matches the requested filter.
     def list_edges_by_protocol(self, protocol: str) -> list[dict[str, Any]]:
         records = self._run_records(GET_EDGES_BY_PROTOCOL_QUERY, {"protocol": protocol})
@@ -225,13 +237,7 @@ class Neo4jGraphRepository:
             for record in records
         ]
 
-    # Returns systems matching the requested system type filter.
-    def list_systems_by_type(self, system_type: str) -> list[str]:
-        return self._run_scalar_list(
-            GET_SYSTEMS_BY_TYPE_QUERY,
-            "systemId",
-            {"systemType": system_type},
-        )
+    # Dependency traversal and graph projection operations.
 
     # Returns a focused downstream graph rooted at the requested system.
     def get_downstream_graph(self, system_id: str) -> dict[str, Any]:
@@ -265,6 +271,8 @@ class Neo4jGraphRepository:
                 "nodes": [self._map_full_node(record) for record in _result_records(node_result)],
                 "edges": [self._map_full_edge(record) for record in _result_records(edge_result)],
             }
+
+    # Graph projection and response mapping helpers.
 
     # Serializes a basic Neo4j system node into API-friendly fields.
     def _map_system(self, record: Any) -> dict[str, Any]:

@@ -1,4 +1,4 @@
-from typing import Any, Protocol
+from typing import Any, Protocol, override
 
 from .context import AgentRunContext, get_current_run_context
 from .schemas import ProtocolArgs, ResolveSystemReferenceArgs, SystemIdArgs, SystemTypeArgs
@@ -12,8 +12,9 @@ class ToolProvider(Protocol):
 
 
 # Exposes read-only dependency graph operations as LangChain StructuredTool objects.
-class DependencyGraphToolProvider:
+class DependencyGraphToolProvider(ToolProvider):
     # Builds the tool list while keeping the public tool names stable for prompts and traces.
+    @override
     def build_tools(self, context: AgentRunContext | None = None) -> list[Any]:
         try:
             from langchain_core.tools import StructuredTool
@@ -98,12 +99,14 @@ class DependencyGraphToolProvider:
             return context.graph_service.get_full_graph()
 
         return [
+            # Reference resolution tools.
             make_tool(
                 resolve_system_reference,
                 name="resolveSystemReference",
                 description="Resolve an approximate system or node name to a stored systemId.",
                 args_schema=ResolveSystemReferenceArgs,
             ),
+            # System inventory and metadata tools.
             make_tool(
                 get_system_by_id,
                 name="getSystemById",
@@ -125,6 +128,7 @@ class DependencyGraphToolProvider:
                 name="listSystemTypes",
                 description="List distinct system types in the graph.",
             ),
+            # Relationship protocol and edge tools.
             make_tool(
                 list_protocols,
                 name="listProtocols",
@@ -142,6 +146,7 @@ class DependencyGraphToolProvider:
                 description="List systems that match one system type.",
                 args_schema=SystemTypeArgs,
             ),
+            # Dependency traversal and graph projection tools.
             make_tool(
                 get_downstream_graph,
                 name="getDownstreamGraph",

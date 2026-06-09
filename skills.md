@@ -80,9 +80,16 @@ Use this file when the task touches:
   `toolTrace`, `lastToolData`, `status`, or `finalAnswer`.
 - Use Pydantic `BaseModel` for API schemas, tool argument schemas, stable
   response objects, and other validation boundaries.
+- Use decorators when they make contracts explicit: `@override` for concrete
+  implementations of inherited or protocol methods, FastAPI route decorators for
+  API endpoints, and LangChain `@tool` only when it preserves stable tool names,
+  typed schemas, metadata, guards, traces, and tests.
 - Keep custom tool execution nodes when the app needs deterministic guards,
   request-local context, structured trace/evidence output, duration metadata,
   and stable frontend-facing error statuses.
+- Do not replace guarded `StructuredTool.from_function` registration with
+  tutorial-style `@tool` decorators unless the task proves it improves this
+  codebase without weakening safety or frontend contracts.
 - Preserve public tool names, API response shapes, safety metadata, and verifier
   inputs unless a task explicitly changes those contracts with tests.
 
@@ -109,6 +116,13 @@ Run the smallest useful check first, then broaden when shared behavior changed.
 
 - Preserve existing `System` and `AFFECTS` behavior unless the task explicitly
   includes a migration.
+- Keep node/system and relationship/edge repository logic in the same file while
+  the module remains readable, but group methods with comments by node/system
+  operations, relationship/edge operations, traversal queries, and graph
+  projection/mapping helpers.
+- Split node and edge repositories into separate files only when the combined
+  repository becomes hard to scan or new graph domains make the boundary
+  useful.
 - Test missing properties, `propagate`, protocol naming, and stable `systemId`
   handling.
 - Return enough IDs for frontend select, inspect, fit, and highlight actions.

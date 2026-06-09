@@ -42,6 +42,8 @@ class GraphService:
     def __init__(self, repository: Neo4jGraphRepository | None = None):
         self._repository = repository or Neo4jGraphRepository()
 
+    # System node operations.
+
     # Merges a system node and any submitted dependency relationships.
     def create_system_with_dependencies(self, payload: dict[str, Any]) -> dict[str, Any]:
         edges = EdgeRequestMapper.sanitize_many(payload.get("edges"))
@@ -71,25 +73,29 @@ class GraphService:
     def list_system_types(self) -> list[str]:
         return self._repository.list_system_types()
 
-    # Returns distinct dependency protocol values from graph relationships.
-    def list_protocols(self) -> list[str]:
-        return self._repository.list_protocols()
-
     # Returns likely system IDs for fuzzy or partial user references.
     def list_system_candidates(self, raw_system_id: str, limit: int = 40) -> list[str]:
         return self._repository.list_system_candidates(raw_system_id, limit)
+
+    # Returns systems matching the requested system type filter.
+    def list_systems_by_type(self, system_type: str) -> list[str]:
+        return self._repository.list_systems_by_type(system_type)
+
+    # Relationship edge operations.
 
     # Merges one dependency import row into source, target, and relationship data.
     def upsert_dependency_row(self, payload: dict[str, Any]) -> dict[str, Any]:
         return self._repository.upsert_dependency_row(payload)
 
+    # Returns distinct dependency protocol values from graph relationships.
+    def list_protocols(self) -> list[str]:
+        return self._repository.list_protocols()
+
     # Returns graph edges whose protocol matches the requested filter.
     def list_edges_by_protocol(self, protocol: str) -> list[dict[str, Any]]:
         return self._repository.list_edges_by_protocol(protocol)
 
-    # Returns systems matching the requested system type filter.
-    def list_systems_by_type(self, system_type: str) -> list[str]:
-        return self._repository.list_systems_by_type(system_type)
+    # Dependency traversal and graph projection operations.
 
     # Returns a focused downstream graph rooted at the requested system.
     def get_downstream_graph(self, system_id: str) -> dict[str, Any]:
