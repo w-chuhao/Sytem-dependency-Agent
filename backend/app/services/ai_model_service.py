@@ -23,15 +23,15 @@ class GeminiTextClient:
         retry_delay_seconds: float = 0.5,
     ):
         self.settings = get_settings()
-        self.model = model or self.settings.gemini_model
+        self.model = model or self.settings.ai_model_name
         self.max_retries = max_retries
         self.retry_delay_seconds = retry_delay_seconds
         self._client = None
 
     # Sends a prompt to Gemini and returns the generated text.
     def generate_text(self, prompt: str, purpose: str = "generation") -> str:
-        if not self.settings.gemini_api_key:
-            raise RuntimeError("GEMINI_API_KEY is not configured.")
+        if not self.settings.ai_model_api_key:
+            raise RuntimeError("AI_MODEL_API_KEY is not configured.")
 
         client = self._get_client()
 
@@ -61,7 +61,7 @@ class GeminiTextClient:
         except ImportError:
             raise RuntimeError("google-genai is not installed.")
 
-        self._client = genai.Client(api_key=self.settings.gemini_api_key)
+        self._client = genai.Client(api_key=self.settings.ai_model_api_key)
         return self._client
 
     # Extracts an HTTP-like status from Gemini SDK exceptions.

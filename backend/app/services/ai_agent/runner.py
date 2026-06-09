@@ -19,7 +19,9 @@ from .tool_execution_guard import ToolExecutionGuard, build_tool_error_result
 from .tool_providers import DependencyGraphToolProvider, ToolProvider
 
 
+# Runs the read-only LangGraph workflow that selects backend tools and returns a frontend-ready answer.
 class LangGraphInvestigationAgentRunner:
+    # Initializes the compiled graph, tool registry, model client, and safety guard once.
     def __init__(
         self,
         tool_providers: list[ToolProvider] | None = None,
@@ -38,6 +40,7 @@ class LangGraphInvestigationAgentRunner:
         self.available_tools = self._describe_tools(self.tools)
         self.graph = self._build_graph()
 
+    # Runs one graph-chat request through the compiled LangGraph workflow.
     def run(
         self,
         question: str,
@@ -89,6 +92,7 @@ class LangGraphInvestigationAgentRunner:
             response["candidates"] = context.last_tool_data["candidates"]
         return response
 
+    # Builds the explicit LangGraph flow in the same readable sequence as the course examples.
     def _build_graph(self) -> Any:
         try:
             from langgraph.graph import END, StateGraph
@@ -98,8 +102,8 @@ class LangGraphInvestigationAgentRunner:
         workflow = StateGraph(AgentState)
         # LangGraph owns the loop; backend services own tool validation and response shape.
         workflow.add_node("prepare_request", self._prepare_request_node)
-        workflow.add_node("model_decision", lambda state: self._model_decision_node(state))
-        workflow.add_node("execute_tool", lambda state: self._execute_tool_node(state))
+        workflow.add_node("model_decision", lambda state: self._model_call(state))
+        workflow.add_node("execute_tool", lambda state: self._call_tool(state))
         workflow.add_node("normalize_evidence", self._normalize_evidence_node)
         workflow.add_node("finalize", self._finalize_node)
         workflow.add_node("unsupported", self._unsupported_node)
@@ -107,7 +111,7 @@ class LangGraphInvestigationAgentRunner:
         workflow.add_edge("prepare_request", "model_decision")
         workflow.add_conditional_edges(
             "model_decision",
-            self._route_after_model_decision,
+            self._should_continue_after_model,
             {
                 "execute_tool": "execute_tool",
                 "finalize": "normalize_evidence",
@@ -116,7 +120,7 @@ class LangGraphInvestigationAgentRunner:
         )
         workflow.add_conditional_edges(
             "execute_tool",
-            self._route_after_tool_execution,
+            self._should_continue_after_tool,
             {
                 "model_decision": "model_decision",
                 "finalize": "normalize_evidence",
@@ -128,6 +132,7 @@ class LangGraphInvestigationAgentRunner:
         workflow.add_edge("unsupported", END)
         return workflow.compile()
 
+    # Normalizes missing state fields before the model sees the request.
     def _prepare_request_node(self, state: AgentState) -> AgentState:
         return {
             **state,
@@ -139,7 +144,8 @@ class LangGraphInvestigationAgentRunner:
             "verification": state.get("verification") or {},
         }
 
-    def _model_decision_node(self, state: AgentState) -> AgentState:
+    # Calls the model to choose either the next tool call or a final answer.
+    def _model_call(self, state: AgentState) -> AgentState:
         step = int(state.get("stepCount") or 0) + 1
         model = getattr(self.model_client, "model", None) or "configured model"
         print(f"[Gemini] investigation agent step {step} using {model}")
@@ -161,7 +167,8 @@ class LangGraphInvestigationAgentRunner:
             "reason": "The investigation agent returned an unsupported output shape.",
         }
 
-    def _execute_tool_node(
+    # Calls the selected backend tool after deterministic safety validation.
+    def _call_tool(
         self,
         state: AgentState,
     ) -> AgentState:
@@ -265,20 +272,24 @@ class LangGraphInvestigationAgentRunner:
             "status": "tool_executed",
         }
 
+    # Maps tool invocation exceptions into stable frontend-facing error types.
     def _classify_tool_exception(self, error: Exception) -> str:
         error_type_name = type(error).__name__.lower()
         if "validation" in error_type_name or "schema" in error_type_name:
             return "invalid_tool_args"
         return "tool_runtime_error"
 
+    # Builds a concise operator-facing message for a failed tool call.
     def _build_tool_error_message(self, tool_name: str, error_type: str) -> str:
         if error_type == "invalid_tool_args":
             return f"Invalid arguments for {tool_name}."
         return f"{tool_name} failed during execution."
 
+    # Converts a monotonic start time into a non-negative millisecond duration.
     def _elapsed_ms(self, started_at: float) -> int:
         return max(0, round((time.perf_counter() - started_at) * 1000))
 
+    # Builds the final clarification answer when a system name cannot be resolved safely.
     def _build_reference_resolution_answer(self, result: dict[str, Any]) -> dict[str, Any]:
         status = str(result.get("status") or "not_found")
         message = str(result.get("message") or "The requested system could not be resolved.").strip()
@@ -303,6 +314,7 @@ class LangGraphInvestigationAgentRunner:
             "intent": "graphToolAgent",
         }
 
+    # Copies accumulated tool trace and evidence from the per-run context into LangGraph state.
     def _normalize_evidence_node(self, state: AgentState) -> AgentState:
         context = get_current_run_context()
         if context is None:
@@ -315,9 +327,11 @@ class LangGraphInvestigationAgentRunner:
             "lastToolData": context.last_tool_data,
         }
 
+    # Leaves the completed state unchanged before LangGraph exits.
     def _finalize_node(self, state: AgentState) -> AgentState:
         return state
 
+    # Converts unsupported model or tool states into a safe final answer.
     def _unsupported_node(self, state: AgentState) -> AgentState:
         if state.get("finalAnswer"):
             return state
@@ -335,7 +349,8 @@ class LangGraphInvestigationAgentRunner:
             },
         }
 
-    def _route_after_model_decision(self, state: AgentState) -> str:
+    # Decides the next LangGraph edge after the model response.
+    def _should_continue_after_model(self, state: AgentState) -> str:
         status = state.get("status")
         if status == "tool_call":
             return "execute_tool"
@@ -343,7 +358,8 @@ class LangGraphInvestigationAgentRunner:
             return "finalize"
         return "unsupported"
 
-    def _route_after_tool_execution(self, state: AgentState) -> str:
+    # Decides whether to loop back to the model after one tool call.
+    def _should_continue_after_tool(self, state: AgentState) -> str:
         if state.get("status") == "unsupported":
             return "unsupported"
         if state.get("status") == "final_answer":
@@ -352,12 +368,14 @@ class LangGraphInvestigationAgentRunner:
             return "unsupported"
         return "model_decision"
 
+    # Builds the LangChain-compatible tools exposed to the model for this runner.
     def _build_tools(self) -> list[Any]:
         tools = []
         for provider in self.tool_providers:
             tools.extend(provider.build_tools())
         return tools
 
+    # Serializes tool names and schemas into the prompt-visible tool list.
     def _describe_tools(self, tools: list[Any]) -> list[dict[str, Any]]:
         descriptions = []
         for tool in tools:
@@ -373,6 +391,7 @@ class LangGraphInvestigationAgentRunner:
             )
         return descriptions
 
+    # Builds the model prompt from current workflow state, tools, evidence, and history.
     def _build_step_prompt(self, state: AgentState) -> str:
         return "\n".join(
             [
@@ -390,6 +409,7 @@ class LangGraphInvestigationAgentRunner:
             ]
         )
 
+    # Keeps recent chat history compact before placing it in the model prompt.
     def _serialize_history(self, history: list[dict[str, Any]]) -> str:
         if not history:
             return "[]"
@@ -406,6 +426,7 @@ class LangGraphInvestigationAgentRunner:
             ]
         )
 
+    # Converts LangGraph final state into the typed answer object used by the API response.
     def _extract_final_answer(self, result: Any) -> AgentFinalAnswer:
         parsed = result.get("finalAnswer") if isinstance(result, dict) else None
         if not isinstance(parsed, dict):
@@ -425,5 +446,6 @@ class LangGraphInvestigationAgentRunner:
             ][:3],
         )
 
+    # Keeps public status values limited to the frontend contract.
     def _normalize_status(self, status: str) -> str:
         return status if status in {"ok", "needs_clarification", "unsupported"} else "ok"

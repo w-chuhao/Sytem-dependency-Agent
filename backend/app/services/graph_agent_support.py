@@ -118,7 +118,7 @@ class GraphAnswerVerifier:
     # Initializes the object with its dependencies and local state.
     def __init__(self, model_client: GeminiTextClient | None = None, model: str | None = None):
         settings = get_settings()
-        self.model = model or settings.gemini_verifier_model
+        self.model = model or settings.ai_verifier_model
         self.model_client = model_client or GeminiTextClient(model=self.model)
 
     # Asks the verifier model to approve, revise, or mark an answer unverified.

@@ -3,7 +3,7 @@ from typing import Any, TypedDict
 from pydantic import BaseModel, Field
 
 
-# Structured final answer that LangGraph validates before returning to the API layer.
+# Defines the final answer shape that LangGraph returns to the API layer.
 class AgentFinalAnswer(BaseModel):
     status: str = Field(default="ok", description="One of ok, needs_clarification, or unsupported.")
     message: str = "Answered via read-only investigation agent."
@@ -11,23 +11,27 @@ class AgentFinalAnswer(BaseModel):
     followUpSuggestions: list[str] = Field(default_factory=list)
 
 
+# Defines arguments for resolving approximate system names before graph lookups.
 class ResolveSystemReferenceArgs(BaseModel):
     rawSystemId: str
 
 
+# Defines arguments for tools that require one exact systemId.
 class SystemIdArgs(BaseModel):
     systemId: str
 
 
+# Defines arguments for protocol-filtered graph edge tools.
 class ProtocolArgs(BaseModel):
     protocol: str
 
 
+# Defines arguments for system-type inventory tools.
 class SystemTypeArgs(BaseModel):
     systemType: str
 
 
-# Explicit state object for the generalized LangGraph workflow.
+# Tracks the mutable state passed between LangGraph nodes.
 class AgentState(TypedDict, total=False):
     question: str
     history: list[dict[str, Any]]

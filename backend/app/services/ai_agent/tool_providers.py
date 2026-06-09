@@ -4,69 +4,86 @@ from .context import AgentRunContext, get_current_run_context
 from .schemas import ProtocolArgs, ResolveSystemReferenceArgs, SystemIdArgs, SystemTypeArgs
 
 
+# Defines the interface for data-source-specific LangChain tool providers.
 class ToolProvider(Protocol):
+    # Builds LangChain-compatible tools for one backend data source.
     def build_tools(self, context: AgentRunContext | None = None) -> list[Any]:
         """Build LangChain-compatible tools for one backend data source."""
 
 
+# Exposes read-only dependency graph operations as LangChain StructuredTool objects.
 class DependencyGraphToolProvider:
+    # Builds the tool list while keeping the public tool names stable for prompts and traces.
     def build_tools(self, context: AgentRunContext | None = None) -> list[Any]:
         try:
             from langchain_core.tools import StructuredTool
         except ImportError as error:
             raise RuntimeError("langchain is not installed.") from error
 
+        # Gets the active run context for nested tool functions.
         def get_context() -> AgentRunContext:
             current = context or get_current_run_context()
             if current is None:
                 raise RuntimeError("Investigation agent tool context is not available.")
             return current
 
+        # Resolves a natural-language or approximate system reference to a stored systemId.
         def resolve_system_reference(rawSystemId: str) -> dict[str, Any]:
             context = get_context()
             return context.resolver.resolve(context.question, rawSystemId.strip())
 
+        # Fetches one system by exact resolved systemId.
         def get_system_by_id(systemId: str) -> dict[str, Any] | None:
             context = get_context()
             return context.graph_service.get_system_by_id(systemId.strip())
 
+        # Lists every stored systemId.
         def list_systems() -> list[str]:
             context = get_context()
             return context.graph_service.list_systems()
 
+        # Counts systems without exposing graph internals to the model.
         def count_systems() -> dict[str, Any]:
             context = get_context()
             systems = context.graph_service.list_systems()
             return {"count": len(systems), "label": "systems"}
 
+        # Lists distinct system types available in graph node properties.
         def list_system_types() -> list[str]:
             context = get_context()
             return context.graph_service.list_system_types()
 
+        # Lists distinct dependency protocols available on AFFECTS edges.
         def list_protocols() -> list[str]:
             context = get_context()
             return context.graph_service.list_protocols()
 
+        # Lists direct dependency edges matching one protocol.
         def get_edges_by_protocol(protocol: str) -> list[dict[str, Any]]:
             context = get_context()
             return context.graph_service.list_edges_by_protocol(protocol.strip())
 
+        # Lists systems that match one stored system type.
         def get_systems_by_type(systemType: str) -> list[str]:
             context = get_context()
             return context.graph_service.list_systems_by_type(systemType.strip())
 
+        # Fetches the direct downstream graph for one system.
         def get_downstream_graph(systemId: str) -> dict[str, Any]:
             context = get_context()
             return context.graph_service.get_downstream_graph(systemId.strip())
 
+        # Lists systems affected by one down or degraded system.
         def list_affected_systems(systemId: str) -> list[str]:
             context = get_context()
             return context.graph_service.list_affected_systems(systemId.strip())
 
+        # Lists upstream systems that may be root-cause candidates.
         def list_root_causes(systemId: str) -> list[dict[str, Any]]:
             context = get_context()
             return context.graph_service.list_root_causes(systemId.strip())
 
+        # Returns full topology for broad grounded summaries when no narrow tool exists.
         def get_full_graph() -> dict[str, list[dict[str, Any]]]:
             context = get_context()
             return context.graph_service.get_full_graph()

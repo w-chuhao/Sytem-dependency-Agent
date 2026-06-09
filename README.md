@@ -38,9 +38,9 @@ NEO4J_URI=neo4j+s://your-instance.databases.neo4j.io
 NEO4J_USER=neo4j
 NEO4J_PASSWORD=your_password
 PORT=8000
-GEMINI_API_KEY=
-GEMINI_MODEL=gemini-3.1-flash-lite
-GEMINI_VERIFIER_MODEL=gemini-2.5-flash-lite
+AI_MODEL_API_KEY=
+AI_MODEL_NAME=gemini-3.1-flash-lite
+AI_VERIFIER_MODEL=gemini-2.5-flash-lite
 SYSTEM_CANDIDATE_POOL_LIMIT=40
 ```
 
@@ -103,7 +103,7 @@ Base URL: `http://localhost:8000`
 
 - `POST /api/ai/query-graph`
   Runs the Gemini read-only graph tool agent, executes only approved Python
-  graph tools, verifies the answer with `GEMINI_VERIFIER_MODEL`, and returns
+  graph tools, verifies the answer with `AI_VERIFIER_MODEL`, and returns
   structured data plus a concise answer.
 
 - `POST /api/import/csv`
@@ -114,7 +114,7 @@ Base URL: `http://localhost:8000`
 ## Notes
 - Frontend requests default to `http://localhost:8000/api`.
 - Override the frontend backend with `VITE_API_ROOT`, `VITE_GRAPH_API_BASE`, or `VITE_AI_API_BASE`.
-- Add `GEMINI_API_KEY` to `backend/.env` to enable graph chat, candidate reranking, answer verification, and graph explanations.
+- Add `AI_MODEL_API_KEY` to `backend/.env` to enable graph chat, candidate reranking, answer verification, and graph explanations.
 - Optional: `SYSTEM_CANDIDATE_POOL_LIMIT` controls how many Neo4j node IDs are
   shortlisted before Gemini reranks ambiguous system references.
 - The Python Graph Chat implementation uses a bounded read-only tool loop and

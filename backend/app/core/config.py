@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,9 +14,18 @@ class Settings(BaseSettings):
     neo4j_user: str = ""
     neo4j_password: str = ""
     port: int = 8000
-    gemini_api_key: str = ""
-    gemini_model: str = "gemini-3.1-flash-lite"
-    gemini_verifier_model: str = "gemini-2.5-flash-lite"
+    ai_model_api_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("AI_MODEL_API_KEY", "GEMINI_API_KEY"),
+    )
+    ai_model_name: str = Field(
+        default="gemini-3.1-flash-lite",
+        validation_alias=AliasChoices("AI_MODEL_NAME", "GEMINI_MODEL"),
+    )
+    ai_verifier_model: str = Field(
+        default="gemini-2.5-flash-lite",
+        validation_alias=AliasChoices("AI_VERIFIER_MODEL", "GEMINI_VERIFIER_MODEL"),
+    )
     system_candidate_pool_limit: int = 40
 
     model_config = SettingsConfigDict(

@@ -34,5 +34,5 @@ python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
 The chat route uses a LangChain-backed read-only graph agent with approved
 Python graph tools. The public response shape stays stable for the frontend, and
-final answers are checked by `GEMINI_VERIFIER_MODEL`. Future multi-step agent
+final answers are checked by `AI_VERIFIER_MODEL`. Future multi-step agent
 workflows should move this LangChain tool layer into LangGraph workflows.

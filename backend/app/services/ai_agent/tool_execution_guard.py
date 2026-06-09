@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from typing import Any
 
 
+# Describes the safety metadata required before a tool can run.
 @dataclass(frozen=True)
 class ToolMetadata:
     domain: str
@@ -10,6 +11,7 @@ class ToolMetadata:
     requires_resolved_system: bool = False
 
 
+# Captures the validation result for one proposed model-selected tool call.
 @dataclass(frozen=True)
 class ToolExecutionDecision:
     allowed: bool
@@ -35,10 +37,13 @@ GRAPH_TOOL_METADATA: dict[str, ToolMetadata] = {
 }
 
 
+# Applies deterministic safety checks before any model-selected tool executes.
 class ToolExecutionGuard:
+    # Initializes the guard with the registered tool metadata map.
     def __init__(self, metadata_by_tool: dict[str, ToolMetadata] | None = None):
         self.metadata_by_tool = metadata_by_tool or GRAPH_TOOL_METADATA
 
+    # Validates tool name, metadata, mode, arguments, and resolved system IDs.
     def validate(self, tool_name: str, tool: Any, args: Any) -> ToolExecutionDecision:
         if not tool_name or tool is None:
             return self._reject("invalid_tool_name", f"Unsupported graph agent tool: {tool_name}")
@@ -58,6 +63,7 @@ class ToolExecutionGuard:
 
         return ToolExecutionDecision(allowed=True, metadata=metadata)
 
+    # Builds a stable rejected decision for frontend trace and evidence output.
     def _reject(
         self,
         error_type: str,
@@ -73,6 +79,7 @@ class ToolExecutionGuard:
         )
 
 
+# Converts a rejected tool decision into the same shape as runtime tool errors.
 def build_tool_error_result(tool_name: str, decision: ToolExecutionDecision) -> dict[str, Any]:
     return {
         "status": decision.error_type or "tool_execution_error",
