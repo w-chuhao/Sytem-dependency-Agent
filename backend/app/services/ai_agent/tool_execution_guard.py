@@ -39,7 +39,6 @@ GRAPH_TOOL_METADATA: dict[str, ToolMetadata] = {
 
 # Applies deterministic safety checks before any model-selected tool executes.
 class ToolExecutionGuard:
-    # Initializes the guard with the registered tool metadata map.
     def __init__(self, metadata_by_tool: dict[str, ToolMetadata] | None = None):
         self.metadata_by_tool = metadata_by_tool or GRAPH_TOOL_METADATA
 

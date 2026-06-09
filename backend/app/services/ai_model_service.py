@@ -15,7 +15,6 @@ RETRYABLE_STATUS_CODES = {429, 500, 503}
 
 # Wraps calls to the configured Gemini text generation API.
 class GeminiTextClient:
-    # Initializes the object with its dependencies and local state.
     def __init__(
         self,
         model: str | None = None,
@@ -96,7 +95,6 @@ class GeminiTextClient:
 
 # Creates deterministic or model-generated explanations for visible graph state.
 class GraphExplanationService:
-    # Initializes the object with its dependencies and local state.
     def __init__(self, model_client: GeminiTextClient | None = None):
         self.model_client = model_client or GeminiTextClient()
 

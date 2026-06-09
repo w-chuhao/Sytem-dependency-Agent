@@ -13,7 +13,6 @@ from .constants import (
 
 # Builds graph-chat responses that do not execute graph tools.
 class GraphChatResponseFactory:
-    # Initializes the object with model dependencies used for fallback wording.
     def __init__(
         self,
         model_client: GeminiTextClient | None = None,

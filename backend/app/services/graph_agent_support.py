@@ -115,7 +115,6 @@ class GraphChatPromptBuilder:
 
 # Verifies model-written graph answers against the structured tool result.
 class GraphAnswerVerifier:
-    # Initializes the object with its dependencies and local state.
     def __init__(self, model_client: GeminiTextClient | None = None, model: str | None = None):
         settings = get_settings()
         self.model = model or settings.ai_verifier_model

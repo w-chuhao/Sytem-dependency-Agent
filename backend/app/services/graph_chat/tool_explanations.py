@@ -6,7 +6,6 @@ from .constants import EXPLAINABLE_GRAPH_TOOLS
 
 # Builds explanation contexts and delegates graph-result narration to the model service.
 class GraphToolExplanationBuilder:
-    # Initializes the object with its dependencies.
     def __init__(self, explanation_service: GraphExplanationService | None = None):
         self.explanation_service = explanation_service or GraphExplanationService()
 

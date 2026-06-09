@@ -3,7 +3,6 @@ from backend.app.services.graph_service import GraphService
 
 # Provides a test double used to isolate behavior in this test module.
 class SpyRepository:
-    # Initializes the test double with local state.
     def __init__(self):
         self.received_system_id = None
 

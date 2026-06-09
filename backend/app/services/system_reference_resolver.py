@@ -61,7 +61,6 @@ class SystemReferenceResolver:
     MIN_NOT_FOUND_CANDIDATE_SCORE = 20
     MIN_AMBIGUOUS_CANDIDATE_SCORE = 55
 
-    # Initializes the object with its dependencies and local state.
     def __init__(
         self,
         graph_service: GraphService | None = None,

@@ -8,9 +8,6 @@ import {
 } from "../api/graphApi.js";
 
 export class GraphDataLoader {
-  /**
-   * Stores API loader functions used by the graph data hook.
-   */
   constructor({
     fetchFullGraph = getFullGraph,
     fetchAffectedSystems = getAffectedSystems,
@@ -25,9 +22,6 @@ export class GraphDataLoader {
     this.fetchSystemsByType = fetchSystemsByType;
   }
 
-  /**
-   * Loads the full graph and normalizes missing arrays.
-   */
   async loadGraph() {
     const data = await this.fetchFullGraph();
     return {
@@ -36,33 +30,21 @@ export class GraphDataLoader {
     };
   }
 
-  /**
-   * Loads affected systems for one selected system.
-   */
   async loadAffectedSystems(systemId) {
     const data = await this.fetchAffectedSystems(systemId);
     return data.affected || [];
   }
 
-  /**
-   * Loads upstream root-cause candidates for one selected system.
-   */
   async loadRootCauses(systemId) {
     const data = await this.fetchRootCauses(systemId);
     return data.rootCauses || [];
   }
 
-  /**
-   * Loads edges filtered by protocol.
-   */
   async loadEdgesByProtocol(protocol) {
     const data = await this.fetchEdgesByProtocol(protocol);
     return data.edges || [];
   }
 
-  /**
-   * Loads systems filtered by type.
-   */
   async loadSystemsByType(systemType) {
     const data = await this.fetchSystemsByType(systemType);
     return data.systems || [];
@@ -98,20 +80,10 @@ export function useGraphData({ queryMode, selected, protocolQuery, systemTypeQue
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  /**
-   * Load the full graph used by Cytoscape.
-   *
-   * @returns {Promise<void>}
-   */
   async function loadGraph() {
     setGraph(await graphDataLoader.loadGraph());
   }
 
-  /**
-   * Refresh the graph after import or other data changes.
-   *
-   * @returns {Promise<void>}
-   */
   async function refreshAll() {
     await loadGraph();
   }
@@ -120,72 +92,45 @@ export function useGraphData({ queryMode, selected, protocolQuery, systemTypeQue
     refreshAll().catch(e => setError(e.message));
   }, []);
 
-  /**
-   * Loads impact-analysis results for the currently selected system.
-   */
+  async function loadQueryResult(loadResult, setResult) {
+    setLoading(true);
+    setError("");
+
+    try {
+      setResult(await loadResult());
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function loadAffectedSystemsForSelectedNode() {
-    setLoading(true);
-    setError("");
-
-    try {
-      const affectedSystems = await graphDataLoader.loadAffectedSystems(selected);
-      setAffected(affectedSystems);
-    } catch (error) {
-      setError(error.message);
-    } finally {
-      setLoading(false);
-    }
+    await loadQueryResult(
+      () => graphDataLoader.loadAffectedSystems(selected),
+      setAffected
+    );
   }
 
-  /**
-   * Loads root-cause candidates for the currently selected system.
-   */
   async function loadRootCausesForSelectedNode() {
-    setLoading(true);
-    setError("");
-
-    try {
-      const rootCauseSystems = await graphDataLoader.loadRootCauses(selected);
-      setRootCauses(rootCauseSystems);
-    } catch (error) {
-      setError(error.message);
-    } finally {
-      setLoading(false);
-    }
+    await loadQueryResult(
+      () => graphDataLoader.loadRootCauses(selected),
+      setRootCauses
+    );
   }
 
-  /**
-   * Loads graph edges matching the active protocol filter.
-   */
   async function loadProtocolEdges(protocol) {
-    setLoading(true);
-    setError("");
-
-    try {
-      const edges = await graphDataLoader.loadEdgesByProtocol(protocol);
-      setProtocolEdges(edges);
-    } catch (error) {
-      setError(error.message);
-    } finally {
-      setLoading(false);
-    }
+    await loadQueryResult(
+      () => graphDataLoader.loadEdgesByProtocol(protocol),
+      setProtocolEdges
+    );
   }
 
-  /**
-   * Loads systems matching the active system-type filter.
-   */
   async function loadSystemsMatchingType(systemType) {
-    setLoading(true);
-    setError("");
-
-    try {
-      const systemsByType = await graphDataLoader.loadSystemsByType(systemType);
-      setTypedSystems(systemsByType);
-    } catch (error) {
-      setError(error.message);
-    } finally {
-      setLoading(false);
-    }
+    await loadQueryResult(
+      () => graphDataLoader.loadSystemsByType(systemType),
+      setTypedSystems
+    );
   }
 
   useEffect(() => {

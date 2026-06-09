@@ -40,7 +40,6 @@ class StubGraphService:
 
 # Provides a test double used to isolate behavior in this test module.
 class StubAgentRunner:
-    # Initializes the test double with local state.
     def __init__(self):
         self.question = None
         self.history = None
@@ -162,7 +161,6 @@ class SequenceModelClient:
 
 # Provides a test double used to isolate behavior in this test module.
 class StubVerifier:
-    # Initializes the test double with local state.
     def __init__(self):
         self.input = None
 

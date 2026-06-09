@@ -99,7 +99,6 @@ class GraphToolRoutingPolicy:
 class GraphIntentClassifier:
     ROUTES = {"graph_query", "generic_chat", "needs_clarification", "unsupported"}
 
-    # Initializes the classifier with the same model client used by chat fallback.
     def __init__(self, model_client: GeminiTextClient | None = None):
         self.model_client = model_client or GeminiTextClient()
 

@@ -6,43 +6,34 @@ from backend.app.main import create_app
 
 # Provides a test double used to isolate behavior in this test module.
 class StubGraphService:
-    # Initializes the test double with local state.
     def __init__(self, affected):
         self.affected = affected
         self.received_system_id = None
         self.created_payload = None
 
-    # Returns a deterministic affected-system list for service tests.
     def list_affected_systems(self, system_id):
         self.received_system_id = system_id
         return self.affected
 
-    # Supports test behavior for create_system_with_dependencies.
     def create_system_with_dependencies(self, payload):
         self.created_payload = payload
         return {"system": {"systemId": payload["systemId"], "properties": {}}, "edgeCount": len(payload["edges"])}
 
-    # Supports test behavior for list_systems.
     def list_systems(self):
         return ["source-system", "target-system"]
 
-    # Supports test behavior for list_edges_by_protocol.
     def list_edges_by_protocol(self, protocol):
         return [{"fromSystem": "source-system", "toSystem": "target-system", "protocol": protocol}]
 
-    # Supports test behavior for list_systems_by_type.
     def list_systems_by_type(self, system_type):
         return [f"{system_type}-system"]
 
-    # Supports test behavior for get_downstream_graph.
     def get_downstream_graph(self, system_id):
         return {"nodes": [{"id": system_id}], "edges": []}
 
-    # Supports test behavior for list_root_causes.
     def list_root_causes(self, system_id):
         return [{"systemId": "root-system", "minHops": 1}]
 
-    # Supports test behavior for get_full_graph.
     def get_full_graph(self):
         return {"nodes": [{"id": "source-system"}], "edges": []}
 

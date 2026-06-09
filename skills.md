@@ -66,6 +66,25 @@ Use this file when the task touches:
   non-obvious control flow, side effects, or integration constraints.
 - Keep comments useful and maintainable. Explain intent, constraints, and
   reasoning; avoid restating obvious code line by line.
+- Keep naming of the files and functions intuitive
+
+## LangGraph Agent Coding Style
+
+- Prefer readable ReAct-style workflow names for agent graphs when they match
+  the behavior: use names such as `agent`, `tools`, `prepare_request`,
+  `normalize_evidence`, `finalize`, and `unsupported`.
+- Do not copy tutorial code blindly. Adopt course-style naming or graph shape
+  only when it improves clarity without weakening this app's contracts.
+- Keep LangGraph internal state as an explicit `TypedDict` when nodes need
+  workflow fields such as `history`, `plan`, `evidence`, `references`,
+  `toolTrace`, `lastToolData`, `status`, or `finalAnswer`.
+- Use Pydantic `BaseModel` for API schemas, tool argument schemas, stable
+  response objects, and other validation boundaries.
+- Keep custom tool execution nodes when the app needs deterministic guards,
+  request-local context, structured trace/evidence output, duration metadata,
+  and stable frontend-facing error statuses.
+- Preserve public tool names, API response shapes, safety metadata, and verifier
+  inputs unless a task explicitly changes those contracts with tests.
 
 ## Common Checks
 

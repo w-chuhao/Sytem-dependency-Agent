@@ -18,7 +18,6 @@ from .verification_policy import GraphAnswerVerificationPolicy
 
 # Coordinates destructive-request checks, tool execution, model answers, and verification.
 class GraphChatService:
-    # Initializes the object with its dependencies and local state.
     def __init__(
         self,
         graph_service: GraphService | None = None,

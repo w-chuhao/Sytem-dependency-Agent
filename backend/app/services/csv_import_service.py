@@ -141,7 +141,6 @@ class CsvImportRecordValidator:
 
 # Builds a corrected CSV document from editable preview rows.
 class EditableCsvBuilder:
-    # Initializes the object with its dependencies and local state.
     def __init__(self):
         self.headers = [
             "source_system_id",
@@ -176,7 +175,6 @@ class EditableCsvBuilder:
 # Canonicalization keeps imported relationships attached to stable System
 # identifiers, which is more useful for graph traversal than storing aliases.
 class SystemReferenceCanonicalizer:
-    # Initializes the object with its dependencies and local state.
     def __init__(self, resolver: SystemReferenceResolver | None = None):
         self.resolver = resolver or SystemReferenceResolver()
 
@@ -229,7 +227,6 @@ class SystemReferenceCanonicalizer:
 # Coordinates CSV parsing, mapping, validation, duplicate detection, and
 # persistence. This is the current ingestion pipeline for dependency data.
 class CsvImportService:
-    # Initializes the object with its dependencies and local state.
     def __init__(
         self,
         graph_service: GraphService | None = None,
@@ -251,7 +248,7 @@ class CsvImportService:
     # Previews or applies CSV dependency rows and returns row-level outcomes.
     def import_dependencies(self, payload: dict[str, Any]) -> dict[str, Any]:
         csv_text = str(payload.get("csvText") or "")
-        apply = bool(payload.get("apply"))
+        apply_import = bool(payload.get("apply"))
         filename = str(payload.get("filename") or "").strip()
         parsed = self.parser.parse(csv_text)
         mapped_rows = []
@@ -263,7 +260,7 @@ class CsvImportService:
 
         self.mark_duplicate_rows(mapped_rows)
         has_validation_errors = any(row["issues"] for row in mapped_rows)
-        counts = self.persist_valid_rows(mapped_rows, apply, has_validation_errors)
+        counts = self.persist_valid_rows(mapped_rows, apply_import, has_validation_errors)
 
         return {
             "parsedRowCount": len(parsed["rows"]),
@@ -336,12 +333,12 @@ class CsvImportService:
     def persist_valid_rows(
         self,
         rows: list[dict[str, Any]],
-        apply: bool,
+        apply_import: bool,
         has_validation_errors: bool,
     ) -> dict[str, int]:
         # The import is all-or-nothing for validation errors: one bad row keeps
         # the batch in preview/edit mode instead of partially updating Neo4j.
-        if not apply or has_validation_errors:
+        if not apply_import or has_validation_errors:
             return {"importedCount": 0, "skippedCount": len(rows)}
 
         imported_count = 0

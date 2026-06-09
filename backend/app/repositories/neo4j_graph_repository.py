@@ -33,7 +33,6 @@ def _record_value(record: Any, key: str) -> Any:
     return record[key]
 
 
-
 # Materializes Neo4j query results as a list of records.
 def _result_records(result: Any) -> list[Any]:
     if hasattr(result, "records"):
@@ -44,7 +43,6 @@ def _result_records(result: Any) -> list[Any]:
 
 # Accumulates unique nodes and edges for downstream graph responses.
 class DownstreamGraphProjection:
-    # Initializes the object with its dependencies and local state.
     def __init__(self, root_system_id: str):
         self.root_system_id = root_system_id
         self.nodes: dict[str, dict[str, str]] = {}
@@ -109,7 +107,6 @@ class DownstreamGraphProjection:
 
 # Encapsulates all Neo4j read and write queries for the dependency graph.
 class Neo4jGraphRepository:
-    # Initializes the object with its dependencies and local state.
     def __init__(self, session_factory: Callable[[], Any] = get_session):
         self._session_factory = session_factory
 

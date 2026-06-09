@@ -7,14 +7,12 @@ from backend.app.repositories.neo4j_graph_repository import (
 
 # Provides a test double used to isolate behavior in this test module.
 class FakeResult:
-    # Initializes the test double with local state.
     def __init__(self, records):
         self.records = records
 
 
 # Provides a test double used to isolate behavior in this test module.
 class FakeSession:
-    # Initializes the test double with local state.
     def __init__(self):
         self.query = None
         self.params = None

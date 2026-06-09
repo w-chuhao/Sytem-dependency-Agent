@@ -9,7 +9,6 @@ from backend.app.main import create_app
 
 # Provides a test double used to isolate behavior in this test module.
 class StubExplanationService:
-    # Initializes the test double with local state.
     def __init__(self):
         self.context = None
 
@@ -21,7 +20,6 @@ class StubExplanationService:
 
 # Provides a test double used to isolate behavior in this test module.
 class StubChatService:
-    # Initializes the test double with local state.
     def __init__(self):
         self.question = None
         self.history = None

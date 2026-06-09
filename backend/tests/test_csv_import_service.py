@@ -10,7 +10,6 @@ class NoopCanonicalizer:
 
 # Provides a test double used to isolate behavior in this test module.
 class SpyGraphService:
-    # Initializes the test double with local state.
     def __init__(self):
         self.persisted_rows = []
 

@@ -21,7 +21,6 @@ from .tool_providers import DependencyGraphToolProvider, ToolProvider
 
 # Runs the read-only LangGraph workflow that selects backend tools and returns a frontend-ready answer.
 class LangGraphInvestigationAgentRunner:
-    # Initializes the compiled graph, tool registry, model client, and safety guard once.
     def __init__(
         self,
         tool_providers: list[ToolProvider] | None = None,
@@ -92,7 +91,7 @@ class LangGraphInvestigationAgentRunner:
             response["candidates"] = context.last_tool_data["candidates"]
         return response
 
-    # Builds the explicit LangGraph flow in the same readable sequence as the course examples.
+    # Builds the explicit ReAct-style LangGraph flow while preserving backend safety checks.
     def _build_graph(self) -> Any:
         try:
             from langgraph.graph import END, StateGraph
@@ -100,29 +99,29 @@ class LangGraphInvestigationAgentRunner:
             raise RuntimeError("langgraph is required.") from error
 
         workflow = StateGraph(AgentState)
-        # LangGraph owns the loop; backend services own tool validation and response shape.
+        # LangGraph owns the agent/tools loop; backend services own validation and response shape.
         workflow.add_node("prepare_request", self._prepare_request_node)
-        workflow.add_node("model_decision", lambda state: self._model_call(state))
-        workflow.add_node("execute_tool", lambda state: self._call_tool(state))
+        workflow.add_node("agent", self._agent_node)
+        workflow.add_node("tools", self._tools_node)
         workflow.add_node("normalize_evidence", self._normalize_evidence_node)
         workflow.add_node("finalize", self._finalize_node)
         workflow.add_node("unsupported", self._unsupported_node)
         workflow.set_entry_point("prepare_request")
-        workflow.add_edge("prepare_request", "model_decision")
+        workflow.add_edge("prepare_request", "agent")
         workflow.add_conditional_edges(
-            "model_decision",
-            self._should_continue_after_model,
+            "agent",
+            self._should_continue_after_agent,
             {
-                "execute_tool": "execute_tool",
+                "tools": "tools",
                 "finalize": "normalize_evidence",
                 "unsupported": "unsupported",
             },
         )
         workflow.add_conditional_edges(
-            "execute_tool",
-            self._should_continue_after_tool,
+            "tools",
+            self._should_continue_after_tools,
             {
-                "model_decision": "model_decision",
+                "agent": "agent",
                 "finalize": "normalize_evidence",
                 "unsupported": "unsupported",
             },
@@ -145,7 +144,7 @@ class LangGraphInvestigationAgentRunner:
         }
 
     # Calls the model to choose either the next tool call or a final answer.
-    def _model_call(self, state: AgentState) -> AgentState:
+    def _agent_node(self, state: AgentState) -> AgentState:
         step = int(state.get("stepCount") or 0) + 1
         model = getattr(self.model_client, "model", None) or "configured model"
         print(f"[Gemini] investigation agent step {step} using {model}")
@@ -168,7 +167,7 @@ class LangGraphInvestigationAgentRunner:
         }
 
     # Calls the selected backend tool after deterministic safety validation.
-    def _call_tool(
+    def _tools_node(
         self,
         state: AgentState,
     ) -> AgentState:
@@ -349,24 +348,24 @@ class LangGraphInvestigationAgentRunner:
             },
         }
 
-    # Decides the next LangGraph edge after the model response.
-    def _should_continue_after_model(self, state: AgentState) -> str:
+    # Decides the next LangGraph edge after the agent response.
+    def _should_continue_after_agent(self, state: AgentState) -> str:
         status = state.get("status")
         if status == "tool_call":
-            return "execute_tool"
+            return "tools"
         if status == "final_answer":
             return "finalize"
         return "unsupported"
 
-    # Decides whether to loop back to the model after one tool call.
-    def _should_continue_after_tool(self, state: AgentState) -> str:
+    # Decides whether to loop back to the agent after one tool call.
+    def _should_continue_after_tools(self, state: AgentState) -> str:
         if state.get("status") == "unsupported":
             return "unsupported"
         if state.get("status") == "final_answer":
             return "finalize"
         if int(state.get("stepCount") or 0) >= int(state.get("maxSteps") or AGENT_MAX_STEPS):
             return "unsupported"
-        return "model_decision"
+        return "agent"
 
     # Builds the LangChain-compatible tools exposed to the model for this runner.
     def _build_tools(self) -> list[Any]:

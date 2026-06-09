@@ -20,6 +20,15 @@ class DependencyGraphToolProvider:
         except ImportError as error:
             raise RuntimeError("langchain is not installed.") from error
 
+        def make_tool(function: Any, name: str, description: str, args_schema: Any = None) -> Any:
+            kwargs = {
+                "name": name,
+                "description": description,
+            }
+            if args_schema is not None:
+                kwargs["args_schema"] = args_schema
+            return StructuredTool.from_function(function, **kwargs)
+
         # Gets the active run context for nested tool functions.
         def get_context() -> AgentRunContext:
             current = context or get_current_run_context()
@@ -89,69 +98,69 @@ class DependencyGraphToolProvider:
             return context.graph_service.get_full_graph()
 
         return [
-            StructuredTool.from_function(
+            make_tool(
                 resolve_system_reference,
                 name="resolveSystemReference",
                 description="Resolve an approximate system or node name to a stored systemId.",
                 args_schema=ResolveSystemReferenceArgs,
             ),
-            StructuredTool.from_function(
+            make_tool(
                 get_system_by_id,
                 name="getSystemById",
                 description="Get one stored system by exact resolved systemId, including available node properties such as systemType.",
                 args_schema=SystemIdArgs,
             ),
-            StructuredTool.from_function(
+            make_tool(
                 list_systems,
                 name="listSystems",
                 description="List all stored systemIds. Use this as a broad inventory tool or as input to getSystemById when no narrower metadata tool exists.",
             ),
-            StructuredTool.from_function(
+            make_tool(
                 count_systems,
                 name="countSystems",
                 description="Count how many systems exist in the graph.",
             ),
-            StructuredTool.from_function(
+            make_tool(
                 list_system_types,
                 name="listSystemTypes",
                 description="List distinct system types in the graph.",
             ),
-            StructuredTool.from_function(
+            make_tool(
                 list_protocols,
                 name="listProtocols",
                 description="List distinct relationship protocols used by AFFECTS edges.",
             ),
-            StructuredTool.from_function(
+            make_tool(
                 get_edges_by_protocol,
                 name="getEdgesByProtocol",
                 description="List direct dependency edges for one protocol.",
                 args_schema=ProtocolArgs,
             ),
-            StructuredTool.from_function(
+            make_tool(
                 get_systems_by_type,
                 name="getSystemsByType",
                 description="List systems that match one system type.",
                 args_schema=SystemTypeArgs,
             ),
-            StructuredTool.from_function(
+            make_tool(
                 get_downstream_graph,
                 name="getDownstreamGraph",
                 description="Get the direct downstream graph for one system.",
                 args_schema=SystemIdArgs,
             ),
-            StructuredTool.from_function(
+            make_tool(
                 list_affected_systems,
                 name="listAffectedSystems",
                 description="List downstream systems affected if one system is down.",
                 args_schema=SystemIdArgs,
             ),
-            StructuredTool.from_function(
+            make_tool(
                 list_root_causes,
                 name="listRootCauses",
                 description="List upstream root-cause candidates for one system.",
                 args_schema=SystemIdArgs,
             ),
-            StructuredTool.from_function(
+            make_tool(
                 get_full_graph,
                 name="getFullGraph",
                 description="Return the full graph topology with node and edge properties. Use this as the closest broad read-only tool for graph-wide derived summaries when no exact tool exists.",

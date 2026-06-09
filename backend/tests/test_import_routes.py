@@ -6,11 +6,9 @@ from backend.app.main import create_app
 
 # Provides a test double used to isolate behavior in this test module.
 class StubCsvImportService:
-    # Initializes the test double with local state.
     def __init__(self):
         self.payload = None
 
-    # Supports test behavior for import_dependencies.
     def import_dependencies(self, payload):
         self.payload = payload
         return {

@@ -39,7 +39,6 @@ class EdgeRequestMapper:
 
 # Provides validation and orchestration around dependency graph repository operations.
 class GraphService:
-    # Initializes the object with its dependencies and local state.
     def __init__(self, repository: Neo4jGraphRepository | None = None):
         self._repository = repository or Neo4jGraphRepository()
 
