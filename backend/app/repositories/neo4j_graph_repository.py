@@ -13,6 +13,7 @@ from .graph_queries import (
     GET_ROOT_CAUSES_QUERY,
     GET_SYSTEM_BY_ID_QUERY,
     GET_SYSTEM_CANDIDATES_QUERY,
+    GET_SYSTEMS_BY_IDS_QUERY,
     GET_SYSTEM_TYPES_QUERY,
     GET_SYSTEMS_BY_TYPE_QUERY,
     GET_SYSTEMS_QUERY,
@@ -200,6 +201,32 @@ class Neo4jGraphRepository:
             "systemId",
             {"systemType": system_type},
         )
+
+    # Groups a provided set of system IDs by stored systemType for follow-up questions.
+    def group_systems_by_type(self, system_ids: list[str]) -> dict[str, Any]:
+        normalized_ids = list(dict.fromkeys(str(system_id or "").strip() for system_id in system_ids if str(system_id or "").strip()))
+        if not normalized_ids:
+            return {"groups": [], "count": 0, "missingSystemIds": []}
+
+        records = self._run_records(GET_SYSTEMS_BY_IDS_QUERY, {"systemIds": normalized_ids})
+        groups_by_type: dict[str, list[str]] = {}
+        found_ids = set()
+        for record in records:
+            system_id = _record_value(record, "systemId")
+            system_type = _record_value(record, "systemType") or "Unknown"
+            found_ids.add(str(system_id).lower())
+            groups_by_type.setdefault(system_type, []).append(system_id)
+
+        return {
+            "groups": [
+                {"systemType": system_type, "systems": systems, "count": len(systems)}
+                for system_type, systems in sorted(groups_by_type.items())
+            ],
+            "count": sum(len(systems) for systems in groups_by_type.values()),
+            "missingSystemIds": [
+                system_id for system_id in normalized_ids if system_id.lower() not in found_ids
+            ],
+        }
 
     # Relationship edge operations.
 

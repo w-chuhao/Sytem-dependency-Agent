@@ -1,4 +1,4 @@
-from backend.app.services.graph_service import GraphService
+from backend.app.services.graph import GraphService
 
 
 # Provides a test double used to isolate behavior in this test module.

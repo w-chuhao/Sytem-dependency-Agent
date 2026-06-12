@@ -105,6 +105,17 @@ GET_SYSTEMS_BY_TYPE_QUERY = """
   ORDER BY systemId
 """
 
+GET_SYSTEMS_BY_IDS_QUERY = """
+  UNWIND $systemIds AS requestedSystemId
+  MATCH (s:System)
+  WHERE toLower(s.systemId) = toLower(requestedSystemId)
+  RETURN DISTINCT
+    s.systemId AS systemId,
+    coalesce(s.systemType, "Unknown") AS systemType,
+    properties(s) AS properties
+  ORDER BY systemType, systemId
+"""
+
 GET_DOWNSTREAM_QUERY = """
   MATCH p = (failed:System)-[:AFFECTS]->(affected:System)
   WHERE toLower(failed.systemId) = toLower($id)

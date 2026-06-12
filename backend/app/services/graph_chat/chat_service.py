@@ -1,16 +1,18 @@
 from typing import Any
 
-from ..ai_model_service import GeminiTextClient, GraphExplanationService
-from ..graph_agent_support import (
+from ..ai_model import GeminiTextClient, GraphExplanationService
+from ..graph import (
     DestructiveGraphRequestPolicy,
     GraphAnswerVerifier,
     GraphChatPromptBuilder,
+    GraphService,
+    SystemReferenceResolver,
 )
-from ..graph_service import GraphService
 from ..ai_agent import LangGraphInvestigationAgentRunner
-from ..system_reference_resolver import SystemReferenceResolver
+from ..memory import PostgresSessionService, UserPreferenceService
 from .constants import DEFAULT_FOLLOW_UPS
 from .intent_routing import GraphIntentClassifier, GraphToolRoutingPolicy
+from .memory_coordinator import GraphChatMemoryCoordinator
 from .response_builders import GraphChatHistoryNormalizer, GraphChatResponseFactory
 from .tool_explanations import GraphToolExplanationBuilder
 from .verification_policy import GraphAnswerVerificationPolicy
@@ -32,6 +34,9 @@ class GraphChatService:
         history_normalizer: GraphChatHistoryNormalizer | None = None,
         explanation_builder: GraphToolExplanationBuilder | None = None,
         verification_policy: GraphAnswerVerificationPolicy | None = None,
+        session_service: PostgresSessionService | None = None,
+        preference_service: UserPreferenceService | None = None,
+        memory_coordinator: GraphChatMemoryCoordinator | None = None,
     ):
         self.graph_service = graph_service or GraphService()
         self.model_client = model_client or GeminiTextClient()
@@ -50,31 +55,49 @@ class GraphChatService:
         self.history_normalizer = history_normalizer or GraphChatHistoryNormalizer()
         self.explanation_builder = explanation_builder or GraphToolExplanationBuilder(self.explanation_service)
         self.verification_policy = verification_policy or GraphAnswerVerificationPolicy()
+        self.memory_coordinator = memory_coordinator or GraphChatMemoryCoordinator(
+            session_service,
+            preference_service,
+            self.history_normalizer,
+        )
 
     # Answers one graph-chat question with structured data and explanation metadata.
-    def answer_graph_query(self, question: str, history: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    def answer_graph_query(
+        self,
+        question: str,
+        history: list[dict[str, Any]] | None = None,
+        user_id: str = "",
+        session_id: str = "",
+    ) -> dict[str, Any]:
         normalized_question = str(question or "").strip()
         normalized_history = self._normalize_history(history)
         if not normalized_question:
             raise ValueError("question is required.")
+        memory_context = self.memory_coordinator.prepare(user_id, session_id, normalized_question)
+        if memory_context:
+            normalized_history = memory_context["history"]
 
         disabled_write_request = self.destructive_policy.detect(normalized_question)
         if disabled_write_request:
-            return self._build_disabled_write_response(normalized_question, normalized_history, disabled_write_request)
+            response = self._build_disabled_write_response(normalized_question, normalized_history, disabled_write_request)
+            return self.memory_coordinator.finalize(memory_context, normalized_question, response)
 
         route_decision = self._classify_route(normalized_question, normalized_history)
         if route_decision["route"] != "graph_query":
-            return self._build_non_graph_response(normalized_question, normalized_history, route_decision)
+            response = self._build_non_graph_response(normalized_question, normalized_history, route_decision)
+            return self.memory_coordinator.finalize(memory_context, normalized_question, response)
 
-        agent_result = self._run_graph_tool_agent(normalized_question, normalized_history)
+        agent_result = self._run_graph_tool_agent(normalized_question, normalized_history, memory_context)
         if agent_result:
-            return self._verify_graph_agent_result(normalized_question, agent_result)
+            response = self._verify_graph_agent_result(normalized_question, agent_result)
+            return self.memory_coordinator.finalize(memory_context, normalized_question, response)
 
         direct_tool_response = self._run_direct_graph_tool(normalized_question, force=True)
         if direct_tool_response:
-            return self._verify_graph_agent_result(normalized_question, direct_tool_response)
+            response = self._verify_graph_agent_result(normalized_question, direct_tool_response)
+            return self.memory_coordinator.finalize(memory_context, normalized_question, response)
 
-        return {
+        response = {
             "status": "unsupported",
             "intent": "graphToolAgentFallback",
             "message": "The graph agent could not complete this request safely.",
@@ -86,15 +109,27 @@ class GraphChatService:
             ),
             "followUpSuggestions": DEFAULT_FOLLOW_UPS,
         }
+        return self.memory_coordinator.finalize(memory_context, normalized_question, response)
 
     # Runs the LangGraph tool loop for one graph-chat question.
-    def _run_graph_tool_agent(self, question: str, history: list[dict[str, Any]]) -> dict[str, Any] | None:
+    def _run_graph_tool_agent(
+        self,
+        question: str,
+        history: list[dict[str, Any]],
+        memory_context: dict[str, Any] | None = None,
+    ) -> dict[str, Any] | None:
         try:
             agent_result = self.agent_runner.run(
                 question,
                 history,
                 self.graph_service,
                 self.resolver,
+                user_id=memory_context.get("userId", "") if memory_context else "",
+                session_id=memory_context.get("sessionId", "") if memory_context else "",
+                session_state=memory_context.get("sessionState", {}) if memory_context else {},
+                session_events=memory_context.get("sessionEvents", []) if memory_context else [],
+                profile_preferences=memory_context.get("profilePreferences", []) if memory_context else [],
+                preference_service=self.memory_coordinator.preference_service if memory_context else None,
             )
             agent_result["aiExplanation"] = self._synthesize_graph_tool_explanation(
                 question,

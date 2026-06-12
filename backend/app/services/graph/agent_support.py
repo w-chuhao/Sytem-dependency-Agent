@@ -2,9 +2,9 @@ import json
 import re
 from typing import Any
 
-from ..core.config import get_settings
-from .constants import GRAPH_ANSWER_VERIFIER_INSTRUCTIONS, PRODUCT_FALLBACK_INSTRUCTIONS
-from .ai_model_service import GeminiTextClient
+from ...core.config import get_settings
+from ..ai_model import GeminiTextClient
+from ..shared.constants import GRAPH_ANSWER_VERIFIER_INSTRUCTIONS, PRODUCT_FALLBACK_INSTRUCTIONS
 
 
 # Extracts the first JSON object from model output text.

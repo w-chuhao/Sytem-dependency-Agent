@@ -2,10 +2,10 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from .graph_agent_support import extract_json
-from .graph_service import GraphService
-from .ai_model_service import GeminiTextClient
-from .constants import CANDIDATE_RERANKING_INSTRUCTIONS
+from ..ai_model import GeminiTextClient
+from ..shared.constants import CANDIDATE_RERANKING_INSTRUCTIONS
+from .agent_support import extract_json
+from .service import GraphService
 
 
 # Normalizes identifiers for stable comparison and fuzzy matching.

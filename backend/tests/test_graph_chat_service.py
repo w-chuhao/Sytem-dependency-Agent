@@ -1,4 +1,4 @@
-from backend.app.services.graph_chat_service import GraphChatService
+from backend.app.services.graph_chat import GraphChatService
 from backend.app.services.ai_agent import (
     DependencyGraphToolProvider,
     GRAPH_TOOL_METADATA,
@@ -37,6 +37,22 @@ class StubGraphService:
         assert system_id == "AUTH-SVC"
         return ["PAYMENTS-SVC"]
 
+    # Groups a previous result set by stored system type for follow-up tests.
+    def group_systems_by_type(self, system_ids):
+        groups = {"External": [], "Internal": []}
+        for system_id in system_ids:
+            system_type = "External" if system_id == "PAYMENTS-SVC" else "Internal"
+            groups[system_type].append(system_id)
+        return {
+            "groups": [
+                {"systemType": system_type, "systems": systems, "count": len(systems)}
+                for system_type, systems in groups.items()
+                if systems
+            ],
+            "count": len(system_ids),
+            "missingSystemIds": [],
+        }
+
 
 # Provides a test double used to isolate behavior in this test module.
 class StubAgentRunner:
@@ -45,7 +61,7 @@ class StubAgentRunner:
         self.history = None
 
     # Returns a deterministic graph-agent response for chat-service tests.
-    def run(self, question, history, graph_service, _resolver):
+    def run(self, question, history, graph_service, _resolver, **_kwargs):
         self.question = question
         self.history = history
         data = graph_service.list_affected_systems("AUTH-SVC")
@@ -68,9 +84,54 @@ class StubAgentRunner:
         }
 
 
+# Provides an in-memory test double for durable session behavior.
+class StubSessionService:
+    def __init__(self):
+        self.events = []
+        self.state = {"currentGoal": None, "visitedSystemIds": []}
+
+    def get_or_create_session(self, user_id, session_id=None):
+        self.user_id = user_id
+        self.requested_session_id = session_id
+        return {"id": session_id or "11111111-1111-1111-1111-111111111111", "user_id": user_id}
+
+    def delete_expired_sessions(self):
+        self.deleted_expired_sessions = True
+        return 0
+
+    def load_recent_history(self, _session_id, limit=12):
+        return [{"role": "user", "message": "previous question"}]
+
+    def get_state(self, _session_id):
+        return self.state
+
+    def append_event(self, session_id, event_type, role=None, content=None, payload=None):
+        self.events.append(
+            {
+                "session_id": session_id,
+                "event_type": event_type,
+                "role": role,
+                "content": content,
+                "payload": payload or {},
+            }
+        )
+        return self.events[-1]
+
+    def update_state(self, _session_id, updates):
+        self.state = updates
+        return updates
+
+
+# Provides an in-memory test double for cross-session profile preferences.
+class StubPreferenceService:
+    def recall_preferences(self, user_id):
+        self.recalled_user_id = user_id
+        return [{"key": "dietary", "value": "vegetarian", "confidence": 1}]
+
+
 # Provides a deterministic one-tool lookup response for verifier policy tests.
 class SimpleLookupAgentRunner:
-    def run(self, _question, _history, _graph_service, _resolver):
+    def run(self, _question, _history, _graph_service, _resolver, **_kwargs):
         return {
             "status": "ok",
             "intent": "graphToolAgent",
@@ -92,7 +153,7 @@ class SimpleLookupAgentRunner:
 
 # Provides a one-tool answer with causal wording that should still be verified.
 class RiskyWordingAgentRunner:
-    def run(self, _question, _history, _graph_service, _resolver):
+    def run(self, _question, _history, _graph_service, _resolver, **_kwargs):
         return {
             "status": "ok",
             "intent": "graphToolAgent",
@@ -117,7 +178,7 @@ class FailingAgentRunner:
     def __init__(self):
         self.question = None
 
-    def run(self, question, _history, _graph_service, _resolver):
+    def run(self, question, _history, _graph_service, _resolver, **_kwargs):
         self.question = question
         raise RuntimeError("agent unavailable")
 
@@ -213,6 +274,46 @@ def test_graph_chat_service_runs_tool_loop_and_verifier():
     assert verifier.input["graphData"] == ["PAYMENTS-SVC"]
     assert agent_runner.question == "What systems are affected by AUTH-SVC?"
     assert agent_runner.history == []
+
+
+# Verifies that durable memory loads session history/state and persists turn events.
+def test_graph_chat_service_uses_durable_session_memory():
+    agent_runner = StubAgentRunner()
+    session_service = StubSessionService()
+    preference_service = StubPreferenceService()
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        verifier=StubVerifier(),
+        explanation_service=StubExplanationService(),
+        agent_runner=agent_runner,
+        session_service=session_service,
+        preference_service=preference_service,
+    )
+
+    result = service.answer_graph_query(
+        "What systems are affected by AUTH-SVC?",
+        [],
+        user_id="local-user-1",
+        session_id="11111111-1111-1111-1111-111111111111",
+    )
+
+    assert result["sessionId"] == "11111111-1111-1111-1111-111111111111"
+    assert result["userId"] == "local-user-1"
+    assert result["memoryReferences"][0]["key"] == "dietary"
+    assert agent_runner.history == [
+        {
+            "role": "user",
+            "message": "previous question",
+            "answer": "",
+            "intent": None,
+            "params": {"systemId": None, "protocol": None, "systemType": None},
+        }
+    ]
+    assert [event["event_type"] for event in session_service.events] == [
+        "tool_call",
+        "state_update",
+    ]
+    assert session_service.state["currentGoal"] == "What systems are affected by AUTH-SVC?"
 
 
 # Verifies that simple exact lookup answers avoid the extra verifier model call.
@@ -393,12 +494,14 @@ def test_graph_tool_provider_registers_graph_tools():
         resolver=None,
         question="What systems are affected by AUTH-SVC?",
     )
-    tools = DependencyGraphToolProvider().build_tools(context)
+    tools = LangGraphInvestigationAgentRunner(model_client=SequenceModelClient([])).tools
 
     tool_names = {tool.name for tool in tools}
 
     assert "listAffectedSystems" in tool_names
     assert "getFullGraph" in tool_names
+    assert "recallUserPreferences" in tool_names
+    assert "saveUserPreference" in tool_names
 
 
 # Verifies static metadata exists for the current graph tool surface.
@@ -406,7 +509,18 @@ def test_graph_tool_metadata_registers_current_tools():
     assert GRAPH_TOOL_METADATA["listAffectedSystems"].domain == "graph"
     assert GRAPH_TOOL_METADATA["listAffectedSystems"].mode == "read_only"
     assert GRAPH_TOOL_METADATA["listAffectedSystems"].requires_resolved_system is True
+    assert GRAPH_TOOL_METADATA["groupSystemsByType"].mode == "read_only"
+    assert GRAPH_TOOL_METADATA["groupSystemsByType"].requires_resolved_system is False
     assert GRAPH_TOOL_METADATA["countSystems"].requires_resolved_system is False
+    assert GRAPH_TOOL_METADATA["recallUserPreferences"].domain == "memory"
+    assert GRAPH_TOOL_METADATA["saveUserPreference"].mode == "write_profile"
+
+
+# Verifies the dependency graph provider exposes the previous-result grouping tool.
+def test_dependency_graph_tool_provider_registers_grouping_tool():
+    tool_names = {tool.name for tool in DependencyGraphToolProvider().build_tools()}
+
+    assert "groupSystemsByType" in tool_names
 
 
 # Verifies the explicit LangGraph loop records a multi-step tool trace.
@@ -433,6 +547,23 @@ def test_langgraph_agent_runs_multi_step_tool_loop():
     assert [item["status"] for item in result["evidence"]] == ["ok", "ok"]
     assert result["references"] == []
     assert len(model_client.prompts) == 3
+
+
+# Verifies result data preserves the main graph result when later tools fetch details.
+def test_langgraph_agent_keeps_primary_graph_result_data():
+    model_client = SequenceModelClient(
+        [
+            '{"type":"tool_call","tool":"listAffectedSystems","args":{"systemId":"AUTH-SVC"},"reason":"Find affected systems."}',
+            '{"type":"tool_call","tool":"getSystemById","args":{"systemId":"PAYMENTS-SVC"},"reason":"Inspect one affected system."}',
+            '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.","answer":"AUTH-SVC affects PAYMENTS-SVC.","followUpSuggestions":[],"intent":"graphToolAgent"}',
+        ]
+    )
+    runner = LangGraphInvestigationAgentRunner(model_client=model_client)
+
+    result = runner.run("What is affected by AUTH-SVC?", [], StubGraphService(), resolver_stub())
+
+    assert [item["tool"] for item in result["toolTrace"]] == ["listAffectedSystems", "getSystemById"]
+    assert result["data"] == ["PAYMENTS-SVC"]
 
 
 # Verifies that one runner can serve multiple requests without rebuilding its workflow.
@@ -474,6 +605,44 @@ def test_langgraph_agent_supports_closest_tool_flow():
     assert result["toolTrace"][0]["tool"] == "getFullGraph"
     assert result["data"]["nodes"][0]["properties"]["systemType"] == "Internal"
     assert "Internal and External" in result["answer"]
+
+
+# Verifies follow-up questions can reuse the previous result set from session state.
+def test_langgraph_agent_groups_previous_result_set_from_session_state():
+    model_client = SequenceModelClient(
+        [
+            '{"type":"tool_call","tool":"groupSystemsByType","args":{},"reason":"Group the previous systems by type."}',
+            '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.","answer":"PAYMENTS-SVC is External and AUTH-SVC is Internal.","followUpSuggestions":[],"intent":"graphToolAgent"}',
+        ]
+    )
+    runner = LangGraphInvestigationAgentRunner(model_client=model_client)
+
+    result = runner.run(
+        "Split them by internal and external",
+        [],
+        StubGraphService(),
+        resolver_stub(),
+        session_state={
+            "lastResultSet": {
+                "sourceTool": "listAffectedSystems",
+                "resultType": "systems",
+                "systemIds": ["PAYMENTS-SVC", "AUTH-SVC"],
+                "count": 2,
+                "createdFromQuestion": "What systems are affected by AUTH-SVC?",
+            }
+        },
+    )
+
+    assert result["toolTrace"][0]["tool"] == "groupSystemsByType"
+    assert result["toolTrace"][0]["args"] == {}
+    assert result["data"] == {
+        "groups": [
+            {"systemType": "External", "systems": ["PAYMENTS-SVC"], "count": 1},
+            {"systemType": "Internal", "systems": ["AUTH-SVC"], "count": 1},
+        ],
+        "count": 2,
+        "missingSystemIds": [],
+    }
 
 
 # Verifies the generalized workflow prompt carries future-ready state fields.
@@ -617,6 +786,8 @@ def test_langgraph_prompt_includes_closest_tool_workflow():
     assert "choose the closest read-only tool" in INVESTIGATION_AGENT_PROMPT
     assert "derive counts, distinct values, groups, or summaries from tool results" in INVESTIGATION_AGENT_PROMPT
     assert "Use getFullGraph when the question needs graph-wide node or edge metadata" in INVESTIGATION_AGENT_PROMPT
+    assert "lastResultSet.systemIds" in INVESTIGATION_AGENT_PROMPT
+    assert "call groupSystemsByType" in INVESTIGATION_AGENT_PROMPT
     assert "Do not continue with that closest candidate unless the user explicitly chooses it" in INVESTIGATION_AGENT_PROMPT
 
 

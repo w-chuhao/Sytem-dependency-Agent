@@ -4,8 +4,8 @@ from functools import lru_cache
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from ..services.ai_model_service import GraphExplanationService
-from ..services.graph_chat_service import GraphChatService
+from ..services.ai_model import GraphExplanationService
+from ..services.graph_chat import GraphChatService
 
 
 # Validates the graph state payload used to request an AI explanation.
@@ -23,6 +23,8 @@ class GraphExplanationRequest(BaseModel):
 
 # Validates a graph-chat question and the compact conversation history.
 class GraphChatRequest(BaseModel):
+    userId: str = ""
+    sessionId: str = ""
     question: str = ""
     history: list[dict[str, Any]] = Field(default_factory=list)
 
@@ -64,6 +66,11 @@ def query_graph(
         raise HTTPException(status_code=400, detail="question is required.")
 
     try:
-        return service.answer_graph_query(request.question, request.history)
+        return service.answer_graph_query(
+            request.question,
+            request.history,
+            user_id=request.userId,
+            session_id=request.sessionId,
+        )
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error

@@ -1,4 +1,4 @@
-from backend.app.services.csv_import_service import CsvImportService
+from backend.app.services.csv_import import CsvImportService
 
 
 # Provides a test double used to isolate behavior in this test module.

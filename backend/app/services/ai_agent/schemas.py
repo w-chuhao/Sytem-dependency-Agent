@@ -31,10 +31,28 @@ class SystemTypeArgs(BaseModel):
     systemType: str
 
 
+# Defines arguments for tools that operate on a previous or explicit system set.
+class SystemIdsArgs(BaseModel):
+    systemIds: list[str] = Field(default_factory=list)
+
+
+# Defines arguments for saving one confirmed user preference.
+class SaveUserPreferenceArgs(BaseModel):
+    key: str
+    value: str
+    confidence: float = 1.0
+
+
 # Tracks the mutable state passed between LangGraph nodes.
 class AgentState(TypedDict, total=False):
     question: str
     history: list[dict[str, Any]]
+    userId: str
+    sessionId: str
+    sessionState: dict[str, Any]
+    sessionEvents: list[dict[str, Any]]
+    profilePreferences: list[dict[str, Any]]
+    stateUpdates: dict[str, Any]
     intent: str
     plan: list[dict[str, Any]]
     evidence: list[dict[str, Any]]

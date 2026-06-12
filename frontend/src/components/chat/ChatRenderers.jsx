@@ -85,7 +85,11 @@ function renderInlineMarkdown(text) {
 }
 
 function buildMarkdownBlocks(markdown) {
-  const lines = String(markdown || "").replace(/\r/g, "").split("\n");
+  const normalizedMarkdown = String(markdown || "")
+    .replace(/\r/g, "")
+    .replace(/\s+(\*\*[^*]+\*\*)\s+\*\s+/g, "\n$1\n- ")
+    .replace(/\s+\*\s+(?=\S)/g, "\n- ");
+  const lines = normalizedMarkdown.split("\n");
   const blocks = [];
   let paragraph = [];
   let list = null;

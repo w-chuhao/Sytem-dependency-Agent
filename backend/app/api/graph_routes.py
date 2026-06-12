@@ -3,7 +3,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from ..services.graph_service import GraphService
+from ..services.graph import GraphService
 
 
 # Describes one dependency edge submitted when creating or updating a system.

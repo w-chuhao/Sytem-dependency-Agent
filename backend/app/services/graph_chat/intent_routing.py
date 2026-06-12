@@ -1,8 +1,8 @@
 import re
 from typing import Any
 
-from ..ai_model_service import GeminiTextClient
-from ..graph_agent_support import GraphChatPromptBuilder, extract_json
+from ..ai_model import GeminiTextClient
+from ..graph import GraphChatPromptBuilder, extract_json
 from .constants import GRAPH_INTENT_CLASSIFIER_INSTRUCTIONS
 
 

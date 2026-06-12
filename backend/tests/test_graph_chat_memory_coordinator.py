@@ -1,0 +1,130 @@
+from backend.app.services.graph_chat.memory_coordinator import GraphChatMemoryCoordinator
+
+
+class StubSessionService:
+    def __init__(self):
+        self.events = []
+        self.calls = []
+        self.state = {"currentGoal": None, "visitedSystemIds": ["OLD-SVC"]}
+
+    def delete_expired_sessions(self):
+        self.calls.append("delete_expired_sessions")
+        return 1
+
+    def get_or_create_session(self, user_id, session_id=None):
+        self.calls.append("get_or_create_session")
+        self.user_id = user_id
+        self.requested_session_id = session_id
+        return {"id": session_id or "11111111-1111-1111-1111-111111111111", "user_id": user_id}
+
+    def load_recent_history(self, _session_id, limit=12):
+        return [{"role": "user", "message": "previous question"}]
+
+    def get_state(self, _session_id):
+        return self.state
+
+    def append_event(self, session_id, event_type, role=None, content=None, payload=None):
+        self.events.append(
+            {
+                "session_id": session_id,
+                "event_type": event_type,
+                "role": role,
+                "content": content,
+                "payload": payload or {},
+            }
+        )
+        return self.events[-1]
+
+    def update_state(self, _session_id, updates):
+        self.state = updates
+        return updates
+
+
+class StubPreferenceService:
+    def recall_preferences(self, user_id):
+        self.recalled_user_id = user_id
+        return [{"key": "dietary", "value": "vegetarian", "confidence": 1}]
+
+
+def test_memory_coordinator_prepares_session_context_without_raw_user_event():
+    session_service = StubSessionService()
+    preference_service = StubPreferenceService()
+    coordinator = GraphChatMemoryCoordinator(session_service, preference_service)
+
+    context = coordinator.prepare(
+        " local-user ",
+        "11111111-1111-1111-1111-111111111111",
+        "What systems are affected by AUTH-SVC?",
+    )
+
+    assert context["userId"] == "local-user"
+    assert context["sessionId"] == "11111111-1111-1111-1111-111111111111"
+    assert context["profilePreferences"][0]["key"] == "dietary"
+    assert preference_service.recalled_user_id == "local-user"
+    assert session_service.calls[:2] == ["delete_expired_sessions", "get_or_create_session"]
+    assert session_service.events == []
+
+
+def test_memory_coordinator_finalizes_events_and_state_in_order():
+    session_service = StubSessionService()
+    preference_service = StubPreferenceService()
+    coordinator = GraphChatMemoryCoordinator(session_service, preference_service)
+    context = coordinator.prepare("local-user", "", "What systems are affected by AUTH-SVC?")
+    response = {
+        "status": "ok",
+        "intent": "graphToolAgent",
+        "message": "Answered via read-only graph agent.",
+        "answer": "AUTH-SVC affects PAYMENTS-SVC.",
+        "references": [{"type": "system", "id": "AUTH-SVC"}],
+        "evidence": [{"tool": "listAffectedSystems"}],
+        "toolTrace": [
+            {
+                "tool": "listAffectedSystems",
+                "status": "ok",
+                "args": {"systemId": "AUTH-SVC"},
+                "result": {"kind": "array", "count": 1},
+            }
+        ],
+    }
+
+    result = coordinator.finalize(context, "What systems are affected by AUTH-SVC?", response)
+
+    assert [event["event_type"] for event in session_service.events] == [
+        "tool_call",
+        "state_update",
+    ]
+    assert result["sessionState"]["currentGoal"] == "What systems are affected by AUTH-SVC?"
+    assert result["sessionState"]["visitedSystemIds"] == ["OLD-SVC", "AUTH-SVC"]
+    assert result["sessionState"]["selectedSystems"] == ["AUTH-SVC"]
+    assert result["sessionState"]["lastToolResults"][0]["tool"] == "listAffectedSystems"
+    assert result["memoryReferences"] == [
+        {
+            "type": "user_preference",
+            "key": "dietary",
+            "value": "vegetarian",
+            "confidence": 1,
+        }
+    ]
+
+
+def test_memory_coordinator_appends_sanitized_user_event_only_when_builder_marks_useful():
+    session_service = StubSessionService()
+    preference_service = StubPreferenceService()
+    coordinator = GraphChatMemoryCoordinator(session_service, preference_service)
+    context = coordinator.prepare("local-user", "", "Keep answers short")
+    response = {
+        "status": "ok",
+        "intent": "genericChat",
+        "message": "Answered without graph tool execution.",
+        "answer": "I will keep it short for this session.",
+        "toolTrace": [],
+    }
+
+    result = coordinator.finalize(context, "Keep answers short", response)
+
+    assert [event["event_type"] for event in session_service.events] == [
+        "user_message",
+        "state_update",
+    ]
+    assert session_service.events[0]["payload"]["memoryContext"] == ["Session detail level: short."]
+    assert result["sessionState"]["sessionPreferences"]["detailLevel"] == "short"

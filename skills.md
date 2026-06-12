@@ -21,7 +21,9 @@ Use this file when the task touches:
 
 - `backend/app/api`: FastAPI routes.
 - `backend/app/services`: orchestration, domain behavior, AI runners, model
-  clients, resolvers, tool execution.
+  clients, resolvers, tool execution, grouped by domain package where practical.
+  Current service packages include `ai_agent`, `ai_model`, `csv_import`, `graph`,
+  `graph_chat`, `memory`, and `shared`.
 - `backend/tests`: pytest coverage.
 - `frontend/src/api`: browser-to-backend API calls.
 - `frontend/src/graph`: graph transformation, highlighting, selection, actions.
@@ -58,6 +60,10 @@ Use this file when the task touches:
 - Apply core software engineering practices: abstraction, encapsulation,
   separation of concerns, single responsibility, explicit data contracts,
   predictable error handling, and minimal duplication.
+- Keep `backend/app/services` organized into domain folders when there are
+  multiple related service files. Avoid adding new loose service modules at the
+  services root unless the file is genuinely cross-cutting and a package would
+  make the code harder to understand.
 - Name modules, classes, functions, variables, and tests clearly enough that the
   code explains the domain intent.
 - Add file-level comments or docstrings when a file's purpose is not obvious

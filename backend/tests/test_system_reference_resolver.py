@@ -1,4 +1,4 @@
-from backend.app.services.system_reference_resolver import SystemReferenceResolver
+from backend.app.services.graph import SystemReferenceResolver
 
 
 class StubCandidateGraphService:

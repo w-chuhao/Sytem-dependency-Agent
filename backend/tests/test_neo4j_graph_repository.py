@@ -1,6 +1,7 @@
 from backend.app.repositories.neo4j_graph_repository import (
     GET_DOWNSTREAM_QUERY,
     GET_AFFECTED_QUERY,
+    GET_SYSTEMS_BY_IDS_QUERY,
     Neo4jGraphRepository,
 )
 
@@ -52,6 +53,19 @@ class FakePathSession(FakeSession):
         return FakeResult([{"p": FakePath()}])
 
 
+# Provides a fake session for grouping explicit system IDs by type.
+class FakeGroupSession(FakeSession):
+    def run(self, query, params):
+        self.query = query
+        self.params = params
+        return FakeResult(
+            [
+                {"systemId": "PAYMENTS-SVC", "systemType": "External"},
+                {"systemId": "AUTH-SVC", "systemType": "Internal"},
+            ]
+        )
+
+
 # Verifies that repository runs affected query with system id param.
 def test_repository_runs_affected_query_with_system_id_param():
     session = FakeSession()
@@ -78,3 +92,22 @@ def test_repository_maps_downstream_path_nodes_and_relationships():
     assert graph["edges"] == [
         {"from": "source-system", "to": "target-system", "protocol": "HTTP"}
     ]
+
+
+# Verifies grouping by type maps found and missing systems from explicit IDs.
+def test_repository_groups_systems_by_type():
+    session = FakeGroupSession()
+    repository = Neo4jGraphRepository(session_factory=lambda: session)
+
+    grouped = repository.group_systems_by_type(["PAYMENTS-SVC", "AUTH-SVC", "MISSING-SVC", "AUTH-SVC"])
+
+    assert session.query == GET_SYSTEMS_BY_IDS_QUERY
+    assert session.params == {"systemIds": ["PAYMENTS-SVC", "AUTH-SVC", "MISSING-SVC"]}
+    assert grouped == {
+        "groups": [
+            {"systemType": "External", "systems": ["PAYMENTS-SVC"], "count": 1},
+            {"systemType": "Internal", "systems": ["AUTH-SVC"], "count": 1},
+        ],
+        "count": 2,
+        "missingSystemIds": ["MISSING-SVC"],
+    }

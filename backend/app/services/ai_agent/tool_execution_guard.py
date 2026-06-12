@@ -30,10 +30,13 @@ GRAPH_TOOL_METADATA: dict[str, ToolMetadata] = {
     "listProtocols": ToolMetadata(domain="graph", mode="read_only", risk="low"),
     "getEdgesByProtocol": ToolMetadata(domain="graph", mode="read_only", risk="low"),
     "getSystemsByType": ToolMetadata(domain="graph", mode="read_only", risk="low"),
+    "groupSystemsByType": ToolMetadata(domain="graph", mode="read_only", risk="low"),
     "getDownstreamGraph": ToolMetadata(domain="graph", mode="read_only", risk="medium", requires_resolved_system=True),
     "listAffectedSystems": ToolMetadata(domain="graph", mode="read_only", risk="medium", requires_resolved_system=True),
     "listRootCauses": ToolMetadata(domain="graph", mode="read_only", risk="medium", requires_resolved_system=True),
     "getFullGraph": ToolMetadata(domain="graph", mode="read_only", risk="medium"),
+    "recallUserPreferences": ToolMetadata(domain="memory", mode="read_only", risk="low"),
+    "saveUserPreference": ToolMetadata(domain="memory", mode="write_profile", risk="medium"),
 }
 
 
@@ -51,8 +54,8 @@ class ToolExecutionGuard:
         if metadata is None:
             return self._reject("unsupported_domain", f"No execution metadata is registered for tool: {tool_name}")
 
-        if metadata.mode != "read_only":
-            return self._reject("unsupported_domain", f"Tool is not read-only: {tool_name}", metadata)
+        if metadata.mode not in {"read_only", "write_profile"}:
+            return self._reject("unsupported_domain", f"Tool mode is not supported: {tool_name}", metadata)
 
         if not isinstance(args, dict):
             return self._reject("invalid_tool_args", f"Tool arguments must be an object for {tool_name}.", metadata)

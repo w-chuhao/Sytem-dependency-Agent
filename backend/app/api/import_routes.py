@@ -3,7 +3,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from ..services.csv_import_service import CsvImportService
+from ..services.csv_import import CsvImportService
 
 
 class CsvImportPayload(BaseModel):

@@ -3,6 +3,7 @@ import { ChatAiExplanation } from "./ChatAiExplanation.jsx";
 import { ChatBubble } from "./ChatBubble.jsx";
 import { ChatFollowUps } from "./ChatFollowUps.jsx";
 import { ChatResultData } from "./ChatResultData.jsx";
+import { renderMarkdown } from "./ChatRenderers.jsx";
 import { ChatVerification } from "./ChatVerification.jsx";
 
 /**
@@ -72,10 +73,11 @@ export function ChatPanel({
           }
 
           const isLatestAssistant = index === history.length - 1 && turn.role === "assistant" && result;
+          const showAssistantAnswer = turn.answer && !(isLatestAssistant && result?.data);
 
           return (
             <ChatBubble key={`${turn.role}-${index}`} role="assistant" meta="Graph assistant">
-              {turn.answer ? <p>{turn.answer}</p> : null}
+              {showAssistantAnswer ? <div className="chat-answer">{renderMarkdown(turn.answer)}</div> : null}
               {isLatestAssistant ? <ChatResultData result={result} onUseSuggestion={onUseSuggestion} /> : null}
               {isLatestAssistant ? <ChatVerification verification={result.verification} /> : null}
               {isLatestAssistant ? <ChatAiExplanation explanation={result.aiExplanation} /> : null}

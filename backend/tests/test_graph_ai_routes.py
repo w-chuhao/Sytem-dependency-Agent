@@ -25,9 +25,11 @@ class StubChatService:
         self.history = None
 
     # Returns a deterministic graph-chat response for route tests.
-    def answer_graph_query(self, question, history):
+    def answer_graph_query(self, question, history, user_id="", session_id=""):
         self.question = question
         self.history = history
+        self.user_id = user_id
+        self.session_id = session_id
         return {
             "status": "ok",
             "intent": "graphToolAgent",
@@ -78,13 +80,20 @@ def test_query_graph_route_returns_chat_result():
 
     response = client.post(
         "/api/ai/query-graph",
-        json={"question": "List systems.", "history": [{"role": "user", "message": "Hi"}]},
+        json={
+            "userId": "local-user-1",
+            "sessionId": "11111111-1111-1111-1111-111111111111",
+            "question": "List systems.",
+            "history": [{"role": "user", "message": "Hi"}],
+        },
     )
 
     assert response.status_code == 200
     assert response.json()["answer"] == "Answer text."
     assert service.question == "List systems."
     assert service.history == [{"role": "user", "message": "Hi"}]
+    assert service.user_id == "local-user-1"
+    assert service.session_id == "11111111-1111-1111-1111-111111111111"
 
 
 # Verifies that query graph route rejects missing question.

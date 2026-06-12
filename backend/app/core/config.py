@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     neo4j_uri: str = ""
     neo4j_user: str = ""
     neo4j_password: str = ""
+    postgres_dsn: str = ""
     port: int = 8000
     ai_model_api_key: str = Field(
         default="",

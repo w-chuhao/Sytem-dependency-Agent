@@ -2,10 +2,8 @@ import json
 import time
 from typing import Any
 
-from ..ai_model_service import GeminiTextClient
-from ..graph_agent_support import GraphToolResultSummarizer, extract_json
-from ..graph_service import GraphService
-from ..system_reference_resolver import SystemReferenceResolver
+from ..ai_model import GeminiTextClient
+from ..graph import GraphService, GraphToolResultSummarizer, SystemReferenceResolver, extract_json
 from .constants import AGENT_MAX_STEPS, INVESTIGATION_AGENT_PROMPT
 from .context import (
     AgentRunContext,
@@ -17,6 +15,8 @@ from .context import (
 from .schemas import AgentFinalAnswer, AgentState
 from .tool_execution_guard import ToolExecutionGuard, build_tool_error_result
 from .tool_providers import DependencyGraphToolProvider, ToolProvider
+from .user_preference_tool_provider import UserPreferenceToolProvider
+from .memory_references import build_user_preference_memory_references
 
 
 # Runs the read-only LangGraph workflow that selects backend tools and returns a frontend-ready answer.
@@ -29,7 +29,7 @@ class LangGraphInvestigationAgentRunner:
         execution_guard: ToolExecutionGuard | None = None,
         max_steps: int = AGENT_MAX_STEPS,
     ):
-        self.tool_providers = tool_providers or [DependencyGraphToolProvider()]
+        self.tool_providers = tool_providers or [DependencyGraphToolProvider(), UserPreferenceToolProvider()]
         self.summarizer = summarizer or GraphToolResultSummarizer()
         self.model_client = model_client or GeminiTextClient()
         self.execution_guard = execution_guard or ToolExecutionGuard()
@@ -46,11 +46,22 @@ class LangGraphInvestigationAgentRunner:
         history: list[dict[str, Any]],
         graph_service: GraphService,
         resolver: SystemReferenceResolver,
+        user_id: str = "",
+        session_id: str = "",
+        session_state: dict[str, Any] | None = None,
+        session_events: list[dict[str, Any]] | None = None,
+        profile_preferences: list[dict[str, Any]] | None = None,
+        preference_service: Any = None,
     ) -> dict[str, Any]:
         context = AgentRunContext(
             graph_service=graph_service,
             resolver=resolver,
             question=question,
+            user_id=user_id,
+            session_id=session_id,
+            preference_service=preference_service,
+            profile_preferences=profile_preferences or [],
+            session_state=session_state or {},
         )
         # Reuse the compiled workflow and tool registry; only request data changes.
         token = set_current_run_context(context)
@@ -59,6 +70,12 @@ class LangGraphInvestigationAgentRunner:
                 {
                     "question": question,
                     "history": history,
+                    "userId": user_id,
+                    "sessionId": session_id,
+                    "sessionState": session_state or {},
+                    "sessionEvents": session_events or [],
+                    "profilePreferences": profile_preferences or [],
+                    "stateUpdates": {},
                     "intent": "graph_query",
                     "plan": [],
                     "evidence": [],
@@ -81,10 +98,11 @@ class LangGraphInvestigationAgentRunner:
             "intent": "graphToolAgent",
             "message": final_answer.message,
             "answer": final_answer.answer.strip(),
-            "data": context.last_tool_data,
+            "data": context.primary_tool_data if context.primary_tool_data is not None else context.last_tool_data,
             "toolTrace": context.tool_trace,
             "evidence": context.evidence,
             "references": context.references,
+            "memoryReferences": build_user_preference_memory_references(context.profile_preferences),
             "followUpSuggestions": final_answer.followUpSuggestions,
         }
         if isinstance(context.last_tool_data, dict) and isinstance(context.last_tool_data.get("candidates"), list):
@@ -182,6 +200,7 @@ class LangGraphInvestigationAgentRunner:
         reason = str(action.get("reason") or "Selected by LangGraph tool loop.").strip()
 
         decision = self.execution_guard.validate(tool_name, tool, args)
+        source = "user_profile" if decision.metadata and decision.metadata.domain == "memory" else "dependency_graph"
         if not decision.allowed:
             result = build_tool_error_result(tool_name, decision)
             record_tool_result(
@@ -193,6 +212,7 @@ class LangGraphInvestigationAgentRunner:
                 reason,
                 status="error",
                 error_type=decision.error_type,
+                source=source,
             )
             return {
                 **state,
@@ -227,6 +247,7 @@ class LangGraphInvestigationAgentRunner:
                 status="error",
                 error_type=error_type,
                 duration_ms=duration_ms,
+                source=source,
             )
             return {
                 **state,
@@ -249,7 +270,10 @@ class LangGraphInvestigationAgentRunner:
             status="ok",
             error_type=None,
             duration_ms=duration_ms,
+            source=source,
         )
+        if tool_name == "recallUserPreferences" and isinstance(result, list):
+            context.profile_preferences = result
         if tool_name == "resolveSystemReference" and isinstance(result, dict) and result.get("status") != "resolved":
             return {
                 **state,
@@ -400,6 +424,8 @@ class LangGraphInvestigationAgentRunner:
                 f"Current plan: {json.dumps(state.get('plan') or [])}",
                 f"Evidence gathered: {json.dumps(state.get('evidence') or [])}",
                 f"References gathered: {json.dumps(state.get('references') or [])}",
+                f"Session state: {json.dumps(state.get('sessionState') or {})}",
+                f"Profile preferences: {json.dumps(state.get('profilePreferences') or [])}",
                 f"Max remaining tool steps: {max(0, int(state.get('maxSteps') or 0) - int(state.get('stepCount') or 0))}",
                 f"Available tools: {json.dumps(state.get('availableTools') or [])}",
                 f"Executed tool trace: {json.dumps(state.get('toolTrace') or [])}",

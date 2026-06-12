@@ -1,40 +1,5 @@
 import { renderValue } from "./ChatRenderers.jsx";
 
-function getSystemId(value) {
-  if (!value || typeof value !== "object") {
-    return "";
-  }
-
-  return String(value.systemId || value.id || value.properties?.systemId || "").trim();
-}
-
-function getSystemIdsFromResultData(data) {
-  if (Array.isArray(data)) {
-    return data.map(getSystemId).filter(Boolean);
-  }
-
-  if (Array.isArray(data?.nodes)) {
-    return data.nodes.map(getSystemId).filter(Boolean);
-  }
-
-  const singleSystemId = getSystemId(data);
-  return singleSystemId ? [singleSystemId] : [];
-}
-
-function SystemList({ systemIds }) {
-  if (systemIds.length === 0) {
-    return <div className="status">No systems returned.</div>;
-  }
-
-  return (
-    <ul className="chat-list">
-      {systemIds.map(systemId => (
-        <li key={systemId}>{systemId}</li>
-      ))}
-    </ul>
-  );
-}
-
 function CapabilityData({ data }) {
   return (
     <div className="chat-capabilities">
@@ -91,16 +56,6 @@ export function ChatResultData({ result, onUseSuggestion }) {
 
   if (result.intent === "listCapabilities") {
     return <CapabilityData data={result.data} />;
-  }
-
-  const systemIds = getSystemIdsFromResultData(result.data);
-  if (systemIds.length > 0) {
-    return (
-      <section className="chat-subsection">
-        <h3>Systems</h3>
-        <SystemList systemIds={systemIds} />
-      </section>
-    );
   }
 
   return (

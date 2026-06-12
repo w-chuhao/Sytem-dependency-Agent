@@ -1,6 +1,6 @@
 from typing import Any
 
-from ..repositories.neo4j_graph_repository import Neo4jGraphRepository
+from ...repositories.neo4j_graph_repository import Neo4jGraphRepository
 
 
 # Normalizes and validates dependency edges submitted through the graph API.
@@ -80,6 +80,10 @@ class GraphService:
     # Returns systems matching the requested system type filter.
     def list_systems_by_type(self, system_type: str) -> list[str]:
         return self._repository.list_systems_by_type(system_type)
+
+    # Groups provided system IDs by systemType for follow-up analysis of prior result sets.
+    def group_systems_by_type(self, system_ids: list[str]) -> dict[str, Any]:
+        return self._repository.group_systems_by_type(system_ids)
 
     # Relationship edge operations.
 

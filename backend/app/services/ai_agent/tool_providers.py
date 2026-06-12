@@ -1,7 +1,13 @@
 from typing import Any, Protocol, override
 
 from .context import AgentRunContext, get_current_run_context
-from .schemas import ProtocolArgs, ResolveSystemReferenceArgs, SystemIdArgs, SystemTypeArgs
+from .schemas import (
+    ProtocolArgs,
+    ResolveSystemReferenceArgs,
+    SystemIdsArgs,
+    SystemIdArgs,
+    SystemTypeArgs,
+)
 
 
 # Defines the interface for data-source-specific LangChain tool providers.
@@ -78,6 +84,27 @@ class DependencyGraphToolProvider(ToolProvider):
             context = get_context()
             return context.graph_service.list_systems_by_type(systemType.strip())
 
+        # Groups explicit or previous-result systems by their stored systemType.
+        def group_systems_by_type(systemIds: list[str] | None = None) -> dict[str, Any]:
+            context = get_context()
+            requested_system_ids = [str(system_id).strip() for system_id in (systemIds or []) if str(system_id).strip()]
+            if not requested_system_ids:
+                last_result_set = context.session_state.get("lastResultSet") if isinstance(context.session_state, dict) else {}
+                if isinstance(last_result_set, dict):
+                    requested_system_ids = [
+                        str(system_id).strip()
+                        for system_id in last_result_set.get("systemIds", [])
+                        if str(system_id).strip()
+                    ]
+            if not requested_system_ids:
+                return {
+                    "groups": [],
+                    "count": 0,
+                    "missingSystemIds": [],
+                    "message": "No previous system result set is available for grouping.",
+                }
+            return context.graph_service.group_systems_by_type(requested_system_ids)
+
         # Fetches the direct downstream graph for one system.
         def get_downstream_graph(systemId: str) -> dict[str, Any]:
             context = get_context()
@@ -145,6 +172,12 @@ class DependencyGraphToolProvider(ToolProvider):
                 name="getSystemsByType",
                 description="List systems that match one system type.",
                 args_schema=SystemTypeArgs,
+            ),
+            make_tool(
+                group_systems_by_type,
+                name="groupSystemsByType",
+                description="Group explicit systemIds, or the previous session result set when systemIds is omitted, by stored systemType. Use for follow-ups like split them by internal and external.",
+                args_schema=SystemIdsArgs,
             ),
             # Dependency traversal and graph projection tools.
             make_tool(

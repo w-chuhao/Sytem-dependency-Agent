@@ -1,0 +1,169 @@
+from backend.app.services.graph_chat.short_term_memory import ShortTermMemoryBuilder
+from backend.app.services.memory import DEFAULT_SESSION_STATE
+
+
+def test_short_term_memory_builder_stores_graph_goal_filters_and_tool_results():
+    builder = ShortTermMemoryBuilder()
+    response = {
+        "status": "ok",
+        "data": ["PAYMENT", "DB", "NOTIFICATION"],
+        "references": [{"type": "system", "id": "ORDER"}],
+        "evidence": [{"tool": "listAffectedSystems"}],
+        "toolTrace": [
+            {
+                "tool": "listAffectedSystems",
+                "status": "ok",
+                "args": {"systemId": "ORDER"},
+                "result": {"kind": "array", "count": 3, "sample": ["PAYMENT", "DB", "NOTIFICATION"]},
+            }
+        ],
+    }
+
+    update = builder.build({}, "What systems are affected by ORDER with propagate=true?", response)
+
+    assert update.state["currentGoal"] == "What systems are affected by ORDER with propagate=true?"
+    assert update.state["selectedSystems"] == ["ORDER"]
+    assert update.state["visitedSystemIds"] == ["ORDER"]
+    assert update.state["temporaryFilters"]["direction"] == "downstream"
+    assert update.state["temporaryFilters"]["relationship"] == "AFFECTS"
+    assert update.state["temporaryFilters"]["propagate"] is True
+    assert update.state["lastToolResults"][0]["tool"] == "listAffectedSystems"
+    assert update.state["lastResultSet"] == {
+        "sourceTool": "listAffectedSystems",
+        "resultType": "systems",
+        "systemIds": ["PAYMENT", "DB", "NOTIFICATION"],
+        "count": 3,
+        "createdFromQuestion": "What systems are affected by ORDER with propagate=true?",
+    }
+    assert update.state["references"] == [{"type": "system", "id": "ORDER"}]
+    assert update.state["evidence"] == [{"tool": "listAffectedSystems"}]
+    assert update.store_user_event is False
+
+
+def test_short_term_memory_builder_extracts_system_type_direction_depth_and_preferences():
+    builder = ShortTermMemoryBuilder()
+
+    update = builder.build(
+        {},
+        "Show upstream root cause for only Internal systems up to 3 levels, simple terms and include Cypher",
+        {"status": "ok", "toolTrace": []},
+    )
+
+    assert update.state["temporaryFilters"]["direction"] == "upstream"
+    assert update.state["temporaryFilters"]["systemType"] == "Internal"
+    assert update.state["temporaryFilters"]["maxDepth"] == 3
+    assert update.state["sessionPreferences"]["answerStyle"] == "simple"
+    assert update.state["sessionPreferences"]["includeCypher"] is True
+    assert update.store_user_event is True
+
+
+def test_short_term_memory_builder_stores_full_previous_result_set_from_graph_nodes():
+    builder = ShortTermMemoryBuilder()
+
+    update = builder.build(
+        {},
+        "Show downstream graph for ORDER",
+        {
+            "status": "ok",
+            "data": {
+                "nodes": [
+                    {"id": "ORDER"},
+                    {"id": "PAYMENT"},
+                    {"id": "NOTIFICATION"},
+                ],
+                "edges": [],
+            },
+            "toolTrace": [{"tool": "getDownstreamGraph", "status": "ok", "args": {"systemId": "ORDER"}, "result": {}}],
+        },
+    )
+
+    assert update.state["lastResultSet"]["sourceTool"] == "getDownstreamGraph"
+    assert update.state["lastResultSet"]["systemIds"] == ["ORDER", "PAYMENT", "NOTIFICATION"]
+    assert "Previous result set: 3 systems from getDownstreamGraph." in update.state["recentContext"]
+
+
+def test_short_term_memory_builder_extracts_previous_result_set_from_grouped_tool_data():
+    builder = ShortTermMemoryBuilder()
+
+    update = builder.build(
+        {},
+        "Split them by internal and external",
+        {
+            "status": "ok",
+            "data": {
+                "groups": [
+                    {"systemType": "External", "systems": ["PAYMENT"], "count": 1},
+                    {"systemType": "Internal", "systems": ["ORDER", "DB"], "count": 2},
+                ],
+                "count": 3,
+            },
+            "toolTrace": [{"tool": "groupSystemsByType", "status": "ok", "args": {}, "result": {}}],
+        },
+    )
+
+    assert update.state["lastResultSet"]["sourceTool"] == "groupSystemsByType"
+    assert update.state["lastResultSet"]["systemIds"] == ["PAYMENT", "ORDER", "DB"]
+
+
+def test_short_term_memory_builder_stores_pending_clarification():
+    builder = ShortTermMemoryBuilder()
+
+    update = builder.build(
+        {},
+        "Show auth svc",
+        {
+            "status": "needs_clarification",
+            "answer": "Please confirm whether you meant AUTH-SVC.",
+            "toolTrace": [],
+        },
+    )
+
+    assert update.state["pendingClarification"] == "Please confirm whether you meant AUTH-SVC."
+    assert update.store_assistant_event is True
+
+
+def test_short_term_memory_builder_caps_recent_context_and_tool_results():
+    builder = ShortTermMemoryBuilder()
+    current_state = {
+        **DEFAULT_SESSION_STATE,
+        "recentContext": [f"context {index}" for index in range(8)],
+        "lastToolResults": [{"tool": f"oldTool{index}"} for index in range(8)],
+    }
+    response = {
+        "status": "ok",
+        "toolTrace": [
+            {"tool": f"tool{index}", "status": "ok", "args": {"systemId": f"SVC-{index}"}, "result": {"count": index}}
+            for index in range(8)
+        ],
+    }
+
+    update = builder.build(current_state, "impact for downstream systems", response)
+
+    assert len(update.state["recentContext"]) == 6
+    assert len(update.state["lastToolResults"]) == 5
+    assert update.state["lastToolResults"][0]["tool"] == "tool3"
+    assert update.state["selectedSystems"][-1] == "SVC-7"
+
+
+def test_short_term_memory_builder_redacts_sensitive_values():
+    builder = ShortTermMemoryBuilder()
+
+    update = builder.build(
+        {},
+        "Neo4j password=abc123 and POSTGRES_DSN=postgresql://user:pass@localhost/db",
+        {"status": "ok", "toolTrace": []},
+    )
+
+    assert "abc123" not in update.state["currentGoal"]
+    assert "user:pass" not in update.state["currentGoal"]
+    assert "<redacted>" in update.state["currentGoal"]
+
+
+def test_short_term_memory_builder_ignores_small_talk():
+    builder = ShortTermMemoryBuilder()
+
+    update = builder.build({}, "thanks", {"status": "ok", "toolTrace": []})
+
+    assert update.state["currentGoal"] is None
+    assert update.state["recentContext"] == []
+    assert update.store_user_event is False

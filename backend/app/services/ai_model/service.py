@@ -2,8 +2,8 @@ import time
 import json
 from typing import Any
 
-from ..core.config import get_settings
-from .constants import (
+from ...core.config import get_settings
+from ..shared.constants import (
     GRAPH_CONTEXT_FIELDS,
     GRAPH_EXPLANATION_INSTRUCTIONS,
     GRAPH_EXPLANATION_TASK_INSTRUCTIONS,

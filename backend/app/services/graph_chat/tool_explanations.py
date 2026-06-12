@@ -1,6 +1,6 @@
 from typing import Any
 
-from ..ai_model_service import GraphExplanationService
+from ..ai_model import GraphExplanationService
 from .constants import EXPLAINABLE_GRAPH_TOOLS
 
 

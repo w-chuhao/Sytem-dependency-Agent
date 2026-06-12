@@ -1,7 +1,7 @@
 from typing import Any
 
-from ..ai_model_service import GeminiTextClient
-from ..graph_agent_support import GraphChatPromptBuilder
+from ..ai_model import GeminiTextClient
+from ..graph import GraphChatPromptBuilder
 from .constants import (
     DEFAULT_FOLLOW_UPS,
     GENERIC_CHAT_CONTEXT,

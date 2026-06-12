@@ -2,15 +2,14 @@ import csv
 import io
 from typing import Any
 
-from .csv_import_utils import (
+from .utils import (
     CSV_FIELD_PATTERNS,
     normalize_header,
     normalize_system_type,
     parse_boolean,
     read_first_value,
 )
-from .graph_service import GraphService
-from .system_reference_resolver import SystemReferenceResolver, normalize_identifier
+from ..graph import GraphService, SystemReferenceResolver, normalize_identifier
 
 
 # Parses raw CSV text into normalized headers and row dictionaries.
