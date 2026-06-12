@@ -31,6 +31,7 @@ class GraphChatMemoryCoordinator:
         self._log_tool("deleteExpiredSessions", {"deletedCount": deleted_count})
         session = self.session_service.get_or_create_session(normalized_user_id, str(session_id or "").strip() or None)
         actual_session_id = str(session["id"])
+        self.session_service.update_title_if_empty(actual_session_id, question)
         self._log_tool(
             "getOrCreateSession",
             {
@@ -87,6 +88,21 @@ class GraphChatMemoryCoordinator:
             return response
 
         session_id = memory_context["sessionId"]
+        self.session_service.append_event(
+            session_id,
+            "user_message",
+            role="user",
+            content=question,
+            payload={"message": question},
+        )
+        self._log_tool(
+            "appendSessionEvent",
+            {
+                "sessionId": session_id,
+                "eventType": "user_message",
+                "reason": "display transcript",
+            },
+        )
         for trace_item in response.get("toolTrace") or []:
             if isinstance(trace_item, dict):
                 self.session_service.append_event(
@@ -116,43 +132,6 @@ class GraphChatMemoryCoordinator:
                 "storeAssistantEvent": memory_update.store_assistant_event,
             },
         )
-        if memory_update.store_user_event:
-            self.session_service.append_event(
-                session_id,
-                "user_message",
-                role="user",
-                content=memory_update.state.get("currentGoal"),
-                payload={"memoryContext": memory_update.useful_context},
-            )
-            self._log_tool(
-                "appendSessionEvent",
-                {
-                    "sessionId": session_id,
-                    "eventType": "user_message",
-                    "reason": "useful memory context",
-                },
-            )
-        if memory_update.store_assistant_event:
-            self.session_service.append_event(
-                session_id,
-                "assistant_message",
-                role="assistant",
-                content=str(response.get("answer") or response.get("message") or ""),
-                payload={
-                    "message": response.get("message") or "",
-                    "answer": response.get("answer") or "",
-                    "intent": response.get("intent"),
-                    "status": response.get("status"),
-                },
-            )
-            self._log_tool(
-                "appendSessionEvent",
-                {
-                    "sessionId": session_id,
-                    "eventType": "assistant_message",
-                    "reason": "clarification answer",
-                },
-            )
 
         session_state = self.session_service.update_state(session_id, memory_update.state)
         self._log_tool(
@@ -176,7 +155,7 @@ class GraphChatMemoryCoordinator:
                 "eventType": "state_update",
             },
         )
-        return {
+        response_with_memory = {
             **response,
             "sessionId": session_id,
             "userId": memory_context["userId"],
@@ -184,6 +163,22 @@ class GraphChatMemoryCoordinator:
             "memoryReferences": response.get("memoryReferences")
             or build_user_preference_memory_references(memory_context.get("profilePreferences") or []),
         }
+        self.session_service.append_event(
+            session_id,
+            "assistant_message",
+            role="assistant",
+            content=str(response_with_memory.get("answer") or response_with_memory.get("message") or ""),
+            payload={"response": self._build_display_response(response_with_memory)},
+        )
+        self._log_tool(
+            "appendSessionEvent",
+            {
+                "sessionId": session_id,
+                "eventType": "assistant_message",
+                "reason": "display transcript",
+            },
+        )
+        return response_with_memory
 
     # Builds compact same-session state from the latest answer and tool traces.
     def build_state_update(
@@ -196,3 +191,26 @@ class GraphChatMemoryCoordinator:
 
     def _log_tool(self, tool_name: str, payload: dict[str, Any]) -> None:
         print("[MemoryTool]", {"tool": tool_name, **payload})
+
+    def _build_display_response(self, response: dict[str, Any]) -> dict[str, Any]:
+        return {
+            key: response.get(key)
+            for key in [
+                "status",
+                "intent",
+                "message",
+                "answer",
+                "data",
+                "toolTrace",
+                "verification",
+                "aiExplanation",
+                "followUpSuggestions",
+                "candidates",
+                "params",
+                "reason",
+                "sessionId",
+                "userId",
+                "memoryReferences",
+            ]
+            if key in response
+        }

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { queryGraph } from "../api/aiApi.js";
+import { getChatSessionHistory, listChatSessions, queryGraph } from "../api/aiApi.js";
 
 const USER_ID_STORAGE_KEY = "systemDependencyUserId";
 const SESSION_ID_STORAGE_KEY = "systemDependencyGraphChatSessionId";
 const HISTORY_STORAGE_KEY = "systemDependencyGraphChatHistory";
+const HISTORY_STORAGE_LIMIT = 100;
 
 function createId(prefix) {
   const value = typeof crypto !== "undefined" && crypto.randomUUID
@@ -39,12 +40,65 @@ export function useGraphChat({ onGraphAction } = {}) {
   const [chatResult, setChatResult] = useState(null);
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState("");
+  const [chatSessions, setChatSessions] = useState([]);
+  const [chatSessionsLoading, setChatSessionsLoading] = useState(false);
   const [userId] = useState(() => readOrCreateStoredId(USER_ID_STORAGE_KEY, "local-user"));
   const [sessionId, setSessionId] = useState(() => localStorage.getItem(SESSION_ID_STORAGE_KEY) || "");
 
+  const refreshChatSessions = useCallback(async () => {
+    if (!userId) return;
+    setChatSessionsLoading(true);
+    try {
+      const sessions = await listChatSessions(userId);
+      setChatSessions(Array.isArray(sessions) ? sessions : []);
+    } catch {
+      setChatSessions([]);
+    } finally {
+      setChatSessionsLoading(false);
+    }
+  }, [userId]);
+
   useEffect(() => {
-    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(chatHistory.slice(-50)));
+    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(chatHistory.slice(-HISTORY_STORAGE_LIMIT)));
   }, [chatHistory]);
+
+  useEffect(() => {
+    refreshChatSessions();
+  }, [refreshChatSessions]);
+
+  const startNewChat = useCallback(() => {
+    setSessionId("");
+    setChatHistory([]);
+    setChatResult(null);
+    setChatError("");
+    setChatQuestion("");
+    localStorage.removeItem(SESSION_ID_STORAGE_KEY);
+    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify([]));
+  }, []);
+
+  const selectChatSession = useCallback(
+    async nextSessionId => {
+      const normalizedSessionId = String(nextSessionId || "").trim();
+      if (!normalizedSessionId || normalizedSessionId === sessionId) return;
+      setChatLoading(true);
+      setChatError("");
+      try {
+        const data = await getChatSessionHistory(userId, normalizedSessionId);
+        const history = Array.isArray(data.history) ? data.history : [];
+        setSessionId(normalizedSessionId);
+        setChatHistory(history);
+        setChatResult(null);
+        setChatQuestion("");
+        localStorage.setItem(SESSION_ID_STORAGE_KEY, normalizedSessionId);
+        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(history.slice(-HISTORY_STORAGE_LIMIT)));
+      } catch (error) {
+        setChatError(error.message);
+      } finally {
+        setChatLoading(false);
+      }
+    },
+    [sessionId, userId]
+  );
 
   const runGraphChat = useCallback(
     async question => {
@@ -80,9 +134,11 @@ export function useGraphChat({ onGraphAction } = {}) {
             message: data.message || "",
             answer: data.answer || "",
             intent: data.intent || null,
-            params: data.params || {}
+            params: data.params || {},
+            result: data
           }
-        ].slice(-12));
+        ]);
+        await refreshChatSessions();
       } catch (error) {
         setChatError(error.message);
       } finally {
@@ -90,7 +146,7 @@ export function useGraphChat({ onGraphAction } = {}) {
         setChatLoading(false);
       }
     },
-    [chatHistory, onGraphAction, sessionId, userId]
+    [chatHistory, onGraphAction, refreshChatSessions, sessionId, userId]
   );
 
   const handleGraphChat = useCallback(
@@ -110,7 +166,12 @@ export function useGraphChat({ onGraphAction } = {}) {
       onSuggestedGraphChat: runGraphChat,
       chatLoading,
       chatError,
-      chatResult
+      chatResult,
+      chatSessions,
+      chatSessionsLoading,
+      activeSessionId: sessionId,
+      onNewChat: startNewChat,
+      onSelectChatSession: selectChatSession
     }
   };
 }

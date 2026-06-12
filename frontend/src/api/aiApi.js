@@ -28,3 +28,23 @@ export function queryGraph(payload) {
     body: JSON.stringify(payload)
   });
 }
+
+/**
+ * Lists saved graph-chat sessions for the current anonymous browser user.
+ */
+export function listChatSessions(userId) {
+  const params = new URLSearchParams({ userId });
+  return fetchJson(`${AI_API_BASE}/chat-sessions?${params.toString()}`, {
+    method: "GET"
+  });
+}
+
+/**
+ * Loads visible stored history for one graph-chat session.
+ */
+export function getChatSessionHistory(userId, sessionId) {
+  const params = new URLSearchParams({ userId });
+  return fetchJson(`${AI_API_BASE}/chat-sessions/${sessionId}/history?${params.toString()}`, {
+    method: "GET"
+  });
+}

@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from ..services.ai_model import GraphExplanationService
 from ..services.graph_chat import GraphChatService
+from ..services.memory import PostgresSessionService
 
 
 # Validates the graph state payload used to request an AI explanation.
@@ -41,6 +42,12 @@ def get_graph_chat_service() -> GraphChatService:
     return GraphChatService()
 
 
+# Builds the durable session service dependency for chat session routes.
+@lru_cache
+def get_session_service() -> PostgresSessionService:
+    return PostgresSessionService()
+
+
 router = APIRouter(prefix="/api/ai")
 
 
@@ -72,5 +79,42 @@ def query_graph(
             user_id=request.userId,
             session_id=request.sessionId,
         )
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+# Lists active chat sessions for one anonymous browser user.
+@router.get("/chat-sessions")
+def list_chat_sessions(
+    userId: str,
+    limit: int = 30,
+    service: PostgresSessionService = Depends(get_session_service),
+) -> list[dict[str, Any]]:
+    if not str(userId or "").strip():
+        raise HTTPException(status_code=400, detail="userId is required.")
+
+    try:
+        service.delete_expired_sessions()
+        return service.list_sessions(userId, limit=limit)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+# Loads the stored visible history for one active chat session.
+@router.get("/chat-sessions/{session_id}/history")
+def get_chat_session_history(
+    session_id: str,
+    userId: str,
+    service: PostgresSessionService = Depends(get_session_service),
+) -> dict[str, Any]:
+    if not str(userId or "").strip():
+        raise HTTPException(status_code=400, detail="userId is required.")
+
+    try:
+        service.delete_expired_sessions()
+        return {
+            "sessionId": session_id,
+            "history": service.load_frontend_history_for_user(userId, session_id),
+        }
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error

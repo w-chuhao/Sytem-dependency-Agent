@@ -99,6 +99,9 @@ class StubSessionService:
         self.deleted_expired_sessions = True
         return 0
 
+    def update_title_if_empty(self, session_id, title):
+        self.title_update = (session_id, title)
+
     def load_recent_history(self, _session_id, limit=12):
         return [{"role": "user", "message": "previous question"}]
 
@@ -310,9 +313,12 @@ def test_graph_chat_service_uses_durable_session_memory():
         }
     ]
     assert [event["event_type"] for event in session_service.events] == [
+        "user_message",
         "tool_call",
         "state_update",
+        "assistant_message",
     ]
+    assert session_service.events[-1]["payload"]["response"]["answer"] == "AUTH-SVC affects PAYMENTS-SVC."
     assert session_service.state["currentGoal"] == "What systems are affected by AUTH-SVC?"
 
 

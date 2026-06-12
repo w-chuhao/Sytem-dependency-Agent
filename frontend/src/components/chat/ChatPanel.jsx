@@ -73,16 +73,17 @@ export function ChatPanel({
           }
 
           const isLatestAssistant = index === history.length - 1 && turn.role === "assistant" && result;
-          const showAssistantAnswer = turn.answer && !(isLatestAssistant && result?.data);
+          const turnResult = turn.result || (isLatestAssistant ? result : null);
+          const showAssistantAnswer = turn.answer && !turnResult?.data;
 
           return (
             <ChatBubble key={`${turn.role}-${index}`} role="assistant" meta="Graph assistant">
               {showAssistantAnswer ? <div className="chat-answer">{renderMarkdown(turn.answer)}</div> : null}
-              {isLatestAssistant ? <ChatResultData result={result} onUseSuggestion={onUseSuggestion} /> : null}
-              {isLatestAssistant ? <ChatVerification verification={result.verification} /> : null}
-              {isLatestAssistant ? <ChatAiExplanation explanation={result.aiExplanation} /> : null}
-              {isLatestAssistant ? (
-                <ChatFollowUps suggestions={result.followUpSuggestions} onUseSuggestion={onUseSuggestion} />
+              {turnResult ? <ChatResultData result={turnResult} onUseSuggestion={onUseSuggestion} /> : null}
+              {turnResult ? <ChatVerification verification={turnResult.verification} /> : null}
+              {turnResult ? <ChatAiExplanation explanation={turnResult.aiExplanation} /> : null}
+              {turnResult ? (
+                <ChatFollowUps suggestions={turnResult.followUpSuggestions} onUseSuggestion={onUseSuggestion} />
               ) : null}
             </ChatBubble>
           );

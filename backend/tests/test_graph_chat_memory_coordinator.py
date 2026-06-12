@@ -17,6 +17,10 @@ class StubSessionService:
         self.requested_session_id = session_id
         return {"id": session_id or "11111111-1111-1111-1111-111111111111", "user_id": user_id}
 
+    def update_title_if_empty(self, session_id, title):
+        self.calls.append("update_title_if_empty")
+        self.title_update = (session_id, title)
+
     def load_recent_history(self, _session_id, limit=12):
         return [{"role": "user", "message": "previous question"}]
 
@@ -61,7 +65,11 @@ def test_memory_coordinator_prepares_session_context_without_raw_user_event():
     assert context["sessionId"] == "11111111-1111-1111-1111-111111111111"
     assert context["profilePreferences"][0]["key"] == "dietary"
     assert preference_service.recalled_user_id == "local-user"
-    assert session_service.calls[:2] == ["delete_expired_sessions", "get_or_create_session"]
+    assert session_service.calls[:3] == ["delete_expired_sessions", "get_or_create_session", "update_title_if_empty"]
+    assert session_service.title_update == (
+        "11111111-1111-1111-1111-111111111111",
+        "What systems are affected by AUTH-SVC?",
+    )
     assert session_service.events == []
 
 
@@ -75,6 +83,8 @@ def test_memory_coordinator_finalizes_events_and_state_in_order():
         "intent": "graphToolAgent",
         "message": "Answered via read-only graph agent.",
         "answer": "AUTH-SVC affects PAYMENTS-SVC.",
+        "data": ["PAYMENTS-SVC"],
+        "aiExplanation": "PAYMENTS-SVC is downstream.",
         "references": [{"type": "system", "id": "AUTH-SVC"}],
         "evidence": [{"tool": "listAffectedSystems"}],
         "toolTrace": [
@@ -90,9 +100,14 @@ def test_memory_coordinator_finalizes_events_and_state_in_order():
     result = coordinator.finalize(context, "What systems are affected by AUTH-SVC?", response)
 
     assert [event["event_type"] for event in session_service.events] == [
+        "user_message",
         "tool_call",
         "state_update",
+        "assistant_message",
     ]
+    assert session_service.events[0]["content"] == "What systems are affected by AUTH-SVC?"
+    assert session_service.events[-1]["payload"]["response"]["data"] == ["PAYMENTS-SVC"]
+    assert session_service.events[-1]["payload"]["response"]["aiExplanation"] == "PAYMENTS-SVC is downstream."
     assert result["sessionState"]["currentGoal"] == "What systems are affected by AUTH-SVC?"
     assert result["sessionState"]["visitedSystemIds"] == ["OLD-SVC", "AUTH-SVC"]
     assert result["sessionState"]["selectedSystems"] == ["AUTH-SVC"]
@@ -107,7 +122,7 @@ def test_memory_coordinator_finalizes_events_and_state_in_order():
     ]
 
 
-def test_memory_coordinator_appends_sanitized_user_event_only_when_builder_marks_useful():
+def test_memory_coordinator_preserves_transcript_without_duplicate_memory_events():
     session_service = StubSessionService()
     preference_service = StubPreferenceService()
     coordinator = GraphChatMemoryCoordinator(session_service, preference_service)
@@ -125,6 +140,8 @@ def test_memory_coordinator_appends_sanitized_user_event_only_when_builder_marks
     assert [event["event_type"] for event in session_service.events] == [
         "user_message",
         "state_update",
+        "assistant_message",
     ]
-    assert session_service.events[0]["payload"]["memoryContext"] == ["Session detail level: short."]
+    assert session_service.events[0]["payload"] == {"message": "Keep answers short"}
+    assert session_service.events[-1]["payload"]["response"]["answer"] == "I will keep it short for this session."
     assert result["sessionState"]["sessionPreferences"]["detailLevel"] == "short"

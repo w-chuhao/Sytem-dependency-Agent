@@ -1,4 +1,5 @@
 import { ChatPanel } from "./chat/ChatPanel.jsx";
+import { ChatSessionList } from "./chat/ChatSessionList.jsx";
 import { GraphPanel } from "./GraphPanel.jsx";
 import { ResultsPanel } from "./ResultsPanel.jsx";
 
@@ -37,67 +38,82 @@ export function GraphWorkspace({
   onSuggestedGraphChat,
   chatLoading,
   chatError,
-  chatResult
+  chatResult,
+  chatSessions,
+  chatSessionsLoading,
+  activeSessionId,
+  onNewChat,
+  onSelectChatSession
 }) {
   return (
-    <main className="graph-workspace">
-      <section className="graph-status-row" aria-label="Graph summary">
-        <div className="legend">
-          <span><i className="dot internal" />Internal</span>
-          <span><i className="dot external" />External</span>
-          <span><i className="dot normal" />Unclassified</span>
-          <span><i className="dot selected" />Selected system</span>
-          <span><i className="dot affected" />Query match</span>
-        </div>
-        <div className="counts">
-          <span><strong>{graph.nodes.length}</strong> systems</span>
-          <span><strong>{graph.edges.length}</strong> links</span>
-          <span><strong>{activeMatchCount}</strong> active matches</span>
-        </div>
-      </section>
+    <main className="graph-workspace graph-workspace-with-sessions">
+      <ChatSessionList
+        sessions={chatSessions}
+        activeSessionId={activeSessionId}
+        loading={chatSessionsLoading}
+        onNewChat={onNewChat}
+        onSelectSession={onSelectChatSession}
+      />
 
-      {error ? <div className="error">{error}</div> : null}
-      {loading ? <div className="status">Loading graph data...</div> : null}
+      <div className="graph-workspace-main">
+        <section className="graph-status-row" aria-label="Graph summary">
+          <div className="legend">
+            <span><i className="dot internal" />Internal</span>
+            <span><i className="dot external" />External</span>
+            <span><i className="dot normal" />Unclassified</span>
+            <span><i className="dot selected" />Selected system</span>
+            <span><i className="dot affected" />Query match</span>
+          </div>
+          <div className="counts">
+            <span><strong>{graph.nodes.length}</strong> systems</span>
+            <span><strong>{graph.edges.length}</strong> links</span>
+            <span><strong>{activeMatchCount}</strong> active matches</span>
+          </div>
+        </section>
 
-      <div className="graph-layout">
-        <GraphPanel
-          graph={graph}
-          elements={elements}
-          stylesheet={stylesheet}
-          cyRef={cyRef}
-          fitSelected={fitSelected}
-          resetView={resetView}
-        />
-        <ResultsPanel
-          inspected={inspected}
-          queryMode={queryMode}
-          selected={selected}
-          loading={loading}
-          affected={affected}
-          rootCauses={rootCauses}
-          protocolQuery={protocolQuery}
-          protocolEdges={protocolEdges}
-          systemTypeQuery={systemTypeQuery}
-          typedSystems={typedSystems}
-          selectedResultsLabel={selectedResultsLabel}
-          onExplain={onExplain}
-          aiSummary={aiSummary}
-          aiLoading={aiLoading}
-          aiError={aiError}
+        {error ? <div className="error">{error}</div> : null}
+        {loading ? <div className="status">Loading graph data...</div> : null}
+
+        <div className="graph-layout">
+          <GraphPanel
+            graph={graph}
+            elements={elements}
+            stylesheet={stylesheet}
+            cyRef={cyRef}
+            fitSelected={fitSelected}
+            resetView={resetView}
+          />
+          <ResultsPanel
+            inspected={inspected}
+            queryMode={queryMode}
+            selected={selected}
+            loading={loading}
+            affected={affected}
+            rootCauses={rootCauses}
+            protocolQuery={protocolQuery}
+            protocolEdges={protocolEdges}
+            systemTypeQuery={systemTypeQuery}
+            typedSystems={typedSystems}
+            selectedResultsLabel={selectedResultsLabel}
+            onExplain={onExplain}
+            aiSummary={aiSummary}
+            aiLoading={aiLoading}
+            aiError={aiError}
+          />
+        </div>
+
+        <ChatPanel
+          question={chatQuestion}
+          pendingQuestion={chatPendingQuestion}
+          history={chatHistory}
+          setQuestion={setChatQuestion}
+          onSubmit={onGraphChat}
+          onUseSuggestion={onSuggestedGraphChat}
+          loading={chatLoading}
+          error={chatError}
+          result={chatResult}
         />
       </div>
-
-      <ChatPanel
-        question={chatQuestion}
-        pendingQuestion={chatPendingQuestion}
-        history={chatHistory}
-        setQuestion={setChatQuestion}
-        onSubmit={onGraphChat}
-        onUseSuggestion={onSuggestedGraphChat}
-        loading={chatLoading}
-        error={chatError}
-        result={chatResult}
-      />
     </main>
   );
 }

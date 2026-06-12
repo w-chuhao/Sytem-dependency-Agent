@@ -35,6 +35,22 @@ class PostgresSessionRepository:
             ).fetchall()
         return len(rows)
 
+    # Lists active sessions for one browser user, newest activity first.
+    def list_sessions(self, user_id: str, limit: int) -> list[dict[str, Any]]:
+        with self.connection_factory() as connection:
+            rows = connection.execute(
+                """
+                SELECT id, user_id, title, status, created_at, updated_at, ended_at
+                FROM agent_sessions
+                WHERE user_id = %s
+                  AND status = 'active'
+                ORDER BY updated_at DESC
+                LIMIT %s
+                """,
+                (user_id, max(1, limit)),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     # Creates a new session and initializes its default state.
     def create_session(self, session_id: UUID, user_id: str, initial_state: dict[str, Any]) -> dict[str, Any]:
         with self.connection_factory() as connection:
@@ -55,6 +71,19 @@ class PostgresSessionRepository:
                 (session_id, self._json(initial_state)),
             )
         return dict(row)
+
+    # Sets a readable session title from the first user question without renaming existing chats.
+    def update_title_if_empty(self, session_id: UUID, title: str) -> None:
+        with self.connection_factory() as connection:
+            connection.execute(
+                """
+                UPDATE agent_sessions
+                SET title = %s
+                WHERE id = %s
+                  AND (title IS NULL OR btrim(title) = '')
+                """,
+                (title, session_id),
+            )
 
     # Appends one immutable session event and touches the parent session timestamp.
     def append_event(
@@ -91,6 +120,22 @@ class PostgresSessionRepository:
                 WHERE session_id = %s
                   AND event_type IN ('user_message', 'assistant_message')
                 ORDER BY created_at DESC
+                LIMIT %s
+                """,
+                (session_id, max(1, limit)),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    # Loads visible chat transcript events oldest-first for frontend replay.
+    def load_display_message_events(self, session_id: UUID, limit: int) -> list[dict[str, Any]]:
+        with self.connection_factory() as connection:
+            rows = connection.execute(
+                """
+                SELECT event_type, role, content, payload, created_at
+                FROM session_events
+                WHERE session_id = %s
+                  AND event_type IN ('user_message', 'assistant_message')
+                ORDER BY created_at ASC
                 LIMIT %s
                 """,
                 (session_id, max(1, limit)),

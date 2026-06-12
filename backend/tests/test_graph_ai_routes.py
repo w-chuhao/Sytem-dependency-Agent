@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 from backend.app.api.graph_ai_routes import (
     get_graph_chat_service,
     get_graph_explanation_service,
+    get_session_service,
 )
 from backend.app.main import create_app
 
@@ -41,13 +42,40 @@ class StubChatService:
         }
 
 
+# Provides a durable session service double for chat-session route tests.
+class StubSessionService:
+    def __init__(self):
+        self.deleted = False
+
+    def delete_expired_sessions(self):
+        self.deleted = True
+        return 0
+
+    def list_sessions(self, user_id, limit=30):
+        self.list_request = (user_id, limit)
+        return [
+            {
+                "sessionId": "11111111-1111-1111-1111-111111111111",
+                "title": "List systems",
+                "createdAt": "2026-06-12T08:00:00+00:00",
+                "updatedAt": "2026-06-12T09:00:00+00:00",
+            }
+        ]
+
+    def load_frontend_history_for_user(self, user_id, session_id):
+        self.history_request = (user_id, session_id)
+        return [{"role": "user", "message": "List systems"}]
+
+
 # Builds a FastAPI test client with route dependencies overridden.
-def make_client(explanation_service=None, chat_service=None):
+def make_client(explanation_service=None, chat_service=None, session_service=None):
     app = create_app()
     if explanation_service:
         app.dependency_overrides[get_graph_explanation_service] = lambda: explanation_service
     if chat_service:
         app.dependency_overrides[get_graph_chat_service] = lambda: chat_service
+    if session_service:
+        app.dependency_overrides[get_session_service] = lambda: session_service
     return TestClient(app)
 
 
@@ -106,13 +134,48 @@ def test_query_graph_route_rejects_missing_question():
     assert response.json() == {"error": "question is required."}
 
 
+# Verifies that chat-session list route returns active sessions for one user.
+def test_chat_sessions_route_lists_sessions():
+    service = StubSessionService()
+    client = make_client(session_service=service)
+
+    response = client.get("/api/ai/chat-sessions", params={"userId": "local-user-1", "limit": 10})
+
+    assert response.status_code == 200
+    assert response.json()[0]["title"] == "List systems"
+    assert service.deleted is True
+    assert service.list_request == ("local-user-1", 10)
+
+
+# Verifies that chat-session history route returns visible stored history.
+def test_chat_session_history_route_returns_history():
+    service = StubSessionService()
+    client = make_client(session_service=service)
+
+    response = client.get(
+        "/api/ai/chat-sessions/11111111-1111-1111-1111-111111111111/history",
+        params={"userId": "local-user-1"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "sessionId": "11111111-1111-1111-1111-111111111111",
+        "history": [{"role": "user", "message": "List systems"}],
+    }
+    assert service.deleted is True
+    assert service.history_request == ("local-user-1", "11111111-1111-1111-1111-111111111111")
+
+
 # Verifies that production dependencies reuse service instances between requests.
 def test_ai_route_dependencies_are_cached():
     get_graph_explanation_service.cache_clear()
     get_graph_chat_service.cache_clear()
+    get_session_service.cache_clear()
 
     explanation_service = get_graph_explanation_service()
     chat_service = get_graph_chat_service()
+    session_service = get_session_service()
 
     assert get_graph_explanation_service() is explanation_service
     assert get_graph_chat_service() is chat_service
+    assert get_session_service() is session_service

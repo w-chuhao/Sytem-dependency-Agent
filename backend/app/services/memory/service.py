@@ -44,6 +44,7 @@ DEFAULT_SESSION_STATE: dict[str, Any] = {
 }
 
 SESSION_EXPIRY_HOURS = 48
+SESSION_TITLE_MAX_LENGTH = 80
 
 
 # Coordinates session validation and mapping while repositories own SQL.
@@ -65,6 +66,19 @@ class PostgresSessionService:
     def delete_expired_sessions(self, expire_after_hours: int = SESSION_EXPIRY_HOURS) -> int:
         normalized_hours = max(1, int(expire_after_hours))
         return self.repository.delete_expired_sessions(normalized_hours)
+
+    # Returns recent active sessions for the ChatGPT-style chat list.
+    def list_sessions(self, user_id: str, limit: int = 30) -> list[dict[str, Any]]:
+        normalized_user_id = self._normalize_user_id(user_id)
+        rows = self.repository.list_sessions(normalized_user_id, max(1, min(100, int(limit))))
+        return [self._map_session_summary(row) for row in rows]
+
+    # Sets the first-question title once; existing non-empty titles are preserved.
+    def update_title_if_empty(self, session_id: str, title: str) -> None:
+        normalized_title = self._normalize_title(title)
+        if not normalized_title:
+            return
+        self.repository.update_title_if_empty(self._required_uuid(session_id), normalized_title)
 
     # Appends one immutable event to the session log.
     def append_event(
@@ -118,7 +132,16 @@ class PostgresSessionService:
 
     # Converts stored session events into frontend chat history rows.
     def load_frontend_history(self, session_id: str, limit: int = 50) -> list[dict[str, Any]]:
-        return self.load_recent_history(session_id, limit=limit)
+        rows = self.repository.load_display_message_events(self._required_uuid(session_id), max(1, limit))
+        return [self._map_display_history_row(row) for row in rows]
+
+    # Loads visible history for a session after verifying the browser user owns it.
+    def load_frontend_history_for_user(self, user_id: str, session_id: str, limit: int = 50) -> list[dict[str, Any]]:
+        normalized_user_id = self._normalize_user_id(user_id)
+        normalized_session_id = self._required_uuid(session_id)
+        if not self.repository.get_session(normalized_session_id, normalized_user_id):
+            return []
+        return self.load_frontend_history(str(normalized_session_id), limit=limit)
 
     def _merge_state(self, state: dict[str, Any]) -> dict[str, Any]:
         merged = deepcopy(DEFAULT_SESSION_STATE)
@@ -149,6 +172,46 @@ class PostgresSessionService:
         if normalized is None:
             raise ValueError("A valid sessionId is required.")
         return normalized
+
+    def _normalize_title(self, title: str) -> str:
+        normalized = " ".join(str(title or "").split())
+        if len(normalized) <= SESSION_TITLE_MAX_LENGTH:
+            return normalized
+        return normalized[: SESSION_TITLE_MAX_LENGTH - 1].rstrip() + "..."
+
+    def _map_session_summary(self, row: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "sessionId": str(row["id"]),
+            "title": row.get("title") or "New chat",
+            "createdAt": row["created_at"].isoformat() if row.get("created_at") else None,
+            "updatedAt": row["updated_at"].isoformat() if row.get("updated_at") else None,
+        }
+
+    def _map_display_history_row(self, row: dict[str, Any]) -> dict[str, Any]:
+        payload = row.get("payload") if isinstance(row.get("payload"), dict) else {}
+        role = row.get("role") or ("assistant" if row.get("event_type") == "assistant_message" else "user")
+        if role == "assistant":
+            response = payload.get("response") if isinstance(payload.get("response"), dict) else None
+            if response:
+                return {
+                    "role": "assistant",
+                    "message": response.get("message") or row.get("content") or "",
+                    "answer": response.get("answer") or "",
+                    "intent": response.get("intent"),
+                    "params": response.get("params") if isinstance(response.get("params"), dict) else {},
+                    "result": response,
+                }
+            return {
+                "role": "assistant",
+                "message": row.get("content") or payload.get("message") or "",
+                "answer": payload.get("answer") or "",
+                "intent": payload.get("intent"),
+                "params": payload.get("params") if isinstance(payload.get("params"), dict) else {},
+            }
+        return {
+            "role": "user",
+            "message": row.get("content") or payload.get("message") or "",
+        }
 
 
 # Coordinates preference validation and mapping while repositories own SQL.
