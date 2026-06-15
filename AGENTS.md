@@ -74,12 +74,27 @@ agents do not spend tokens on long background docs unless a task needs them.
 ## Engineering Preferences
 
 - Keep changes incremental and compatible with the existing app.
+- Prefer simple, readable code over clever, compact, or unnecessarily complex
+  code.
 - Use object-oriented design for backend, domain, and service code when it
   improves extension or testability.
 - Do not force inheritance or complex patterns where a simple function,
   component, or data structure is clearer.
-- Prefer clear naming, small modules, single-responsibility units, explicit data
-  contracts, predictable error handling, focused tests, and minimal duplication.
+- Apply core software engineering practices: abstraction, encapsulation,
+  separation of concerns, single responsibility, explicit data contracts,
+  predictable error handling, focused tests, and minimal duplication.
+- Keep `backend/app/services` organized into domain folders when there are
+  multiple related service files. Avoid adding new loose service modules at the
+  services root unless the file is genuinely cross-cutting and a package would
+  make the code harder to understand.
+- Name modules, classes, functions, variables, and tests clearly enough that the
+  code explains the domain intent. Keep file and function names intuitive.
+- Add file-level comments or docstrings when a file's purpose is not obvious
+  from its name and location.
+- Add function or method comments when behavior has important domain rules,
+  non-obvious control flow, side effects, or integration constraints.
+- Keep comments useful and maintainable. Explain intent, constraints, and
+  reasoning; avoid restating obvious code line by line.
 - Do not replace working Neo4j, FastAPI, LangGraph, LangChain, Gemini, or React
   code just to match future architecture.
 - Keep secrets out of frontend code. Browser code must call backend APIs rather

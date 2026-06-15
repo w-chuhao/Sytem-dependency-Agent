@@ -1,8 +1,30 @@
 # Future Architecture
 
-The long-term product direction is a real-time observability and dependency
-intelligence platform. The existing dependency graph should become the center of
-the system rather than a feature that gets replaced.
+This document is a roadmap. It describes the long-term product direction beyond
+the current dependency graph app. Current implementation details live in
+`structure.md`, and AI/memory details live in `docs/ai-agent-architecture.md`.
+
+## Current vs Future
+
+Current implementation:
+
+- React/Vite frontend for graph exploration, graph chat, system creation, and
+  CSV dependency import.
+- FastAPI backend with Neo4j graph repositories and service boundaries.
+- LangGraph/LangChain/Gemini graph-chat workflow with approved tools.
+- Postgres-backed chat sessions, session events, session state, and user
+  preferences.
+
+Roadmap, not yet fully implemented:
+
+- Kubernetes discovery workers.
+- Logs, metrics, traces, alerts, and incident stores.
+- Richer long-term memory summaries, embeddings, `pgvector`, and RAG over
+  prior investigations/runbooks.
+- Incident investigation, runbook retrieval, and observability evidence panels.
+
+The dependency graph remains the center of the product rather than a feature
+that gets replaced.
 
 ## Target Shape
 
@@ -13,6 +35,7 @@ React frontend
       -> Observability query layer
       -> Detection and incident layer
       -> AI orchestration layer
+      -> Memory and audit layer
 
 Kubernetes and other runtime systems
   -> Discovery workers
@@ -24,7 +47,7 @@ Logs, metrics, events, traces
   -> Detection and incident layer
 ```
 
-## Frontend
+## Frontend Roadmap
 
 The frontend should eventually support:
 
@@ -34,12 +57,13 @@ The frontend should eventually support:
 - incident timeline views
 - affected-dependency highlighting
 - AI assistant chat
+- evidence panels for graph, logs, metrics, incidents, runbooks, and memory
 
 Graph interactions should remain first-class. When an API or AI response
-identifies affected systems, the frontend should be able to highlight the
-relevant nodes and edges.
+identifies affected systems, the frontend should highlight relevant nodes and
+edges using stable IDs.
 
-## Backend
+## Backend Roadmap
 
 The backend should own stable APIs for:
 
@@ -49,10 +73,12 @@ The backend should own stable APIs for:
 - logs and metrics lookup
 - alerts and incidents
 - AI chat and tool execution
+- memory and audit records
 
-Near-term changes should continue using the existing FastAPI backend. Additional
-workers or services should be introduced only when they provide a clear benefit
-for Kubernetes integrations, ML/anomaly detection, or typed AI orchestration.
+Near-term changes should continue using the existing FastAPI backend.
+Additional workers or services should be introduced only when they provide a
+clear benefit for Kubernetes integrations, anomaly detection, or typed AI
+orchestration.
 
 ## Graph Data Layer
 
@@ -130,17 +156,12 @@ Detection should start with deterministic rules:
 - image pull failures
 - failed mounts
 
-Later, anomaly or prediction models can look for:
-
-- unusual log volume
-- rising error trends
-- abnormal latency
-- memory leak patterns
-- repeated restarts
-- traffic drops
+Later, anomaly or prediction models can look for unusual log volume, rising
+error trends, abnormal latency, memory leak patterns, repeated restarts, or
+traffic drops.
 
 Incident records should link affected services, relevant logs, metrics,
-Kubernetes events, dependency paths, and timeline entries.
+Kubernetes events, dependency paths, memory references, and timeline entries.
 
 ## AI Layer
 
@@ -154,58 +175,33 @@ Recommended direction:
   investigation, and root-cause workflows.
 - Use LangChain components inside LangGraph for chat model wrappers, tool
   definitions, structured output, retrieval, and integrations.
-- Simple one-step graph answers may use LangChain directly, but workflows that
-  collect health, check deployments, review logs, query metrics, search past
-  incidents, and produce a root-cause hypothesis should be modeled as LangGraph
-  stateful workflows.
-- Keep all AI tools constrained behind backend services. Do not allow
-  model-generated database queries or direct production-system access unless
-  constrained, validated, and explicitly approved.
+- Keep all AI tools constrained behind backend services.
+- Do not allow model-generated database queries or direct production-system
+  access unless constrained, validated, and explicitly approved.
 
-The preferred agent architecture is a single LangGraph workflow with typed
-tools, not an orchestrator agent managing one autonomous agent per database. The
-current implementation starts this direction with `backend/app/services/ai_agent`:
-one generalized investigation workflow, dependency graph tools as the first tool
-provider, and empty extension providers for future observability, incident,
-runbook, and memory tools. The future investigation flow should look like this:
+The preferred architecture is a single LangGraph workflow with typed tools, not
+an orchestrator agent managing one autonomous agent per database. Neo4j, log
+stores, metrics stores, Postgres memory, runbooks, and incidents are data
+sources behind backend services and typed tools.
+
+Future investigation flow:
 
 ```text
 User request
   -> input guardrails
   -> intent router
   -> LangGraph workflow state
-  -> long-term memory retrieval when persistence is added
+  -> current session/preference memory
+  -> future long-term memory retrieval when added
   -> planner
   -> typed graph/log/metric/incident/runbook tools
   -> evidence normalization
   -> verifier
   -> frontend-ready response with references
-  -> persistence of messages, traces, evidence, and memory summaries when SQL is added
+  -> persistence of messages, traces, evidence, and memory summaries
 ```
 
-Neo4j, log stores, metrics stores, Postgres memory, runbooks, and incidents are
-data sources behind backend services and typed tools. The workflow should route,
-plan, call tools, merge evidence, verify claims, and return structured
-references. Separate autonomous agents should only be introduced later as
-separate workflows for genuinely distinct domains, not as one agent per storage
-system.
-
-The current runtime should keep tool-use checks lightweight: static tool
-metadata, deterministic pre-execution validation, stable tool error statuses,
-and structured `toolTrace`/evidence entries. These checks do not require extra
-model calls, external services, or a database. They should catch unknown tools,
-non-read-only tools, malformed arguments, blank system IDs, unsupported future
-domains, and runtime failures before they become misleading answers.
-
-When SQL persistence is added, agent observability should persist the same
-runtime shape rather than inventing a separate audit model. Useful tables will
-likely include `agent_runs`, `tool_calls`, `tool_errors`,
-`evidence_references`, and `answer_verifications`, linked to chat threads,
-messages, and stable system IDs where available. This makes wrong-tool choices,
-retries, partial evidence, verifier revisions, and unsupported-domain decisions
-auditable over time.
-
-Useful AI tools may include:
+Useful future tools may include:
 
 - `get_service_graph(service_id)`
 - `get_recent_logs(service_id, minutes)`

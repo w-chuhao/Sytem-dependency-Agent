@@ -1,9 +1,10 @@
-# System Dependency App Workflow
+# System Dependency App Structure
 
-This document explains the current end-to-end request flow: how the React
-frontend routes pages, how a graph-chat prompt is sent to FastAPI, how the
-backend chooses and runs graph tools, how Neo4j is queried, and how the frontend
-updates the graph after the answer returns.
+This document explains the current repository structure and end-to-end request
+flow: how the React frontend routes pages, how a graph-chat prompt is sent to
+FastAPI, how the backend chooses and runs graph tools, how Neo4j is queried,
+how memory fits into the system, and how the frontend updates the graph after
+the answer returns.
 
 ## 1. High-Level Shape
 
@@ -27,6 +28,92 @@ React route/page
 The important design rule is that the browser and AI model do not run database
 queries directly. The frontend calls backend APIs, and the AI agent can only
 choose from registered backend tools.
+
+## 1.1 Repository Guidance And Workflow Pool
+
+Always-on repository guidance lives in:
+
+```text
+AGENTS.md
+```
+
+Repo-local Codex workflow guidance lives in:
+
+```text
+.codex/skills/workflow
+```
+
+Current workflow pool:
+
+```text
+.codex/skills/workflow
+├── SKILL.md
+├── agents/openai.yaml
+└── references
+    ├── explore-codebase-lite.md
+    ├── debug-code-lite.md
+    ├── code-review-lite.md
+    ├── test-engineer-lite.md
+    └── code-simplifier-lite.md
+```
+
+Use `$workflow` explicitly when a task needs a process guide. The parent skill
+routes to one reference workflow instead of loading every workflow at once.
+
+## 1.2 Memory Model
+
+The project direction includes short-term and long-term memory for AI-assisted
+dependency intelligence. Memory must stay separate from authoritative graph
+state.
+
+```text
+short-term memory
+-> request/session-local context used during one investigation
+-> examples: chat history, selected system, tool trace, last tool result,
+   evidence, references, verifier status
+
+long-term memory
+-> durable user/project knowledge stored behind backend services
+-> examples: accepted investigation notes, recurring dependency insights,
+   user preferences, historical incident or runbook context when implemented
+```
+
+Current request-local memory appears in the LangGraph agent context:
+
+```text
+backend/app/services/ai_agent/context.py
+```
+
+Important fields include:
+
+```text
+tool_trace
+evidence
+references
+last_tool_data
+```
+
+Durable memory direction is documented in:
+
+```text
+docs/ai-agent-architecture.md
+```
+
+Service code related to memory belongs under:
+
+```text
+backend/app/services/memory
+```
+
+Memory rules:
+
+- Treat Neo4j graph data as the source of truth for systems and dependencies.
+- Treat short-term memory as request/session context, not durable facts.
+- Treat long-term memory as advisory context unless verified against current
+  graph data or trusted project records.
+- Keep graph chat read-only unless a task explicitly adds a controlled write
+  path.
+- Do not let model-generated database queries enter the execution path.
 
 ## 2. Frontend Page Routing
 
@@ -1394,4 +1481,3 @@ frontend/src/App.jsx
 -> useGraphData() triggers GET /api/graph/affected/{systemId}
 -> GraphPanel, ResultsPanel, ChatPanel rerender
 ```
-

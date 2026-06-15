@@ -18,7 +18,7 @@ Second is backend. In the current codebase, the backend is implemented with Fast
 
 Third is the graph truth source. The backend talks to Neo4j through `GraphService` and `Neo4jGraphRepository`. Neo4j stores `System` nodes and directed `AFFECTS` relationships. The relationship also stores fields like `protocol` and `propagate`, which help us understand how impact should travel through the dependency graph.
 
-Fourth is the grounded response. Gemini helps classify the prompt, choose safe graph tools, and draft the answer, but all database access still happens through backend services. A verifier then checks the answer against the graph data and tool trace before the UI displays it."
+Fourth is the grounded response. Gemini helps classify ambiguous prompts, choose safe graph tools, and draft the answer, but all database access still happens through backend services. A verifier then checks higher-risk answers against the graph data and tool trace before the UI displays them."
 
 ## Slide 3: How The Web App Will Look
 
@@ -52,7 +52,7 @@ An AI agent goes further. It uses the LLM as a reasoning layer, but it can also 
 
 For our project, an AI agent is more suitable than basic generative AI because the system depends on live and structured operational data. With simple generative AI, we would need to constantly feed updated graph data, logs, metrics, incidents, and system information into the prompt. This is inefficient and unreliable as the platform grows.
 
-With an AI agent, the data can remain in the proper systems: Neo4j for dependency graphs, Postgres for incidents and application records, OpenSearch for logs or metrics, and other tools in the future. The agent can decide which tool or database to query based on the user’s question. For example, if the user asks about affected systems, the agent can query the graph database. If the user asks about recent errors or predict whether the system will be down, it can query the log store.
+With an AI agent, the data can remain in the proper systems: Neo4j for dependency graphs, Postgres for chat sessions, user preferences, and future application records, OpenSearch or Loki for future logs, and other tools later. The agent can decide which approved backend tool to use based on the user’s question. For example, if the user asks about affected systems, the agent can query the graph service. If the user later asks about recent errors or prediction, that can become a controlled log or metric tool.
 
 This makes the agent approach more scalable and practical for our platform. The AI does not need to “remember” everything. Instead, it retrieves current information from the right source, uses controlled tools, and can combine multiple steps to answer complex operational questions such as impact analysis, root-cause investigation, incident explanation, and dependency troubleshooting."
 
@@ -64,11 +64,11 @@ This makes the agent approach more scalable and practical for our platform. The 
 
 On the left, the user prompt enters the frontend UI. The frontend has the chat panel, graph view, and CSV import UI. The browser does not call Gemini directly; this keeps the API key and prompt construction on the backend.
 
-The request goes from the frontend to the backend API. In the current code, the route is `/api/ai/query-graph`. The backend then passes the request into `GraphChatService`, which coordinates safety checks, hybrid routing, agent execution, fallback handling, and verification.
+The request goes from the frontend to the backend API. In the current code, the route is `/api/ai/query-graph`. The backend then passes the request into `GraphChatService`, which coordinates session memory, safety checks, deterministic and model-assisted routing, agent execution, fallback handling, and verification.
 
-Inside the service, the first important component is the hybrid prompt router. It decides whether the prompt should enter the graph-tool workflow. This combines simple deterministic checks for obvious graph or generic prompts with Gemini classification for ambiguous prompts.
+Inside the service, the first important component is routing. It decides whether the prompt should enter the graph-tool workflow. This combines simple deterministic checks for obvious graph or generic prompts with Gemini classification for ambiguous prompts.
 
-If the prompt enters the graph workflow, LangGraph becomes the main orchestrator. It controls the model-decision state, the tool-execution state, and the finalization state. The Gemini primary model chooses the next tool action, but it is connected to the LangGraph and LangChain tool layer, not directly to Neo4j.
+If the prompt enters the graph workflow, LangGraph becomes the main orchestrator. It controls the `prepare_request`, `agent`, `tools`, `normalize_evidence`, `finalize`, and `unsupported` states. The Gemini primary model chooses the next tool action, but it is connected to the LangGraph and LangChain tool layer, not directly to Neo4j.
 
 LangChain provides the typed tool layer. Those tools go into Graph Services. Graph Services call the Neo4j repository, and the repository runs backend-owned Cypher queries. Neo4j sends back graph facts: systems, dependency edges, affected systems, root-cause candidates, protocols, and graph topology.
 
@@ -95,17 +95,17 @@ Finally, the frontend receives a grounded answer plus structured data. This is w
 
 Step 1: the prompt enters the frontend. In the code, the `ChatPanel` captures the user's question. When the user presses send, `App.jsx` calls `queryGraph` from `frontend/src/api/aiApi.js`.
 
-Step 2: the frontend sends a JSON request to the backend. The body looks like `{ question, history }`. The history is a compact conversation log, so follow-up questions like 'what about root causes?' can still make sense.
+Step 2: the frontend sends a JSON request to the backend. The body looks like `{ userId, sessionId, question, history }`. The history is a compact conversation log, while `userId` and `sessionId` let the backend resume Postgres-backed chat sessions and preferences.
 
 Step 3: the backend receives the request at `POST /api/ai/query-graph`. This route is defined in `backend/app/api/graph_ai_routes.py`. FastAPI validates the request with the `GraphChatRequest` model, then calls `GraphChatService.answer_graph_query`.
 
 Step 4: the backend checks safety first. If the user asks to delete or remove graph data, `DestructiveGraphRequestPolicy` blocks the request. This is why the chatbot is read-only for graph operations.
 
-Step 5: before the agent runs, `GraphChatService` uses a hybrid prompt router. This router combines deterministic rules with a Gemini intent classifier. The goal is not to choose the exact graph tool yet; the goal is to decide whether the prompt should enter the graph-tool workflow at all.
+Step 5: before the agent runs, `GraphChatService` uses deterministic routing and a Gemini intent classifier for ambiguous prompts. The goal is not to choose the exact graph tool yet; the goal is to decide whether the prompt should enter the graph-tool workflow at all.
 
 If the prompt is clearly generic, such as a greeting or a question about app capabilities, the backend can return a normal chat response without calling graph tools. If the prompt is clearly about systems, dependencies, impact, protocols, or root causes, it enters the graph workflow. For ambiguous prompts, the Gemini classifier returns a route decision such as `graph_query`, `generic_chat`, `needs_clarification`, or `unsupported`.
 
-Step 6: if the route is a graph query, the LangGraph agent loop begins. The current implementation is in `backend/app/services/langgraph_graph_agent.py`. LangGraph models the workflow as explicit states, including model decision, tool execution, and finalization.
+Step 6: if the route is a graph query, the LangGraph agent loop begins. The current implementation is in `backend/app/services/ai_agent/graph_chat_workflow.py`. LangGraph models the workflow as explicit states, including `prepare_request`, `agent`, `tools`, `normalize_evidence`, `finalize`, and `unsupported`.
 
 Step 7: the LangGraph agent uses LangChain structured tools. Gemini is the primary model that decides the next tool action, but it does not directly call Neo4j. It can only request approved read-only tools exposed by the backend.
 
@@ -127,7 +127,7 @@ The agent ends when the LangGraph workflow reaches the finalize state. That mean
 
 Step 13: after the final answer is formed, the backend sends it to `GraphAnswerVerifier`. The verifier is another Gemini call, but its job is different: it checks whether the draft answer is fully grounded in the tool trace and graph data.
 
-Step 14: if the verifier finds unsupported claims, it can revise the answer. If it is grounded, it approves it. The final response returned to the frontend includes the answer, data, route decision, possible candidates, tool trace, verification status, optional AI explanation, and follow-up suggestions.
+Step 14: if the verifier finds unsupported claims, it can revise the answer. If it is grounded, it approves it. The final response returned to the frontend includes the answer, data, route decision, possible candidates, tool trace, verification status, optional AI explanation, follow-up suggestions, session state, and memory references when available.
 
 Step 15: the frontend receives that structured response. `ChatPanel` renders the answer, candidates, and verification status, while `buildChatGraphAction` maps the latest successful tool call into graph UI actions, such as selecting a system, switching to impact analysis mode, or fitting the graph to affected nodes."
 
@@ -140,13 +140,13 @@ On the left, the user still starts from the same frontend experience: chat, grap
 
 The backend API remains the boundary between the browser and the operational systems. It exposes routes for graph queries, AI chat, imports, and later observability or incident workflows. This keeps API keys, prompt construction, tool execution, and data-access rules on the server side.
 
-In the middle, LangGraph is the workflow engine. Today it handles graph Q&A with a model-decision step, a tool-execution step, and a finalization step. In the future, the same pattern can support longer investigations, such as checking dependency impact, pulling recent alerts, reviewing logs, summarizing metrics, and producing an incident timeline.
+In the middle, LangGraph is the workflow engine. Today it handles graph Q&A with explicit `agent`, `tools`, evidence normalization, and finalization steps. In the future, the same pattern can support longer investigations, such as checking dependency impact, pulling recent alerts, reviewing logs, summarizing metrics, and producing an incident timeline.
 
 LangChain provides the typed tool layer around those workflows. Instead of allowing the model to write arbitrary database queries, the backend exposes specific tools: graph lookup tools, system reference resolution, incident tools, log summary tools, metric query tools, and runbook or document retrieval tools. This keeps the model useful while keeping execution controlled.
 
 Gemini connects to the orchestration layer, not directly to Neo4j or the observability stores. It can classify the prompt, choose tools, draft explanations, and verify answers, but all real data access still goes through backend services.
 
-On the right is the data layer. Neo4j remains the dependency graph source of truth for systems, relationships, protocols, propagation rules, and stable system IDs. Later, we can add Postgres for incidents, configuration, users, and audit records. We can also integrate logs from Loki, OpenSearch, or ClickHouse; metrics from Prometheus or VictoriaMetrics; traces from Tempo or Jaeger; and alert data from the monitoring stack.
+On the right is the data layer. Neo4j remains the dependency graph source of truth for systems, relationships, protocols, propagation rules, and stable system IDs. Postgres now supports chat sessions, session state, events, and user preferences, and later it can expand into incidents, configuration, users, audit records, and richer memory. We can also integrate logs from Loki, OpenSearch, or ClickHouse; metrics from Prometheus or VictoriaMetrics; traces from Tempo or Jaeger; and alert data from the monitoring stack.
 
 At the bottom is ingestion. Kubernetes discovery workers can populate runtime objects like namespaces, deployments, pods, services, and ingresses. Observability ingestion can link logs, metrics, traces, alerts, and incidents back to the same system IDs in the graph.
 
