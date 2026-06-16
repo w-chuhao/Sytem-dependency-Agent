@@ -2,23 +2,23 @@
 
 ## Slide 1: Problem Statement
 
-"This web app helps teams retrieve system dependency information quickly during incidents, when manual querying can be slow and inconvenient. It also provides a simpler way to add new system nodes and dependency relationships to the database.
+"This web app helps teams retrieve system dependency information quickly during incidents, when manual querying can be slow and inconvenient. It also provides controlled ways to create system nodes, add dependency relationships, and import dependency rows from CSV.
 
-Users can ask questions to our chatbot in natural language, helps translate the user's question into safe backend-owned graph queries. Allowing non technical staffs to be able to query the database also
+Users can ask questions to the chatbot in natural language. The backend translates those questions into safe, backend-owned graph tool calls, so non-technical staff can inspect dependency information without writing Cypher.
 
-In future, we can extend this by connecting another data layer for system logs. That would let us move from dependency lookup into prediction, where the system can detect patterns and warn when a system may be at risk of going down."
+In the future, we can extend this by connecting additional data layers for logs, metrics, traces, alerts, and incidents. That would let us move from dependency lookup into broader observability and prediction, where the system can detect patterns and warn when a system may be at risk."
 
 ## Slide 2: Project Architecture Overview
 
 "At a high level, the system has four parts.
 
-First is the frontend. The Reactjs and Vitejs web app gives users a chat panel, a graph view, and CSV import tools.
+First is the frontend. The React and Vite web app gives users a chat panel, a graph view, and CSV import tools.
 
-Second is backend. In the current codebase, the backend is implemented with FastAPI in Python because Python services because it gives us a cleaner path toward stronger agent workflows with LangGraph and LangChain later, allow easier integration of databases and ai/ml libraries in the future.
+Second is the backend. In the current codebase, the backend is implemented with FastAPI in Python. This gives us a clean path for LangGraph, LangChain tools, Neo4j, Postgres memory, and future AI or observability integrations.
 
 Third is the graph truth source. The backend talks to Neo4j through `GraphService` and `Neo4jGraphRepository`. Neo4j stores `System` nodes and directed `AFFECTS` relationships. The relationship also stores fields like `protocol` and `propagate`, which help us understand how impact should travel through the dependency graph.
 
-Fourth is the grounded response. Gemini helps classify ambiguous prompts, choose safe graph tools, and draft the answer, but all database access still happens through backend services. A verifier then checks higher-risk answers against the graph data and tool trace before the UI displays them."
+Fourth is the grounded response. Gemini helps classify ambiguous prompts, choose safe graph tools, propose session memory updates, and draft the answer, but all database access still happens through backend services. A verifier then checks higher-risk answers against the graph data and tool trace before the UI displays them."
 
 ## Slide 3: How The Web App Will Look
 
@@ -152,4 +152,4 @@ At the bottom is ingestion. Kubernetes discovery workers can populate runtime ob
 
 Finally, there is a tracing and governance layer. Tool calls, model inputs, model outputs, route decisions, verification results, and audit records should be logged. This is important because operational AI needs to be explainable. During an incident, users should be able to see not only the final answer, but also what tools were called and what evidence supported the answer.
 
-So the final plan is not just a chatbot. It is a graph-first operations intelligence platform, where AI helps investigate system behavior, but the backend still owns the tools, the data boundaries, and the evidence trail."
+So the final plan is not just a chatbot. It is a graph-first operations intelligence platform where AI helps investigate system behavior, while the backend still owns the tools, the data boundaries, and the evidence trail."

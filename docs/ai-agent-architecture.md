@@ -21,6 +21,7 @@ backend/app/services/graph_chat/chat_service.py
 -> backend/app/services/ai_agent/graph_chat_workflow.py
 -> backend/app/services/ai_agent/tool_providers.py
 -> backend/app/services/ai_agent/user_preference_tool_provider.py
+-> backend/app/services/ai_agent/session_memory_tool_provider.py
 ```
 
 The compiled LangGraph workflow uses these ReAct-style nodes:
@@ -76,6 +77,17 @@ saveUserPreference
 to the current `userId`. Graph chat itself remains read-only for Neo4j graph
 data.
 
+`SessionMemoryToolProvider` exposes an advisory same-session memory proposal
+tool:
+
+```text
+proposeSessionMemoryUpdate
+```
+
+This tool does not persist by itself. It appends a proposal to the current
+agent context. `GraphChatMemoryCoordinator` and `MemoryWriteGuard` validate
+proposals before merging them into `session_state`.
+
 ## Tool Safety And Audit Shape
 
 Tool-use safety is deterministic and Python-side before execution.
@@ -107,6 +119,7 @@ backend/app/services/memory/service.py
 backend/app/repositories/postgres_session_repository.py
 backend/app/repositories/user_preference_repository.py
 backend/app/services/graph_chat/memory_coordinator.py
+backend/app/services/graph_chat/memory_write_guard.py
 backend/app/services/graph_chat/short_term_memory.py
 ```
 

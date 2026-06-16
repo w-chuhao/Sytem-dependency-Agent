@@ -1,37 +1,45 @@
 # System Dependency App Structure
 
-This document explains the current repository structure and end-to-end request
-flow: how the React frontend routes pages, how a graph-chat prompt is sent to
-FastAPI, how the backend chooses and runs graph tools, how Neo4j is queried,
-how memory fits into the system, and how the frontend updates the graph after
-the answer returns.
+This document describes the current request flow and source layout. For future
+architecture direction, see `docs/future-architecture.md`. For AI, tool safety,
+and memory details, see `docs/ai-agent-architecture.md`.
 
-## 1. High-Level Shape
-
-The app is split into these layers:
+## High-Level Shape
 
 ```text
-React route/page
+React page
 -> React hook state
 -> frontend API helper
 -> FastAPI route
 -> backend service
--> LangGraph investigation agent
--> registered read-only tool
--> GraphService
--> Neo4jGraphRepository
--> Cypher query
--> JSON response
--> React graph action/highlighting
+-> repository
+-> Neo4j or Postgres
+-> structured JSON response
+-> React graph/chat/import state update
 ```
 
-The important design rule is that the browser and AI model do not run database
-queries directly. The frontend calls backend APIs, and the AI agent can only
-choose from registered backend tools.
+For AI graph chat:
 
-## 1.1 Repository Guidance And Workflow Pool
+```text
+React ChatPanel
+-> useGraphChat
+-> POST /api/ai/query-graph
+-> GraphChatService
+-> GraphChatMemoryCoordinator
+-> LangGraphInvestigationAgentRunner
+-> approved LangChain tool
+-> GraphService or memory service
+-> repository
+-> frontend-ready answer, tool trace, state, and references
+```
 
-Always-on repository guidance lives in:
+The browser and model do not run database queries directly. The frontend calls
+FastAPI, the model chooses from approved tools, and backend services own query
+construction and execution.
+
+## Repository Guidance
+
+Always-on project guidance lives in:
 
 ```text
 AGENTS.md
@@ -43,79 +51,50 @@ Repo-local Codex workflow guidance lives in:
 .codex/skills/workflow
 ```
 
-Current workflow pool:
+Invoke `$workflow` only when a task needs a process guide. Do not update the
+workflow skill reference Markdown as part of ordinary product documentation
+refreshes unless the workflow itself changes.
+
+## Current Source Layout
+
+Backend:
 
 ```text
-.codex/skills/workflow
-├── SKILL.md
-├── agents/openai.yaml
-└── references
-    ├── explore-codebase-lite.md
-    ├── debug-code-lite.md
-    ├── code-review-lite.md
-    ├── test-engineer-lite.md
-    └── code-simplifier-lite.md
+backend/app/api                  FastAPI routes
+backend/app/core                 settings and connection helpers
+backend/app/repositories         Neo4j/Postgres data access and Cypher queries
+backend/app/services/graph       graph service, resolver, verifier helpers
+backend/app/services/graph_chat  chat facade, routing, memory coordination
+backend/app/services/ai_agent    LangGraph workflow and LangChain tools
+backend/app/services/memory      Postgres session/preference services
+backend/app/services/csv_import  CSV preview/apply import pipeline
+backend/app/services/ai_model    Gemini client and explanation service
+backend/migrations               Postgres schema migrations
+backend/tests                    pytest coverage
 ```
 
-Use `$workflow` explicitly when a task needs a process guide. The parent skill
-routes to one reference workflow instead of loading every workflow at once.
-
-## 1.2 Memory Model
-
-The project direction includes short-term and long-term memory for AI-assisted
-dependency intelligence. Memory must stay separate from authoritative graph
-state.
+Frontend:
 
 ```text
-short-term memory
--> request/session-local context used during one investigation
--> examples: chat history, selected system, tool trace, last tool result,
-   evidence, references, verifier status
-
-long-term memory
--> durable user/project knowledge stored behind backend services
--> examples: accepted investigation notes, recurring dependency insights,
-   user preferences, historical incident or runbook context when implemented
+frontend/src/App.jsx             route composition
+frontend/src/api                 fetch helpers and backend clients
+frontend/src/components          graph, chat, import, and shell UI
+frontend/src/graph               Cytoscape elements, styles, inspection, actions
+frontend/src/hooks               graph data, chat, import, and page state
+frontend/src/constants           frontend API and graph option constants
 ```
 
-Current request-local memory appears in the LangGraph agent context:
+Documentation:
 
 ```text
-backend/app/services/ai_agent/context.py
+docs/ai-agent-architecture.md    detailed AI and memory architecture
+docs/chatbot.md                  graph-chat request and tool behavior
+docs/database.md                 Neo4j/Postgres responsibilities and table docs
+docs/future-architecture.md      long-term platform roadmap
+docs/graph-schema.md             Neo4j graph model and query semantics
 ```
 
-Important fields include:
-
-```text
-tool_trace
-evidence
-references
-last_tool_data
-```
-
-Durable memory direction is documented in:
-
-```text
-docs/ai-agent-architecture.md
-```
-
-Service code related to memory belongs under:
-
-```text
-backend/app/services/memory
-```
-
-Memory rules:
-
-- Treat Neo4j graph data as the source of truth for systems and dependencies.
-- Treat short-term memory as request/session context, not durable facts.
-- Treat long-term memory as advisory context unless verified against current
-  graph data or trusted project records.
-- Keep graph chat read-only unless a task explicitly adds a controlled write
-  path.
-- Do not let model-generated database queries enter the execution path.
-
-## 2. Frontend Page Routing
+## Frontend Routing
 
 Entry file:
 
@@ -123,13 +102,7 @@ Entry file:
 frontend/src/App.jsx
 ```
 
-Main function:
-
-```js
-App()
-```
-
-`App()` creates three page-level state hooks:
+`App()` creates the page-level hooks:
 
 ```js
 useGraphWorkspace()
@@ -137,7 +110,7 @@ useGraphChat({ onGraphAction: applyChatGraphAction })
 useCsvImport({ refreshAll })
 ```
 
-Then it wires React routes:
+Routes:
 
 ```text
 /       -> redirects to /graph
@@ -146,654 +119,262 @@ Then it wires React routes:
 *       -> redirects to /graph
 ```
 
-The persistent frame is:
+`DashboardShell` renders the persistent navigation and dashboard frame.
 
-```text
-frontend/src/components/DashboardShell.jsx
-```
+## Graph Workspace Flow
 
-Main component:
-
-```js
-DashboardShell()
-```
-
-It renders the side navigation and top dashboard metrics. The `/graph` route
-renders the graph page, and `/import` renders the CSV import page.
-
-## 3. Graph Page Composition
-
-Graph page file:
+Main files:
 
 ```text
 frontend/src/components/GraphWorkspace.jsx
+frontend/src/hooks/useGraphWorkspace.js
+frontend/src/hooks/useGraphData.js
+frontend/src/api/graphApi.js
 ```
 
-Main component:
+`useGraphWorkspace()` owns graph UI state such as selected system, query mode,
+inspection target, graph fit behavior, and AI explanation requests.
 
-```js
-GraphWorkspace()
+`useGraphData()` loads graph data from:
+
+```http
+GET /api/graph/full
+GET /api/graph/affected/{system_id}
+GET /api/graph/root-causes/{system_id}
+GET /api/graph/edges/protocol/{protocol}
+GET /api/graph/systems/type/{system_type}
 ```
 
-It renders three main pieces:
+The graph UI uses stable node and edge IDs so chat responses and normal graph
+queries can select, inspect, fit, and highlight the same elements.
 
-```js
-GraphPanel
-ResultsPanel
-ChatPanel
-```
+## Graph API Flow
 
-The graph page receives two groups of props:
+Route file:
 
 ```text
-graphWorkspaceProps from useGraphWorkspace()
-chatProps from useGraphChat()
+backend/app/api/graph_routes.py
 ```
 
-So the graph page itself is mostly a layout component. Most behavior lives in
-hooks.
+Service file:
 
-## 4. User Sends A Graph Chat Prompt
+```text
+backend/app/services/graph/service.py
+```
 
-Chat UI file:
+Repository files:
+
+```text
+backend/app/repositories/neo4j_graph_repository.py
+backend/app/repositories/graph_queries.py
+```
+
+The graph routes validate request shape and delegate to `GraphService`.
+`GraphService` validates graph payload semantics and delegates Neo4j work to the
+repository. Cypher stays in `graph_queries.py`.
+
+Current graph endpoints:
+
+```http
+POST /api/graph/systems
+GET  /api/graph/systems
+GET  /api/graph/affected/{system_id}
+GET  /api/graph/root-causes/{system_id}
+GET  /api/graph/downstream/{system_id}
+GET  /api/graph/edges/protocol/{protocol}
+GET  /api/graph/systems/type/{system_type}
+GET  /api/graph/full
+```
+
+## CSV Import Flow
+
+Frontend files:
+
+```text
+frontend/src/components/ImportWorkspace.jsx
+frontend/src/hooks/useCsvImport.js
+frontend/src/api/graphApi.js
+```
+
+Backend files:
+
+```text
+backend/app/api/import_routes.py
+backend/app/services/csv_import/service.py
+backend/app/services/csv_import/utils.py
+```
+
+The import route is:
+
+```http
+POST /api/import/csv
+```
+
+It accepts JSON:
+
+```json
+{ "csvText": "...", "filename": "systems.csv", "apply": false }
+```
+
+It also accepts `text/csv` or `text/plain` bodies with `filename` and `apply`
+query parameters.
+
+Import behavior:
+
+```text
+apply: false -> preview rows and return validation issues
+apply: true  -> persist valid dependency rows to Neo4j
+```
+
+After a successful apply, the frontend calls `refreshAll()` so the graph reloads
+from Neo4j.
+
+## Graph Chat Request Flow
+
+Frontend files:
 
 ```text
 frontend/src/components/chat/ChatPanel.jsx
-```
-
-Important functions:
-
-```js
-handleSubmit()
-handleKeyDown()
-```
-
-When the user types a prompt and presses Enter or clicks Send:
-
-```text
-ChatPanel.handleSubmit()
--> onSubmit()
-```
-
-`onSubmit` is passed from `useGraphChat()` as:
-
-```js
-onGraphChat: handleGraphChat
-```
-
-## 5. Frontend Chat Hook Builds The Request
-
-Chat state file:
-
-```text
 frontend/src/hooks/useGraphChat.js
+frontend/src/api/aiApi.js
 ```
 
-Important functions:
+`useGraphChat()` stores:
 
-```js
-useGraphChat()
-runGraphChat(question)
-handleGraphChat()
+```text
+userId      -> localStorage key systemDependencyUserId
+sessionId   -> localStorage key systemDependencyGraphChatSessionId
+history     -> localStorage key systemDependencyGraphChatHistory
 ```
 
-`runGraphChat()` trims the prompt, sets loading state, and calls:
+When the user submits a question, the frontend sends:
 
-```js
-queryGraph({
-  question: trimmedQuestion,
-  history: chatHistory
-})
+```http
+POST /api/ai/query-graph
+Content-Type: application/json
 ```
 
-Example request payload:
+Example payload:
 
 ```json
 {
+  "userId": "local-user-...",
+  "sessionId": "...",
   "question": "What systems are affected by PAYMENTS-SVC?",
   "history": []
 }
 ```
 
-After the backend response returns, `runGraphChat()` does three things:
+If `sessionId` is empty, the backend creates or resumes a durable session and
+returns the actual `sessionId`.
 
-```js
-setChatResult(data)
-onGraphAction?.(data)
-setChatHistory(...)
-```
+## AI Routes
 
-`onGraphAction` points to `useGraphWorkspace().applyChatGraphAction`, so chat
-answers can update graph selection and highlighting.
-
-## 6. Frontend AI API Helper
-
-API file:
+Route file:
 
 ```text
-frontend/src/api/aiApi.js
+backend/app/api/graph_ai_routes.py
 ```
 
-Important function:
-
-```js
-queryGraph(payload)
-```
-
-It sends:
+Endpoints:
 
 ```http
-POST http://localhost:8000/api/ai/query-graph
-Content-Type: application/json
-```
-
-with this body:
-
-```json
-{
-  "question": "...",
-  "history": [...]
-}
-```
-
-The base URL comes from:
-
-```text
-frontend/src/constants/graphOptions.js
-```
-
-Important constants:
-
-```js
-API_ROOT
-API_BASE
-```
-
-The actual fetch wrapper is:
-
-```text
-frontend/src/api/fetchJson.js
-```
-
-Important function:
-
-```js
-fetchJson(url, options)
-```
-
-It sends the HTTP request, parses JSON, and throws a frontend `Error` if the
-backend returns an error response such as:
-
-```json
-{ "error": "question is required." }
-```
-
-## 7. FastAPI App Registers The Backend Routes
-
-Backend app file:
-
-```text
-backend/app/main.py
-```
-
-Important function:
-
-```py
-create_app()
-```
-
-It creates the FastAPI app, adds CORS, registers exception handlers, and includes
-these routers:
-
-```py
-app.include_router(graph_router)
-app.include_router(graph_ai_router)
-app.include_router(import_router)
-```
-
-For graph chat, the important router is:
-
-```text
-backend/app/api/graph_ai_routes.py
-```
-
-## 8. Backend AI Route Receives The Prompt
-
-AI route file:
-
-```text
-backend/app/api/graph_ai_routes.py
-```
-
-Important classes/functions:
-
-```py
-GraphChatRequest
-get_graph_chat_service()
-query_graph()
-```
-
-Route:
-
-```py
-@router.post("/query-graph")
-```
-
-Router prefix:
-
-```py
-router = APIRouter(prefix="/api/ai")
-```
-
-Full endpoint:
-
-```text
+POST /api/ai/explain
 POST /api/ai/query-graph
+GET  /api/ai/chat-sessions?userId=...&limit=30
+GET  /api/ai/chat-sessions/{session_id}/history?userId=...
 ```
 
-FastAPI validates the request body into:
+`POST /api/ai/explain` explains the graph context currently shown in the UI.
 
-```py
-class GraphChatRequest(BaseModel):
-    question: str = ""
-    history: list[dict[str, Any]] = Field(default_factory=list)
-```
+`POST /api/ai/query-graph` validates the chat request and calls
+`GraphChatService.answer_graph_query()`.
 
-Then the route calls:
+The chat-session endpoints use `PostgresSessionService` to list active sessions
+and replay visible stored chat history for the requesting anonymous browser
+user.
 
-```py
-service.answer_graph_query(request.question, request.history)
-```
+## GraphChatService
 
-`service` is a cached `GraphChatService` instance from:
-
-```py
-get_graph_chat_service()
-```
-
-## 9. GraphChatService Coordinates The Backend Prompt Flow
-
-Facade import file:
-
-```text
-backend/app/services/graph_chat_service.py
-```
-
-It re-exports the real implementation from:
+Implementation:
 
 ```text
 backend/app/services/graph_chat/chat_service.py
 ```
 
-Main class:
+Main responsibilities:
 
-```py
-GraphChatService
-```
+- Normalize question and history.
+- Load Postgres-backed memory context when `userId` is present.
+- Block destructive graph write requests.
+- Route generic, clarification, unsupported, and graph prompts.
+- Run the LangGraph investigation workflow for graph prompts.
+- Fall back to deterministic direct tools for simple inventory questions.
+- Add graph result explanations.
+- Verify higher-risk graph answers.
+- Persist user messages, assistant messages, tool events, and session state.
 
-Main function:
+## LangGraph Investigation Agent
 
-```py
-answer_graph_query(question, history)
-```
-
-This function coordinates the backend prompt workflow:
-
-```text
-1. Normalize question and history.
-2. Reject empty prompts.
-3. Block destructive graph requests.
-4. Classify whether the prompt is graph-related.
-5. For non-graph prompts, build a fallback response.
-6. For graph prompts, run the LangGraph investigation agent.
-7. Add AI explanation when relevant.
-8. Verify higher-risk graph answers.
-9. Return structured JSON to the frontend.
-```
-
-Important helper methods:
-
-```py
-_normalize_history()
-_classify_route()
-_build_non_graph_response()
-_run_graph_tool_agent()
-_run_direct_graph_tool()
-_synthesize_graph_tool_explanation()
-_verify_graph_agent_result()
-```
-
-## 10. Destructive Request Blocking
-
-Used by:
+Implementation:
 
 ```text
-backend/app/services/graph_chat/chat_service.py
+backend/app/services/ai_agent/graph_chat_workflow.py
 ```
 
-Defined in:
-
-```text
-backend/app/services/graph_agent_support.py
-```
-
-Important class/function:
-
-```py
-DestructiveGraphRequestPolicy.detect()
-```
-
-This blocks prompts like:
-
-```text
-delete node X
-remove edge A -> B
-drop system
-```
-
-If detected, `GraphChatService` returns a safe unsupported response without
-running graph tools.
-
-## 11. Prompt Routing
-
-Routing file:
-
-```text
-backend/app/services/graph_chat/intent_routing.py
-```
-
-Important classes/functions:
-
-```py
-GraphToolRoutingPolicy.has_generic_intent()
-GraphToolRoutingPolicy.has_graph_intent()
-GraphToolRoutingPolicy.select_direct_tool()
-GraphIntentClassifier.classify()
-```
-
-Routing first checks deterministic patterns:
-
-```text
-generic greetings/help -> generic_chat
-graph terms like affected/root cause/protocol/system -> graph_query
-simple inventory prompts -> direct tool
-```
-
-If deterministic routing is inconclusive, `GraphIntentClassifier.classify()`
-uses the configured model to return:
-
-```json
-{
-  "route": "graph_query|generic_chat|needs_clarification|unsupported",
-  "confidence": 0.0,
-  "reason": "...",
-  "possibleGraphIntent": "..."
-}
-```
-
-Routing instructions are stored in:
-
-```text
-backend/app/services/graph_chat/constants.py
-```
-
-Important constants:
-
-```py
-GRAPH_INTENT_CLASSIFIER_INSTRUCTIONS
-NEEDS_CLARIFICATION_CONTEXT
-UNSUPPORTED_CONTEXT
-GENERIC_CHAT_CONTEXT
-SAFE_QUERY_FAILURE_CONTEXT
-```
-
-## 12. Non-Graph Response Building
-
-Response builder file:
-
-```text
-backend/app/services/graph_chat/response_builders.py
-```
-
-Important classes/functions:
-
-```py
-GraphChatResponseFactory.build_non_graph_response()
-GraphChatResponseFactory.build_disabled_write_response()
-GraphChatResponseFactory.synthesize_safe_query_failure_answer()
-GraphChatResponseFactory.synthesize_product_fallback_answer()
-GraphChatHistoryNormalizer.normalize()
-```
-
-This handles:
-
-```text
-generic chat
-needs clarification
-unsupported requests
-blocked write/delete requests
-safe fallback when graph execution fails
-```
-
-It uses:
-
-```text
-backend/app/services/graph_agent_support.py
-```
-
-Important class/function:
-
-```py
-GraphChatPromptBuilder.build_product_fallback_prompt()
-```
-
-Shared prompt text for fallback answers is stored in:
-
-```text
-backend/app/services/constants.py
-```
-
-Important constant:
-
-```py
-PRODUCT_FALLBACK_INSTRUCTIONS
-```
-
-## 13. LangGraph Investigation Agent
-
-Agent file:
-
-```text
-backend/app/services/ai_agent/runner.py
-```
-
-Main class:
-
-```py
-LangGraphInvestigationAgentRunner
-```
-
-Main function:
-
-```py
-run(question, history, graph_service, resolver)
-```
-
-This creates a request-local context:
-
-```py
-AgentRunContext(
-    graph_service=graph_service,
-    resolver=resolver,
-    question=question,
-)
-```
-
-Then it invokes the compiled LangGraph workflow.
-
-Important internal functions:
-
-```py
-_build_graph()
-_prepare_request_node()
-_model_call()
-_call_tool()
-_normalize_evidence_node()
-_finalize_node()
-_unsupported_node()
-_should_continue_after_model()
-_should_continue_after_tool()
-_build_step_prompt()
-_extract_final_answer()
-```
-
-The LangGraph workflow is:
+The compiled LangGraph workflow is:
 
 ```text
 prepare_request
--> model_decision
--> execute_tool
--> model_decision
+-> agent
+-> tools
+-> agent
 -> normalize_evidence
 -> finalize
 ```
 
-If something is unsafe or unsupported:
+Unsafe or unsupported states route to:
 
 ```text
-... -> unsupported -> END
+unsupported
 ```
 
-The main agent prompt lives in:
-
-```text
-backend/app/services/ai_agent/constants.py
-```
-
-Important constants:
-
-```py
-INVESTIGATION_AGENT_PROMPT
-AGENT_MAX_STEPS
-```
-
-The prompt tells the model:
-
-```text
-Use only registered backend tools.
-Do not generate Cypher/SQL/log queries/metric queries.
-Do not claim writes/deletes/remediation happened.
-Base answers only on tool results.
-Return JSON tool calls or final answers.
-```
-
-## 14. Agent State And Tool Trace
-
-Agent context file:
-
-```text
-backend/app/services/ai_agent/context.py
-```
-
-Important classes/functions:
-
-```py
-AgentRunContext
-set_current_run_context()
-get_current_run_context()
-reset_current_run_context()
-record_tool_result()
-```
-
-`AgentRunContext` stores request-local state:
-
-```py
-graph_service
-resolver
-question
-tool_trace
-evidence
-references
-last_tool_data
-```
-
-Every tool call is recorded by:
-
-```py
-record_tool_result()
-```
-
-Example trace item:
+The model must return either a tool call:
 
 ```json
 {
-  "step": 1,
+  "type": "tool_call",
   "tool": "listAffectedSystems",
-  "args": {"systemId": "PAYMENTS-SVC"},
-  "reason": "Find downstream systems affected if PAYMENTS-SVC is down.",
-  "status": "ok",
-  "errorType": null,
-  "durationMs": 14,
-  "result": {
-    "kind": "array",
-    "count": 3,
-    "sample": ["BILLING-SVC", "EMAIL-SVC", "ORDERS-SVC"]
-  }
+  "args": { "systemId": "PAYMENTS-SVC" },
+  "reason": "Find downstream systems affected if PAYMENTS-SVC is down."
 }
 ```
 
-The full unsummarized tool result is stored in:
+or a final answer:
 
-```py
-context.last_tool_data
+```json
+{
+  "type": "final_answer",
+  "status": "ok",
+  "message": "...",
+  "answer": "...",
+  "followUpSuggestions": []
+}
 ```
 
-## 15. Tool Safety Guard
+The loop is capped by `AGENT_MAX_STEPS`.
 
-Tool guard file:
+## Registered AI Tools
 
-```text
-backend/app/services/ai_agent/tool_execution_guard.py
-```
-
-Important classes/functions:
-
-```py
-ToolMetadata
-ToolExecutionGuard.validate()
-build_tool_error_result()
-GRAPH_TOOL_METADATA
-```
-
-Before any model-selected tool runs, the guard checks:
-
-```text
-Does the tool exist?
-Is metadata registered?
-Is it read-only?
-Are args an object?
-Does a system-specific tool have a non-empty systemId?
-```
-
-This keeps the model from executing unknown or unsafe operations.
-
-## 16. Registered Graph Tools
-
-Tool provider file:
+Tool provider files:
 
 ```text
 backend/app/services/ai_agent/tool_providers.py
+backend/app/services/ai_agent/user_preference_tool_provider.py
+backend/app/services/ai_agent/session_memory_tool_provider.py
 ```
 
-Important classes/functions:
-
-```py
-DependencyGraphToolProvider.build_tools()
-ToolProvider
-```
-
-`build_tools()` creates LangChain `StructuredTool` objects. These are the only
-graph tools the model can call:
+Dependency graph tools:
 
 ```text
 resolveSystemReference
@@ -804,379 +385,154 @@ listSystemTypes
 listProtocols
 getEdgesByProtocol
 getSystemsByType
+groupSystemsByType
 getDownstreamGraph
 listAffectedSystems
 listRootCauses
 getFullGraph
 ```
 
-Example tool function:
-
-```py
-def list_affected_systems(systemId: str) -> list[str]:
-    context = get_context()
-    return context.graph_service.list_affected_systems(systemId.strip())
-```
-
-The tool exposes the stable public name:
-
-```py
-name="listAffectedSystems"
-```
-
-So the model chooses:
-
-```json
-{
-  "type": "tool_call",
-  "tool": "listAffectedSystems",
-  "args": {"systemId": "PAYMENTS-SVC"},
-  "reason": "..."
-}
-```
-
-but the actual work is still done by backend service classes.
-
-## 17. System Reference Resolution
-
-Resolver file:
+Memory tools:
 
 ```text
-backend/app/services/system_reference_resolver.py
+recallUserPreferences
+saveUserPreference
+proposeSessionMemoryUpdate
 ```
 
-Important class/function:
+`saveUserPreference` writes only user-confirmed profile preferences.
+`proposeSessionMemoryUpdate` only proposes same-session memory updates; the
+memory coordinator validates proposals before any session state write.
 
-```py
-SystemReferenceResolver.resolve()
-```
+Graph chat remains read-only for Neo4j dependency data.
 
-If the user gives an approximate name like:
+## Tool Safety
+
+Tool guard file:
 
 ```text
-payments
+backend/app/services/ai_agent/tool_execution_guard.py
 ```
 
-the resolver tries to map it to a canonical graph ID like:
+Before a model-selected tool runs, the guard checks:
 
 ```text
-PAYMENTS-SVC
+tool exists
+metadata exists
+tool is allowed for its domain/mode
+arguments are an object
+required systemId-style arguments are present
 ```
 
-It uses:
+Tool calls are recorded in `toolTrace` with arguments, status, error type,
+duration, result summary, and evidence/reference metadata.
 
-```py
-GraphService.list_system_candidates()
-GraphService.list_systems()
+## Memory Flow
+
+Memory service files:
+
+```text
+backend/app/services/graph_chat/memory_coordinator.py
+backend/app/services/graph_chat/short_term_memory.py
+backend/app/services/graph_chat/memory_write_guard.py
+backend/app/services/memory/service.py
+backend/app/repositories/postgres_session_repository.py
+backend/app/repositories/user_preference_repository.py
 ```
 
-Possible resolver statuses:
+Postgres tables:
+
+```text
+agent_sessions
+session_events
+session_state
+user_preferences
+```
+
+Current memory behavior:
+
+- `prepare()` creates or resumes a chat session, loads state, recent history,
+  and user preferences.
+- The agent sees current session state and recalled profile preferences.
+- `finalize()` appends user/assistant/tool/state events and updates the latest
+  session state.
+- Session memory is advisory and must not override current graph/tool evidence.
+
+See `docs/database.md` for table-level details.
+
+## System Reference Resolution
+
+Implementation:
+
+```text
+backend/app/services/graph/system_reference_resolver.py
+```
+
+The resolver maps approximate user text to real Neo4j `systemId` values using:
+
+- repository-backed candidates
+- exact and normalized matching
+- token-overlap scoring
+- optional Gemini reranking over real shortlisted IDs
+
+Possible statuses include:
 
 ```text
 resolved
 ambiguous
 not_found
+new_node
 ```
 
-Candidate reranking instructions are stored in:
+If a reference cannot be resolved safely, the agent asks for clarification
+instead of guessing.
 
-```text
-backend/app/services/constants.py
-```
+## Backend Response Shape
 
-Important constant:
-
-```py
-CANDIDATE_RERANKING_INSTRUCTIONS
-```
-
-## 18. GraphService: Backend Operation Layer
-
-Graph service file:
-
-```text
-backend/app/services/graph_service.py
-```
-
-Main class:
-
-```py
-GraphService
-```
-
-Important read functions:
-
-```py
-get_system_by_id()
-list_systems()
-list_system_types()
-list_protocols()
-list_system_candidates()
-list_edges_by_protocol()
-list_systems_by_type()
-get_downstream_graph()
-list_affected_systems()
-list_root_causes()
-get_full_graph()
-```
-
-This layer represents app-level graph operations. For example:
-
-```py
-def list_affected_systems(self, system_id: str) -> list[str]:
-    return self._repository.list_affected_systems(system_id)
-```
-
-It delegates database access to the repository. This keeps API routes and AI
-tools away from raw Cypher.
-
-## 19. Neo4j Repository: Database Access Layer
-
-Repository file:
-
-```text
-backend/app/repositories/neo4j_graph_repository.py
-```
-
-Main class:
-
-```py
-Neo4jGraphRepository
-```
-
-Important helper functions:
-
-```py
-_run_records()
-_run_scalar_list()
-```
-
-Important graph functions:
-
-```py
-get_system_by_id()
-list_systems()
-list_system_candidates()
-list_edges_by_protocol()
-list_systems_by_type()
-get_downstream_graph()
-list_affected_systems()
-list_root_causes()
-get_full_graph()
-```
-
-Affected-systems example:
-
-```py
-def list_affected_systems(self, system_id: str) -> list[str]:
-    return self._run_scalar_list(GET_AFFECTED_QUERY, "systemId", {"id": system_id})
-```
-
-This passes parameters to Neo4j:
-
-```py
-{"id": "PAYMENTS-SVC"}
-```
-
-and extracts the `systemId` column from every result row.
-
-## 20. Cypher Query Definitions
-
-Query file:
-
-```text
-backend/app/repositories/graph_queries.py
-```
-
-Important constants:
-
-```py
-GET_SYSTEM_BY_ID_QUERY
-GET_SYSTEMS_QUERY
-GET_SYSTEM_CANDIDATES_QUERY
-GET_EDGES_BY_PROTOCOL_QUERY
-GET_SYSTEMS_BY_TYPE_QUERY
-GET_DOWNSTREAM_QUERY
-GET_AFFECTED_QUERY
-GET_ROOT_CAUSES_QUERY
-GET_FULL_NODES_QUERY
-GET_FULL_EDGES_QUERY
-```
-
-Affected-systems query:
-
-```cypher
-MATCH (failed:System)-[r:AFFECTS*1..]->(affected:System)
-WHERE toLower(failed.systemId) = toLower($id)
-  AND (
-    size(r) = 1
-    OR all(rel IN r WHERE coalesce(rel.propagate, true) = true)
-  )
-RETURN DISTINCT affected.systemId AS systemId
-ORDER BY systemId
-```
-
-Meaning:
-
-```text
-Start from the failed/down system.
-Follow outgoing AFFECTS relationships.
-Return downstream systems.
-For multi-hop paths, continue only through propagate=true relationships.
-```
-
-## 21. Graph Explanation And Verification
-
-Graph result explanations start from:
-
-```text
-backend/app/services/graph_chat/tool_explanations.py
-```
-
-Important class/function:
-
-```py
-GraphToolExplanationBuilder.synthesize()
-GraphToolExplanationBuilder.build_context()
-```
-
-It builds context from `toolTrace` and `data`, then calls:
-
-```text
-backend/app/services/ai_model_service.py
-```
-
-Important class/functions:
-
-```py
-GraphExplanationService.explain_tool_result()
-GraphExplanationService._build_tool_result_explanation_prompt()
-GraphExplanationService.explain_graph_context()
-```
-
-Shared explanation instructions live in:
-
-```text
-backend/app/services/constants.py
-```
-
-Important constants:
-
-```py
-GRAPH_EXPLANATION_INSTRUCTIONS
-GRAPH_EXPLANATION_TASK_INSTRUCTIONS
-TOOL_RESULT_EXPLANATION_INSTRUCTIONS
-```
-
-Answer verification is in:
-
-```text
-backend/app/services/graph_agent_support.py
-```
-
-Important class/functions:
-
-```py
-GraphAnswerVerifier.verify()
-GraphAnswerVerifier.apply_to_result()
-GraphAnswerVerifier._build_prompt()
-```
-
-The verification policy is in:
-
-```text
-backend/app/services/graph_chat/verification_policy.py
-```
-
-Important class/function:
-
-```py
-GraphAnswerVerificationPolicy.should_verify()
-```
-
-Verifier instructions live in:
-
-```text
-backend/app/services/constants.py
-```
-
-Important constant:
-
-```py
-GRAPH_ANSWER_VERIFIER_INSTRUCTIONS
-```
-
-## 22. Backend Returns The Chat JSON
-
-After the agent, explanation, and optional verifier run, FastAPI returns a JSON
-object shaped like this:
+A successful graph-chat response usually includes:
 
 ```json
 {
   "status": "ok",
   "intent": "graphToolAgent",
-  "message": "Answered via read-only graph agent.",
-  "answer": "If PAYMENTS-SVC is down, the affected systems are:\n- BILLING-SVC\n- EMAIL-SVC",
-  "data": ["BILLING-SVC", "EMAIL-SVC"],
-  "toolTrace": [
-    {
-      "step": 1,
-      "tool": "listAffectedSystems",
-      "args": {"systemId": "PAYMENTS-SVC"},
-      "status": "ok",
-      "result": {"kind": "array", "count": 2, "sample": ["BILLING-SVC", "EMAIL-SVC"]}
-    }
-  ],
+  "message": "Answered via read-only investigation agent.",
+  "answer": "...",
+  "data": [],
+  "toolTrace": [],
   "evidence": [],
   "references": [],
   "aiExplanation": "...",
-  "verification": {"status": "approved"},
-  "followUpSuggestions": []
+  "verification": { "status": "approved" },
+  "followUpSuggestions": [],
+  "sessionId": "...",
+  "userId": "...",
+  "sessionState": {},
+  "memoryReferences": [],
+  "memoryProposals": []
 }
 ```
 
-The exact fields depend on the route and whether explanation/verification ran.
+Exact fields depend on route, routing outcome, and whether explanation,
+verification, memory, or clarification was needed.
 
-## 23. Frontend Applies The Chat Result To The Graph
+## Frontend Chat Result Handling
 
-After `queryGraph()` returns, this file receives the result:
+After `queryGraph()` returns, `useGraphChat()`:
 
-```text
-frontend/src/hooks/useGraphChat.js
-```
+- stores the returned `sessionId`
+- updates `chatResult`
+- appends user and assistant turns to local compact history
+- refreshes the chat-session list
+- calls `onGraphAction?.(data)`
 
-Then it calls:
-
-```js
-onGraphAction?.(data)
-```
-
-That points to:
-
-```text
-frontend/src/hooks/useGraphWorkspace.js
-```
-
-Function:
-
-```js
-applyChatGraphAction(result)
-```
-
-It calls:
+`onGraphAction` points to `useGraphWorkspace().applyChatGraphAction()`, which
+uses:
 
 ```text
 frontend/src/graph/chatGraphAction.js
 ```
 
-Function:
-
-```js
-buildChatGraphAction(result)
-```
-
-`buildChatGraphAction()` reads the latest successful tool in `result.toolTrace`
-and maps it to a graph UI action:
+The graph action mapper converts successful tools into UI actions:
 
 ```text
 listAffectedSystems -> impact-analysis
@@ -1187,297 +543,22 @@ getSystemsByType    -> systems-by-type
 getEdgesByProtocol  -> edges-by-protocol
 ```
 
-For `listAffectedSystems`, it returns:
+The graph then reloads or highlights matching nodes/edges through normal graph
+state hooks.
 
-```js
-{
-  type: "impact-analysis",
-  selected: "PAYMENTS-SVC",
-  fit: "selected"
-}
-```
+## Data Stores
 
-Then `applyChatGraphAction()` updates graph state:
+Neo4j:
 
-```js
-setQueryMode("impact-analysis")
-setSelected("PAYMENTS-SVC")
-setProtocolQuery("")
-setSystemTypeQuery("")
-inspectNode("PAYMENTS-SVC")
-fitGraphAction(action)
-```
+- Source of truth for `System` nodes.
+- Source of truth for directed `AFFECTS` relationships.
+- Owns dependency traversal, protocol filters, type filters, and graph topology.
 
-## 24. Frontend Refreshes Normal Graph Data
+Postgres:
 
-Graph data hook:
+- Durable chat sessions.
+- Session event history.
+- Latest quick-access session state.
+- User preference memory.
 
-```text
-frontend/src/hooks/useGraphData.js
-```
-
-Important class/functions:
-
-```js
-GraphDataLoader
-useGraphData()
-loadGraph()
-refreshAll()
-loadAffectedSystemsForSelectedNode()
-loadRootCausesForSelectedNode()
-loadProtocolEdges()
-loadSystemsMatchingType()
-```
-
-When chat sets:
-
-```js
-queryMode = "impact-analysis"
-selected = "PAYMENTS-SVC"
-```
-
-this effect runs:
-
-```js
-loadAffectedSystemsForSelectedNode()
-```
-
-That calls:
-
-```text
-frontend/src/api/graphApi.js
-```
-
-Function:
-
-```js
-getAffectedSystems(systemId)
-```
-
-HTTP endpoint:
-
-```http
-GET /api/graph/affected/PAYMENTS-SVC
-```
-
-The backend route is:
-
-```text
-backend/app/api/graph_routes.py
-```
-
-Function:
-
-```py
-list_affected_systems(system_id, service)
-```
-
-It returns:
-
-```json
-{
-  "affected": ["BILLING-SVC", "EMAIL-SVC"]
-}
-```
-
-This refresh keeps the normal graph result panel and highlighting consistent with
-the chat-driven action.
-
-## 25. Graph Rendering And Result Panels
-
-Graph workspace state:
-
-```text
-frontend/src/hooks/useGraphWorkspace.js
-```
-
-Important functions:
-
-```js
-buildGraphHighlightSets()
-buildGraphLookups()
-buildGraphElements()
-buildStylesheet()
-inspectNode()
-inspectEdge()
-fitGraphAction()
-```
-
-Supporting files:
-
-```text
-frontend/src/graph/viewState.js
-frontend/src/graph/elements.js
-frontend/src/graph/inspection.js
-frontend/src/graph/layout.js
-frontend/src/graph/stylesheet.js
-frontend/src/graph/theme.js
-```
-
-Visual components:
-
-```text
-frontend/src/components/GraphPanel.jsx
-frontend/src/components/ResultsPanel.jsx
-frontend/src/components/chat/ChatPanel.jsx
-```
-
-The UI then shows:
-
-```text
-GraphPanel      -> Cytoscape graph with selected/highlighted nodes
-ResultsPanel    -> selected node/edge telemetry and query result list
-ChatPanel       -> assistant answer, tool trace, data, explanation, verifier status, follow-ups
-DashboardShell  -> graph totals and selected system in the header
-```
-
-## 26. CSV Import Workflow
-
-CSV import route:
-
-```text
-/import
-```
-
-Frontend files:
-
-```text
-frontend/src/components/ImportWorkspace.jsx
-frontend/src/hooks/useCsvImport.js
-frontend/src/api/graphApi.js
-```
-
-Main frontend functions:
-
-```js
-useCsvImport()
-handleCsvFileChange()
-handlePreviewImport()
-handleApplyImport()
-handleApplyEditedImport()
-submitCsvImport()
-```
-
-Frontend API function:
-
-```js
-importDependenciesCsv(payload)
-```
-
-HTTP endpoint:
-
-```http
-POST /api/import/csv
-```
-
-Backend files:
-
-```text
-backend/app/api/import_routes.py
-backend/app/services/csv_import_service.py
-```
-
-Important backend functions:
-
-```py
-import_csv()
-_read_import_payload()
-CsvImportService.import_dependencies()
-CsvImportService.persist_valid_rows()
-GraphService.upsert_dependency_row()
-Neo4jGraphRepository.upsert_dependency_row()
-```
-
-The import flow supports two modes:
-
-```text
-apply: false -> preview and validate rows only
-apply: true  -> persist valid rows to Neo4j
-```
-
-After a successful apply, `useCsvImport()` calls `refreshAll()`, which comes from
-`useGraphWorkspace()`, so the graph reloads from Neo4j.
-
-## 27. Instruction Locations
-
-Main instruction files:
-
-```text
-backend/app/services/ai_agent/constants.py
-backend/app/services/graph_chat/constants.py
-backend/app/services/constants.py
-```
-
-What they contain:
-
-```text
-ai_agent/constants.py
-  INVESTIGATION_AGENT_PROMPT
-  AGENT_MAX_STEPS
-
-graph_chat/constants.py
-  GRAPH_INTENT_CLASSIFIER_INSTRUCTIONS
-  DEFAULT_FOLLOW_UPS
-  fallback contexts
-  verification policy constants
-
-services/constants.py
-  graph explanation instructions
-  tool-result explanation instructions
-  product fallback instructions
-  answer verifier instructions
-  candidate reranking instructions
-```
-
-Prompt builders still live near the code that uses them, but they import static
-instruction text from these constants files.
-
-## 28. Complete Prompt Flow Summary
-
-For a prompt such as:
-
-```text
-What systems are affected by PAYMENTS-SVC?
-```
-
-the sequence is:
-
-```text
-frontend/src/App.jsx
--> /graph route renders GraphWorkspace
--> frontend/src/components/chat/ChatPanel.jsx
--> handleSubmit()
--> frontend/src/hooks/useGraphChat.js
--> runGraphChat()
--> frontend/src/api/aiApi.js
--> queryGraph()
--> frontend/src/api/fetchJson.js
--> POST /api/ai/query-graph
--> backend/app/api/graph_ai_routes.py
--> query_graph()
--> backend/app/services/graph_chat_service.py
--> GraphChatService from graph_chat/chat_service.py
--> answer_graph_query()
--> DestructiveGraphRequestPolicy.detect()
--> GraphToolRoutingPolicy.has_graph_intent()
--> LangGraphInvestigationAgentRunner.run()
--> ai_agent/runner.py model/tool loop
--> ai_agent/tool_execution_guard.py validates selected tool
--> ai_agent/tool_providers.py listAffectedSystems tool
--> GraphService.list_affected_systems()
--> Neo4jGraphRepository.list_affected_systems()
--> graph_queries.py GET_AFFECTED_QUERY
--> Neo4j returns rows
--> repository returns list[str]
--> tool trace and evidence are recorded
--> agent returns final answer dict
--> GraphToolExplanationBuilder may add explanation
--> GraphAnswerVerifier may verify answer
--> FastAPI returns JSON
--> useGraphChat stores chat result/history
--> useGraphWorkspace.applyChatGraphAction()
--> buildChatGraphAction()
--> selected/queryMode update
--> useGraphData() triggers GET /api/graph/affected/{systemId}
--> GraphPanel, ResultsPanel, ChatPanel rerender
-```
+See `docs/graph-schema.md` and `docs/database.md` for schema-level details.

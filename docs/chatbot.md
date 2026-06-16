@@ -137,8 +137,15 @@ Preference-memory tools:
 | `recallUserPreferences` | Recall saved preferences for the current `userId` |
 | `saveUserPreference` | Save a user-confirmed preference for future sessions |
 
+Session-memory tool:
+
+| Tool | Purpose |
+| --- | --- |
+| `proposeSessionMemoryUpdate` | Propose a compact same-session memory update for validation by the backend coordinator |
+
 `saveUserPreference` is limited to user profile preferences. Graph data writes
-remain outside graph chat.
+remain outside graph chat. `proposeSessionMemoryUpdate` does not persist by
+itself; the backend validates proposals before updating `session_state`.
 
 ## Entity Resolution
 
@@ -162,6 +169,7 @@ When `userId` is present, graph chat uses Postgres-backed memory:
 - session state
 - tool events
 - user preferences
+- validated same-session memory proposals
 
 Responses may include:
 
@@ -176,6 +184,11 @@ Responses may include:
 
 Short-term/session memory is request and session context. User preferences are
 durable profile memory. Neither replaces current graph/tool evidence.
+
+Current session state can include selected systems, resolved references,
+visited systems, temporary filters, task progress, session answer preferences,
+pending clarification, recent context, last tool results, last result sets,
+references, and evidence.
 
 ## Safety Boundaries
 

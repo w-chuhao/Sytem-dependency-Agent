@@ -8,8 +8,9 @@ the current dependency graph app. Current implementation details live in
 
 Current implementation:
 
-- React/Vite frontend for graph exploration, graph chat, system creation, and
-  CSV dependency import.
+- React/Vite frontend for graph exploration, graph chat, and CSV dependency
+  import.
+- Backend graph APIs for system creation and dependency updates.
 - FastAPI backend with Neo4j graph repositories and service boundaries.
 - LangGraph/LangChain/Gemini graph-chat workflow with approved tools.
 - Postgres-backed chat sessions, session events, session state, and user

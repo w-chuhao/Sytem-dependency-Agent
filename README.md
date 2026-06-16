@@ -1,29 +1,39 @@
-# System Dependency Viewer
+# System Dependency Platform
 
-Small full-stack app for exploring system dependency propagation in Neo4j. The frontend is a Vite + React app and the backend is a FastAPI service backed by Neo4j.
+Full-stack app for exploring system dependency propagation, importing
+dependency data, creating systems, and asking read-only AI graph questions. The
+frontend is a Vite + React app. The backend is a FastAPI service backed by
+Neo4j for graph data and Postgres for AI chat memory.
 
 ## Features
 - Searchable system selector fed from Neo4j
+- Backend system creation API with optional dependency edges
 - Affected-system lookup for a failed system
 - Possible root-cause lookup for a failed system
 - Protocol and system-type filters over the full graph
 - Interactive dependency graph with node and edge inspection
+- CSV dependency import with preview before apply
+- AI graph chat with durable chat sessions, session state, tool traces, and
+  user preference memory
 
 ## Tech stack
 - Frontend: Vite, React, Cytoscape
-- Backend: FastAPI, Neo4j Python Driver
-- Database: Neo4j (Aura or self-hosted)
+- Backend: FastAPI, Neo4j Python Driver, psycopg
+- AI workflow: LangGraph, LangChain tools, Gemini
+- Databases: Neo4j for dependencies, Postgres for chat/session memory
 
 ## Project structure
 ```
-backend/   FastAPI API + Neo4j queries
-frontend/  Vite + React UI
+backend/   FastAPI API, services, repositories, migrations, tests
+frontend/  Vite + React UI, graph workspace, chat, import flow
+docs/      Architecture, chatbot, graph schema, and database notes
 ```
 
 ## Prerequisites
 - Node.js 18+ (recommended)
 - Python 3.13+
 - A Neo4j database with `System` nodes and `AFFECTS` relationships
+- A Postgres database if you want durable graph-chat sessions and preferences
 
 Expected graph model:
 - Nodes: `(:System { systemId: "SVC-123" })`
@@ -37,11 +47,18 @@ Create `backend/.env` with your Neo4j connection details:
 NEO4J_URI=neo4j+s://your-instance.databases.neo4j.io
 NEO4J_USER=neo4j
 NEO4J_PASSWORD=your_password
+POSTGRES_DSN=postgresql://htx:your_password@localhost:5432/system
 PORT=8000
 AI_MODEL_API_KEY=
 AI_MODEL_NAME=gemini-3.1-flash-lite
 AI_VERIFIER_MODEL=gemini-2.5-flash-lite
 SYSTEM_CANDIDATE_POOL_LIMIT=40
+```
+
+Apply the Postgres memory schema when using durable chat memory:
+
+```
+psql "$POSTGRES_DSN" -f backend/migrations/001_agent_memory.sql
 ```
 
 Install and start:
@@ -77,6 +94,9 @@ Base URL: `http://localhost:8000`
 - `GET /health`
   Health check.
 
+- `POST /api/graph/systems`
+  Creates or updates one system and optional dependency edges.
+
 - `GET /api/graph/systems`
   Returns all system IDs for the selector.
 
@@ -102,23 +122,34 @@ Base URL: `http://localhost:8000`
   Sends the current UI graph context to Gemini and returns a short explanation.
 
 - `POST /api/ai/query-graph`
-  Runs the Gemini read-only graph tool agent, executes only approved Python
-  graph tools, verifies the answer with `AI_VERIFIER_MODEL`, and returns
+  Runs the read-only LangGraph graph-chat workflow. The backend loads optional
+  Postgres session memory, lets Gemini choose only approved LangChain tools,
+  verifies higher-risk answers, persists chat events/state, and returns
   structured data plus a concise answer.
+
+- `GET /api/ai/chat-sessions?userId=...&limit=30`
+  Lists active saved chat sessions for one anonymous browser user.
+
+- `GET /api/ai/chat-sessions/{session_id}/history?userId=...`
+  Returns stored visible chat history for a session owned by that user.
 
 - `POST /api/import/csv`
   Imports dependency rows from CSV text. Send JSON like:
   `{ "csvText": "...", "filename": "systems.csv", "apply": false }`
   to preview mappings first, then resend with `apply: true` to persist the rows.
+  The route also accepts `text/csv` or `text/plain` request bodies.
 
 ## Notes
 - Frontend requests default to `http://localhost:8000/api`.
 - Override the frontend backend with `VITE_API_ROOT`, `VITE_GRAPH_API_BASE`, or `VITE_AI_API_BASE`.
 - Add `AI_MODEL_API_KEY` to `backend/.env` to enable graph chat, candidate reranking, answer verification, and graph explanations.
+- Add `POSTGRES_DSN` to enable durable chat sessions and preferences.
 - Optional: `SYSTEM_CANDIDATE_POOL_LIMIT` controls how many Neo4j node IDs are
   shortlisted before Gemini reranks ambiguous system references.
-- The Python Graph Chat implementation uses a bounded read-only tool loop and
-  predefined graph tools rather than arbitrary model-generated Cypher.
+- Graph chat uses a bounded LangGraph tool loop and predefined backend tools
+  rather than arbitrary model-generated Cypher or SQL.
+- `docs/database.md` explains the current Neo4j/Postgres responsibilities and
+  each Postgres memory table.
 - The long-term architecture direction is documented in
   `docs/future-architecture.md`. Future changes should keep the dependency graph
   as the center of the product while preparing for Kubernetes discovery,
