@@ -145,3 +145,70 @@ def test_memory_coordinator_preserves_transcript_without_duplicate_memory_events
     assert session_service.events[0]["payload"] == {"message": "Keep answers short"}
     assert session_service.events[-1]["payload"]["response"]["answer"] == "I will keep it short for this session."
     assert result["sessionState"]["sessionPreferences"]["detailLevel"] == "short"
+
+
+def test_memory_coordinator_applies_validated_memory_proposal():
+    session_service = StubSessionService()
+    preference_service = StubPreferenceService()
+    coordinator = GraphChatMemoryCoordinator(session_service, preference_service)
+    context = coordinator.prepare("local-user", "", "hello")
+    response = {
+        "status": "ok",
+        "intent": "graphToolAgent",
+        "message": "Answered via read-only graph agent.",
+        "answer": "Ready.",
+        "toolTrace": [
+            {
+                "tool": "proposeSessionMemoryUpdate",
+                "status": "ok",
+                "args": {"memoryType": "session_goal"},
+                "result": {"status": "proposed"},
+            }
+        ],
+        "memoryProposals": [
+            {
+                "conversationType": "graph_task",
+                "memoryType": "session_goal",
+                "text": "Find downstream impact for AUTH-SVC.",
+                "confidence": 0.9,
+                "entities": {"direction": "downstream"},
+            }
+        ],
+    }
+
+    result = coordinator.finalize(context, "hello", response)
+
+    assert result["sessionState"]["currentGoal"] == "Find downstream impact for AUTH-SVC."
+
+
+def test_memory_coordinator_rejects_low_information_memory_proposal():
+    session_service = StubSessionService()
+    preference_service = StubPreferenceService()
+    coordinator = GraphChatMemoryCoordinator(session_service, preference_service)
+    context = coordinator.prepare("local-user", "", "hello")
+    response = {
+        "status": "ok",
+        "intent": "graphToolAgent",
+        "message": "Answered via read-only graph agent.",
+        "answer": "Hello.",
+        "toolTrace": [
+            {
+                "tool": "proposeSessionMemoryUpdate",
+                "status": "ok",
+                "args": {"memoryType": "session_goal"},
+                "result": {"status": "proposed"},
+            }
+        ],
+        "memoryProposals": [
+            {
+                "conversationType": "small_talk",
+                "memoryType": "session_goal",
+                "text": "hello",
+                "confidence": 0.95,
+            }
+        ],
+    }
+
+    result = coordinator.finalize(context, "hello", response)
+
+    assert result["sessionState"]["currentGoal"] is None

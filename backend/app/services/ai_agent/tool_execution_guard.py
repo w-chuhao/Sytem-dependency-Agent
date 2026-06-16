@@ -37,6 +37,7 @@ GRAPH_TOOL_METADATA: dict[str, ToolMetadata] = {
     "getFullGraph": ToolMetadata(domain="graph", mode="read_only", risk="medium"),
     "recallUserPreferences": ToolMetadata(domain="memory", mode="read_only", risk="low"),
     "saveUserPreference": ToolMetadata(domain="memory", mode="write_profile", risk="medium"),
+    "proposeSessionMemoryUpdate": ToolMetadata(domain="memory", mode="memory_proposal", risk="low"),
 }
 
 
@@ -54,7 +55,7 @@ class ToolExecutionGuard:
         if metadata is None:
             return self._reject("unsupported_domain", f"No execution metadata is registered for tool: {tool_name}")
 
-        if metadata.mode not in {"read_only", "write_profile"}:
+        if metadata.mode not in {"read_only", "write_profile", "memory_proposal"}:
             return self._reject("unsupported_domain", f"Tool mode is not supported: {tool_name}", metadata)
 
         if not isinstance(args, dict):

@@ -13,6 +13,7 @@ from .context import (
     set_current_run_context,
 )
 from .schemas import AgentFinalAnswer, AgentState
+from .session_memory_tool_provider import SessionMemoryToolProvider
 from .tool_execution_guard import ToolExecutionGuard, build_tool_error_result
 from .tool_providers import DependencyGraphToolProvider, ToolProvider
 from .user_preference_tool_provider import UserPreferenceToolProvider
@@ -29,7 +30,11 @@ class LangGraphInvestigationAgentRunner:
         execution_guard: ToolExecutionGuard | None = None,
         max_steps: int = AGENT_MAX_STEPS,
     ):
-        self.tool_providers = tool_providers or [DependencyGraphToolProvider(), UserPreferenceToolProvider()]
+        self.tool_providers = tool_providers or [
+            DependencyGraphToolProvider(),
+            UserPreferenceToolProvider(),
+            SessionMemoryToolProvider(),
+        ]
         self.summarizer = summarizer or GraphToolResultSummarizer()
         self.model_client = model_client or GeminiTextClient()
         self.execution_guard = execution_guard or ToolExecutionGuard()
@@ -98,11 +103,12 @@ class LangGraphInvestigationAgentRunner:
             "intent": "graphToolAgent",
             "message": final_answer.message,
             "answer": final_answer.answer.strip(),
-            "data": context.primary_tool_data if context.primary_tool_data is not None else context.last_tool_data,
+            "data": self._response_data(context),
             "toolTrace": context.tool_trace,
             "evidence": context.evidence,
             "references": context.references,
             "memoryReferences": build_user_preference_memory_references(context.profile_preferences),
+            "memoryProposals": context.memory_proposals,
             "followUpSuggestions": final_answer.followUpSuggestions,
         }
         if isinstance(context.last_tool_data, dict) and isinstance(context.last_tool_data.get("candidates"), list):
@@ -200,7 +206,7 @@ class LangGraphInvestigationAgentRunner:
         reason = str(action.get("reason") or "Selected by LangGraph tool loop.").strip()
 
         decision = self.execution_guard.validate(tool_name, tool, args)
-        source = "user_profile" if decision.metadata and decision.metadata.domain == "memory" else "dependency_graph"
+        source = self._tool_trace_source(decision.metadata)
         if not decision.allowed:
             result = build_tool_error_result(tool_name, decision)
             record_tool_result(
@@ -307,6 +313,20 @@ class LangGraphInvestigationAgentRunner:
         if error_type == "invalid_tool_args":
             return f"Invalid arguments for {tool_name}."
         return f"{tool_name} failed during execution."
+
+    def _response_data(self, context: AgentRunContext) -> Any:
+        if context.primary_tool_data is not None:
+            return context.primary_tool_data
+        if context.tool_trace and context.tool_trace[-1].get("tool") == "proposeSessionMemoryUpdate":
+            return None
+        return context.last_tool_data
+
+    def _tool_trace_source(self, metadata: Any) -> str:
+        if metadata and metadata.mode == "memory_proposal":
+            return "session_memory"
+        if metadata and metadata.domain == "memory":
+            return "user_profile"
+        return "dependency_graph"
 
     # Converts a monotonic start time into a non-negative millisecond duration.
     def _elapsed_ms(self, started_at: float) -> int:

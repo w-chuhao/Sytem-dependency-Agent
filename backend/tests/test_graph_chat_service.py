@@ -651,6 +651,78 @@ def test_langgraph_agent_groups_previous_result_set_from_session_state():
     }
 
 
+def test_langgraph_agent_exposes_session_memory_proposal_tool():
+    runner = LangGraphInvestigationAgentRunner(model_client=SequenceModelClient([]))
+
+    assert "proposeSessionMemoryUpdate" in runner.tool_map
+    assert GRAPH_TOOL_METADATA["proposeSessionMemoryUpdate"].mode == "memory_proposal"
+
+
+def test_langgraph_agent_records_session_memory_proposal_without_graph_mutation():
+    model_client = SequenceModelClient(
+        [
+            (
+                '{"type":"tool_call","tool":"proposeSessionMemoryUpdate",'
+                '"args":{"conversationType":"graph_task","memoryType":"session_goal",'
+                '"text":"Find downstream impact for AUTH-SVC.",'
+                '"confidence":0.9,"entities":{"direction":"downstream"},"reason":"Capture the graph task."},'
+                '"reason":"Capture compact session memory."}'
+            ),
+            (
+                '{"type":"tool_call","tool":"listAffectedSystems",'
+                '"args":{"systemId":"AUTH-SVC"},"reason":"Find affected systems."}'
+            ),
+            (
+                '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.",'
+                '"answer":"AUTH-SVC affects PAYMENTS-SVC.","followUpSuggestions":[],"intent":"graphToolAgent"}'
+            ),
+        ]
+    )
+    runner = LangGraphInvestigationAgentRunner(model_client=model_client)
+
+    result = runner.run("What is impacted by AUTH-SVC?", [], StubGraphService(), resolver_stub())
+
+    assert [item["tool"] for item in result["toolTrace"]] == [
+        "proposeSessionMemoryUpdate",
+        "listAffectedSystems",
+    ]
+    assert result["memoryProposals"] == [
+        {
+            "memoryType": "session_goal",
+            "conversationType": "graph_task",
+            "text": "Find downstream impact for AUTH-SVC.",
+            "confidence": 0.9,
+            "entities": {"direction": "downstream"},
+            "reason": "Capture the graph task.",
+        }
+    ]
+    assert result["data"] == ["PAYMENTS-SVC"]
+
+
+def test_langgraph_agent_does_not_surface_proposal_as_graph_data():
+    model_client = SequenceModelClient(
+        [
+            (
+                '{"type":"tool_call","tool":"proposeSessionMemoryUpdate",'
+                '"args":{"conversationType":"graph_task","memoryType":"session_goal",'
+                '"text":"Find downstream impact for AUTH-SVC.",'
+                '"confidence":0.9,"entities":{"direction":"downstream"}},'
+                '"reason":"Capture compact session memory."}'
+            ),
+            (
+                '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.",'
+                '"answer":"I captured the session goal.","followUpSuggestions":[],"intent":"graphToolAgent"}'
+            ),
+        ]
+    )
+    runner = LangGraphInvestigationAgentRunner(model_client=model_client)
+
+    result = runner.run("Remember this graph goal.", [], StubGraphService(), resolver_stub())
+
+    assert result["data"] is None
+    assert result["memoryProposals"][0]["memoryType"] == "session_goal"
+
+
 # Verifies the generalized workflow prompt carries future-ready state fields.
 def test_investigation_agent_prompt_includes_workflow_state():
     runner = LangGraphInvestigationAgentRunner(model_client=SequenceModelClient([]))

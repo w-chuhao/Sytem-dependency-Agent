@@ -2,6 +2,7 @@ from typing import Any
 
 from ..ai_agent.memory_references import build_user_preference_memory_references
 from ..memory import PostgresSessionService, UserPreferenceService
+from .memory_write_guard import MemoryWriteGuard
 from .response_builders import GraphChatHistoryNormalizer
 from .short_term_memory import ShortTermMemoryBuilder
 
@@ -14,11 +15,13 @@ class GraphChatMemoryCoordinator:
         preference_service: UserPreferenceService | None = None,
         history_normalizer: GraphChatHistoryNormalizer | None = None,
         memory_builder: ShortTermMemoryBuilder | None = None,
+        memory_write_guard: MemoryWriteGuard | None = None,
     ):
         self.session_service = session_service or PostgresSessionService()
         self.preference_service = preference_service or UserPreferenceService()
         self.history_normalizer = history_normalizer or GraphChatHistoryNormalizer()
         self.memory_builder = memory_builder or ShortTermMemoryBuilder()
+        self.memory_write_guard = memory_write_guard or MemoryWriteGuard()
 
     # Creates or resumes a durable chat session and loads event/state/profile memory.
     def prepare(self, user_id: str, session_id: str, question: str) -> dict[str, Any] | None:
@@ -122,14 +125,20 @@ class GraphChatMemoryCoordinator:
                     },
                 )
 
-        memory_update = self.memory_builder.build(memory_context.get("sessionState") or {}, question, response)
+        validated_proposals = self.memory_write_guard.validate_many(response.get("memoryProposals") or [])
+        memory_update = self.memory_builder.build(
+            memory_context.get("sessionState") or {},
+            question,
+            response,
+            validated_proposals,
+        )
         self._log_tool(
             "buildShortTermMemory",
             {
                 "sessionId": session_id,
                 "contextCount": len(memory_update.useful_context),
-                "storeUserEvent": memory_update.store_user_event,
-                "storeAssistantEvent": memory_update.store_assistant_event,
+                "proposalCount": len(response.get("memoryProposals") or []),
+                "validatedProposalCount": len(validated_proposals),
             },
         )
 
@@ -180,15 +189,6 @@ class GraphChatMemoryCoordinator:
         )
         return response_with_memory
 
-    # Builds compact same-session state from the latest answer and tool traces.
-    def build_state_update(
-        self,
-        current_state: dict[str, Any],
-        question: str,
-        response: dict[str, Any],
-    ) -> dict[str, Any]:
-        return self.memory_builder.build(current_state, question, response).state
-
     def _log_tool(self, tool_name: str, payload: dict[str, Any]) -> None:
         print("[MemoryTool]", {"tool": tool_name, **payload})
 
@@ -211,6 +211,7 @@ class GraphChatMemoryCoordinator:
                 "sessionId",
                 "userId",
                 "memoryReferences",
+                "memoryProposals",
             ]
             if key in response
         }

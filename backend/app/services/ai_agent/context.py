@@ -21,6 +21,7 @@ class AgentRunContext:
     references: list[dict[str, Any]] = field(default_factory=list)
     last_tool_data: Any = None
     primary_tool_data: Any = None
+    memory_proposals: list[dict[str, Any]] = field(default_factory=list)
 
 
 _CURRENT_RUN_CONTEXT: ContextVar[AgentRunContext | None] = ContextVar(

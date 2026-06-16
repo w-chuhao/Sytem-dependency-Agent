@@ -4,7 +4,9 @@ Use this workflow for simplifying, cleaning up, removing duplication, improving 
 
 ## Core Rule
 
-Preserve behavior. Make code cleaner, smaller, and easier to maintain while keeping the same external behavior, inputs, outputs, side effects, API responses, database behavior, graph behavior, tool behavior, and error handling.
+Preserve behavior. Make code cleaner, smaller, and easier to maintain while
+keeping the same external behavior, inputs, outputs, side effects, API
+responses, database behavior, graph behavior, tool behavior, and error handling.
 
 Do not use this workflow to redesign a feature or restructure the whole project unless the user explicitly asks.
 
@@ -49,11 +51,14 @@ Do not change:
 - Function signatures unless explicitly asked.
 - Route paths, HTTP methods, status codes, or response shapes.
 - Database schema or Cypher query meaning.
-- Neo4j traversal direction, relationship semantics, `propagate` behavior, protocol naming, or returned data shape.
-- Stable system, node, edge, or relationship IDs used by frontend graph selection, inspection, fit, or highlighting.
+- Neo4j traversal direction, relationship semantics, `propagate` behavior,
+  protocol naming, or returned data shape.
+- Stable system, node, edge, or relationship IDs used by frontend graph
+  selection, inspection, fit, or highlighting.
 - CSV preview-first/apply-second behavior.
 - Graph chat read-only behavior.
-- AI tool names, argument schemas, safety checks, fallback behavior, or write-blocking behavior.
+- AI tool names, argument schemas, safety checks, fallback behavior, or
+  write-blocking behavior.
 - Environment variable names.
 - Public component props.
 - Exported names used elsewhere.
@@ -77,16 +82,34 @@ When implementation is requested:
 
 Use these preferences during simplification:
 
-- Prefer simple, readable code over clever, compact, or unnecessarily complex code.
-- Use object-oriented design where it creates clearer behavior boundaries, better extension points, or easier testing.
-- Do not force OOP where a small function, plain data structure, or React component is clearer.
-- Apply abstraction, encapsulation, separation of concerns, single responsibility, explicit data contracts, predictable error handling, and minimal duplication.
-- Keep `backend/app/services` organized into domain folders when there are multiple related service files.
-- Avoid adding new loose service modules at the services root unless the file is genuinely cross-cutting and a package would make the code harder to understand.
-- Name modules, classes, functions, variables, and tests clearly enough that the code explains the domain intent.
-- Add file-level comments or docstrings when a file's purpose is not obvious from its name and location.
-- Add function or method comments when behavior has important domain rules, non-obvious control flow, side effects, or integration constraints.
-- Keep comments useful and maintainable. Explain intent, constraints, and reasoning; avoid restating obvious code line by line.
+- Prefer simple, readable code over clever, compact, or unnecessarily complex
+  code.
+- Use object-oriented design where it creates clearer behavior boundaries,
+  better extension points, or easier testing.
+- Do not force OOP where a small function, plain data structure, or React
+  component is clearer.
+- Apply abstraction, encapsulation, separation of concerns, single
+  responsibility, explicit data contracts, predictable error handling, and
+  minimal duplication.
+- Avoid large, catch-all files:
+  - When code grows beyond one clear responsibility, split it into relevant
+    domain-specific folders and files.
+  - Each file should have a focused purpose, clear boundaries, and an intuitive
+    name that explains what part of the domain it owns.
+- Keep `backend/app/services` organized into domain folders when there are
+  multiple related service files.
+- Avoid adding new loose service modules at the services root unless the file is
+  genuinely cross-cutting and a package would make the code harder to
+  understand.
+- Name modules, classes, functions, variables, and tests clearly enough that the
+  code explains the domain intent.
+- Add file-level comments or docstrings when a file's purpose is not obvious
+  from its name and location.
+- Add function or method comments when behavior has important domain rules,
+  non-obvious control flow, side effects, or integration constraints.
+- Keep comments useful and maintainable:
+  - Explain intent, constraints, and reasoning.
+  - Avoid restating obvious code line by line.
 - Keep file and function names intuitive.
 
 ## Project-Specific Notes

@@ -1,0 +1,252 @@
+# Database Overview
+
+This project currently uses two main data stores:
+
+- Neo4j stores the dependency graph that powers system impact and root-cause
+  analysis.
+- Postgres stores durable AI chat memory, session state, session event history,
+  and user preference memory.
+
+Postgres is configured through `POSTGRES_DSN`, for example:
+
+```text
+postgresql://htx:your_password@localhost:5432/system
+```
+
+## Neo4j
+
+Neo4j is the source of truth for dependency graph data.
+
+It stores:
+
+- `System` nodes identified by stable `systemId` values.
+- Directed `AFFECTS` relationships between systems.
+- Relationship properties such as `protocol` and `propagate`.
+- System metadata used by the graph UI, filters, dependency lookup, affected
+  system lookup, and root-cause lookup.
+
+The frontend graph visualization, graph filters, CSV dependency import, and
+read-only AI graph tools all depend on this data. AI should use approved
+backend graph tools instead of generating or executing database queries itself.
+
+## Postgres
+
+Postgres supports the AI chat and memory layer. It is not the source of truth
+for system dependencies; Neo4j remains responsible for that.
+
+The current Postgres schema is created by
+`backend/migrations/001_agent_memory.sql`.
+
+### `agent_sessions`
+
+Stores one durable AI chat session per browser user conversation.
+
+Main purpose:
+
+- Track active or ended chat sessions.
+- Associate a session with an anonymous browser `user_id`.
+- Store a readable session `title`, usually derived from the first question.
+- Track `created_at`, `updated_at`, and optional `ended_at` timestamps.
+- Provide the parent record for session events and session state.
+
+Important behavior:
+
+- `status` is currently limited to `active` or `ended`.
+- Sessions inactive beyond the configured retention window can be deleted.
+- Deleting a session cascades to its `session_events` and `session_state`.
+- `user_preferences.source_session_id` is set to `NULL` if the source session
+  is deleted.
+
+Columns:
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `id` | `UUID` | Primary key for the chat session. Frontend requests use this as `sessionId` when resuming a conversation. |
+| `user_id` | `TEXT` | Anonymous browser user identifier. Used to keep one user's sessions separate from another user's sessions. |
+| `title` | `TEXT` | Human-readable chat title. The backend sets it from the first user question if it is empty. |
+| `status` | `TEXT` | Session lifecycle state. Currently either `active` or `ended`; active sessions appear in the recent chat list. |
+| `created_at` | `TIMESTAMPTZ` | Timestamp when the session row was created. |
+| `updated_at` | `TIMESTAMPTZ` | Timestamp of latest session activity. Updated when new events are appended and used for sorting and expiry. |
+| `ended_at` | `TIMESTAMPTZ` | Optional timestamp for when a session was ended. Currently reserved for ended-session lifecycle tracking. |
+
+### `session_events`
+
+Stores the append-only event log for a chat session.
+
+Main purpose:
+
+- Persist user messages.
+- Persist assistant messages used for frontend chat replay.
+- Persist tool-call traces from the graph chat workflow.
+- Persist session state update events.
+- Persist error events if needed.
+
+Allowed `event_type` values:
+
+- `user_message`
+- `assistant_message`
+- `tool_call`
+- `state_update`
+- `error`
+
+Important fields:
+
+- `session_id` links the event to `agent_sessions`.
+- `role` identifies `user`, `assistant`, or `system` event authors.
+- `content` stores display text or a compact event label.
+- `payload` stores structured JSONB details such as assistant responses,
+  tool traces, state snapshots, message metadata, and future audit fields.
+- `created_at` preserves event ordering.
+
+Columns:
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `id` | `UUID` | Primary key for one event record. Generated when the backend appends an event. |
+| `session_id` | `UUID` | Foreign key to `agent_sessions.id`. Identifies which chat session this event belongs to. |
+| `event_type` | `TEXT` | Kind of event: `user_message`, `assistant_message`, `tool_call`, `state_update`, or `error`. |
+| `role` | `TEXT` | Author category for the event: `user`, `assistant`, or `system`. Tool calls and state updates are usually `system`. |
+| `content` | `TEXT` | Display text or compact label. For messages, this is the user question or assistant answer text; for tool calls it can be the tool name. |
+| `payload` | `JSONB` | Structured event details. Stores message metadata, full assistant response objects, tool trace objects, state snapshots, and other audit data. |
+| `created_at` | `TIMESTAMPTZ` | Timestamp when the event was appended. Used to load recent history and replay visible chat messages in order. |
+
+### `session_state`
+
+Stores the latest quick-access working memory for one chat session.
+
+Main purpose:
+
+- Avoid rebuilding all useful session context from the full event stream on
+  every request.
+- Store the latest structured state used by graph chat prompts and routing.
+- Keep resumable session context for follow-up questions.
+
+The JSONB `state` currently includes fields such as:
+
+- `currentGoal`
+- `recentContext`
+- `selectedSystems`
+- `resolvedSystems`
+- `visitedSystemIds`
+- `temporaryFilters`
+- `taskProgress`
+- `sessionPreferences`
+- `pendingClarification`
+- `lastToolResults`
+- `lastResultSet`
+- `references`
+- `evidence`
+
+Important behavior:
+
+- There is one `session_state` row per `agent_sessions` row.
+- `version` increments each time the state is updated.
+- `updated_at` records the last state write.
+- State is session-scoped and should not override current graph/tool evidence.
+
+Columns:
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `session_id` | `UUID` | Primary key and foreign key to `agent_sessions.id`. There is one current state row per session. |
+| `state` | `JSONB` | Latest structured working memory for the chat session, including selected systems, filters, evidence, references, and recent context. |
+| `version` | `INTEGER` | Monotonic counter incremented on each state update. Useful for debugging whether state changed between requests. |
+| `updated_at` | `TIMESTAMPTZ` | Timestamp when the session state was last written. |
+
+### `user_preferences`
+
+Stores long-term user preference memory keyed by anonymous browser `user_id`.
+
+Main purpose:
+
+- Remember user-confirmed preferences across chat sessions.
+- Let graph chat recall preferences through the controlled
+  `recallUserPreferences` tool.
+- Let graph chat save confirmed preferences through the controlled
+  `saveUserPreference` tool.
+
+Important fields:
+
+- `user_id` identifies the browser user.
+- `preference_key` is the normalized preference name.
+- `preference_value` stores the preference text.
+- `source_session_id` optionally points to the chat session where the
+  preference came from.
+- `confidence` stores a bounded confidence score from `0.00` to `1.00`.
+- `created_at` and `updated_at` track lifecycle timestamps.
+
+Important behavior:
+
+- The primary key is `(user_id, preference_key)`.
+- Saving the same key for the same user updates the existing value.
+- Preferences are advisory context only. Current user instructions and current
+  graph/tool results take precedence.
+
+Columns:
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `user_id` | `TEXT` | Anonymous browser user identifier. Preferences are scoped to this user. |
+| `preference_key` | `TEXT` | Normalized preference name, such as an answer style or display preference. Combined with `user_id` as the primary key. |
+| `preference_value` | `TEXT` | Saved preference value. The backend only stores values after validation through the preference service/tool path. |
+| `source_session_id` | `UUID` | Optional foreign key to the chat session where the preference was captured. Set to `NULL` if that session is deleted. |
+| `confidence` | `NUMERIC(3,2)` | Confidence score from `0.00` to `1.00`, bounded by the service before saving. |
+| `created_at` | `TIMESTAMPTZ` | Timestamp when the preference was first created. |
+| `updated_at` | `TIMESTAMPTZ` | Timestamp when the preference was last changed. Updated on upsert. |
+
+## Relationship Summary
+
+```text
+agent_sessions
+  ├── session_events
+  └── session_state
+
+user_preferences
+  └── optional source_session_id -> agent_sessions.id
+```
+
+## Useful Inspection Queries
+
+List Postgres tables:
+
+```sql
+SELECT table_schema, table_name
+FROM information_schema.tables
+WHERE table_schema NOT IN ('pg_catalog', 'information_schema')
+ORDER BY table_schema, table_name;
+```
+
+Preview active sessions:
+
+```sql
+SELECT id, user_id, title, status, created_at, updated_at, ended_at
+FROM agent_sessions
+ORDER BY updated_at DESC
+LIMIT 50;
+```
+
+Preview session events:
+
+```sql
+SELECT session_id, event_type, role, content, payload, created_at
+FROM session_events
+ORDER BY created_at DESC
+LIMIT 100;
+```
+
+Preview session state:
+
+```sql
+SELECT session_id, version, state, updated_at
+FROM session_state
+ORDER BY updated_at DESC
+LIMIT 50;
+```
+
+Preview user preferences:
+
+```sql
+SELECT user_id, preference_key, preference_value, confidence, updated_at
+FROM user_preferences
+ORDER BY user_id, preference_key;
+```

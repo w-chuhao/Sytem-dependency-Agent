@@ -1,4 +1,4 @@
-from typing import Any, TypedDict
+from typing import Any, Literal, TypedDict
 
 from pydantic import BaseModel, Field
 
@@ -41,6 +41,30 @@ class SaveUserPreferenceArgs(BaseModel):
     key: str
     value: str
     confidence: float = 1.0
+
+
+# Defines advisory session-memory proposals. The tool records candidates only;
+# graph-chat memory services decide whether anything is persisted.
+class ProposeSessionMemoryUpdateArgs(BaseModel):
+    conversationType: Literal[
+        "small_talk",
+        "graph_task",
+        "graph_followup",
+        "session_preference",
+        "clarification_reply",
+        "unsupported",
+    ] = "unsupported"
+    memoryType: Literal[
+        "session_goal",
+        "temporary_filter",
+        "session_preference",
+        "clarification",
+        "none",
+    ]
+    text: str = ""
+    confidence: float = 0.0
+    entities: dict[str, Any] = Field(default_factory=dict)
+    reason: str = ""
 
 
 # Tracks the mutable state passed between LangGraph nodes.

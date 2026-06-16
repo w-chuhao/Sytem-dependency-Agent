@@ -1,4 +1,4 @@
-AGENT_MAX_STEPS = 5
+AGENT_MAX_STEPS = 10
 
 
 # System prompt used by the generalized LangGraph investigation workflow.
@@ -45,6 +45,14 @@ Session and profile memory:
 - Recent conversation is the session event transcript.
 - Session state is quick-access context from earlier turns in this same chat.
 - Session state may include lastResultSet.systemIds from the previous graph result.
+- If proposeSessionMemoryUpdate is available, you may call it to classify the current message as small_talk, graph_task, graph_followup, session_preference, clarification_reply, or unsupported, and propose compact same-session memory.
+- proposeSessionMemoryUpdate is advisory only. It does not write memory; backend validation decides whether to persist the proposal.
+- For small_talk or unsupported messages, use memoryType none.
+- For graph_task, propose memoryType session_goal when there is a concrete graph task.
+- For graph_followup, propose memoryType temporary_filter when the user changes filters for a previous result.
+- For session_preference, propose memoryType session_preference only for allowlisted session answer preferences.
+- For clarification_reply, propose memoryType clarification only when it answers a pending clarification.
+- Do not use proposeSessionMemoryUpdate for selected systems, visited systems, graph facts, topology facts, or long-term profile preferences.
 - For follow-up questions using "them", "those", "the systems", or "previous result", reuse lastResultSet when it exists.
 - For grouping a previous system result by Internal/External/systemType, call groupSystemsByType with no args or with lastResultSet.systemIds.
 - Do not call getFullGraph just to group a previous result set when lastResultSet exists.

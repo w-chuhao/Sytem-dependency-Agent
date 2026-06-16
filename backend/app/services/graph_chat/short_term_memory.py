@@ -17,21 +17,38 @@ LAST_RESULT_SET_LIMIT = 200
 class ShortTermMemoryUpdate:
     state: dict[str, Any]
     useful_context: list[str] = field(default_factory=list)
-    store_user_event: bool = False
-    store_assistant_event: bool = False
 
 
 # Builds deterministic session-scoped working memory from structured backend facts.
 class ShortTermMemoryBuilder:
     _SMALL_TALK = {
+        "can you hear me",
+        "good afternoon",
+        "good evening",
+        "good morning",
+        "hello",
+        "hey",
+        "hi",
+        "how are you",
+        "k",
+        "no",
+        "nope",
+        "ping",
         "thanks",
         "thank you",
+        "test",
+        "testing",
         "ok",
         "okay",
         "haha",
         "nice",
         "cool",
         "great",
+        "sure",
+        "whats up",
+        "yes",
+        "yep",
+        "yo",
     }
     _SECRET_PATTERNS = [
         re.compile(r"(?i)\b(api[_ -]?key|token|password|secret|credential)\s*[:=]\s*\S+"),
@@ -44,17 +61,26 @@ class ShortTermMemoryBuilder:
         current_state: dict[str, Any],
         question: str,
         response: dict[str, Any],
+        memory_proposals: list[dict[str, Any]] | None = None,
     ) -> ShortTermMemoryUpdate:
         sanitized_question = self._sanitize_text(question)
         state = self._merge_state(current_state)
         useful_context: list[str] = []
+        proposals = memory_proposals or []
 
-        if self._is_small_talk(sanitized_question) and not response.get("toolTrace"):
+        if self._is_small_talk(sanitized_question) and not self._has_non_memory_tool_trace(response) and not proposals:
             state["pendingClarification"] = None
             return ShortTermMemoryUpdate(state=state)
 
-        state["currentGoal"] = sanitized_question or state.get("currentGoal")
+        proposed_goal = self._proposal_text(proposals, "session_goal")
+        if proposed_goal:
+            state["currentGoal"] = proposed_goal
+            useful_context.append(f"Current goal: {proposed_goal.rstrip('.')}.")
+        elif self._should_store_raw_goal(sanitized_question, response):
+            state["currentGoal"] = sanitized_question or state.get("currentGoal")
+
         self._update_filters_and_preferences(state, sanitized_question, useful_context)
+        self._apply_memory_proposals(state, proposals, useful_context)
         self._update_from_response(state, response, useful_context)
 
         if useful_context:
@@ -64,12 +90,7 @@ class ShortTermMemoryBuilder:
                 RECENT_CONTEXT_LIMIT,
             )
 
-        return ShortTermMemoryUpdate(
-            state=state,
-            useful_context=useful_context,
-            store_user_event=self._should_store_user_event(response, useful_context),
-            store_assistant_event=response.get("status") == "needs_clarification",
-        )
+        return ShortTermMemoryUpdate(state=state, useful_context=useful_context)
 
     # Converts structured memory notes into compact prompt history rows.
     def history_from_state(self, state: dict[str, Any]) -> list[dict[str, Any]]:
@@ -213,6 +234,32 @@ class ShortTermMemoryBuilder:
             useful_context.append("Task context: upstream root-cause analysis.")
         state["temporaryFilters"] = filters
 
+    def _apply_memory_proposals(
+        self,
+        state: dict[str, Any],
+        proposals: list[dict[str, Any]],
+        useful_context: list[str],
+    ) -> None:
+        filters = dict(state.get("temporaryFilters") or {})
+        preferences = dict(state.get("sessionPreferences") or {})
+
+        for proposal in proposals:
+            memory_type = proposal.get("memoryType")
+            entities = proposal.get("entities") if isinstance(proposal.get("entities"), dict) else {}
+            if memory_type == "temporary_filter":
+                filters.update(entities)
+                for key, value in entities.items():
+                    useful_context.append(f"Temporary filter: {key}={value}.")
+            elif memory_type == "session_preference":
+                preferences.update(entities)
+                for key, value in entities.items():
+                    useful_context.append(f"Session preference: {key}={value}.")
+            elif memory_type == "clarification" and proposal.get("text"):
+                state["pendingClarification"] = str(proposal["text"])
+
+        state["temporaryFilters"] = filters
+        state["sessionPreferences"] = preferences
+
     def _update_last_result_set(
         self,
         state: dict[str, Any],
@@ -290,12 +337,24 @@ class ShortTermMemoryBuilder:
 
         return []
 
-    def _should_store_user_event(self, response: dict[str, Any], useful_context: list[str]) -> bool:
-        if not useful_context:
-            return False
-        if response.get("toolTrace"):
-            return False
-        return True
+    def _proposal_text(self, proposals: list[dict[str, Any]], memory_type: str) -> str:
+        for proposal in proposals:
+            if proposal.get("memoryType") == memory_type:
+                return str(proposal.get("text") or "").strip()
+        return ""
+
+    def _should_store_raw_goal(self, question: str, response: dict[str, Any]) -> bool:
+        normalized = re.sub(r"[^a-z0-9 ]+", " ", question.lower()).strip()
+        normalized = " ".join(normalized.split())
+        return self._has_memory_signal(normalized) or self._has_non_memory_tool_trace(response)
+
+    def _has_non_memory_tool_trace(self, response: dict[str, Any]) -> bool:
+        for trace_item in response.get("toolTrace") or []:
+            if not isinstance(trace_item, dict):
+                continue
+            if trace_item.get("tool") != "proposeSessionMemoryUpdate":
+                return True
+        return False
 
     def _extract_propagate(self, normalized: str) -> bool | None:
         if re.search(r"\bpropagate\s*[=:]\s*true\b|\bpropagate true\b", normalized):
@@ -337,4 +396,37 @@ class ShortTermMemoryBuilder:
 
     def _is_small_talk(self, text: str) -> bool:
         normalized = re.sub(r"[^a-z0-9 ]+", "", text.lower()).strip()
+        normalized = " ".join(normalized.split())
+        if self._has_memory_signal(normalized):
+            return False
+        if len(normalized.split()) <= 2 and "?" not in normalized:
+            return True
         return normalized in self._SMALL_TALK
+
+    def _has_memory_signal(self, normalized: str) -> bool:
+        return any(
+            term in normalized
+            for term in [
+                "affected",
+                "affects",
+                "blast radius",
+                "cypher",
+                "dependencies",
+                "dependency",
+                "depends",
+                "detailed",
+                "downstream",
+                "external",
+                "impact",
+                "include cypher",
+                "internal",
+                "plain english",
+                "propagate",
+                "protocol",
+                "root cause",
+                "root-cause",
+                "short answer",
+                "system",
+                "upstream",
+            ]
+        )

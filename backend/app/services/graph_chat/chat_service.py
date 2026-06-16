@@ -254,14 +254,6 @@ class GraphChatService:
     ) -> str:
         return self.explanation_builder.synthesize(question, history, tool_trace, graph_data)
 
-    # Builds a graph explanation context object from a successful tool result.
-    def _build_graph_explanation_context_from_tool_result(
-        self,
-        tool_trace: list[dict[str, Any]],
-        graph_data: Any,
-    ) -> dict[str, Any]:
-        return self.explanation_builder.build_context(tool_trace, graph_data)
-
     # Runs answer verification only for graph answers with higher hallucination risk.
     def _verify_graph_agent_result(self, question: str, agent_result: dict[str, Any]) -> dict[str, Any]:
         if not agent_result.get("answer") or not isinstance(agent_result.get("toolTrace"), list):
@@ -284,23 +276,6 @@ class GraphChatService:
     def _should_verify_graph_answer(self, question: str, agent_result: dict[str, Any]) -> bool:
         return self.verification_policy.should_verify(question, agent_result)
 
-    # Detects candidate ambiguity without verifying clarification-only responses.
-    def _has_ambiguous_resolution_signal(
-        self,
-        tool_trace: list[dict[str, Any]],
-        agent_result: dict[str, Any],
-    ) -> bool:
-        return self.verification_policy.has_ambiguous_resolution_signal(tool_trace, agent_result)
-
-    # Answers capability or product questions without graph tool execution.
-    def _synthesize_product_fallback_answer(
-        self,
-        question: str,
-        history: list[dict[str, Any]],
-        context: dict[str, Any],
-    ) -> str:
-        return self.response_factory.synthesize_product_fallback_answer(question, history, context)
-
     # Builds a helpful response when graph query execution cannot proceed.
     def _synthesize_safe_query_failure_answer(
         self,
@@ -322,7 +297,3 @@ class GraphChatService:
     # Normalizes chat history into a compact list of recent turns.
     def _normalize_history(self, history: Any) -> list[dict[str, Any]]:
         return self.history_normalizer.normalize(history)
-
-    # Normalizes optional string fields from request history.
-    def _normalize_optional_string(self, value: Any) -> str | None:
-        return self.history_normalizer._normalize_optional_string(value)

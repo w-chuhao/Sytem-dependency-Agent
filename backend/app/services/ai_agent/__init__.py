@@ -11,6 +11,7 @@ from .schemas import (
     AgentFinalAnswer,
     AgentState,
     ProtocolArgs,
+    ProposeSessionMemoryUpdateArgs,
     ResolveSystemReferenceArgs,
     SaveUserPreferenceArgs,
     SystemIdsArgs,
@@ -21,6 +22,7 @@ from .tool_providers import (
     DependencyGraphToolProvider,
     ToolProvider,
 )
+from .session_memory_tool_provider import SessionMemoryToolProvider
 from .user_preference_tool_provider import UserPreferenceToolProvider
 from .tool_execution_guard import (
     GRAPH_TOOL_METADATA,
@@ -39,12 +41,14 @@ __all__ = [
     "GRAPH_TOOL_METADATA",
     "LangGraphInvestigationAgentRunner",
     "ProtocolArgs",
+    "ProposeSessionMemoryUpdateArgs",
     "ResolveSystemReferenceArgs",
     "SaveUserPreferenceArgs",
     "SystemIdsArgs",
     "SystemIdArgs",
     "SystemTypeArgs",
     "ToolProvider",
+    "SessionMemoryToolProvider",
     "UserPreferenceToolProvider",
     "ToolExecutionDecision",
     "ToolExecutionGuard",

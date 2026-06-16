@@ -37,7 +37,6 @@ def test_short_term_memory_builder_stores_graph_goal_filters_and_tool_results():
     }
     assert update.state["references"] == [{"type": "system", "id": "ORDER"}]
     assert update.state["evidence"] == [{"tool": "listAffectedSystems"}]
-    assert update.store_user_event is False
 
 
 def test_short_term_memory_builder_extracts_system_type_direction_depth_and_preferences():
@@ -54,7 +53,6 @@ def test_short_term_memory_builder_extracts_system_type_direction_depth_and_pref
     assert update.state["temporaryFilters"]["maxDepth"] == 3
     assert update.state["sessionPreferences"]["answerStyle"] == "simple"
     assert update.state["sessionPreferences"]["includeCypher"] is True
-    assert update.store_user_event is True
 
 
 def test_short_term_memory_builder_stores_full_previous_result_set_from_graph_nodes():
@@ -119,7 +117,6 @@ def test_short_term_memory_builder_stores_pending_clarification():
     )
 
     assert update.state["pendingClarification"] == "Please confirm whether you meant AUTH-SVC."
-    assert update.store_assistant_event is True
 
 
 def test_short_term_memory_builder_caps_recent_context_and_tool_results():
@@ -154,16 +151,66 @@ def test_short_term_memory_builder_redacts_sensitive_values():
         {"status": "ok", "toolTrace": []},
     )
 
-    assert "abc123" not in update.state["currentGoal"]
-    assert "user:pass" not in update.state["currentGoal"]
-    assert "<redacted>" in update.state["currentGoal"]
+    assert update.state["currentGoal"] is None
+    assert "abc123" not in str(update.state)
+    assert "user:pass" not in str(update.state)
 
 
 def test_short_term_memory_builder_ignores_small_talk():
     builder = ShortTermMemoryBuilder()
 
-    update = builder.build({}, "thanks", {"status": "ok", "toolTrace": []})
+    update = builder.build({}, "hello", {"status": "ok", "toolTrace": []})
 
     assert update.state["currentGoal"] is None
     assert update.state["recentContext"] == []
-    assert update.store_user_event is False
+
+
+def test_short_term_memory_builder_ignores_non_domain_chatter():
+    builder = ShortTermMemoryBuilder()
+
+    update = builder.build({}, "small talk check", {"status": "ok", "toolTrace": []})
+
+    assert update.state["currentGoal"] is None
+    assert update.state["recentContext"] == []
+
+
+def test_short_term_memory_builder_applies_validated_session_goal_proposal():
+    builder = ShortTermMemoryBuilder()
+
+    update = builder.build(
+        {},
+        "hello",
+        {
+            "status": "ok",
+            "toolTrace": [
+                {
+                    "tool": "proposeSessionMemoryUpdate",
+                    "status": "ok",
+                    "args": {"memoryType": "session_goal"},
+                    "result": {"status": "proposed"},
+                }
+            ],
+        },
+        [{"memoryType": "session_goal", "text": "Find downstream impact for AUTH-SVC.", "confidence": 0.9}],
+    )
+
+    assert update.state["currentGoal"] == "Find downstream impact for AUTH-SVC."
+    assert "Current goal: Find downstream impact for AUTH-SVC." in update.state["recentContext"]
+
+
+def test_short_term_memory_builder_applies_validated_filter_and_preference_proposals():
+    builder = ShortTermMemoryBuilder()
+
+    update = builder.build(
+        {},
+        "same thing",
+        {"status": "ok", "toolTrace": []},
+        [
+            {"memoryType": "temporary_filter", "entities": {"direction": "downstream", "maxDepth": 2}},
+            {"memoryType": "session_preference", "entities": {"detailLevel": "short"}},
+        ],
+    )
+
+    assert update.state["temporaryFilters"]["direction"] == "downstream"
+    assert update.state["temporaryFilters"]["maxDepth"] == 2
+    assert update.state["sessionPreferences"]["detailLevel"] == "short"
