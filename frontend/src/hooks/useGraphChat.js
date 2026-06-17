@@ -13,15 +13,6 @@ function createId(prefix) {
   return `${prefix}-${value}`;
 }
 
-function readStoredJson(key, fallback) {
-  try {
-    const value = localStorage.getItem(key);
-    return value ? JSON.parse(value) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
 function readOrCreateStoredId(key, prefix) {
   const existing = localStorage.getItem(key);
   if (existing) return existing;
@@ -36,14 +27,14 @@ function readOrCreateStoredId(key, prefix) {
 export function useGraphChat({ onGraphAction } = {}) {
   const [chatQuestion, setChatQuestion] = useState("");
   const [chatPendingQuestion, setChatPendingQuestion] = useState("");
-  const [chatHistory, setChatHistory] = useState(() => readStoredJson(HISTORY_STORAGE_KEY, []));
+  const [chatHistory, setChatHistory] = useState([]);
   const [chatResult, setChatResult] = useState(null);
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState("");
   const [chatSessions, setChatSessions] = useState([]);
   const [chatSessionsLoading, setChatSessionsLoading] = useState(false);
   const [userId] = useState(() => readOrCreateStoredId(USER_ID_STORAGE_KEY, "local-user"));
-  const [sessionId, setSessionId] = useState(() => localStorage.getItem(SESSION_ID_STORAGE_KEY) || "");
+  const [sessionId, setSessionId] = useState("");
 
   const refreshChatSessions = useCallback(async () => {
     if (!userId) return;
@@ -65,6 +56,11 @@ export function useGraphChat({ onGraphAction } = {}) {
   useEffect(() => {
     refreshChatSessions();
   }, [refreshChatSessions]);
+
+  useEffect(() => {
+    localStorage.removeItem(SESSION_ID_STORAGE_KEY);
+    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify([]));
+  }, []);
 
   const startNewChat = useCallback(() => {
     setSessionId("");

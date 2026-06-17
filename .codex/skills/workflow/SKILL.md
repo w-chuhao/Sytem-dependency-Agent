@@ -7,15 +7,32 @@ description: Use when the user explicitly invokes $workflow for this repository 
 
 Use this skill only when the user explicitly asks for `$workflow`.
 
-Choose the smallest matching workflow:
+When code changes will be made, always read `references/code-simplifier-lite.md`
+before editing, even if the user does not explicitly ask for simplification.
+Use it as a cleanup and clarity constraint; it does not replace the primary
+debug, review, test, or exploration workflow.
 
-- For unfamiliar code changes, feature work, refactors, reviews, or implementation planning, read `references/explore-codebase-lite.md`.
+By default, choose the smallest matching workflow:
+
 - For errors, failing tests, broken behavior, API bugs, frontend bugs, backend bugs, database bugs, agent/tool bugs, or runtime issues, read `references/debug-code-lite.md`.
 - For local solo code review, pre-commit review, changed-file review, "is this safe to commit", or review before submission, read `references/code-review-lite.md`.
 - For test planning, regression tests, coverage checks, validation strategy, or deciding what tests to add before submission, read `references/test-engineer-lite.md`.
 - For simplifying, cleaning up, removing duplication, improving naming, or lightly refactoring working code without behavior changes, read `references/code-simplifier-lite.md`.
+- For unfamiliar code changes, feature work, refactors, or implementation planning, read `references/explore-codebase-lite.md`.
 
-If multiple workflows apply, start with the one closest to the user request: debug failures first, plan regression tests for fixes, simplify only after current behavior is clear, review finished changes before commit, and use exploration only for missing code context.
+If multiple workflows apply in the default mode, start with the one closest to
+the user request: debug failures first, test planning for validation-focused
+requests, review for review requests, simplification for cleanup-only requests,
+and exploration when the main need is understanding code before implementation.
+
+Only when the user explicitly asks for a "complete workflow", follow this
+sequence as applicable:
+
+1. Explore relevant code and existing patterns with `references/explore-codebase-lite.md`.
+2. Debug failures or root causes with `references/debug-code-lite.md`.
+3. Plan tests or validation with `references/test-engineer-lite.md`.
+4. Simplify the intended change with `references/code-simplifier-lite.md`.
+5. Review the final diff with `references/code-review-lite.md`.
 
 ## Shared Rules
 
