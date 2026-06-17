@@ -20,8 +20,9 @@ Roadmap, not yet fully implemented:
 
 - Kubernetes discovery workers.
 - Logs, metrics, traces, alerts, and incident stores.
-- Richer long-term memory summaries, embeddings, `pgvector`, and RAG over
-  prior investigations/runbooks.
+- Richer long-term memory records in Postgres with optional `pgvector`
+  embeddings and RAG over prior investigations, incidents, runbooks, and
+  evidence references.
 - Incident investigation, runbook retrieval, and observability evidence panels.
 
 The dependency graph remains the center of the product rather than a feature
@@ -46,6 +47,10 @@ Logs, metrics, events, traces
   -> Telemetry collectors
   -> Observability stores
   -> Detection and incident layer
+
+Postgres and pgvector
+  -> Session memory, user preferences, long-term memories, audit records
+  -> Semantic retrieval over prior investigations and runbooks
 ```
 
 ## Frontend Roadmap
@@ -74,7 +79,7 @@ The backend should own stable APIs for:
 - logs and metrics lookup
 - alerts and incidents
 - AI chat and tool execution
-- memory and audit records
+- memory retrieval, memory writes, and audit records
 
 Near-term changes should continue using the existing FastAPI backend.
 Additional workers or services should be introduced only when they provide a
@@ -134,14 +139,35 @@ Use existing observability tools instead of building collectors from scratch.
 
 Likely integrations:
 
-- logs through Fluent Bit, Promtail, or Vector into Loki, OpenSearch, or
-  ClickHouse
+- logs through Fluent Bit, Promtail, or Vector into Loki
 - metrics through Prometheus or VictoriaMetrics
 - traces through OpenTelemetry Collector into Tempo or Jaeger
 - Kubernetes events through the Kubernetes API
 
 The app backend should query these systems and normalize results around stable
 system or service IDs.
+
+Prometheus should be the primary metrics source. It should answer time-series
+questions such as error rate, request volume, latency, saturation, pod restarts,
+CPU usage, memory pressure, and service availability. The backend should expose
+typed metric tools such as:
+
+- `get_service_metrics(service_id, metric, window)`
+- `get_error_rate(service_id, window)`
+- `get_latency(service_id, window)`
+- `get_restart_count(service_id, window)`
+
+Loki should be the primary log source. It should answer recent and historical
+log questions using service, namespace, pod, container, and time-window labels.
+The backend should expose typed log tools such as:
+
+- `get_recent_logs(service_id, minutes)`
+- `search_logs(service_id, query, window)`
+- `get_error_logs(service_id, window)`
+
+Do not copy raw logs into Postgres memory. Long-term memory should store compact
+investigation summaries and evidence references such as the Loki query, time
+window, service ID, and short result summary. Loki remains the log store.
 
 ## Detection And Incidents
 
@@ -163,6 +189,56 @@ traffic drops.
 
 Incident records should link affected services, relevant logs, metrics,
 Kubernetes events, dependency paths, memory references, and timeline entries.
+
+Prediction should start as risk scoring, not as a trained model. The first
+version should combine deterministic rules, trend detection, anomaly signals,
+dependency graph context, and similar past incident memories. A trained
+prediction model should be introduced only after the platform has enough labeled
+incident history, including start/end times, affected systems, root causes,
+pre-failure signals, normal baseline windows, resolutions, and false positives.
+
+Recommended future detection flow:
+
+```text
+Loki, Prometheus, Kubernetes API
+  -> Detection worker
+      -> Extract structured risk signals
+      -> Compare against baselines and thresholds
+      -> Look up similar failure patterns in pgvector memory
+      -> Score at-risk systems
+      -> Store incident candidates and supporting evidence
+```
+
+The system should avoid absolute claims such as "this service will go down."
+It should report risk with supporting evidence, for example:
+
+```text
+checkout is at elevated risk because payment-api timeout logs are increasing,
+payment-api 5xx rate is rising, and checkout depends on payment-api.
+```
+
+Useful future records may include:
+
+- `risk_signals` for structured observations such as rising timeout logs,
+  latency spikes, restart loops, memory pressure, failed mounts, or dependency
+  errors.
+- `incident_candidates` for active at-risk systems, risk score, supporting
+  signals, similar memories, and status.
+- `failure_patterns` as long-term memory records that describe what was
+  observed before a confirmed incident.
+
+Raw Loki logs and raw Prometheus samples should remain in their native stores.
+The platform should store compact summaries and references in Postgres memory,
+such as:
+
+- the service or system ID
+- the signal type
+- the time window
+- the Loki or Prometheus query
+- a short result summary
+- related dependency path
+- confirmed root cause and resolution when known
+- confidence and source incident/session IDs
 
 ## AI Layer
 
@@ -193,9 +269,9 @@ User request
   -> intent router
   -> LangGraph workflow state
   -> current session/preference memory
-  -> future long-term memory retrieval when added
+  -> long-term memory retrieval
   -> planner
-  -> typed graph/log/metric/incident/runbook tools
+  -> typed graph/log/metric/incident/runbook/memory tools
   -> evidence normalization
   -> verifier
   -> frontend-ready response with references
@@ -210,9 +286,109 @@ Useful future tools may include:
 - `get_kubernetes_events(service_id, window)`
 - `get_related_incidents(service_id)`
 - `search_runbooks(query)`
+- `search_long_term_memory(query, service_id, memory_type)`
+- `save_investigation_summary(summary, system_ids, evidence_references)`
 - `explain_dependency_path(source_id, target_id)`
 - `retrieve_relevant_memories(service_id, query)`
 
 AI output should include structured references to systems, nodes, edges, logs,
 metrics, incidents, runbooks, and memories so the frontend can show evidence and
 highlight the graph.
+
+## Long-Term Memory Layer
+
+Postgres should remain the durable memory and audit store. Short-term session
+state should stay in `session_state`, while cross-session memory should use
+separate long-term memory tables instead of overloading chat history or logs.
+
+Long-term memory should store:
+
+- completed investigation summaries
+- reusable system facts learned during investigations
+- incident learnings and resolution notes
+- failure patterns and pre-failure signal summaries
+- summarized Loki findings with log-query references
+- summarized Prometheus findings with metric-query references
+- runbook references
+- user-confirmed durable preferences
+- evidence references to Loki, Prometheus, Neo4j, Kubernetes events, and future
+  trace stores
+
+Recommended storage shape:
+
+```text
+long_term_memories
+  id
+  user_id
+  memory_type
+  title
+  summary
+  details JSONB
+  system_ids
+  source_session_id
+  confidence
+  created_at
+  updated_at
+  expires_at
+  embedding
+```
+
+Use `pgvector` for semantic retrieval after exact metadata retrieval works.
+The first version should support simple filters by user ID, memory type, system
+ID, and time. Embeddings can then improve retrieval for similar past incidents,
+related runbooks, and prior investigations.
+
+Vectorize compact long-term summaries and failure patterns, not short-term
+session state, raw logs, or raw metric samples. Useful embedded text includes:
+
+- incident and investigation summaries
+- failure pattern summaries
+- pre-failure signal summaries
+- runbook notes
+- resolution notes
+
+This allows the agent and detection worker to answer questions such as "have we
+seen this before?" or "does this risk pattern look similar to a previous
+incident?" while still checking current Loki, Prometheus, Kubernetes, and Neo4j
+evidence before making claims.
+
+Memory precedence should remain:
+
+1. Current explicit user instruction.
+2. Current graph, log, metric, Kubernetes, and backend tool results.
+3. Current session state and recent chat history.
+4. Long-term memory and recalled user preferences.
+5. General model knowledge.
+
+Memory must not silently override current evidence. If long-term memory
+influences an answer, the response should include memory references and, where
+available, links back to the original evidence references.
+
+## Evidence Reference Model
+
+Observability data and memory should connect through references, not direct
+database coupling.
+
+Example evidence references:
+
+```json
+{
+  "type": "loki",
+  "serviceId": "payment-api",
+  "query": "{service_id=\"payment-api\"} |= \"timeout\"",
+  "window": "2026-06-17T10:00:00Z/2026-06-17T10:30:00Z"
+}
+```
+
+```json
+{
+  "type": "prometheus",
+  "serviceId": "payment-api",
+  "query": "rate(http_requests_total{service_id=\"payment-api\",status=~\"5..\"}[5m])",
+  "window": "2026-06-17T10:00:00Z/2026-06-17T10:30:00Z"
+}
+```
+
+The agent should query Loki, Prometheus, Neo4j, and long-term memory through
+typed backend tools, combine the evidence, and persist only compact summaries
+and references into Postgres memory.

@@ -1,16 +1,18 @@
-# Repository Skill Pool
+# Workflow Skill Guide
 
-This repository uses one local Codex skill as the entry point for repeatable
-engineering workflows:
+This document describes the repository-local Codex workflow skill. It is a
+human-readable guide, not the runnable skill entrypoint.
+
+The actual Codex skill lives here:
 
 ```text
 .codex/skills/workflow
 ```
 
-Invoke it explicitly with `$workflow`. The parent skill chooses the smallest
-matching workflow and reads only the relevant reference file.
+Invoke it explicitly with `$workflow`. The parent `SKILL.md` chooses the
+smallest matching workflow and reads only the relevant reference file.
 
-## Current Pool
+## Current Workflow Pool
 
 ```text
 $workflow
@@ -36,15 +38,24 @@ $workflow
   improving naming, or lightly refactoring working code without behavior
   changes.
 
-If multiple workflows apply, start with the closest user intent:
+When `$workflow` is used for a code change, the runnable skill also reads
+`code-simplifier-lite.md` before editing. Treat that file as a cleanup and
+clarity constraint; it does not replace the primary debug, review, test, or
+exploration workflow.
+
+If multiple primary workflows apply, start with the closest user intent:
 
 ```text
 debug failures first
--> plan regression tests for fixes
--> simplify only after current behavior is clear
+-> test planning for validation-focused requests
+-> review for review requests
+-> simplification for cleanup-only requests
 -> review finished changes before commit
 -> explore only for missing context
 ```
+
+Only when the user explicitly asks for a complete workflow should the skill run
+the broader sequence: explore, debug, test plan, simplify, then review.
 
 ## Integration With Current Tool Pool
 
@@ -54,9 +65,9 @@ The workflow skill is intentionally repo-local and explicit:
 .codex/skills/workflow/SKILL.md
 ```
 
-It is not a set of standalone auto-triggering skills. The reference files under
-`.codex/skills/workflow/references` are loaded only when the parent `$workflow`
-skill routes to them.
+The reference files under `.codex/skills/workflow/references` are supporting
+instructions, not standalone auto-triggering skills. They are loaded only when
+the parent `$workflow` skill routes to them.
 
 This keeps the active tool pool small:
 
