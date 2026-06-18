@@ -13,6 +13,7 @@ export function GraphWorkspace({
   cyRef,
   fitSelected,
   resetView,
+  resetGraphState,
   inspected,
   queryMode,
   selected,
@@ -82,6 +83,7 @@ export function GraphWorkspace({
             cyRef={cyRef}
             fitSelected={fitSelected}
             resetView={resetView}
+            resetGraphState={resetGraphState}
           />
           <ResultsPanel
             inspected={inspected}

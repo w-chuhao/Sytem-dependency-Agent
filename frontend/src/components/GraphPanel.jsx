@@ -5,7 +5,7 @@ import { applyStableLayoutSeed, buildGraphLayoutOptions } from "../graph/layout.
 /**
  * Renders the Cytoscape graph canvas and viewport control buttons.
  */
-export function GraphPanel({ graph, elements, stylesheet, cyRef, fitSelected, resetView }) {
+export function GraphPanel({ graph, elements, stylesheet, cyRef, fitSelected, resetView, resetGraphState }) {
   const [cyInstance, setCyInstance] = useState(null);
   const layoutTimerRef = useRef(null);
   const initialLayout = useMemo(() => buildGraphLayoutOptions(), []);
@@ -51,6 +51,9 @@ export function GraphPanel({ graph, elements, stylesheet, cyRef, fitSelected, re
           </button>
           <button type="button" onClick={resetView} disabled={!graph.nodes.length}>
             Reset view
+          </button>
+          <button type="button" onClick={resetGraphState} disabled={!graph.nodes.length}>
+            Reset graph state
           </button>
         </div>
       </div>

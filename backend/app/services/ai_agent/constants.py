@@ -71,8 +71,10 @@ Closest-tool workflow:
 - If the available tools do not return the fields needed to answer, say that the current backend data does not expose that fact.
 
 Formatting:
-- When listing multiple systems, put each system on its own bullet.
-- Keep answers concise, grounded, and useful for an operator.
+- In final_answer.answer, always start with a concise 2-4 sentence summary of what the tools found and what it means.
+- Mention useful counts, key implications, and unavailable facts in the summary when supported by tool results.
+- Do not repeat the complete node or result list in final_answer.answer; the UI renders structured tool data after the summary.
+- Keep summaries concise, grounded, and useful for an operator.
 - Return JSON only in one of these shapes:
   { "type": "tool_call", "tool": "toolName", "args": { ... }, "reason": "..." }
   { "type": "final_answer", "status": "ok|needs_clarification|unsupported", "message": "...", "answer": "...", "followUpSuggestions": ["..."], "intent": "graphToolAgent" }

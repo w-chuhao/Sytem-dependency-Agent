@@ -292,12 +292,9 @@
 }
 
 .chat-ai-explanation {
-  padding: 12px 14px;
-  border-radius: 8px;
-  border: 1px solid rgba(70, 215, 232, 0.34);
-  background:
-    radial-gradient(circle at top left, rgba(70, 215, 232, 0.16), transparent 44%),
-    #ffffff;
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 .chat-verification {
@@ -376,10 +373,28 @@
 
 .chat-list {
   margin: 0;
-  padding-left: 20px;
+  padding-left: 28px;
   display: grid;
-  gap: 6px;
+  gap: 0;
   color: var(--text);
+}
+
+.chat-list li {
+  padding: 6px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  line-height: 1.45;
+}
+
+.chat-list li:last-child {
+  border-bottom: 0;
+}
+
+.chat-list li::marker {
+  color: var(--accent-strong);
+  font-weight: 700;
 }
 
 .chat-detail-list {

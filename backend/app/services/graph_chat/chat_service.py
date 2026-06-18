@@ -208,8 +208,10 @@ class GraphChatService:
     def _format_list_answer(self, label: str, values: list[Any]) -> str:
         if not values:
             return f"No {label} are currently registered in the graph."
-        bullets = "\n".join(f"- {value}" for value in values)
-        return f"The registered {label} are:\n{bullets}"
+        return (
+            f"Found {len(values)} registered {label} in the graph. "
+            "The complete result set is shown below for inspection."
+        )
 
     # Builds compact direct-tool trace metadata for frontend and verifier use.
     def _summarize_direct_tool_result(self, data: Any) -> Any:

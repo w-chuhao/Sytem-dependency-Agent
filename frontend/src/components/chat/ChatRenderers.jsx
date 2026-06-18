@@ -24,11 +24,11 @@ export function renderValue(value, keyPrefix = "value") {
 
     if (value.every(item => typeof item !== "object" || item === null)) {
       return (
-        <ul className="chat-list">
+        <ol className="chat-list">
           {value.map((item, index) => (
             <li key={`${keyPrefix}-${index}`}>{renderPrimitive(item)}</li>
           ))}
-        </ul>
+        </ol>
       );
     }
 

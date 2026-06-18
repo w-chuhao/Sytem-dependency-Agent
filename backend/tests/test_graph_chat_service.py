@@ -416,7 +416,10 @@ def test_graph_chat_service_lists_system_types_after_agent_failure():
     result = service.answer_graph_query("what types of systems do I have", [])
 
     assert result["intent"] == "graphToolAgent"
-    assert result["answer"] == "The registered system types are:\n- External\n- Internal"
+    assert result["answer"] == (
+        "Found 2 registered system types in the graph. "
+        "The complete result set is shown below for inspection."
+    )
     assert result["data"] == ["External", "Internal"]
     assert result["toolTrace"][0]["tool"] == "listSystemTypes"
     assert "verification" not in result

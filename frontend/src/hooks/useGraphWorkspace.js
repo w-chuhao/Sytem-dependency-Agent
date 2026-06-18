@@ -136,6 +136,17 @@ export function useGraphWorkspace() {
     cy.center();
   }, []);
 
+  const resetGraphState = useCallback(() => {
+    setQueryMode("impact-analysis");
+    setSelected("");
+    setProtocolQuery("");
+    setSystemTypeQuery("");
+    clearInspection();
+    setAiSummary("");
+    setAiError("");
+    resetView();
+  }, [clearInspection, resetView]);
+
   const applyChatGraphAction = useCallback(
     result => {
       const action = buildChatGraphAction(result);
@@ -281,6 +292,7 @@ export function useGraphWorkspace() {
       cyRef,
       fitSelected,
       resetView,
+      resetGraphState,
       inspected,
       queryMode,
       selected,
