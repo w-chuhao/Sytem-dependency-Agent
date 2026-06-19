@@ -4,7 +4,7 @@
 
 "This project is about giving operations teams a faster and safer way to to query the systems dependency database directly during an outage or service degradation, teams want quick answers to questions like: what breaks downstream, what depends on this system, and what is the likely upstream root cause.
 
-The goal of this project is to put a natural-language interface on top of that dependency graph, while still keeping database access controlled by the backend. Users can ask questions in plain language, and the application returns grounded answers based on approved backend graph tools rather than free-form database access.
+The goal of this project is to put an AI agent on top of that dependency graph, allowing users to ask questions in plain language, and the application returns grounded answers based on approved backend graph tools rather than free-form database access.
 
 In the longer term, this same pattern can be extended beyond dependency lookup. We can connect additional operational signals such as logs, metrics, alerts, or incidents, so the platform can move toward broader observability and prediction."
 
@@ -20,7 +20,7 @@ Third is the graph database. Neo4j is the source of truth for dependency data. I
 
 The postgres database is used to store short-term memory to provide session context to allow more related and detailed ai prompts, in the future we will integrate long-term memory also which can store things like user-preference, system logs, past incidents, how past incidents were handled e.t.c.
 
-Fourth is the AI response layer. Gemini helps with routing, tool selection, answer drafting, and verification, but it does not directly query the database. All graph access still goes through approved backend tools and services.
+Fourth is the AI agent. Gemini helps with routing, tool selection, answer drafting, and verification, but it does not directly query the database. All graph access still goes through approved backend tools and services.
 
 At the bottom of the slide I also show the current technical stack and the key dependencies already used in the project, to make it clear that this is implemented as a working system rather than only a conceptual design."
 
@@ -58,13 +58,15 @@ The agent then turns that prompt into approved backend tool calls. Those tools q
 
 Finally, the UI shows the response together with supporting structure such as graph highlights and verification-related metadata.
 
+In the future the AI explanation will be powered with long-term memory also, with data relating to past incidents and system logs e.t.c.
+
 So this slide is useful for setting up the rest of the presentation: the user asks one natural-language question, and the system handles the translation, data retrieval, and grounded response."
 
 ## Slide 6: What Is An AI Agent?
 
 "This slide explains why we use an agent pattern instead of treating the model as a plain text generator.
 
-Generative AI is like the head of human body, it can generate responses only based on the information given to it. It is like the chatgpt web app, where I can only prompt and it will only generate plain text/image response.
+Generative AI it can generate responses only based on the information given to it. It is like the chatgpt web app, where I can only prompt and it will only generate plain text/image response. 
 
 An AI agent adds controlled tool access, like hands and legs. The model is still the reasoning layer, but it can call approved backend tools to retrieve specific information and actually to help me make the change. Like codex.
 
