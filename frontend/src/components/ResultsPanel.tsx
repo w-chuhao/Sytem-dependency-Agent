@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { PropertyRows } from "./PropertyRows.jsx";
+import { PropertyRows } from "./PropertyRows.js";
 
 /**
  * Renders simple bold markdown fragments inside AI summary text.

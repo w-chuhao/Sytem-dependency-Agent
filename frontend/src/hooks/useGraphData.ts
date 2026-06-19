@@ -8,12 +8,24 @@ import {
 } from "../api/graphApi.js";
 
 export class GraphDataLoader {
+  fetchFullGraph: typeof getFullGraph;
+  fetchAffectedSystems: typeof getAffectedSystems;
+  fetchRootCauses: typeof getRootCauses;
+  fetchEdgesByProtocol: typeof getEdgesByProtocol;
+  fetchSystemsByType: typeof getSystemsByType;
+
   constructor({
     fetchFullGraph = getFullGraph,
     fetchAffectedSystems = getAffectedSystems,
     fetchRootCauses = getRootCauses,
     fetchEdgesByProtocol = getEdgesByProtocol,
     fetchSystemsByType = getSystemsByType
+  }: {
+    fetchFullGraph?: typeof getFullGraph;
+    fetchAffectedSystems?: typeof getAffectedSystems;
+    fetchRootCauses?: typeof getRootCauses;
+    fetchEdgesByProtocol?: typeof getEdgesByProtocol;
+    fetchSystemsByType?: typeof getSystemsByType;
   } = {}) {
     this.fetchFullGraph = fetchFullGraph;
     this.fetchAffectedSystems = fetchAffectedSystems;

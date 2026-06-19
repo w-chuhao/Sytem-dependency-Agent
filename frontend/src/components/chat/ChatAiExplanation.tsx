@@ -1,4 +1,4 @@
-import { renderMarkdown } from "./ChatRenderers.jsx";
+import { renderMarkdown } from "./ChatRenderers.js";
 
 /**
  * Renders the optional AI explanation attached to a graph-chat answer.

@@ -1,8 +1,14 @@
 export class GraphInspectionFactory {
+  nodeLookup: Map<string, any>;
+  edgeLookup: Map<string, any>;
+
   /**
    * Stores graph lookup maps used to build node and edge inspection payloads.
    */
-  constructor({ nodeLookup, edgeLookup }) {
+  constructor({ nodeLookup, edgeLookup }: {
+    nodeLookup: Map<string, any>;
+    edgeLookup: Map<string, any>;
+  }) {
     this.nodeLookup = nodeLookup;
     this.edgeLookup = edgeLookup;
   }

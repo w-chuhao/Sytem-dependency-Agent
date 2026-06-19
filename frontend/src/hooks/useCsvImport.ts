@@ -31,7 +31,7 @@ function buildEditedCsvImportStatus(data) {
 /**
  * Owns CSV file loading, preview/apply requests, row edits, and import feedback.
  */
-export function useCsvImport({ refreshAll } = {}) {
+export function useCsvImport({ refreshAll }: { refreshAll?: () => Promise<void> } = {}) {
   const [csvText, setCsvText] = useState("");
   const [importFilename, setImportFilename] = useState("");
   const [importLoading, setImportLoading] = useState(false);

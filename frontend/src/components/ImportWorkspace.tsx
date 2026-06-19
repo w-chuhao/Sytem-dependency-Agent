@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { CsvImportPanel } from "./import/CsvImportPanel.jsx";
+import { CsvImportPanel } from "./import/CsvImportPanel.js";
 
 /**
  * Renders the dedicated import workflow without mixing it into graph exploration.

@@ -4,10 +4,18 @@ import { fetchJson } from "./fetchJson.js";
 const API_ROOT = API_BASE.replace(/\/graph$/, "");
 
 export class GraphApiClient {
+  graphBaseUrl: string;
+  apiRoot: string;
+  requestJson: typeof fetchJson;
+
   /**
    * Stores API endpoints and the request helper used by graph and import calls.
    */
-  constructor({ graphBaseUrl = API_BASE, apiRoot = API_ROOT, requestJson = fetchJson } = {}) {
+  constructor({ graphBaseUrl = API_BASE, apiRoot = API_ROOT, requestJson = fetchJson }: {
+    graphBaseUrl?: string;
+    apiRoot?: string;
+    requestJson?: typeof fetchJson;
+  } = {}) {
     this.graphBaseUrl = graphBaseUrl;
     this.apiRoot = apiRoot;
     this.requestJson = requestJson;

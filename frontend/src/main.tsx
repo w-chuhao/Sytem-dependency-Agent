@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import App from "./App.jsx";
+import App from "./App.js";
 import "./styles/index.css";
 
 // Entry point for the Vite frontend application.

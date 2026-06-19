@@ -24,7 +24,7 @@ function readOrCreateStoredId(key, prefix) {
 /**
  * Owns graph-chat request state, compact history, and suggestion submission.
  */
-export function useGraphChat({ onGraphAction } = {}) {
+export function useGraphChat({ onGraphAction }: { onGraphAction?: (result: any) => void } = {}) {
   const [chatQuestion, setChatQuestion] = useState("");
   const [chatPendingQuestion, setChatPendingQuestion] = useState("");
   const [chatHistory, setChatHistory] = useState([]);

@@ -1,7 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { DashboardShell } from "./components/DashboardShell.jsx";
-import { GraphWorkspace } from "./components/GraphWorkspace.jsx";
-import { ImportWorkspace } from "./components/ImportWorkspace.jsx";
+import { DashboardShell } from "./components/DashboardShell.js";
+import { GraphWorkspace } from "./components/GraphWorkspace.js";
+import { ImportWorkspace } from "./components/ImportWorkspace.js";
 import { useCsvImport } from "./hooks/useCsvImport.js";
 import { useGraphChat } from "./hooks/useGraphChat.js";
 import { useGraphWorkspace } from "./hooks/useGraphWorkspace.js";

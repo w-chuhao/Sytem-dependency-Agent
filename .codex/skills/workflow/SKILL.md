@@ -25,7 +25,7 @@ the user request: debug failures first, test planning for validation-focused
 requests, review for review requests, simplification for cleanup-only requests,
 and exploration when the main need is understanding code before implementation.
 
-Only when the user explicitly asks for a "complete workflow", follow this
+Only when the user explicitly asks for a "complete workflow" or "full workflow", follow this
 sequence as applicable:
 
 1. Explore relevant code and existing patterns with `references/explore-codebase-lite.md`.

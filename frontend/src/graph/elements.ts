@@ -27,7 +27,9 @@ export function buildGraphElements({
   typedSystemSet,
   rootCauseSet
 }) {
-  const nodeDegrees = new Map(graph.nodes.map(node => [node.id, 0]));
+  const nodeDegrees = new Map<string, number>(
+    graph.nodes.map(node => [node.id, 0] as [string, number])
+  );
 
   graph.edges.forEach(edge => {
     nodeDegrees.set(edge.from, (nodeDegrees.get(edge.from) || 0) + 1);

@@ -1,7 +1,7 @@
 /**
  * Fetches JSON from the backend and converts error responses into thrown Errors.
  */
-export async function fetchJson(url, options) {
+export async function fetchJson(url: string, options?: RequestInit): Promise<any> {
   const response = await fetch(url, options);
   const contentType = response.headers.get("content-type") || "";
 

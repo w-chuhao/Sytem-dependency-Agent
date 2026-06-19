@@ -40,8 +40,12 @@ export function buildGraphHighlightSets({ affected, rootCauses, protocolEdges, t
  */
 export function buildGraphLookups(graph) {
   return {
-    nodeLookup: new Map(graph.nodes.map(node => [node.id, node])),
-    edgeLookup: new Map(graph.edges.map(edge => [`${edge.from}->${edge.to}`, edge]))
+    nodeLookup: new Map<string, any>(
+      graph.nodes.map(node => [node.id, node] as [string, any])
+    ),
+    edgeLookup: new Map<string, any>(
+      graph.edges.map(edge => [`${edge.from}->${edge.to}`, edge] as [string, any])
+    )
   };
 }
 

@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
-import { ChatAiExplanation } from "./ChatAiExplanation.jsx";
-import { ChatBubble } from "./ChatBubble.jsx";
-import { ChatFollowUps } from "./ChatFollowUps.jsx";
-import { ChatResultData } from "./ChatResultData.jsx";
-import { renderMarkdown } from "./ChatRenderers.jsx";
-import { ChatVerification } from "./ChatVerification.jsx";
+import { ChatAiExplanation } from "./ChatAiExplanation.js";
+import { ChatBubble } from "./ChatBubble.js";
+import { ChatFollowUps } from "./ChatFollowUps.js";
+import { ChatResultData } from "./ChatResultData.js";
+import { renderMarkdown } from "./ChatRenderers.js";
+import { ChatVerification } from "./ChatVerification.js";
 
 /**
  * Renders the graph chatbot thread, input box, and response metadata.

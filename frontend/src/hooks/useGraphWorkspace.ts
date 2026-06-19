@@ -220,7 +220,7 @@ export function useGraphWorkspace() {
       return;
     }
 
-    const selectedNode = nodeLookup.get(selected);
+    const selectedNode = nodeLookup.get(selected) as { id: string } | undefined;
     if (!selectedNode) return;
 
     setInspected(current => {

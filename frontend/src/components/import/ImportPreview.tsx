@@ -1,4 +1,4 @@
-import { ImportRowCard } from "./ImportRowCard.jsx";
+import { ImportRowCard } from "./ImportRowCard.js";
 
 /**
  * Renders import summary metrics and editable preview rows.

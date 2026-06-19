@@ -7,6 +7,8 @@ const EDITABLE_IMPORT_HEADERS = [
 ];
 
 class CsvCell {
+  value: unknown;
+
   /**
    * Stores a single value that can later be emitted as a valid CSV cell.
    */
@@ -24,6 +26,8 @@ class CsvCell {
 }
 
 export class CsvImportRows {
+  rows: any[];
+
   /**
    * Stores preview rows returned by the backend for CSV re-serialization.
    */

@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { ImportPreview } from "./ImportPreview.jsx";
+import { ImportPreview } from "./ImportPreview.js";
 
 /**
  * Renders the CSV upload, text input, import actions, and feedback shell.

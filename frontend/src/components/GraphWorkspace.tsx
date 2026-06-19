@@ -1,7 +1,7 @@
-import { ChatPanel } from "./chat/ChatPanel.jsx";
-import { ChatSessionList } from "./chat/ChatSessionList.jsx";
-import { GraphPanel } from "./GraphPanel.jsx";
-import { ResultsPanel } from "./ResultsPanel.jsx";
+import { ChatPanel } from "./chat/ChatPanel.js";
+import { ChatSessionList } from "./chat/ChatSessionList.js";
+import { GraphPanel } from "./GraphPanel.js";
+import { ResultsPanel } from "./ResultsPanel.js";
 
 /**
  * Renders the primary graph route while keeping graph inspection and chat contextual.

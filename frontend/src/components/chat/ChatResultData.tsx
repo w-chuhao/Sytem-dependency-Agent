@@ -1,4 +1,4 @@
-import { renderValue } from "./ChatRenderers.jsx";
+import { renderValue } from "./ChatRenderers.js";
 
 function CapabilityData({ data }) {
   return (
