@@ -25,6 +25,16 @@ Roadmap, not yet fully implemented:
   evidence references.
 - Incident investigation, runbook retrieval, and observability evidence panels.
 
+Explicit non-goals for this architecture:
+
+- Model-generated text-to-SQL. Natural-language requests must use approved,
+  typed backend tools with repository-owned parameterized queries.
+- Geospatial or location-based vector retrieval.
+- Image, audio, or other multimodal embedding pipelines.
+- Schema-per-tenant or database-per-tenant storage. If tenant isolation is
+  introduced, begin with shared tables, an explicit `tenant_id`, and enforced
+  authorization boundaries.
+
 The dependency graph remains the center of the product rather than a feature
 that gets replaced.
 

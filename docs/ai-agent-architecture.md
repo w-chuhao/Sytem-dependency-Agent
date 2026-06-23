@@ -45,6 +45,12 @@ The browser and model do not run database queries directly. The frontend calls
 FastAPI, the model chooses from approved tools, and backend services own query
 construction and execution.
 
+Text-to-SQL is not part of the agent architecture. The model must not generate
+SQL for execution; structured-data questions should be implemented through
+approved typed tools backed by repository-owned parameterized queries. The AI
+retrieval roadmap is text-focused and does not include geospatial search,
+image/audio embeddings, or schema/database-per-tenant storage.
+
 ## Current Tool Providers
 
 `DependencyGraphToolProvider` exposes read-only dependency graph tools backed by
