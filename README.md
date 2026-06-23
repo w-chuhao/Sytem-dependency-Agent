@@ -169,3 +169,8 @@ rate of change, sudden failures, network outage, antivirus agents e.t.c
 
 model: what are the potential root-cause/problem areas based on the symptoms
       : recommend what to do
+
+impact, how many systems affected, syndromes
+
+
+3-tier architecture web/app/database
