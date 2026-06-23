@@ -11,6 +11,28 @@ from .constants import (
 )
 
 
+ROUTE_RESPONSE_CONFIG = {
+    "needs_clarification": {
+        "context": NEEDS_CLARIFICATION_CONTEXT,
+        "status": "needs_clarification",
+        "intent": "routeNeedsClarification",
+        "message": "The chatbot needs a more specific graph question.",
+    },
+    "unsupported": {
+        "context": UNSUPPORTED_CONTEXT,
+        "status": "unsupported",
+        "intent": "routeUnsupported",
+        "message": "The chatbot cannot support this request.",
+    },
+    "generic_chat": {
+        "context": GENERIC_CHAT_CONTEXT,
+        "status": "ok",
+        "intent": "genericChat",
+        "message": "Answered without graph tool execution.",
+    },
+}
+
+
 # Builds graph-chat responses that do not execute graph tools.
 class GraphChatResponseFactory:
     def __init__(
@@ -28,63 +50,17 @@ class GraphChatResponseFactory:
         history: list[dict[str, Any]],
         route_decision: dict[str, Any],
     ) -> dict[str, Any]:
-        if route_decision["route"] == "needs_clarification":
-            context = {
-                **NEEDS_CLARIFICATION_CONTEXT,
-                "reason": route_decision.get("reason") or NEEDS_CLARIFICATION_CONTEXT["reason"],
-            }
-            answer = self.synthesize_product_fallback_answer(
-                question,
-                history,
-                context,
-            )
-            return {
-                "status": "needs_clarification",
-                "intent": "routeNeedsClarification",
-                "message": "The chatbot needs a more specific graph question.",
-                "answer": answer,
-                "data": None,
-                "toolTrace": [],
-                "aiExplanation": "",
-                "routeDecision": route_decision,
-                "followUpSuggestions": DEFAULT_FOLLOW_UPS,
-            }
-
-        if route_decision["route"] == "unsupported":
-            context = {
-                **UNSUPPORTED_CONTEXT,
-                "reason": route_decision.get("reason") or UNSUPPORTED_CONTEXT["reason"],
-            }
-            answer = self.synthesize_product_fallback_answer(
-                question,
-                history,
-                context,
-            )
-            return {
-                "status": "unsupported",
-                "intent": "routeUnsupported",
-                "message": "The chatbot cannot support this request.",
-                "answer": answer,
-                "data": None,
-                "toolTrace": [],
-                "aiExplanation": "",
-                "routeDecision": route_decision,
-                "followUpSuggestions": DEFAULT_FOLLOW_UPS,
-            }
-
+        config = ROUTE_RESPONSE_CONFIG.get(route_decision["route"], ROUTE_RESPONSE_CONFIG["generic_chat"])
+        context_defaults = config["context"]
         context = {
-            **GENERIC_CHAT_CONTEXT,
-            "reason": route_decision.get("reason") or GENERIC_CHAT_CONTEXT["reason"],
+            **context_defaults,
+            "reason": route_decision.get("reason") or context_defaults["reason"],
         }
-        answer = self.synthesize_product_fallback_answer(
-            question,
-            history,
-            context,
-        )
+        answer = self.synthesize_product_fallback_answer(question, history, context)
         return {
-            "status": "ok",
-            "intent": "genericChat",
-            "message": "Answered without graph tool execution.",
+            "status": config["status"],
+            "intent": config["intent"],
+            "message": config["message"],
             "answer": answer,
             "data": None,
             "toolTrace": [],

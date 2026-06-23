@@ -1,4 +1,5 @@
 import json
+import re
 import time
 from typing import Any
 
@@ -18,6 +19,15 @@ from .tool_execution_guard import ToolExecutionGuard, build_tool_error_result
 from .tool_providers import DependencyGraphToolProvider, ToolProvider
 from .user_preference_tool_provider import UserPreferenceToolProvider
 from .memory_references import build_user_preference_memory_references
+
+
+DEFAULT_RESULT_GROUPING_KEY = "default_result_grouping"
+INTERNAL_EXTERNAL_GROUPING_VALUE = "internal_external"
+SYSTEM_RESULT_TOOLS = {
+    "listAffectedSystems",
+    "getSystemsByType",
+    "listSystems",
+}
 
 
 # Runs the read-only LangGraph workflow that selects backend tools and returns a frontend-ready answer.
@@ -231,6 +241,40 @@ class LangGraphInvestigationAgentRunner:
                 "reason": decision.message,
             }
 
+        if self._uses_stale_or_ungrounded_system_id(context, decision.metadata, args):
+            result = {
+                "status": "stale_or_ungrounded_system_id",
+                "tool": tool_name,
+                "message": (
+                    f"{tool_name} requires a systemId grounded in the current user question "
+                    "or a resolveSystemReference result from this same turn."
+                ),
+                "issues": [
+                    "Do not reuse selectedSystems, visitedSystemIds, or lastResultSet for a new system-specific question.",
+                    "Call resolveSystemReference for the system named in the current question before running this tool.",
+                ],
+            }
+            record_tool_result(
+                context,
+                self.summarizer,
+                tool_name,
+                args,
+                result,
+                reason,
+                status="error",
+                error_type="stale_or_ungrounded_system_id",
+                source=source,
+            )
+            return {
+                **state,
+                "toolTrace": context.tool_trace,
+                "evidence": context.evidence,
+                "references": context.references,
+                "lastToolData": context.last_tool_data,
+                "nextAction": {},
+                "status": "tool_executed",
+            }
+
         started_at = time.perf_counter()
         try:
             result = tool.invoke(args)
@@ -278,6 +322,7 @@ class LangGraphInvestigationAgentRunner:
             duration_ms=duration_ms,
             source=source,
         )
+        self._apply_default_result_grouping(context, tool_name, result)
         if tool_name == "recallUserPreferences" and isinstance(result, list):
             context.profile_preferences = result
         if tool_name == "resolveSystemReference" and isinstance(result, dict) and result.get("status") != "resolved":
@@ -321,12 +366,113 @@ class LangGraphInvestigationAgentRunner:
             return None
         return context.last_tool_data
 
+    # Applies the saved default grouping preference to concrete system result sets.
+    def _apply_default_result_grouping(
+        self,
+        context: AgentRunContext,
+        tool_name: str,
+        result: Any,
+    ) -> None:
+        if not self._prefers_internal_external_grouping(context.profile_preferences):
+            return
+        if tool_name not in SYSTEM_RESULT_TOOLS:
+            return
+
+        system_ids = self._extract_system_ids(result)
+        if not system_ids:
+            return
+
+        started_at = time.perf_counter()
+        try:
+            grouped = context.graph_service.group_systems_by_type(system_ids)
+        except Exception as error:
+            print("[MemoryTool] default result grouping failed:", str(error))
+            return
+
+        if not isinstance(grouped, dict) or not grouped.get("groups"):
+            return
+
+        record_tool_result(
+            context,
+            self.summarizer,
+            "groupSystemsByType",
+            {"systemIds": system_ids},
+            grouped,
+            "Applied saved user preference default_result_grouping=internal_external.",
+            status="ok",
+            error_type=None,
+            duration_ms=self._elapsed_ms(started_at),
+            source="user_profile",
+        )
+
+    def _prefers_internal_external_grouping(self, preferences: list[dict[str, Any]]) -> bool:
+        return any(
+            isinstance(preference, dict)
+            and str(preference.get("key") or "").strip().lower() == DEFAULT_RESULT_GROUPING_KEY
+            and str(preference.get("value") or "").strip().lower() == INTERNAL_EXTERNAL_GROUPING_VALUE
+            for preference in preferences
+        )
+
+    def _extract_system_ids(self, value: Any) -> list[str]:
+        if isinstance(value, list):
+            return [str(item).strip() for item in value if isinstance(item, str) and str(item).strip()]
+        return []
+
     def _tool_trace_source(self, metadata: Any) -> str:
         if metadata and metadata.mode == "memory_proposal":
             return "session_memory"
         if metadata and metadata.domain == "memory":
             return "user_profile"
         return "dependency_graph"
+
+    # Blocks stale system IDs from prior turns unless the current turn grounds them.
+    def _uses_stale_or_ungrounded_system_id(
+        self,
+        context: AgentRunContext,
+        metadata: Any,
+        args: dict[str, Any],
+    ) -> bool:
+        if not metadata or not metadata.requires_resolved_system:
+            return False
+
+        system_id = str(args.get("systemId") or "").strip()
+        if not system_id:
+            return False
+
+        if self._question_allows_previous_system_context(context.question):
+            return False
+
+        normalized_question = self._normalize_identifier(context.question)
+        normalized_system_id = self._normalize_identifier(system_id)
+        if normalized_system_id and normalized_system_id in normalized_question:
+            return False
+
+        return system_id not in self._current_turn_resolved_system_ids(context.tool_trace)
+
+    # Allows previous selected/result systems only for explicit follow-up wording.
+    def _question_allows_previous_system_context(self, question: str) -> bool:
+        normalized = str(question or "").lower()
+        return bool(
+            re.search(
+                r"\b(them|those|these|that|it|same|previous|prior|last result|last results|result set|the systems)\b",
+                normalized,
+            )
+        )
+
+    # Reads successful resolver outputs from this request's tool trace.
+    def _current_turn_resolved_system_ids(self, tool_trace: list[dict[str, Any]]) -> set[str]:
+        resolved_ids = set()
+        for trace_item in tool_trace:
+            if not isinstance(trace_item, dict) or trace_item.get("tool") != "resolveSystemReference":
+                continue
+            result = trace_item.get("result") if isinstance(trace_item.get("result"), dict) else {}
+            system_id = str(result.get("resolvedSystemId") or "").strip()
+            if system_id:
+                resolved_ids.add(system_id)
+        return resolved_ids
+
+    def _normalize_identifier(self, value: str) -> str:
+        return re.sub(r"[^a-z0-9]+", "", str(value or "").lower().strip())
 
     # Converts a monotonic start time into a non-negative millisecond duration.
     def _elapsed_ms(self, started_at: float) -> int:

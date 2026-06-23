@@ -12,7 +12,7 @@ In the longer term, this same pattern can be extended beyond dependency lookup. 
 
 "At a high level, the current system has four main parts.
 
-First is the frontend. The React and Vite web app gives users a chat interface, a graph view, and CSV import tools.
+First is the frontend. The React library and Vite web app gives users a chat interface, a graph view, and CSV import tools.
 
 Second is the backend. FastAPI receives the request, validates it, and passes it into the graph chat workflow. This is where the LangGraph orchestration, LangChain tools, Gemini integration, and backend safety logic live.
 
@@ -64,21 +64,22 @@ So this slide is useful for setting up the rest of the presentation: the user as
 
 ## Slide 6: What Is An AI Agent?
 
-"This slide explains why we use an agent pattern instead of treating the model as a plain text generator.
+"This slide explains why we use an agent pattern instead of treating the model as a plain text generator. Why is AI agent ths thing now, more powerful and make better use of the LLM models
 
 Generative AI it can generate responses only based on the information given to it. It is like the chatgpt web app, where I can only prompt and it will only generate plain text/image response. 
-
-An AI agent adds controlled tool access, like hands and legs. The model is still the reasoning layer, but it can call approved backend tools to retrieve specific information and actually to help me make the change. Like codex.
 
 A simple example can be like editing a PowerPoint file.
 
 With plain generative AI, you might ask: “Update slide 3", what you need to do is to attach your current deck of slide, and then it will generate that whole deck of slides again for you to download. It cannot directly open and edit your existing PowerPoint. It can only generate new text, or create a new version based on what you input.
 
+An AI agent adds controlled tool access, like hands and legs. The model is still the reasoning layer, but it can call approved backend tools to retrieve specific information and actually to help me make the change. Like codex.
+
+So same example with powerpoint slides,
+
 With an AI agent, the model can use approved tools to find the PowerPoint file, read the relevant slide, and apply the requested change to the existing document on my computer, but ofcourse you need to give it the relevant permissions.
 
-In this project with an AI agent, the model can use an approved backend tool to query multiple data sources through controlled tools. It retrieves the actual connected systems from the database/or systems logs, then explains the impact in natural language.
-
-For example, it can query sql databases for memory and past system logs and together with the Neo4j system dependencies relationship to generate the final grounded response. 
+In this project, there are multiple databases that we need to query to achieve our results, with an AI agent, the model can use an approved backend tool to query multiple data sources through controlled tools. It retrieves the actual connected systems from the database/or systems logs, then explains the impact in natural language.
+Instead of needing to constantly feed the model new data that is collected in the database.
 
 This makes the system more practical and grounded. The agent can retrieve relevant facts, such as dependencies or system types, and then generate an answer based on actual backend data."
 

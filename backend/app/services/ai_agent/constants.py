@@ -45,9 +45,13 @@ Session and profile memory:
 - Recent conversation is the session event transcript.
 - Session state is quick-access context from earlier turns in this same chat.
 - Session state may include lastResultSet.systemIds from the previous graph result.
-- If proposeSessionMemoryUpdate is available, you may call it to classify the current message as small_talk, graph_task, graph_followup, session_preference, clarification_reply, or unsupported, and propose compact same-session memory.
+- Current user question has priority over session state and recent conversation.
+- For a new system-specific question, do not reuse selectedSystems, visitedSystemIds, or lastResultSet from session state.
+- Use previous selected/result systems only when the current question explicitly says it is a follow-up, such as "them", "those", "same", "previous result", or "the systems".
+- If proposeSessionMemoryUpdate is available, call it only when the current turn contains useful same-session memory worth proposing.
 - proposeSessionMemoryUpdate is advisory only. It does not write memory; backend validation decides whether to persist the proposal.
-- For small_talk or unsupported messages, use memoryType none.
+- The backend persists only validated proposals plus factual tool execution state; do not assume a proposal was saved.
+- For small_talk or unsupported messages, do not call proposeSessionMemoryUpdate.
 - For graph_task, propose memoryType session_goal when there is a concrete graph task.
 - For graph_followup, propose memoryType temporary_filter when the user changes filters for a previous result.
 - For session_preference, propose memoryType session_preference only for allowlisted session answer preferences.
@@ -57,6 +61,7 @@ Session and profile memory:
 - For grouping a previous system result by Internal/External/systemType, call groupSystemsByType with no args or with lastResultSet.systemIds.
 - Do not call getFullGraph just to group a previous result set when lastResultSet exists.
 - Profile preferences are long-lived user facts that can apply across new chats for the same user.
+- Profile preference default_result_grouping=internal_external means future system result sets should be split by stored systemType when grouping data is available.
 - If recallUserPreferences is available and profile preferences are not already listed, call it before personalizing a new conversation.
 - If the user mentions a possible preference but has not asked to save it, ask whether they want it remembered.
 - If the user confirms or directly asks you to remember/save a preference, call saveUserPreference before the final answer.

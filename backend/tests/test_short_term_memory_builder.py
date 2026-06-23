@@ -2,7 +2,7 @@ from backend.app.services.graph_chat.short_term_memory import ShortTermMemoryBui
 from backend.app.services.memory import DEFAULT_SESSION_STATE
 
 
-def test_short_term_memory_builder_stores_graph_goal_filters_and_tool_results():
+def test_short_term_memory_builder_stores_tool_facts_without_inferred_semantic_memory():
     builder = ShortTermMemoryBuilder()
     response = {
         "status": "ok",
@@ -21,25 +21,23 @@ def test_short_term_memory_builder_stores_graph_goal_filters_and_tool_results():
 
     update = builder.build({}, "What systems are affected by ORDER with propagate=true?", response)
 
-    assert update.state["currentGoal"] == "What systems are affected by ORDER with propagate=true?"
+    assert update.state["currentGoal"] is None
     assert update.state["selectedSystems"] == ["ORDER"]
     assert update.state["visitedSystemIds"] == ["ORDER"]
-    assert update.state["temporaryFilters"]["direction"] == "downstream"
-    assert update.state["temporaryFilters"]["relationship"] == "AFFECTS"
-    assert update.state["temporaryFilters"]["propagate"] is True
+    assert update.state["temporaryFilters"] == DEFAULT_SESSION_STATE["temporaryFilters"]
     assert update.state["lastToolResults"][0]["tool"] == "listAffectedSystems"
     assert update.state["lastResultSet"] == {
         "sourceTool": "listAffectedSystems",
         "resultType": "systems",
         "systemIds": ["PAYMENT", "DB", "NOTIFICATION"],
         "count": 3,
-        "createdFromQuestion": "What systems are affected by ORDER with propagate=true?",
+        "createdFromQuestion": None,
     }
     assert update.state["references"] == [{"type": "system", "id": "ORDER"}]
     assert update.state["evidence"] == [{"tool": "listAffectedSystems"}]
 
 
-def test_short_term_memory_builder_extracts_system_type_direction_depth_and_preferences():
+def test_short_term_memory_builder_does_not_infer_filters_or_preferences_from_raw_text():
     builder = ShortTermMemoryBuilder()
 
     update = builder.build(
@@ -48,11 +46,8 @@ def test_short_term_memory_builder_extracts_system_type_direction_depth_and_pref
         {"status": "ok", "toolTrace": []},
     )
 
-    assert update.state["temporaryFilters"]["direction"] == "upstream"
-    assert update.state["temporaryFilters"]["systemType"] == "Internal"
-    assert update.state["temporaryFilters"]["maxDepth"] == 3
-    assert update.state["sessionPreferences"]["answerStyle"] == "simple"
-    assert update.state["sessionPreferences"]["includeCypher"] is True
+    assert update.state["temporaryFilters"] == DEFAULT_SESSION_STATE["temporaryFilters"]
+    assert update.state["sessionPreferences"] == DEFAULT_SESSION_STATE["sessionPreferences"]
 
 
 def test_short_term_memory_builder_stores_full_previous_result_set_from_graph_nodes():

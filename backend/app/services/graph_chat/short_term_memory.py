@@ -72,14 +72,6 @@ class ShortTermMemoryBuilder:
             state["pendingClarification"] = None
             return ShortTermMemoryUpdate(state=state)
 
-        proposed_goal = self._proposal_text(proposals, "session_goal")
-        if proposed_goal:
-            state["currentGoal"] = proposed_goal
-            useful_context.append(f"Current goal: {proposed_goal.rstrip('.')}.")
-        elif self._should_store_raw_goal(sanitized_question, response):
-            state["currentGoal"] = sanitized_question or state.get("currentGoal")
-
-        self._update_filters_and_preferences(state, sanitized_question, useful_context)
         self._apply_memory_proposals(state, proposals, useful_context)
         self._update_from_response(state, response, useful_context)
 
@@ -120,53 +112,6 @@ class ShortTermMemoryBuilder:
                 merged[key] = value
         return merged
 
-    def _update_filters_and_preferences(
-        self,
-        state: dict[str, Any],
-        question: str,
-        useful_context: list[str],
-    ) -> None:
-        normalized = question.lower()
-        filters = dict(state.get("temporaryFilters") or {})
-        preferences = dict(state.get("sessionPreferences") or {})
-
-        propagate = self._extract_propagate(normalized)
-        if propagate is not None:
-            filters["propagate"] = propagate
-            useful_context.append(f"Temporary filter: propagate={str(propagate).lower()}.")
-
-        system_type = self._extract_system_type(normalized)
-        if system_type:
-            filters["systemType"] = system_type
-            useful_context.append(f"Temporary filter: systemType={system_type}.")
-
-        direction = self._extract_direction(normalized)
-        if direction:
-            filters["direction"] = direction
-            filters["relationship"] = filters.get("relationship") or "AFFECTS"
-            useful_context.append(f"Query direction: {direction}.")
-
-        max_depth = self._extract_max_depth(normalized)
-        if max_depth is not None:
-            filters["maxDepth"] = max_depth
-            useful_context.append(f"Temporary filter: maxDepth={max_depth}.")
-
-        if any(phrase in normalized for phrase in ["simple terms", "less technical", "plain english"]):
-            preferences["answerStyle"] = "simple"
-            useful_context.append("Session answer style: simple.")
-        if "short answer" in normalized or "keep it short" in normalized or "keep answers short" in normalized:
-            preferences["detailLevel"] = "short"
-            useful_context.append("Session detail level: short.")
-        if "detailed" in normalized or "more detail" in normalized:
-            preferences["detailLevel"] = "detailed"
-            useful_context.append("Session detail level: detailed.")
-        if "include cypher" in normalized or "show cypher" in normalized:
-            preferences["includeCypher"] = True
-            useful_context.append("Session preference: include Cypher when relevant.")
-
-        state["temporaryFilters"] = filters
-        state["sessionPreferences"] = preferences
-
     def _update_from_response(
         self,
         state: dict[str, Any],
@@ -201,7 +146,6 @@ class ShortTermMemoryBuilder:
 
             if tool_name:
                 completed_steps.append(tool_name)
-                self._apply_tool_memory(tool_name, state, useful_context)
             last_tool_results.append(
                 {
                     "tool": tool_name,
@@ -222,18 +166,6 @@ class ShortTermMemoryBuilder:
             "nextStep": "summarize impact" if completed_steps else state.get("taskProgress", {}).get("nextStep"),
         }
 
-    def _apply_tool_memory(self, tool_name: str, state: dict[str, Any], useful_context: list[str]) -> None:
-        filters = dict(state.get("temporaryFilters") or {})
-        if tool_name in {"listAffectedSystems", "getDownstreamGraph"}:
-            filters["direction"] = "downstream"
-            filters["relationship"] = "AFFECTS"
-            useful_context.append("Task context: downstream impact analysis.")
-        elif tool_name == "listRootCauses":
-            filters["direction"] = "upstream"
-            filters["relationship"] = "AFFECTS"
-            useful_context.append("Task context: upstream root-cause analysis.")
-        state["temporaryFilters"] = filters
-
     def _apply_memory_proposals(
         self,
         state: dict[str, Any],
@@ -246,7 +178,11 @@ class ShortTermMemoryBuilder:
         for proposal in proposals:
             memory_type = proposal.get("memoryType")
             entities = proposal.get("entities") if isinstance(proposal.get("entities"), dict) else {}
-            if memory_type == "temporary_filter":
+            if memory_type == "session_goal" and proposal.get("text"):
+                goal = str(proposal["text"]).strip()
+                state["currentGoal"] = goal
+                useful_context.append(f"Current goal: {goal.rstrip('.')}.")
+            elif memory_type == "temporary_filter":
                 filters.update(entities)
                 for key, value in entities.items():
                     useful_context.append(f"Temporary filter: {key}={value}.")
@@ -337,17 +273,6 @@ class ShortTermMemoryBuilder:
 
         return []
 
-    def _proposal_text(self, proposals: list[dict[str, Any]], memory_type: str) -> str:
-        for proposal in proposals:
-            if proposal.get("memoryType") == memory_type:
-                return str(proposal.get("text") or "").strip()
-        return ""
-
-    def _should_store_raw_goal(self, question: str, response: dict[str, Any]) -> bool:
-        normalized = re.sub(r"[^a-z0-9 ]+", " ", question.lower()).strip()
-        normalized = " ".join(normalized.split())
-        return self._has_memory_signal(normalized) or self._has_non_memory_tool_trace(response)
-
     def _has_non_memory_tool_trace(self, response: dict[str, Any]) -> bool:
         for trace_item in response.get("toolTrace") or []:
             if not isinstance(trace_item, dict):
@@ -355,33 +280,6 @@ class ShortTermMemoryBuilder:
             if trace_item.get("tool") != "proposeSessionMemoryUpdate":
                 return True
         return False
-
-    def _extract_propagate(self, normalized: str) -> bool | None:
-        if re.search(r"\bpropagate\s*[=:]\s*true\b|\bpropagate true\b", normalized):
-            return True
-        if re.search(r"\bpropagate\s*[=:]\s*false\b|\bpropagate false\b", normalized):
-            return False
-        return None
-
-    def _extract_system_type(self, normalized: str) -> str | None:
-        if re.search(r"\binternal\b", normalized):
-            return "Internal"
-        if re.search(r"\bexternal\b", normalized):
-            return "External"
-        return None
-
-    def _extract_direction(self, normalized: str) -> str | None:
-        if any(term in normalized for term in ["downstream", "affected", "impact", "blast radius"]):
-            return "downstream"
-        if any(term in normalized for term in ["upstream", "root cause", "root-cause", "dependency source"]):
-            return "upstream"
-        return None
-
-    def _extract_max_depth(self, normalized: str) -> int | None:
-        match = re.search(r"\b(?:depth|max depth|up to)\s*(?:=|:)?\s*(\d+)\b", normalized)
-        if not match:
-            return None
-        return max(1, min(10, int(match.group(1))))
 
     def _append_capped(self, existing: list[Any], additions: list[str], limit: int) -> list[str]:
         values = [str(item).strip() for item in existing if str(item).strip()]

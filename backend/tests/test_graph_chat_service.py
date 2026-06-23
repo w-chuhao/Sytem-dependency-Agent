@@ -18,6 +18,12 @@ class StubGraphService:
     def get_system_by_id(self, system_id):
         return {"systemId": system_id, "properties": {"systemType": "Internal"}}
 
+    # Returns likely system IDs for deterministic resolver tests.
+    def list_system_candidates(self, raw_system_id, _limit=40):
+        if str(raw_system_id).lower() == "canvas":
+            return ["CANVAS"]
+        return self.list_systems()
+
     # Returns deterministic system types for direct tool tests.
     def list_system_types(self):
         return ["External", "Internal"]
@@ -34,8 +40,10 @@ class StubGraphService:
 
     # Returns a deterministic affected-system list for service tests.
     def list_affected_systems(self, system_id):
-        assert system_id == "AUTH-SVC"
-        return ["PAYMENTS-SVC"]
+        return {
+            "AUTH-SVC": ["PAYMENTS-SVC"],
+            "CANVAS": ["AUTH-SVC", "ORDERS-SVC"],
+        }.get(system_id, [])
 
     # Groups a previous result set by stored system type for follow-up tests.
     def group_systems_by_type(self, system_ids):
@@ -88,27 +96,34 @@ class StubAgentRunner:
 class StubSessionService:
     def __init__(self):
         self.events = []
+        self.calls = []
         self.state = {"currentGoal": None, "visitedSystemIds": []}
 
     def get_or_create_session(self, user_id, session_id=None):
+        self.calls.append("get_or_create_session")
         self.user_id = user_id
         self.requested_session_id = session_id
         return {"id": session_id or "11111111-1111-1111-1111-111111111111", "user_id": user_id}
 
     def delete_expired_sessions(self):
+        self.calls.append("delete_expired_sessions")
         self.deleted_expired_sessions = True
         return 0
 
     def update_title_if_empty(self, session_id, title):
+        self.calls.append("update_title_if_empty")
         self.title_update = (session_id, title)
 
     def load_recent_history(self, _session_id, limit=12):
+        self.calls.append("load_recent_history")
         return [{"role": "user", "message": "previous question"}]
 
     def get_state(self, _session_id):
+        self.calls.append("get_state")
         return self.state
 
     def append_event(self, session_id, event_type, role=None, content=None, payload=None):
+        self.calls.append(f"append_event:{event_type}")
         self.events.append(
             {
                 "session_id": session_id,
@@ -121,6 +136,7 @@ class StubSessionService:
         return self.events[-1]
 
     def update_state(self, _session_id, updates):
+        self.calls.append("update_state")
         self.state = updates
         return updates
 
@@ -130,6 +146,13 @@ class StubPreferenceService:
     def recall_preferences(self, user_id):
         self.recalled_user_id = user_id
         return [{"key": "dietary", "value": "vegetarian", "confidence": 1}]
+
+
+# Provides the saved preference that should deterministically shape future graph results.
+class DefaultGroupingPreferenceService:
+    def recall_preferences(self, user_id):
+        self.recalled_user_id = user_id
+        return [{"key": "default_result_grouping", "value": "internal_external", "confidence": 1}]
 
 
 # Provides a deterministic one-tool lookup response for verifier policy tests.
@@ -250,9 +273,10 @@ class StubExplanationService:
     # Returns a deterministic explanation for route tests.
     def explain_tool_result(self, context):
         assert context["queryMode"] == "impact-analysis"
-        assert context["graphData"] == ["PAYMENTS-SVC"]
-        assert context["toolTrace"][0]["tool"] == "listAffectedSystems"
-        return "PAYMENTS-SVC is downstream of AUTH-SVC."
+        if context["graphData"] == ["PAYMENTS-SVC"]:
+            assert context["toolTrace"][0]["tool"] == "listAffectedSystems"
+            return "PAYMENTS-SVC is downstream of AUTH-SVC."
+        return "The explanation follows the current tool result."
 
 
 # Verifies that graph chat service runs tool loop and verifier.
@@ -319,7 +343,61 @@ def test_graph_chat_service_uses_durable_session_memory():
         "assistant_message",
     ]
     assert session_service.events[-1]["payload"]["response"]["answer"] == "AUTH-SVC affects PAYMENTS-SVC."
-    assert session_service.state["currentGoal"] == "What systems are affected by AUTH-SVC?"
+    assert session_service.state["currentGoal"] is None
+
+
+def test_graph_chat_service_applies_default_result_grouping_preference():
+    model_client = SequenceModelClient(
+        [
+            (
+                '{"type":"tool_call","tool":"listAffectedSystems",'
+                '"args":{"systemId":"CANVAS"},"reason":"Find affected systems."}'
+            ),
+            (
+                '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.",'
+                '"answer":"CANVAS affects AUTH-SVC and ORDERS-SVC.",'
+                '"followUpSuggestions":[],"intent":"graphToolAgent"}'
+            ),
+        ]
+    )
+    agent_runner = LangGraphInvestigationAgentRunner(model_client=model_client)
+    session_service = StubSessionService()
+    preference_service = DefaultGroupingPreferenceService()
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        verifier=StubVerifier(),
+        explanation_service=StubExplanationService(),
+        agent_runner=agent_runner,
+        session_service=session_service,
+        preference_service=preference_service,
+    )
+
+    result = service.answer_graph_query(
+        "what will happen if CANVAS is down",
+        [],
+        user_id="local-user-1",
+        session_id="11111111-1111-1111-1111-111111111111",
+    )
+
+    assert result["data"] == {
+        "groups": [
+            {"systemType": "Internal", "systems": ["AUTH-SVC", "ORDERS-SVC"], "count": 2},
+        ],
+        "count": 2,
+        "missingSystemIds": [],
+    }
+    assert [item["tool"] for item in result["toolTrace"]] == ["listAffectedSystems", "groupSystemsByType"]
+    assert result["toolTrace"][1]["args"] == {"systemIds": ["AUTH-SVC", "ORDERS-SVC"]}
+    assert result["evidence"][1]["source"] == "user_profile"
+    assert result["memoryReferences"] == [
+        {
+            "type": "user_preference",
+            "key": "default_result_grouping",
+            "value": "internal_external",
+            "confidence": 1,
+        }
+    ]
+    assert preference_service.recalled_user_id == "local-user-1"
 
 
 # Verifies that simple exact lookup answers avoid the extra verifier model call.
@@ -360,22 +438,52 @@ def test_graph_chat_service_verifies_risky_wording():
 def test_graph_chat_service_handles_greeting_without_graph_lookup():
     agent_runner = StubAgentRunner()
     model_client = StubModelClient()
+    session_service = StubSessionService()
     service = GraphChatService(
         graph_service=StubGraphService(),
         model_client=model_client,
         verifier=StubVerifier(),
         explanation_service=StubExplanationService(),
         agent_runner=agent_runner,
+        session_service=session_service,
+        preference_service=StubPreferenceService(),
     )
 
-    result = service.answer_graph_query("hi", [])
+    result = service.answer_graph_query("hi", [], user_id="local-user-1")
 
     assert result["intent"] == "genericChat"
     assert result["answer"] == "Hello. Ask me about systems, dependencies, impact, or root causes."
     assert result["data"] is None
     assert result["toolTrace"] == []
+    assert "sessionId" not in result
+    assert "sessionState" not in result
     assert agent_runner.question is None
     assert model_client.prompts[0][0] == "product fallback"
+    assert session_service.calls == []
+    assert session_service.events == []
+
+
+# Verifies that blocked write requests do not create sessions or persist transcript/state.
+def test_graph_chat_service_skips_memory_for_blocked_write_request():
+    agent_runner = StubAgentRunner()
+    session_service = StubSessionService()
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        verifier=StubVerifier(),
+        explanation_service=StubExplanationService(),
+        agent_runner=agent_runner,
+        session_service=session_service,
+        preference_service=StubPreferenceService(),
+    )
+
+    result = service.answer_graph_query("delete the graph node AUTH-SVC", [], user_id="local-user-1")
+
+    assert result["intent"] == "blockedWriteOperation"
+    assert "sessionId" not in result
+    assert "sessionState" not in result
+    assert agent_runner.question is None
+    assert session_service.calls == []
+    assert session_service.events == []
 
 
 # Verifies that direct graph tools are fallback-only when the agent cannot run safely.
@@ -447,6 +555,70 @@ def test_graph_chat_service_routes_human_named_system_impact_question_to_graph_t
     assert model_client.prompts == []
 
 
+# Verifies stale prior-turn system IDs are blocked unless grounded in the current turn.
+def test_graph_chat_service_blocks_stale_system_id_and_recovers_with_current_resolution():
+    model_client = SequenceModelClient(
+        [
+            (
+                '{"type":"tool_call","tool":"listAffectedSystems",'
+                '"args":{"systemId":"AUTH-SVC"},"reason":"Incorrectly reuse prior selected system."}'
+            ),
+            (
+                '{"type":"tool_call","tool":"resolveSystemReference",'
+                '"args":{"rawSystemId":"canvas"},"reason":"Resolve the system from the current question."}'
+            ),
+            (
+                '{"type":"tool_call","tool":"listAffectedSystems",'
+                '"args":{"systemId":"CANVAS"},"reason":"Find affected systems for the current resolved system."}'
+            ),
+            (
+                '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.",'
+                '"answer":"CANVAS affects AUTH-SVC and ORDERS-SVC.",'
+                '"followUpSuggestions":[],"intent":"graphToolAgent"}'
+            ),
+        ]
+    )
+    agent_runner = LangGraphInvestigationAgentRunner(model_client=model_client)
+    session_service = StubSessionService()
+    session_service.state = {
+        "currentGoal": "What happens if AUTH-SVC is down?",
+        "lastResultSet": {
+            "sourceTool": "listAffectedSystems",
+            "resultType": "systems",
+            "systemIds": ["PAYMENTS-SVC"],
+            "count": 1,
+            "createdFromQuestion": "What happens if AUTH-SVC is down?",
+        },
+    }
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        verifier=StubVerifier(),
+        explanation_service=StubExplanationService(),
+        agent_runner=agent_runner,
+        session_service=session_service,
+        preference_service=StubPreferenceService(),
+    )
+
+    result = service.answer_graph_query(
+        "what will happen if canvas is down",
+        [],
+        user_id="local-user-1",
+        session_id="11111111-1111-1111-1111-111111111111",
+    )
+
+    assert result["status"] == "ok"
+    assert result["data"] == ["AUTH-SVC", "ORDERS-SVC"]
+    assert [item["tool"] for item in result["toolTrace"]] == [
+        "listAffectedSystems",
+        "resolveSystemReference",
+        "listAffectedSystems",
+    ]
+    assert result["toolTrace"][0]["status"] == "error"
+    assert result["toolTrace"][0]["errorType"] == "stale_or_ungrounded_system_id"
+    assert result["toolTrace"][-1]["args"] == {"systemId": "CANVAS"}
+    assert "CANVAS" in result["answer"]
+
+
 # Verifies that ambiguous phrasing can be routed into graph tools by the LLM classifier.
 def test_graph_chat_service_uses_llm_classifier_for_ambiguous_graph_prompt():
     agent_runner = StubAgentRunner()
@@ -475,25 +647,91 @@ def test_graph_chat_service_uses_llm_classifier_for_ambiguous_generic_prompt():
     model_client = ClassifierThenFallbackModelClient(
         '{"route":"generic_chat","confidence":0.88,"reason":"Not asking about graph data.","possibleGraphIntent":"unknown"}'
     )
+    session_service = StubSessionService()
     service = GraphChatService(
         graph_service=StubGraphService(),
         model_client=model_client,
         verifier=StubVerifier(),
         explanation_service=StubExplanationService(),
         agent_runner=agent_runner,
+        session_service=session_service,
+        preference_service=StubPreferenceService(),
     )
 
-    result = service.answer_graph_query("tell me about the app", [])
+    result = service.answer_graph_query("tell me about the app", [], user_id="local-user-1")
 
     assert result["intent"] == "genericChat"
     assert result["data"] is None
     assert result["toolTrace"] == []
     assert result["routeDecision"]["route"] == "generic_chat"
+    assert "sessionId" not in result
+    assert "sessionState" not in result
     assert agent_runner.question is None
     assert [item[0] for item in model_client.prompts] == [
         "graph intent classification",
         "product fallback",
     ]
+    assert session_service.calls == []
+    assert session_service.events == []
+
+
+# Verifies graph-related clarification still persists because it can inform the next turn.
+def test_graph_chat_service_persists_graph_related_clarification():
+    agent_runner = StubAgentRunner()
+    model_client = ClassifierThenFallbackModelClient(
+        '{"route":"needs_clarification","confidence":0.82,"reason":"Missing system id.","possibleGraphIntent":"impact_analysis"}'
+    )
+    session_service = StubSessionService()
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        model_client=model_client,
+        verifier=StubVerifier(),
+        explanation_service=StubExplanationService(),
+        agent_runner=agent_runner,
+        session_service=session_service,
+        preference_service=StubPreferenceService(),
+    )
+
+    result = service.answer_graph_query("what about that one?", [], user_id="local-user-1")
+
+    assert result["status"] == "needs_clarification"
+    assert result["routeDecision"]["route"] == "needs_clarification"
+    assert result["sessionId"] == "11111111-1111-1111-1111-111111111111"
+    assert "sessionState" in result
+    assert [event["event_type"] for event in session_service.events] == [
+        "user_message",
+        "state_update",
+        "assistant_message",
+    ]
+    assert agent_runner.question is None
+
+
+# Verifies unsupported non-graph requests do not create sessions or persist state.
+def test_graph_chat_service_skips_memory_for_unsupported_non_graph_prompt():
+    agent_runner = StubAgentRunner()
+    model_client = ClassifierThenFallbackModelClient(
+        '{"route":"unsupported","confidence":0.91,"reason":"Outside graph scope.","possibleGraphIntent":"unknown"}'
+    )
+    session_service = StubSessionService()
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        model_client=model_client,
+        verifier=StubVerifier(),
+        explanation_service=StubExplanationService(),
+        agent_runner=agent_runner,
+        session_service=session_service,
+        preference_service=StubPreferenceService(),
+    )
+
+    result = service.answer_graph_query("write a poem about lunch", [], user_id="local-user-1")
+
+    assert result["status"] == "unsupported"
+    assert result["routeDecision"]["route"] == "unsupported"
+    assert "sessionId" not in result
+    assert "sessionState" not in result
+    assert agent_runner.question is None
+    assert session_service.calls == []
+    assert session_service.events == []
 
 
 # Verifies that graph tools are exposed through the provider.
@@ -749,6 +987,13 @@ def test_investigation_agent_prompt_includes_workflow_state():
     assert "Current plan:" in prompt
     assert "Evidence gathered:" in prompt
     assert "References gathered:" in prompt
+
+
+def test_investigation_agent_prompt_uses_memory_tool_only_for_useful_memory():
+    assert "call it only when the current turn contains useful same-session memory" in INVESTIGATION_AGENT_PROMPT
+    assert "For small_talk or unsupported messages, do not call proposeSessionMemoryUpdate" in INVESTIGATION_AGENT_PROMPT
+    assert "backend persists only validated proposals plus factual tool execution state" in INVESTIGATION_AGENT_PROMPT
+    assert "default_result_grouping=internal_external" in INVESTIGATION_AGENT_PROMPT
 
 
 # Verifies max-step protection returns unsupported with preserved tool trace.

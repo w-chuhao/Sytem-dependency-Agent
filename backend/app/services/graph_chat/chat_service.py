@@ -73,19 +73,24 @@ class GraphChatService:
         normalized_history = self._normalize_history(history)
         if not normalized_question:
             raise ValueError("question is required.")
-        memory_context = self.memory_coordinator.prepare(user_id, session_id, normalized_question)
-        if memory_context:
-            normalized_history = memory_context["history"]
 
         disabled_write_request = self.destructive_policy.detect(normalized_question)
         if disabled_write_request:
-            response = self._build_disabled_write_response(normalized_question, normalized_history, disabled_write_request)
-            return self.memory_coordinator.finalize(memory_context, normalized_question, response)
+            return self._build_disabled_write_response(normalized_question, normalized_history, disabled_write_request)
 
         route_decision = self._classify_route(normalized_question, normalized_history)
         if route_decision["route"] != "graph_query":
+            if route_decision["route"] == "needs_clarification":
+                memory_context = self.memory_coordinator.prepare(user_id, session_id, normalized_question)
+                response_history = memory_context["history"] if memory_context else normalized_history
+                response = self._build_non_graph_response(normalized_question, response_history, route_decision)
+                return self.memory_coordinator.finalize(memory_context, normalized_question, response)
             response = self._build_non_graph_response(normalized_question, normalized_history, route_decision)
-            return self.memory_coordinator.finalize(memory_context, normalized_question, response)
+            return response
+
+        memory_context = self.memory_coordinator.prepare(user_id, session_id, normalized_question)
+        if memory_context:
+            normalized_history = memory_context["history"]
 
         agent_result = self._run_graph_tool_agent(normalized_question, normalized_history, memory_context)
         if agent_result:

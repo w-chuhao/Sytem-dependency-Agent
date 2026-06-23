@@ -107,6 +107,7 @@ export function useGraphData({ queryMode, selected, protocolQuery, systemTypeQue
   async function loadQueryResult(loadResult, setResult) {
     setLoading(true);
     setError("");
+    setResult([]);
 
     try {
       setResult(await loadResult());

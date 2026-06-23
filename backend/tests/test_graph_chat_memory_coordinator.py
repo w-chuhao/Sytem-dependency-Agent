@@ -108,7 +108,7 @@ def test_memory_coordinator_finalizes_events_and_state_in_order():
     assert session_service.events[0]["content"] == "What systems are affected by AUTH-SVC?"
     assert session_service.events[-1]["payload"]["response"]["data"] == ["PAYMENTS-SVC"]
     assert session_service.events[-1]["payload"]["response"]["aiExplanation"] == "PAYMENTS-SVC is downstream."
-    assert result["sessionState"]["currentGoal"] == "What systems are affected by AUTH-SVC?"
+    assert result["sessionState"]["currentGoal"] is None
     assert result["sessionState"]["visitedSystemIds"] == ["OLD-SVC", "AUTH-SVC"]
     assert result["sessionState"]["selectedSystems"] == ["AUTH-SVC"]
     assert result["sessionState"]["lastToolResults"][0]["tool"] == "listAffectedSystems"
@@ -144,7 +144,7 @@ def test_memory_coordinator_preserves_transcript_without_duplicate_memory_events
     ]
     assert session_service.events[0]["payload"] == {"message": "Keep answers short"}
     assert session_service.events[-1]["payload"]["response"]["answer"] == "I will keep it short for this session."
-    assert result["sessionState"]["sessionPreferences"]["detailLevel"] == "short"
+    assert result["sessionState"]["sessionPreferences"]["detailLevel"] is None
 
 
 def test_memory_coordinator_applies_validated_memory_proposal():

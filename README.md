@@ -159,3 +159,13 @@ Base URL: `http://localhost:8000`
 ## Development tips
 - If you update the Neo4j schema or sample data, restart the backend to pick up changes.
 - For CORS issues, make sure the backend is running and accessible at the URL used in the frontend.
+
+
+take in whatsapp eg data, put into llm, give summary
+
+trigger point for incident, identify root cause analysis, backtest if there is any change, anomalities, pick up based on anomalities, telegram bot
+
+rate of change, sudden failures, network outage, antivirus agents e.t.c
+
+model: what are the potential root-cause/problem areas based on the symptoms
+      : recommend what to do
