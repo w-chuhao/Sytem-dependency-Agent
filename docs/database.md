@@ -7,6 +7,11 @@ This project currently uses two main data stores:
 - Postgres stores durable AI chat memory, session state, session event history,
   and user preference memory.
 
+Future architecture may add OpenSearch as a separate search and analytics
+backend for operational evidence such as runbooks, incidents, tickets, alerts,
+log summaries, and investigation artifacts. OpenSearch is not currently part of
+the active database setup documented here.
+
 Postgres is configured through `POSTGRES_DSN`, for example:
 
 ```text
@@ -210,6 +215,53 @@ agent_sessions
 user_preferences
   └── optional source_session_id -> agent_sessions.id
 ```
+
+## Future OpenSearch Role
+
+OpenSearch should be treated as a search database for text-heavy operational
+evidence, not as the source of truth for dependencies, sessions, or raw metrics.
+It can support:
+
+- full-text search over runbooks, incidents, tickets, and investigation notes
+- vector or hybrid keyword/vector retrieval for RAG
+- filtering by `systemId`, source type, time range, severity, status,
+  environment, owner domain, and tags
+- aggregations over indexed operational records
+- citeable evidence records for the AI assistant and frontend evidence panels
+
+Recommended future indexes:
+
+```text
+runbook_chunks
+incident_chunks
+ticket_chunks
+alert_summaries
+log_summaries
+investigation_summaries
+```
+
+Recommended indexed fields:
+
+| Field | Meaning |
+| --- | --- |
+| `source_type` | Runbook, incident, ticket, alert, log summary, or investigation summary |
+| `source_id` | Stable ID from the source system |
+| `chunk_id` | Stable chunk identifier for citations |
+| `title` | Human-readable title |
+| `chunk_text` | Text used for full-text and semantic retrieval |
+| `system_ids` | Stable graph `systemId` values connected to the record |
+| `environment` | Environment such as dev, uat, or prod |
+| `severity` / `status` | Operational classification when available |
+| `timestamp` / `time_range` | Time metadata for filtering |
+| `tags` | Source-specific labels |
+| `embedding` | Vector embedding when semantic retrieval is enabled |
+| `source_uri` | Link or reference back to the original source |
+
+OpenSearch records should store references back to original sources. Postgres
+memory should store compact summaries and evidence references, not duplicate
+large raw documents or raw logs. Neo4j remains authoritative for dependency
+relationships; OpenSearch evidence can support an answer but should not
+silently override the graph.
 
 ## Useful Inspection Queries
 

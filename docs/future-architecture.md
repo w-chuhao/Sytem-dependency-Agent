@@ -23,12 +23,19 @@ Roadmap, not yet fully implemented:
 - Richer long-term memory records in Postgres with optional `pgvector`
   embeddings and RAG over prior investigations, incidents, runbooks, and
   evidence references.
+- OpenSearch for large-scale operational document search, hybrid keyword/vector
+  retrieval, indexed filtering, aggregations, log-style search, and high-volume
+  evidence retrieval over runbooks, incidents, tickets, logs, and investigation
+  artifacts.
 - Incident investigation, runbook retrieval, and observability evidence panels.
 
 Explicit non-goals for this architecture:
 
 - Model-generated text-to-SQL. Natural-language requests must use approved,
   typed backend tools with repository-owned parameterized queries.
+- Model-generated text-to-Cypher, OpenSearch DSL, PromQL, or log-store queries
+  in the normal user workflow. Query flexibility should come from validated
+  structured tool parameters, not free-form generated query execution.
 - Geospatial or location-based vector retrieval.
 - Image, audio, or other multimodal embedding pipelines.
 - Schema-per-tenant or database-per-tenant storage. If tenant isolation is
@@ -61,6 +68,10 @@ Logs, metrics, events, traces
 Postgres and pgvector
   -> Session memory, user preferences, long-term memories, audit records
   -> Semantic retrieval over prior investigations and runbooks
+
+OpenSearch
+  -> Runbook, incident, ticket, log, alert, and investigation-document search
+  -> Hybrid keyword/vector retrieval, filtering, and aggregations
 ```
 
 ## Frontend Roadmap
@@ -90,6 +101,8 @@ The backend should own stable APIs for:
 - alerts and incidents
 - AI chat and tool execution
 - memory retrieval, memory writes, and audit records
+- operational document ingestion and retrieval
+- OpenSearch index, pipeline, and mapping management once that backend is added
 
 Near-term changes should continue using the existing FastAPI backend.
 Additional workers or services should be introduced only when they provide a
@@ -179,6 +192,112 @@ Do not copy raw logs into Postgres memory. Long-term memory should store compact
 investigation summaries and evidence references such as the Loki query, time
 window, service ID, and short result summary. Loki remains the log store.
 
+OpenSearch can complement Loki when the product needs cross-source operational
+search across runbooks, incidents, tickets, alert summaries, investigation
+documents, and selected log-derived summaries. It should not replace the
+primary log or metric stores. Treat it as an evidence search and retrieval
+backend with stable references back to source systems and original records.
+
+## OpenSearch Evidence Layer
+
+OpenSearch should be introduced when the platform needs large-scale text search,
+hybrid keyword/vector retrieval, strong metadata filtering, aggregations, or
+log-style search over operational evidence. It is a search database/service, not
+just a library and not a text-to-SQL engine.
+
+Recommended responsibilities:
+
+- Store searchable chunks and metadata for runbooks, incident reports, tickets,
+  alert summaries, log summaries, deployment notes, and investigation artifacts.
+- Support hybrid retrieval where lexical search and vector similarity both
+  matter.
+- Support filters such as `systemId`, source type, time range, severity, owner
+  domain, environment, status, tags, and incident ID.
+- Support aggregations such as counts by service, severity, source type,
+  failure pattern, or time bucket.
+- Return citeable evidence records that can be displayed in frontend evidence
+  panels and linked to graph nodes or edges.
+
+Recommended boundaries:
+
+- Neo4j remains the source of truth for dependency relationships.
+- Postgres remains the source of truth for sessions, audit records, durable
+  app memory, and user preferences.
+- Loki/Prometheus or equivalent observability systems remain the source of
+  truth for raw logs and metrics.
+- OpenSearch stores searchable evidence and selected denormalized metadata; it
+  should not silently override current graph, log, metric, or incident truth.
+
+Potential indexes:
+
+```text
+runbook_chunks
+incident_chunks
+ticket_chunks
+alert_summaries
+log_summaries or selected log_events
+investigation_summaries
+```
+
+Each indexed record should include stable identifiers and references:
+
+```text
+sourceType
+sourceId
+chunkId
+title
+chunkText
+systemIds
+environment
+severity/status
+timeRange or timestamp
+tags
+embedding
+sourceUri or evidence reference
+```
+
+Index and pipeline configuration should be managed as code. A future
+OpenSearch manager should load desired mappings and pipelines, read actual
+cluster state, detect drift, plan changes, and apply safe create/update actions.
+
+## Ingestion And Enrichment
+
+The platform should eventually use a simple data lifecycle for searchable
+operational evidence:
+
+```text
+Bronze/raw
+  original uploaded/imported source
+Silver/extracted
+  text, tables, metadata, source references, normalized system IDs
+Gold/enriched
+  chunks, embeddings, summaries, labels, search records
+```
+
+Initial source types can be text-first: runbooks, incident reports, tickets,
+deployment notes, and investigation summaries. OCR and figure captioning should
+be added only when source documents actually require image or PDF layout
+understanding.
+
+Long documents should be split before indexing when they risk exceeding token
+or indexing limits. Chunking should be source-specific:
+
+- short chunks for focused question answering and low-noise citations
+- longer chunks for preserving context in policy, runbook, or incident
+  narrative documents
+- overlap to reduce answer spans being split across chunk boundaries
+
+LLM enrichment should run asynchronously and with concurrency limits. If a
+future worker needs to caption many diagrams or summarize many sections, use a
+bounded semaphore or queue worker settings to limit concurrent model calls,
+avoid provider rate-limit spikes, and keep job progress observable.
+
+The same bounded-concurrency rule should apply to investigation-time evidence
+gathering. Multiple independent evidence queries can run in parallel, but the
+platform should cap concurrency per session, per incident, and per backend so
+OpenSearch, Prometheus, log stores, databases, and model providers are not
+overloaded during real incidents.
+
 ## Detection And Incidents
 
 Detection should start with deterministic rules:
@@ -210,11 +329,11 @@ pre-failure signals, normal baseline windows, resolutions, and false positives.
 Recommended future detection flow:
 
 ```text
-Loki, Prometheus, Kubernetes API
+Loki, Prometheus, Kubernetes API, OpenSearch evidence
   -> Detection worker
       -> Extract structured risk signals
       -> Compare against baselines and thresholds
-      -> Look up similar failure patterns in pgvector memory
+      -> Look up similar failure patterns in pgvector memory and OpenSearch
       -> Score at-risk systems
       -> Store incident candidates and supporting evidence
 ```
@@ -265,6 +384,9 @@ Recommended direction:
 - Keep all AI tools constrained behind backend services.
 - Do not allow model-generated database queries or direct production-system
   access unless constrained, validated, and explicitly approved.
+- Consider PydanticAI only for narrow helper roles, such as a structured-output
+  synthesis node or schema-validation helper, if it makes a specific LangGraph
+  node simpler without reducing workflow visibility, guardrails, or auditability.
 
 The preferred architecture is a single LangGraph workflow with typed tools, not
 an orchestrator agent managing one autonomous agent per database. Neo4j, log
@@ -281,12 +403,17 @@ User request
   -> current session/preference memory
   -> long-term memory retrieval
   -> planner
-  -> typed graph/log/metric/incident/runbook/memory tools
+  -> bounded parallel typed graph/log/metric/incident/runbook/memory tools
   -> evidence normalization
   -> verifier
   -> frontend-ready response with references
   -> persistence of messages, traces, evidence, and memory summaries
 ```
+
+Parallel evidence gathering should be dependency-aware. Resolve the relevant
+systems and graph scope first, then run independent lookups such as metrics,
+logs, runbooks, prior incidents, and memory concurrently. Return partial results
+with explicit source statuses when one backend times out or is degraded.
 
 Useful future tools may include:
 
@@ -296,10 +423,20 @@ Useful future tools may include:
 - `get_kubernetes_events(service_id, window)`
 - `get_related_incidents(service_id)`
 - `search_runbooks(query)`
+- `search_operational_evidence(query, sources, filters, limit)`
+- `search_incidents(query, system_id, time_range, severity, limit)`
+- `search_tickets(query, system_id, status, time_range, limit)`
+- `aggregate_operational_events(metric, group_by, filters, time_range)`
 - `search_long_term_memory(query, service_id, memory_type)`
 - `save_investigation_summary(summary, system_ids, evidence_references)`
 - `explain_dependency_path(source_id, target_id)`
 - `retrieve_relevant_memories(service_id, query)`
+
+Generic typed tools should be preferred over many tiny one-off tools. For
+example, a graph impact tool can accept direction, max depth, protocol filters,
+tier filters, owner-domain filters, and `propagateOnly` rather than requiring a
+new tool for every query wording. OpenSearch tools should accept validated
+filters and limits while backend services build the search DSL.
 
 AI output should include structured references to systems, nodes, edges, logs,
 metrics, incidents, runbooks, and memories so the frontend can show evidence and
@@ -374,6 +511,27 @@ Memory must not silently override current evidence. If long-term memory
 influences an answer, the response should include memory references and, where
 available, links back to the original evidence references.
 
+## RAG Evaluation
+
+RAG quality should be measured before relying on it for incident or dependency
+answers. Evaluation should compare retrieval pipelines, chunk sizes, overlap,
+embedding providers, and metadata filters using small labeled datasets before
+changing defaults.
+
+Minimum useful metrics:
+
+- coverage: what fraction of known answer spans are fully present in at least
+  one indexed or retrieved chunk
+- precision/noise: how much unrelated text surrounds each answer span in its
+  chunk
+- retrieval hit rate: whether the expected source appears in the top results
+- citation usefulness: whether returned references are specific enough for a
+  user to inspect the underlying evidence
+
+Short chunks generally improve precision and citations. Long chunks generally
+improve coverage and context. The default should be chosen from measured
+project data, not from generic RAG advice.
+
 ## Evidence Reference Model
 
 Observability data and memory should connect through references, not direct
@@ -402,3 +560,20 @@ Example evidence references:
 The agent should query Loki, Prometheus, Neo4j, and long-term memory through
 typed backend tools, combine the evidence, and persist only compact summaries
 and references into Postgres memory.
+
+OpenSearch evidence references should use the same style:
+
+```json
+{
+  "type": "opensearch",
+  "index": "incident_chunks",
+  "sourceId": "INC-2026-0412",
+  "chunkId": "INC-2026-0412#chunk-07",
+  "systemIds": ["payment-api"],
+  "query": "payment timeout checkout 504",
+  "filters": {
+    "severity": "high",
+    "timeRange": "2026-04-01T00:00:00Z/2026-04-30T23:59:59Z"
+  }
+}
+```

@@ -37,6 +37,12 @@ The browser and model do not run database queries directly. The frontend calls
 FastAPI, the model chooses from approved tools, and backend services own query
 construction and execution.
 
+Future OpenSearch, log, metric, incident, ticket, runbook, or long-term-memory
+retrieval should preserve this same request shape: frontend requests go through
+FastAPI, LangGraph chooses approved typed tools, backend services validate
+parameters, repositories or clients build the actual queries, and responses
+return structured evidence references for the UI.
+
 ## Repository Guidance
 
 Always-on project guidance lives in:
@@ -405,6 +411,13 @@ listAffectedSystems
 listRootCauses
 getFullGraph
 ```
+
+Future tools should prefer flexible typed query schemas over one-off tools for
+every question variant. For example, a future graph query tool may accept
+validated filters such as direction, max depth, protocols, tiers, owner domains,
+and whether only propagating edges should be followed. Future OpenSearch tools
+should similarly accept source types, time ranges, system IDs, severity/status,
+tags, and limits, while backend code owns the OpenSearch DSL.
 
 Memory tools:
 

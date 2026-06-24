@@ -49,7 +49,17 @@ Text-to-SQL is not part of the agent architecture. The model must not generate
 SQL for execution; structured-data questions should be implemented through
 approved typed tools backed by repository-owned parameterized queries. The AI
 retrieval roadmap is text-focused and does not include geospatial search,
-image/audio embeddings, or schema/database-per-tenant storage.
+image/audio embeddings, or schema/database-per-tenant storage. The same rule
+applies to text-to-Cypher, OpenSearch DSL, PromQL, and log-query generation in
+the normal user workflow: the model may choose approved tools and fill
+validated parameters, but backend services own query construction.
+
+LangGraph is the primary orchestration layer because graph chat and future
+incident-investigation flows need explicit routing, state, tool guards,
+evidence normalization, verification, and persistence. PydanticAI may be
+evaluated for narrow helper nodes such as structured answer synthesis or schema
+validation, but it should not replace LangGraph unless a future implementation
+proves it improves safety, observability, and testability.
 
 ## Current Tool Providers
 
@@ -114,6 +124,17 @@ Tool-use safety is deterministic and Python-side before execution.
 - Keep evidence and references structured for frontend display and future
   persistence.
 - Keep model-generated database queries out of the execution path.
+
+Prefer generic typed tools that cover families of safe queries instead of a
+large number of single-purpose tools or free-form generated queries. Examples:
+
+- `queryDependencyImpact(startSystemId, direction, maxDepth, filters, returnOptions)`
+- `searchOperationalEvidence(query, sources, filters, limit)`
+- `aggregateOperationalEvents(metric, groupBy, filters, timeRange)`
+
+The model fills the structured arguments. Backend services validate the shape,
+enforce limits, and translate the request into Cypher, SQL, OpenSearch DSL,
+PromQL, or log-store queries.
 
 When SQL audit persistence expands, store agent runs, tool calls, tool errors,
 evidence references, verifier outcomes, and memory references in tables linked
@@ -180,13 +201,25 @@ Roadmap items:
 - Add long-term memory records with type, source metadata, confidence,
   timestamps, and stable system links.
 - Add embeddings and semantic retrieval with Postgres plus `pgvector`.
+- Add OpenSearch as the large-scale operational evidence search backend when
+  the product starts ingesting runbooks, incidents, tickets, logs, alert
+  records, and investigation documents that need hybrid keyword/vector search
+  and filtering.
 - Add a memory retrieval node to the LangGraph workflow before answer generation
   or deeper investigation.
 - Return memory citations for prior sessions, incidents, runbooks, documents,
   or solved tasks when used.
 
 RAG is the retrieval pattern, not the memory source of truth. Raw session events,
-tool traces, and durable records should remain auditable.
+tool traces, durable memory records, and OpenSearch evidence records should
+remain auditable and citeable.
+
+Use Postgres and `pgvector` for durable memory summaries, user-scoped memory,
+investigation summaries, and metadata-rich records that belong to the app.
+Use OpenSearch for high-volume or text-heavy operational evidence such as
+runbook chunks, incident documents, tickets, log events or log summaries, and
+searchable investigation artifacts. Neo4j remains the source of truth for
+dependency relationships.
 
 ## Roadmap Agent Architecture
 
@@ -201,6 +234,7 @@ Future investigation workflows may add:
 - Kubernetes event tools
 - incident tools
 - runbook retrieval tools
+- OpenSearch hybrid search tools
 - richer memory retrieval tools
 
 Keep the same safety model: route intent, plan evidence gathering, call typed
@@ -208,3 +242,71 @@ tools, normalize evidence, verify claims, and return frontend-ready references.
 Separate LangGraph workflows should be added only when a capability becomes
 genuinely distinct, such as full incident investigation or Kubernetes health
 analysis.
+
+## Bounded Parallel Evidence Gathering
+
+Future incident and observability workflows should use bounded parallelism for
+independent evidence lookups. After the workflow resolves the relevant systems
+and narrows the scope, it can query independent sources concurrently:
+
+```text
+resolve systems and graph scope
+-> plan evidence needs
+-> in parallel, with limits:
+   - graph context
+   - metrics
+   - logs
+   - incidents
+   - runbooks
+   - long-term memory
+-> normalize evidence
+-> verify
+-> finalize
+```
+
+Parallelism should be dependency-aware. Resolve system IDs and use the graph to
+narrow the candidate blast radius before launching high-fanout log, metric, or
+OpenSearch queries.
+
+Use semaphores or equivalent concurrency gates at multiple levels:
+
+- global investigation limit
+- per-session limit
+- per-incident limit
+- per-backend limits for OpenSearch, metrics, logs, databases, and model calls
+
+Tool failures should be normalized as partial evidence instead of failing the
+entire investigation whenever possible. For example, an answer can use Neo4j
+and Prometheus evidence while reporting that OpenSearch or log search timed out.
+
+## Retrieval And Evaluation Roadmap
+
+OpenSearch-backed retrieval should be introduced through ingestion and
+evaluation, not only through a search API. A useful future ingestion lifecycle
+is:
+
+```text
+Bronze/raw source
+-> Silver extracted text and metadata
+-> Gold enriched chunks, embeddings, and evidence references
+-> OpenSearch indexes for retrieval
+```
+
+For this project, source types may include runbooks, incident reports, tickets,
+alert summaries, log summaries, deployment notes, and prior investigation
+summaries. Each record should carry stable `systemId` values where possible so
+retrieval results can be connected back to Neo4j graph paths and frontend graph
+highlights.
+
+Chunking strategy should be measured. Short chunks tend to improve precision by
+reducing unrelated text around an answer, while long chunks tend to improve
+coverage by keeping answer spans together. Future evaluation jobs should compare
+chunking strategies with at least:
+
+- coverage: whether a known answer appears fully inside at least one retrieved
+  or indexed chunk
+- precision/noise: how much non-answer text surrounds the answer in the chunk
+
+Evaluation results should guide default chunk size, overlap, source-specific
+pipelines, and whether a retrieval answer should fetch the full source document
+after finding a relevant chunk.

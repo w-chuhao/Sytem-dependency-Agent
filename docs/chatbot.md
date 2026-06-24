@@ -110,6 +110,11 @@ or:
 The model never executes database work directly. It can only request registered
 tools, and the loop is capped by `AGENT_MAX_STEPS`.
 
+Future OpenSearch, log, metric, incident, ticket, runbook, and memory tools
+should follow the same contract. The model may select a tool and provide
+validated structured arguments, but backend services must build the actual
+Cypher, SQL, OpenSearch DSL, PromQL, or log-store query.
+
 ## Current Tools
 
 Dependency graph tools:
@@ -204,6 +209,9 @@ references, and evidence.
 - Database reads go through `GraphService` and repository/query modules.
 - CSV import and manual graph creation remain separate explicit write flows.
 - Model-generated Cypher, SQL, log queries, or metric queries are not executed.
+- Model-generated OpenSearch DSL should also not be executed in the normal user
+  workflow. Search flexibility should come from typed filters, source lists,
+  time ranges, and limits.
 
 ## Future Direction
 
@@ -214,3 +222,26 @@ call typed backend tools, verify claims, and return structured references.
 Future capabilities may include log, metric, incident, runbook, Kubernetes, and
 richer memory retrieval tools. Those should be implemented behind backend
 services and typed tools, not as direct model access to production systems.
+
+Useful future tool families:
+
+| Tool family | Example purpose |
+| --- | --- |
+| Generic graph query | Impact/root-cause traversal with direction, depth, protocol, tier, owner, and propagation filters |
+| OpenSearch evidence search | Hybrid keyword/vector retrieval across runbooks, incidents, tickets, alerts, and investigation summaries |
+| Full source fetch | Retrieve the full source document or larger context after a search hit |
+| Log search | Search recent or historical logs through the chosen log backend |
+| Metric lookup | Fetch error rate, latency, saturation, restart count, and availability signals |
+| Incident search | Find similar incidents, timelines, root causes, and resolutions |
+| Evaluation | Compare chunking and retrieval strategies with coverage and precision metrics |
+
+OpenSearch should be treated as the operational evidence search backend when
+the platform needs large-scale document search, hybrid keyword/vector retrieval,
+filtering, aggregations, and log-style search. Neo4j remains authoritative for
+dependency relationships, and Postgres remains authoritative for sessions,
+preferences, audit records, and durable app memory.
+
+PydanticAI is not forbidden as a technology choice, but LangGraph should remain
+the primary workflow engine. If PydanticAI is introduced, prefer narrow helper
+roles such as structured output synthesis or schema validation inside a
+LangGraph node, not replacement of the full graph-chat workflow.

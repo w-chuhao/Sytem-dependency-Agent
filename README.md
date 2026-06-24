@@ -21,6 +21,9 @@ Neo4j for graph data and Postgres for AI chat memory.
 - Backend: FastAPI, Neo4j Python Driver, psycopg
 - AI workflow: LangGraph, LangChain tools, Gemini
 - Databases: Neo4j for dependencies, Postgres for chat/session memory
+- Future retrieval/search: OpenSearch is planned for large-scale operational
+  document search, hybrid keyword/vector retrieval, log-style search, and
+  analytics over runbooks, incidents, tickets, logs, and investigation records.
 
 ## Project structure
 ```
@@ -164,25 +167,19 @@ Base URL: `http://localhost:8000`
 - The long-term architecture direction is documented in
   `docs/future-architecture.md`. Future changes should keep the dependency graph
   as the center of the product while preparing for Kubernetes discovery,
-  observability integrations, incident detection, and typed AI tooling.
+  observability integrations, incident detection, OpenSearch-backed retrieval,
+  and typed AI tooling.
+- The AI architecture intentionally uses approved typed tools instead of
+  model-generated Cypher, SQL, OpenSearch DSL, Loki queries, or PromQL in the
+  normal user workflow. Future generic tools should expose flexible validated
+  parameters while backend services own query construction.
+- LangGraph remains the primary orchestration layer. PydanticAI can be
+  considered later for narrow structured-output helper nodes, but it should not
+  replace the current LangGraph workflow unless it clearly improves control,
+  safety, and testability.
 - The visualization renders the full graph, exposes node/edge metadata for
   inspection, and highlights the current query matches in the UI.
 
 ## Development tips
 - If you update the Neo4j schema or sample data, restart the backend to pick up changes.
 - For CORS issues, make sure the backend is running and accessible at the URL used in the frontend.
-
-
-take in whatsapp eg data, put into llm, give summary
-
-trigger point for incident, identify root cause analysis, backtest if there is any change, anomalities, pick up based on anomalities, telegram bot
-
-rate of change, sudden failures, network outage, antivirus agents e.t.c
-
-model: what are the potential root-cause/problem areas based on the symptoms
-      : recommend what to do
-
-impact, how many systems affected, syndromes
-
-
-3-tier architecture web/app/database
