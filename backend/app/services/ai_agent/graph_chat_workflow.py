@@ -435,7 +435,7 @@ class LangGraphInvestigationAgentRunner:
         if not metadata or not metadata.requires_resolved_system:
             return False
 
-        system_id = str(args.get("systemId") or "").strip()
+        system_id = str(args.get("systemId") or args.get("startSystemId") or "").strip()
         if not system_id:
             return False
 

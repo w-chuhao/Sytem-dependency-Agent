@@ -3,6 +3,26 @@ from typing import Any
 from ...repositories.neo4j_graph_repository import Neo4jGraphRepository
 
 
+ALLOWED_SYSTEM_QUERY_FIELDS = {"systemId", "displayName", "systemType", "tier", "componentKind", "ownerDomain"}
+ALLOWED_DEPENDENCY_QUERY_FIELDS = {"protocol", "interactionType", "impact", "propagate", "reason"}
+ALLOWED_QUERY_OPERATORS = {"equals", "in", "contains", "exists"}
+ALLOWED_QUERY_SCOPES = {"source", "target", "any"}
+ALLOWED_RETURN_SHAPES = {"graph", "systems", "edges", "count", "groups"}
+ALLOWED_GROUP_BY_FIELDS = {
+    "",
+    "systemType",
+    "tier",
+    "componentKind",
+    "ownerDomain",
+    "protocol",
+    "interactionType",
+    "impact",
+    "propagate",
+}
+MAX_GENERIC_QUERY_DEPTH = 4
+MAX_GENERIC_QUERY_LIMIT = 200
+
+
 # Normalizes and validates dependency edges submitted through the graph API.
 class EdgeRequestMapper:
     # Converts raw edge payloads into trimmed edge dictionaries.
@@ -80,6 +100,66 @@ class GraphService:
     # Returns systems matching the requested system type filter.
     def list_systems_by_type(self, system_type: str) -> list[str]:
         return self._repository.list_systems_by_type(system_type)
+
+    # Runs a bounded read-only graph query from validated structured arguments.
+    def query_dependency_graph(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._repository.query_dependency_graph(self._validate_dependency_graph_query(payload))
+
+    # Normalizes and validates model-filled graph query sections before Cypher is built.
+    def _validate_dependency_graph_query(self, payload: dict[str, Any]) -> dict[str, Any]:
+        normalized = {
+            "startSystemId": str(payload.get("startSystemId") or "").strip(),
+            "direction": str(payload.get("direction") or "downstream").strip(),
+            "maxDepth": self._bounded_int(payload.get("maxDepth"), 1, MAX_GENERIC_QUERY_DEPTH, 1),
+            "systemFilters": self._validate_filters(payload.get("systemFilters"), ALLOWED_SYSTEM_QUERY_FIELDS),
+            "dependencyFilters": self._validate_filters(payload.get("dependencyFilters"), ALLOWED_DEPENDENCY_QUERY_FIELDS),
+            "returnShape": str(payload.get("returnShape") or "graph").strip(),
+            "groupBy": str(payload.get("groupBy") or "").strip(),
+            "limit": self._bounded_int(payload.get("limit"), 1, MAX_GENERIC_QUERY_LIMIT, 100),
+        }
+        if normalized["direction"] not in {"downstream", "upstream"}:
+            raise ValueError("direction must be downstream or upstream.")
+        if normalized["returnShape"] not in ALLOWED_RETURN_SHAPES:
+            raise ValueError("returnShape is not supported.")
+        if normalized["groupBy"] not in ALLOWED_GROUP_BY_FIELDS:
+            raise ValueError("groupBy field is not supported.")
+        if normalized["returnShape"] == "groups" and not normalized["groupBy"]:
+            raise ValueError("groupBy is required when returnShape is groups.")
+        return normalized
+
+    def _bounded_int(self, value: Any, minimum: int, maximum: int, fallback: int) -> int:
+        try:
+            parsed = int(value)
+        except (TypeError, ValueError):
+            parsed = fallback
+        return max(minimum, min(maximum, parsed))
+
+    def _validate_filters(self, raw_filters: Any, allowed_fields: set[str]) -> list[dict[str, Any]]:
+        if raw_filters in (None, ""):
+            return []
+        if not isinstance(raw_filters, list):
+            raise ValueError("Filters must be a list.")
+
+        filters = []
+        for raw_filter in raw_filters:
+            if hasattr(raw_filter, "model_dump"):
+                raw_filter = raw_filter.model_dump()
+            if not isinstance(raw_filter, dict):
+                raise ValueError("Each filter must be an object.")
+            field = str(raw_filter.get("field") or "").strip()
+            operator = str(raw_filter.get("operator") or "equals").strip()
+            scope = str(raw_filter.get("scope") or "any").strip()
+            if field not in allowed_fields:
+                raise ValueError(f"Filter field is not supported: {field}")
+            if operator not in ALLOWED_QUERY_OPERATORS:
+                raise ValueError(f"Filter operator is not supported: {operator}")
+            if scope not in ALLOWED_QUERY_SCOPES:
+                raise ValueError(f"Filter scope is not supported: {scope}")
+            value = raw_filter.get("value")
+            if operator != "exists" and value in (None, ""):
+                raise ValueError(f"Filter value is required for {field}.")
+            filters.append({"field": field, "operator": operator, "value": value, "scope": scope})
+        return filters
 
     # Groups provided system IDs by systemType for follow-up analysis of prior result sets.
     def group_systems_by_type(self, system_ids: list[str]) -> dict[str, Any]:

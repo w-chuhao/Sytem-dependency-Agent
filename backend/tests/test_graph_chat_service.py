@@ -777,6 +777,7 @@ def test_graph_tool_provider_registers_graph_tools():
 
     assert "listAffectedSystems" in tool_names
     assert "getFullGraph" in tool_names
+    assert "queryDependencyGraph" in tool_names
     assert "recallUserPreferences" in tool_names
     assert "saveUserPreference" in tool_names
 
@@ -794,6 +795,8 @@ def test_graph_tool_metadata_registers_current_tools():
     assert GRAPH_TOOL_METADATA["groupSystemsByComponentKind"].requires_resolved_system is False
     assert GRAPH_TOOL_METADATA["groupSystemsByOwnerDomain"].mode == "read_only"
     assert GRAPH_TOOL_METADATA["groupSystemsByOwnerDomain"].requires_resolved_system is False
+    assert GRAPH_TOOL_METADATA["queryDependencyGraph"].mode == "read_only"
+    assert GRAPH_TOOL_METADATA["queryDependencyGraph"].requires_resolved_system is True
     assert GRAPH_TOOL_METADATA["countSystems"].requires_resolved_system is False
     assert GRAPH_TOOL_METADATA["recallUserPreferences"].domain == "memory"
     assert GRAPH_TOOL_METADATA["saveUserPreference"].mode == "write_profile"
@@ -1150,7 +1153,9 @@ def test_langgraph_prompt_includes_closest_tool_workflow():
     assert "Closest-tool workflow:" in INVESTIGATION_AGENT_PROMPT
     assert "choose the closest read-only tool" in INVESTIGATION_AGENT_PROMPT
     assert "derive counts, distinct values, groups, or summaries from tool results" in INVESTIGATION_AGENT_PROMPT
-    assert "Use getFullGraph when the question needs graph-wide node or edge metadata" in INVESTIGATION_AGENT_PROMPT
+    assert "Use queryDependencyGraph when the question combines traversal" in INVESTIGATION_AGENT_PROMPT
+    assert "queryDependencyGraph is a structured fallback only" in INVESTIGATION_AGENT_PROMPT
+    assert "Use getFullGraph only when the user explicitly asks for the complete topology" in INVESTIGATION_AGENT_PROMPT
     assert "lastResultSet.systemIds" in INVESTIGATION_AGENT_PROMPT
     assert "call groupSystemsByType" in INVESTIGATION_AGENT_PROMPT
     assert "call groupSystemsByTier" in INVESTIGATION_AGENT_PROMPT

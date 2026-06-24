@@ -38,10 +38,15 @@ GRAPH_TOOL_METADATA: dict[str, ToolMetadata] = {
     "listAffectedSystems": ToolMetadata(domain="graph", mode="read_only", risk="medium", requires_resolved_system=True),
     "listRootCauses": ToolMetadata(domain="graph", mode="read_only", risk="medium", requires_resolved_system=True),
     "getFullGraph": ToolMetadata(domain="graph", mode="read_only", risk="medium"),
+    "queryDependencyGraph": ToolMetadata(domain="graph", mode="read_only", risk="medium", requires_resolved_system=True),
     "recallUserPreferences": ToolMetadata(domain="memory", mode="read_only", risk="low"),
     "saveUserPreference": ToolMetadata(domain="memory", mode="write_profile", risk="medium"),
     "proposeSessionMemoryUpdate": ToolMetadata(domain="memory", mode="memory_proposal", risk="low"),
 }
+GRAPH_QUERY_SYSTEM_FIELDS = {"systemId", "displayName", "systemType", "tier", "componentKind", "ownerDomain"}
+GRAPH_QUERY_DEPENDENCY_FIELDS = {"protocol", "interactionType", "impact", "propagate", "reason"}
+GRAPH_QUERY_OPERATORS = {"equals", "in", "contains", "exists"}
+GRAPH_QUERY_SCOPES = {"source", "target", "any"}
 
 
 # Applies deterministic safety checks before any model-selected tool executes.
@@ -67,6 +72,39 @@ class ToolExecutionGuard:
         if metadata.requires_resolved_system and "systemId" in args and not str(args.get("systemId") or "").strip():
             return self._reject("missing_required_resolution", f"{tool_name} requires a non-empty resolved systemId.", metadata)
 
+        if tool_name == "queryDependencyGraph":
+            query_decision = self._validate_dependency_graph_query_args(args, metadata)
+            if not query_decision.allowed:
+                return query_decision
+
+        return ToolExecutionDecision(allowed=True, metadata=metadata)
+
+    def _validate_dependency_graph_query_args(
+        self,
+        args: dict[str, Any],
+        metadata: ToolMetadata,
+    ) -> ToolExecutionDecision:
+        for key, allowed_fields in (
+            ("systemFilters", GRAPH_QUERY_SYSTEM_FIELDS),
+            ("dependencyFilters", GRAPH_QUERY_DEPENDENCY_FIELDS),
+        ):
+            filters = args.get(key, [])
+            if filters in (None, ""):
+                continue
+            if not isinstance(filters, list):
+                return self._reject("invalid_tool_args", f"{key} must be a list.", metadata)
+            for filter_item in filters:
+                if not isinstance(filter_item, dict):
+                    return self._reject("invalid_tool_args", f"{key} entries must be objects.", metadata)
+                field = str(filter_item.get("field") or "").strip()
+                operator = str(filter_item.get("operator") or "equals").strip()
+                scope = str(filter_item.get("scope") or "any").strip()
+                if field not in allowed_fields:
+                    return self._reject("invalid_tool_args", f"Unsupported query filter field: {field}", metadata)
+                if operator not in GRAPH_QUERY_OPERATORS:
+                    return self._reject("invalid_tool_args", f"Unsupported query filter operator: {operator}", metadata)
+                if scope not in GRAPH_QUERY_SCOPES:
+                    return self._reject("invalid_tool_args", f"Unsupported query filter scope: {scope}", metadata)
         return ToolExecutionDecision(allowed=True, metadata=metadata)
 
     # Builds a stable rejected decision for frontend trace and evidence output.

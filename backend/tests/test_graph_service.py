@@ -1,3 +1,5 @@
+import pytest
+
 from backend.app.services.graph import GraphService
 
 
@@ -21,3 +23,48 @@ def test_graph_service_passes_system_id_to_repository():
 
     assert affected == ["downstream-system"]
     assert repository.received_system_id == "source-system"
+
+
+class SpyGenericQueryRepository:
+    def __init__(self):
+        self.payload = None
+
+    def query_dependency_graph(self, payload):
+        self.payload = payload
+        return {"nodes": [], "edges": []}
+
+
+def test_graph_service_normalizes_generic_dependency_graph_query():
+    repository = SpyGenericQueryRepository()
+    service = GraphService(repository=repository)
+
+    result = service.query_dependency_graph(
+        {
+            "startSystemId": " AUTH-SVC ",
+            "direction": "downstream",
+            "maxDepth": 99,
+            "systemFilters": [{"field": "ownerDomain", "operator": "equals", "value": "payment"}],
+            "dependencyFilters": [{"field": "impact", "operator": "in", "value": ["critical", "degraded"]}],
+            "returnShape": "groups",
+            "groupBy": "tier",
+            "limit": 999,
+        }
+    )
+
+    assert result == {"nodes": [], "edges": []}
+    assert repository.payload["startSystemId"] == "AUTH-SVC"
+    assert repository.payload["maxDepth"] == 4
+    assert repository.payload["limit"] == 200
+    assert repository.payload["systemFilters"][0]["field"] == "ownerDomain"
+    assert repository.payload["dependencyFilters"][0]["field"] == "impact"
+
+
+def test_graph_service_rejects_unsupported_generic_query_fields():
+    service = GraphService(repository=SpyGenericQueryRepository())
+
+    with pytest.raises(ValueError, match="Filter field is not supported"):
+        service.query_dependency_graph(
+            {
+                "systemFilters": [{"field": "rawCypher", "operator": "equals", "value": "MATCH"}],
+            }
+        )

@@ -80,7 +80,12 @@ Closest-tool workflow:
 - If no exact tool matches the user's question, choose the closest read-only tool that can provide enough grounded data.
 - You may derive counts, distinct values, groups, or summaries from tool results, but only from fields returned by tools.
 - Prefer exact aggregate/list tools when available, such as countSystems, listSystemTypes, listProtocols, or listSystems.
-- Use getFullGraph when the question needs graph-wide node or edge metadata that no narrower tool exposes.
+- Use queryDependencyGraph when the question combines traversal, system metadata filters, dependency metadata filters, grouping, or bounded graph-wide metadata and no narrower exact tool fits.
+- queryDependencyGraph is a structured fallback only: fill its schema sections with allowed fields and values; do not generate Cypher, SQL, or database query text.
+- For queryDependencyGraph, use systemFilters only for System node fields: systemId, displayName, systemType, tier, componentKind, ownerDomain.
+- For queryDependencyGraph, use dependencyFilters only for AFFECTS relationship fields: protocol, interactionType, impact, propagate, reason.
+- If queryDependencyGraph uses startSystemId, resolve approximate system names with resolveSystemReference first.
+- Use getFullGraph only when the user explicitly asks for the complete topology or the UI needs the complete graph projection.
 - Use listSystems plus getSystemById when the question needs per-system metadata and getFullGraph is unavailable or insufficient.
 - If the available tools do not return the fields needed to answer, say that the current backend data does not expose that fact.
 

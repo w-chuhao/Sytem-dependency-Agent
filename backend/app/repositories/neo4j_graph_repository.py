@@ -24,6 +24,23 @@ from .graph_queries import (
 )
 
 OMITTED_NODE_PROPERTIES = {"environment"}
+GENERIC_NODE_FIELDS = {
+    "systemId": "node.systemId",
+    "displayName": "node.displayName",
+    "systemType": "node.systemType",
+    "tier": "node.tier",
+    "componentKind": "node.componentKind",
+    "ownerDomain": "node.ownerDomain",
+}
+GENERIC_REL_FIELDS = {
+    "protocol": "coalesce(rel.protocol, rel.protocal)",
+    "interactionType": "rel.interactionType",
+    "impact": "rel.impact",
+    "propagate": "coalesce(rel.propagate, true)",
+    "reason": "rel.reason",
+}
+NODE_GROUP_FIELDS = {"systemType", "tier", "componentKind", "ownerDomain"}
+EDGE_GROUP_FIELDS = {"protocol", "interactionType", "impact", "propagate"}
 
 
 # Extracts a field from Neo4j records that may expose dict or object access.
@@ -355,6 +372,191 @@ class Neo4jGraphRepository:
                 "nodes": [self._map_full_node(record) for record in _result_records(node_result)],
                 "edges": [self._map_full_edge(record) for record in _result_records(edge_result)],
             }
+
+    # Runs a bounded, parameterized graph query assembled from allowlisted fields.
+    def query_dependency_graph(self, payload: dict[str, Any]) -> dict[str, Any]:
+        query, params = self._build_dependency_graph_query(payload)
+        records = self._run_records(query, params)
+        graph = self._map_dependency_graph_query_records(records)
+        return self._shape_dependency_graph_query_result(payload, graph)
+
+    # Builds read-only Cypher from normalized structured query sections.
+    def _build_dependency_graph_query(self, payload: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+        params: dict[str, Any] = {"limit": payload["limit"]}
+        max_depth = int(payload["maxDepth"])
+        if payload.get("startSystemId"):
+            params["startSystemId"] = payload["startSystemId"]
+            pattern = "(start)-[rels:AFFECTS*1.." + str(max_depth) + "]->(target:System)"
+            if payload.get("direction") == "upstream":
+                pattern = "(target:System)-[rels:AFFECTS*1.." + str(max_depth) + "]->(start)"
+            lines = [
+                "MATCH (start:System)",
+                "WHERE toLower(start.systemId) = toLower($startSystemId)",
+                f"MATCH path = {pattern}",
+                "WITH path, nodes(path) AS pathNodes, relationships(path) AS rels, start, target",
+            ]
+        else:
+            lines = [
+                "MATCH path = (source:System)-[rel:AFFECTS]->(target:System)",
+                "WITH path, [source, target] AS pathNodes, [rel] AS rels, source AS start, target",
+            ]
+
+        filters = self._build_generic_filter_expressions(payload, params)
+        if filters:
+            lines.append("WHERE " + " AND ".join(filters))
+        lines.extend(
+            [
+                "RETURN pathNodes AS nodes, rels AS relationships",
+                "LIMIT $limit",
+            ]
+        )
+        return "\n".join(lines), params
+
+    def _build_generic_filter_expressions(self, payload: dict[str, Any], params: dict[str, Any]) -> list[str]:
+        expressions = []
+        for index, filter_item in enumerate(payload.get("systemFilters", [])):
+            expressions.append(self._build_node_filter_expression(filter_item, f"systemFilter{index}", params))
+        for index, filter_item in enumerate(payload.get("dependencyFilters", [])):
+            expressions.append(self._build_relationship_filter_expression(filter_item, f"dependencyFilter{index}", params))
+        return expressions
+
+    def _build_node_filter_expression(self, filter_item: dict[str, Any], param_name: str, params: dict[str, Any]) -> str:
+        scope = filter_item.get("scope") or "any"
+        if scope == "source":
+            return self._filter_expression(filter_item, "start", GENERIC_NODE_FIELDS, param_name, params)
+        if scope == "target":
+            return self._filter_expression(filter_item, "target", GENERIC_NODE_FIELDS, param_name, params)
+        return (
+            "any(node IN pathNodes WHERE "
+            + self._filter_expression(filter_item, "node", GENERIC_NODE_FIELDS, param_name, params)
+            + ")"
+        )
+
+    def _build_relationship_filter_expression(self, filter_item: dict[str, Any], param_name: str, params: dict[str, Any]) -> str:
+        return (
+            "all(rel IN rels WHERE "
+            + self._filter_expression(filter_item, "rel", GENERIC_REL_FIELDS, param_name, params)
+            + ")"
+        )
+
+    def _filter_expression(
+        self,
+        filter_item: dict[str, Any],
+        variable_name: str,
+        field_map: dict[str, str],
+        param_name: str,
+        params: dict[str, Any],
+    ) -> str:
+        field = filter_item["field"]
+        expression = field_map[field].replace("node.", f"{variable_name}.").replace("rel.", f"{variable_name}.")
+        operator = filter_item.get("operator") or "equals"
+        if operator == "exists":
+            return f"{expression} IS NOT NULL"
+
+        value = filter_item.get("value")
+        if operator == "in":
+            values = value if isinstance(value, list) else [value]
+            params[param_name] = [to_plain_value(item) for item in values]
+            return f"toLower(toString({expression})) IN [item IN ${param_name} | toLower(toString(item))]"
+
+        params[param_name] = to_plain_value(value)
+        if operator == "contains":
+            return f"toLower(toString(coalesce({expression}, ''))) CONTAINS toLower(toString(${param_name}))"
+        return f"toLower(toString({expression})) = toLower(toString(${param_name}))"
+
+    def _map_dependency_graph_query_records(self, records: list[Any]) -> dict[str, list[dict[str, Any]]]:
+        nodes: dict[str, dict[str, Any]] = {}
+        edges: dict[str, dict[str, Any]] = {}
+        for record in records:
+            path_nodes = list(_record_value(record, "nodes") or [])
+            relationships = list(_record_value(record, "relationships") or [])
+            for node in path_nodes:
+                properties = dict(node)
+                node_id = properties.get("systemId")
+                if node_id:
+                    nodes[node_id] = {
+                        "id": node_id,
+                        "properties": {"systemId": node_id, **_node_properties(properties)},
+                    }
+            for index, relationship in enumerate(relationships):
+                if index + 1 >= len(path_nodes):
+                    continue
+                self._add_query_edge(edges, path_nodes[index], relationship, path_nodes[index + 1])
+        return {"nodes": list(nodes.values()), "edges": list(edges.values())}
+
+    def _add_query_edge(self, edges: dict[str, dict[str, Any]], source_node: Any, relationship: Any, target_node: Any) -> None:
+        source = dict(source_node).get("systemId")
+        target = dict(target_node).get("systemId")
+        if not source or not target:
+            return
+        relationship_properties = dict(relationship)
+        protocol = relationship_properties.get("protocol") or relationship_properties.get("protocal") or "AFFECTS"
+        edges[f"{source}->{target}"] = {
+            "from": source,
+            "to": target,
+            "protocol": protocol,
+            "interactionType": relationship_properties.get("interactionType", ""),
+            "impact": relationship_properties.get("impact", ""),
+            "propagate": relationship_properties.get("propagate", True),
+            "reason": relationship_properties.get("reason", ""),
+            "properties": {
+                "source": source,
+                "target": target,
+                "protocol": protocol,
+                **to_plain_value(relationship_properties),
+            },
+        }
+
+    def _shape_dependency_graph_query_result(
+        self,
+        payload: dict[str, Any],
+        graph: dict[str, list[dict[str, Any]]],
+    ) -> dict[str, Any]:
+        return_shape = payload.get("returnShape") or "graph"
+        if return_shape == "systems":
+            return {"systems": [node["id"] for node in graph["nodes"]], "count": len(graph["nodes"])}
+        if return_shape == "edges":
+            return {"edges": graph["edges"], "count": len(graph["edges"])}
+        if return_shape == "count":
+            return {"nodeCount": len(graph["nodes"]), "edgeCount": len(graph["edges"])}
+        if return_shape == "groups":
+            return self._group_dependency_graph_query_result(payload.get("groupBy") or "", graph)
+        return graph
+
+    def _group_dependency_graph_query_result(
+        self,
+        group_by: str,
+        graph: dict[str, list[dict[str, Any]]],
+    ) -> dict[str, Any]:
+        if group_by in NODE_GROUP_FIELDS:
+            groups = self._group_items_by_property(graph["nodes"], group_by, "systems", lambda item: item["id"])
+            return {"groups": groups, "count": sum(group["count"] for group in groups)}
+        if group_by in EDGE_GROUP_FIELDS:
+            groups = self._group_items_by_property(
+                graph["edges"],
+                group_by,
+                "edges",
+                lambda item: {"from": item["from"], "to": item["to"]},
+            )
+            return {"groups": groups, "count": sum(group["count"] for group in groups)}
+        return {"groups": [], "count": 0}
+
+    def _group_items_by_property(
+        self,
+        items: list[dict[str, Any]],
+        property_key: str,
+        item_key: str,
+        item_mapper: Callable[[dict[str, Any]], Any],
+    ) -> list[dict[str, Any]]:
+        grouped: dict[str, list[Any]] = {}
+        for item in items:
+            properties = item.get("properties") if isinstance(item.get("properties"), dict) else item
+            value = properties.get(property_key, "Unknown")
+            grouped.setdefault(str(value if value not in (None, "") else "Unknown"), []).append(item_mapper(item))
+        return [
+            {property_key: group_value, item_key: values, "count": len(values)}
+            for group_value, values in sorted(grouped.items())
+        ]
 
     # Graph projection and response mapping helpers.
 

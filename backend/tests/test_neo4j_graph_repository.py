@@ -200,6 +200,39 @@ class FakeFullGraphSession(FakeSession):
         return FakeResult([])
 
 
+class FakeGenericGraphQuerySession(FakeSession):
+    def run(self, query, params):
+        self.query = query
+        self.params = params
+        return FakeResult(
+            [
+                {
+                    "nodes": [
+                        {
+                            "systemId": "AUTH-SVC",
+                            "systemType": "Internal",
+                            "tier": "app",
+                        },
+                        {
+                            "systemId": "PAYMENTS-SVC",
+                            "systemType": "Internal",
+                            "tier": "app",
+                        },
+                    ],
+                    "relationships": [
+                        {
+                            "protocol": "HTTP",
+                            "interactionType": "sync_api_call",
+                            "impact": "critical",
+                            "propagate": True,
+                            "reason": "Payment depends on auth.",
+                        }
+                    ],
+                }
+            ]
+        )
+
+
 # Verifies that repository runs affected query with system id param.
 def test_repository_runs_affected_query_with_system_id_param():
     session = FakeSession()
@@ -461,3 +494,84 @@ def test_repository_candidate_query_searches_display_name():
 def test_dependency_upsert_query_matches_existing_target():
     assert "MATCH (target:System {systemId: $targetSystemId})" in UPSERT_DEPENDENCY_ROW_QUERY
     assert "MERGE (target:System {systemId: $targetSystemId})" not in UPSERT_DEPENDENCY_ROW_QUERY
+
+
+def test_repository_builds_bounded_generic_dependency_graph_query():
+    session = FakeGenericGraphQuerySession()
+    repository = Neo4jGraphRepository(session_factory=lambda: session)
+
+    graph = repository.query_dependency_graph(
+        {
+            "startSystemId": "AUTH-SVC",
+            "direction": "downstream",
+            "maxDepth": 3,
+            "systemFilters": [{"field": "ownerDomain", "operator": "equals", "value": "payment", "scope": "target"}],
+            "dependencyFilters": [{"field": "impact", "operator": "equals", "value": "critical", "scope": "any"}],
+            "returnShape": "graph",
+            "groupBy": "",
+            "limit": 25,
+        }
+    )
+
+    assert "MATCH (start:System)" in session.query
+    assert "[rels:AFFECTS*1..3]" in session.query
+    assert "target.ownerDomain" in session.query
+    assert "all(rel IN rels WHERE" in session.query
+    assert "LIMIT $limit" in session.query
+    assert session.params == {
+        "limit": 25,
+        "startSystemId": "AUTH-SVC",
+        "systemFilter0": "payment",
+        "dependencyFilter0": "critical",
+    }
+    assert graph["nodes"][0]["id"] == "AUTH-SVC"
+    assert graph["edges"] == [
+        {
+            "from": "AUTH-SVC",
+            "to": "PAYMENTS-SVC",
+            "protocol": "HTTP",
+            "interactionType": "sync_api_call",
+            "impact": "critical",
+            "propagate": True,
+            "reason": "Payment depends on auth.",
+            "properties": {
+                "source": "AUTH-SVC",
+                "target": "PAYMENTS-SVC",
+                "protocol": "HTTP",
+                "interactionType": "sync_api_call",
+                "impact": "critical",
+                "propagate": True,
+                "reason": "Payment depends on auth.",
+            },
+        }
+    ]
+
+
+def test_repository_groups_generic_dependency_graph_query_results():
+    session = FakeGenericGraphQuerySession()
+    repository = Neo4jGraphRepository(session_factory=lambda: session)
+
+    grouped = repository.query_dependency_graph(
+        {
+            "startSystemId": "",
+            "direction": "downstream",
+            "maxDepth": 1,
+            "systemFilters": [],
+            "dependencyFilters": [{"field": "protocol", "operator": "equals", "value": "HTTP", "scope": "any"}],
+            "returnShape": "groups",
+            "groupBy": "impact",
+            "limit": 100,
+        }
+    )
+
+    assert "MATCH path = (source:System)-[rel:AFFECTS]->(target:System)" in session.query
+    assert grouped == {
+        "groups": [
+            {
+                "impact": "critical",
+                "edges": [{"from": "AUTH-SVC", "to": "PAYMENTS-SVC"}],
+                "count": 1,
+            }
+        ],
+        "count": 1,
+    }

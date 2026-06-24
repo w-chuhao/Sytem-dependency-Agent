@@ -36,6 +36,38 @@ class SystemIdsArgs(BaseModel):
     systemIds: list[str] = Field(default_factory=list)
 
 
+# Defines one allowlisted graph-query filter. Backend services validate field,
+# operator, and scope before the repository builds parameterized Cypher.
+class GraphQueryFilterArgs(BaseModel):
+    field: str
+    operator: Literal["equals", "in", "contains", "exists"] = "equals"
+    value: Any = None
+    scope: Literal["source", "target", "any"] = "any"
+
+
+# Defines a flexible read-only dependency graph query. The model fills this
+# schema; backend code owns validation and Cypher generation.
+class QueryDependencyGraphArgs(BaseModel):
+    startSystemId: str = ""
+    direction: Literal["downstream", "upstream"] = "downstream"
+    maxDepth: int = Field(default=1, ge=1, le=4)
+    systemFilters: list[GraphQueryFilterArgs] = Field(default_factory=list)
+    dependencyFilters: list[GraphQueryFilterArgs] = Field(default_factory=list)
+    returnShape: Literal["graph", "systems", "edges", "count", "groups"] = "graph"
+    groupBy: Literal[
+        "",
+        "systemType",
+        "tier",
+        "componentKind",
+        "ownerDomain",
+        "protocol",
+        "interactionType",
+        "impact",
+        "propagate",
+    ] = ""
+    limit: int = Field(default=100, ge=1, le=200)
+
+
 # Defines arguments for saving one confirmed user preference.
 class SaveUserPreferenceArgs(BaseModel):
     key: str

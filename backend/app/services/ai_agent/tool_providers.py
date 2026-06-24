@@ -3,6 +3,7 @@ from typing import Any, Protocol, override
 from .context import AgentRunContext, get_current_run_context
 from .schemas import (
     ProtocolArgs,
+    QueryDependencyGraphArgs,
     ResolveSystemReferenceArgs,
     SystemIdsArgs,
     SystemIdArgs,
@@ -153,6 +154,31 @@ class DependencyGraphToolProvider(ToolProvider):
             context = get_context()
             return context.graph_service.get_full_graph()
 
+        # Runs a bounded structured graph query for combined traversal/filter/grouping questions.
+        def query_dependency_graph(
+            startSystemId: str = "",
+            direction: str = "downstream",
+            maxDepth: int = 1,
+            systemFilters: list[dict[str, Any]] | None = None,
+            dependencyFilters: list[dict[str, Any]] | None = None,
+            returnShape: str = "graph",
+            groupBy: str = "",
+            limit: int = 100,
+        ) -> dict[str, Any]:
+            context = get_context()
+            return context.graph_service.query_dependency_graph(
+                {
+                    "startSystemId": startSystemId,
+                    "direction": direction,
+                    "maxDepth": maxDepth,
+                    "systemFilters": systemFilters or [],
+                    "dependencyFilters": dependencyFilters or [],
+                    "returnShape": returnShape,
+                    "groupBy": groupBy,
+                    "limit": limit,
+                }
+            )
+
         return [
             # Reference resolution tools.
             make_tool(
@@ -247,6 +273,16 @@ class DependencyGraphToolProvider(ToolProvider):
             make_tool(
                 get_full_graph,
                 name="getFullGraph",
-                description="Return the full graph topology with node and edge properties. Use this as the closest broad read-only tool for graph-wide derived summaries when no exact tool exists.",
+                description="Return the full graph topology with node and edge properties. Use only when the user explicitly asks for the full topology or the UI needs the complete graph.",
+            ),
+            make_tool(
+                query_dependency_graph,
+                name="queryDependencyGraph",
+                description=(
+                    "Run a bounded read-only dependency graph query from structured sections: optional startSystemId, "
+                    "direction, maxDepth, allowlisted systemFilters, allowlisted dependencyFilters, returnShape, groupBy, and limit. "
+                    "Use this for combined traversal, metadata filtering, grouping, or graph-wide metadata questions when no exact narrow tool exists."
+                ),
+                args_schema=QueryDependencyGraphArgs,
             ),
         ]
