@@ -16,7 +16,7 @@ First is the frontend. The React library and Vite web app gives users a chat int
 
 Second is the backend. FastAPI receives the request, validates it, and passes it into the graph chat workflow. This is where the LangGraph orchestration, LangChain tools, Gemini integration, and backend safety logic live.
 
-Third is the graph database. Neo4j is the source of truth for dependency data. It stores `System` nodes and directed `AFFECTS` relationships, together with properties like `protocol` and `propagate`.
+Third is the graph database. Neo4j is the source of truth for dependency data. It stores `System` nodes and directed `AFFECTS` relationships, together with node metadata like tier, component kind, and owner domain, plus relationship metadata like protocol, interaction type, impact, propagation, and reason.
 
 The postgres database is used to store short-term memory to provide session context to allow more related and detailed ai prompts, in the future we will integrate long-term memory also which can store things like user-preference, system logs, past incidents, how past incidents were handled e.t.c.
 

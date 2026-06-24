@@ -36,8 +36,12 @@ docs/      Architecture, chatbot, graph schema, and database notes
 - A Postgres database if you want durable graph-chat sessions and preferences
 
 Expected graph model:
-- Nodes: `(:System { systemId: "SVC-123" })`
-- Relationships: `(source:System)-[:AFFECTS { propagate: true, protocol: "HTTP" }]->(target:System)`
+- Nodes: `(:System { systemId: "PAYMENT_APP", tier: "app", componentKind: "fastapi_service", ownerDomain: "payment" })`
+- Relationships: `(source:System)-[:AFFECTS { protocol: "HTTP", interactionType: "sync_api_call", impact: "critical", propagate: true }]->(target:System)`
+- `AFFECTS` direction is failure-impact direction: if `source` is down,
+  degraded, or changed, `target` may be affected.
+- In a common three-tier stack, failure-impact edges usually point
+  `database -> app -> web`.
 
 ## Setup
 
@@ -138,6 +142,13 @@ Base URL: `http://localhost:8000`
   `{ "csvText": "...", "filename": "systems.csv", "apply": false }`
   to preview mappings first, then resend with `apply: true` to persist the rows.
   The route also accepts `text/csv` or `text/plain` request bodies.
+  Recommended CSV headers are:
+  `source_system_id,source_display_name,source_system_type,source_tier,source_component_kind,source_owner_domain,target_system_id,protocol,interaction_type,impact,propagate,reason`.
+  Every row creates or updates the source node. If `target_system_id` is also
+  filled, that same row creates or updates an `AFFECTS` edge when the target
+  already exists in Neo4j or appears as a `source_system_id` elsewhere in the
+  same CSV. Edge rows require `protocol`, `interaction_type`, `impact`, and
+  `propagate`.
 
 ## Notes
 - Frontend requests default to `http://localhost:8000/api`.
@@ -154,7 +165,8 @@ Base URL: `http://localhost:8000`
   `docs/future-architecture.md`. Future changes should keep the dependency graph
   as the center of the product while preparing for Kubernetes discovery,
   observability integrations, incident detection, and typed AI tooling.
-- The visualization renders the full graph and highlights the current query matches in the UI.
+- The visualization renders the full graph, exposes node/edge metadata for
+  inspection, and highlights the current query matches in the UI.
 
 ## Development tips
 - If you update the Neo4j schema or sample data, restart the backend to pick up changes.

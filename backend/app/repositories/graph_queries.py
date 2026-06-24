@@ -16,27 +16,79 @@ MERGE_EDGE_QUERY = """
 # Persists one imported dependency row as graph structure.
 # The CSV import stores System nodes and AFFECTS edges directly in Neo4j; it
 # does not create text chunks, embeddings, or vector-search records.
-UPSERT_DEPENDENCY_ROW_QUERY = """
+UPSERT_SYSTEM_NODE_QUERY = """
   MERGE (source:System {systemId: $sourceSystemId})
+  REMOVE source.environment
+  FOREACH (_ IN CASE WHEN $sourceDisplayName <> "" THEN [1] ELSE [] END |
+    SET source.displayName = $sourceDisplayName
+  )
   FOREACH (_ IN CASE WHEN $sourceSystemType <> "" THEN [1] ELSE [] END |
     SET source.systemType = $sourceSystemType
   )
-  MERGE (target:System {systemId: $targetSystemId})
-  FOREACH (_ IN CASE WHEN $targetSystemType <> "" THEN [1] ELSE [] END |
-    SET target.systemType = $targetSystemType
+  FOREACH (_ IN CASE WHEN $sourceTier <> "" THEN [1] ELSE [] END |
+    SET source.tier = $sourceTier
   )
+  FOREACH (_ IN CASE WHEN $sourceComponentKind <> "" THEN [1] ELSE [] END |
+    SET source.componentKind = $sourceComponentKind
+  )
+  FOREACH (_ IN CASE WHEN $sourceOwnerDomain <> "" THEN [1] ELSE [] END |
+    SET source.ownerDomain = $sourceOwnerDomain
+  )
+  RETURN
+    source.systemId AS sourceSystemId,
+    coalesce(source.displayName, "") AS sourceDisplayName,
+    coalesce(source.systemType, "") AS sourceSystemType,
+    coalesce(source.tier, "") AS sourceTier,
+    coalesce(source.componentKind, "") AS sourceComponentKind,
+    coalesce(source.ownerDomain, "") AS sourceOwnerDomain
+"""
+
+UPSERT_DEPENDENCY_ROW_QUERY = """
+  MERGE (source:System {systemId: $sourceSystemId})
+  REMOVE source.environment
+  FOREACH (_ IN CASE WHEN $sourceDisplayName <> "" THEN [1] ELSE [] END |
+    SET source.displayName = $sourceDisplayName
+  )
+  FOREACH (_ IN CASE WHEN $sourceSystemType <> "" THEN [1] ELSE [] END |
+    SET source.systemType = $sourceSystemType
+  )
+  FOREACH (_ IN CASE WHEN $sourceTier <> "" THEN [1] ELSE [] END |
+    SET source.tier = $sourceTier
+  )
+  FOREACH (_ IN CASE WHEN $sourceComponentKind <> "" THEN [1] ELSE [] END |
+    SET source.componentKind = $sourceComponentKind
+  )
+  FOREACH (_ IN CASE WHEN $sourceOwnerDomain <> "" THEN [1] ELSE [] END |
+    SET source.ownerDomain = $sourceOwnerDomain
+  )
+  MATCH (target:System {systemId: $targetSystemId})
   MERGE (source)-[r:AFFECTS]->(target)
   SET
     r.label = 'affected',
     r.protocol = $protocol,
     r.propagate = $propagate
+  FOREACH (_ IN CASE WHEN $interactionType <> "" THEN [1] ELSE [] END |
+    SET r.interactionType = $interactionType
+  )
+  FOREACH (_ IN CASE WHEN $impact <> "" THEN [1] ELSE [] END |
+    SET r.impact = $impact
+  )
+  FOREACH (_ IN CASE WHEN $reason <> "" THEN [1] ELSE [] END |
+    SET r.reason = $reason
+  )
   RETURN
     source.systemId AS sourceSystemId,
     target.systemId AS targetSystemId,
+    coalesce(source.displayName, "") AS sourceDisplayName,
     coalesce(source.systemType, "") AS sourceSystemType,
-    coalesce(target.systemType, "") AS targetSystemType,
+    coalesce(source.tier, "") AS sourceTier,
+    coalesce(source.componentKind, "") AS sourceComponentKind,
+    coalesce(source.ownerDomain, "") AS sourceOwnerDomain,
     coalesce(r.protocol, "AFFECTS") AS protocol,
-    coalesce(r.propagate, true) AS propagate
+    coalesce(r.interactionType, "") AS interactionType,
+    coalesce(r.impact, "") AS impact,
+    coalesce(r.propagate, true) AS propagate,
+    coalesce(r.reason, "") AS reason
 """
 
 GET_SYSTEM_BY_ID_QUERY = """
@@ -68,18 +120,25 @@ GET_SYSTEM_CANDIDATES_QUERY = """
   WITH
     s,
     toLower(coalesce(s.systemId, "")) AS idLower,
+    toLower(coalesce(s.displayName, "")) AS nameLower,
     replace(replace(replace(toLower(coalesce(s.systemId, "")), "-", ""), "_", ""), " ", "") AS idCompact
   WITH
     s,
     (
       CASE WHEN idLower = $queryLower THEN 120 ELSE 0 END +
+      CASE WHEN nameLower = $queryLower THEN 110 ELSE 0 END +
       CASE WHEN idCompact = $queryCompact THEN 100 ELSE 0 END +
       CASE WHEN idLower CONTAINS $queryLower OR $queryLower CONTAINS idLower THEN 55 ELSE 0 END +
+      CASE WHEN nameLower CONTAINS $queryLower OR $queryLower CONTAINS nameLower THEN 50 ELSE 0 END +
       CASE WHEN idCompact CONTAINS $queryCompact OR $queryCompact CONTAINS idCompact THEN 45 ELSE 0 END +
       reduce(
         score = 0,
         token IN $queryTokens |
-          score + CASE WHEN token <> "" AND idLower CONTAINS token THEN 8 ELSE 0 END
+          score + CASE
+            WHEN token <> "" AND (idLower CONTAINS token OR nameLower CONTAINS token)
+            THEN 8
+            ELSE 0
+          END
       )
     ) AS score
   WHERE score > 0
@@ -94,7 +153,12 @@ GET_EDGES_BY_PROTOCOL_QUERY = """
   RETURN
     a.systemId AS fromSystem,
     b.systemId AS toSystem,
-    coalesce(r.protocol, r.protocal, "AFFECTS") AS protocol
+    coalesce(r.protocol, r.protocal, "AFFECTS") AS protocol,
+    coalesce(r.interactionType, "") AS interactionType,
+    coalesce(r.impact, "") AS impact,
+    coalesce(r.propagate, true) AS propagate,
+    coalesce(r.reason, "") AS reason,
+    properties(r) AS properties
   ORDER BY fromSystem, toSystem
 """
 
@@ -112,8 +176,11 @@ GET_SYSTEMS_BY_IDS_QUERY = """
   RETURN DISTINCT
     s.systemId AS systemId,
     coalesce(s.systemType, "Unknown") AS systemType,
+    coalesce(s.tier, "Unknown") AS tier,
+    coalesce(s.componentKind, "Unknown") AS componentKind,
+    coalesce(s.ownerDomain, "Unknown") AS ownerDomain,
     properties(s) AS properties
-  ORDER BY systemType, systemId
+  ORDER BY systemType, tier, componentKind, ownerDomain, systemId
 """
 
 GET_DOWNSTREAM_QUERY = """
@@ -161,7 +228,10 @@ GET_FULL_EDGES_QUERY = """
     b.systemId AS to,
     coalesce(r.protocol, r.protocal, "AFFECTS") AS protocol,
     r.protocal AS protocal,
+    coalesce(r.interactionType, "") AS interactionType,
+    coalesce(r.impact, "") AS impact,
     coalesce(r.propagate, true) AS propagate,
+    coalesce(r.reason, "") AS reason,
     properties(r) AS properties
   ORDER BY from, to
 """

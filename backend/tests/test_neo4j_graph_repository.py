@@ -1,7 +1,13 @@
 from backend.app.repositories.neo4j_graph_repository import (
     GET_DOWNSTREAM_QUERY,
     GET_AFFECTED_QUERY,
+    GET_EDGES_BY_PROTOCOL_QUERY,
+    GET_FULL_EDGES_QUERY,
+    GET_FULL_NODES_QUERY,
+    GET_SYSTEM_CANDIDATES_QUERY,
     GET_SYSTEMS_BY_IDS_QUERY,
+    UPSERT_DEPENDENCY_ROW_QUERY,
+    UPSERT_SYSTEM_NODE_QUERY,
     Neo4jGraphRepository,
 )
 
@@ -37,11 +43,17 @@ class FakeSession:
 class FakePath:
     def __init__(self):
         self.nodes = [
-            {"systemId": "source-system"},
-            {"systemId": "target-system"},
+            {"systemId": "source-system", "displayName": "Source System", "tier": "app", "environment": "prod"},
+            {"systemId": "target-system", "displayName": "Target System", "tier": "database", "environment": "prod"},
         ]
         self.relationships = [
-            {"protocol": "HTTP"},
+            {
+                "protocol": "HTTP",
+                "interactionType": "sync_api_call",
+                "impact": "critical",
+                "propagate": True,
+                "reason": "Target is required by source.",
+            },
         ]
 
 
@@ -60,10 +72,132 @@ class FakeGroupSession(FakeSession):
         self.params = params
         return FakeResult(
             [
-                {"systemId": "PAYMENTS-SVC", "systemType": "External"},
-                {"systemId": "AUTH-SVC", "systemType": "Internal"},
+                {
+                    "systemId": "PAYMENTS-SVC",
+                    "systemType": "External",
+                    "tier": "app",
+                    "componentKind": "service",
+                    "ownerDomain": "payment",
+                },
+                {
+                    "systemId": "AUTH-SVC",
+                    "systemType": "Internal",
+                    "tier": "app",
+                    "componentKind": "service",
+                    "ownerDomain": "identity",
+                },
             ]
         )
+
+
+# Provides a fake session for dependency upsert mapping tests.
+class FakeUpsertSession(FakeSession):
+    def run(self, query, params):
+        self.query = query
+        self.params = params
+        return FakeResult(
+            [
+                {
+                    "sourceSystemId": params["sourceSystemId"],
+                    "sourceDisplayName": params["sourceDisplayName"],
+                    "sourceSystemType": params["sourceSystemType"],
+                    "sourceTier": params["sourceTier"],
+                    "sourceComponentKind": params["sourceComponentKind"],
+                    "sourceOwnerDomain": params["sourceOwnerDomain"],
+                    "targetSystemId": params["targetSystemId"],
+                    "protocol": params["protocol"],
+                    "interactionType": params["interactionType"],
+                    "impact": params["impact"],
+                    "propagate": params["propagate"],
+                    "reason": params["reason"],
+                }
+            ]
+        )
+
+
+# Provides a fake session for node-only import upsert mapping tests.
+class FakeNodeUpsertSession(FakeSession):
+    def run(self, query, params):
+        self.query = query
+        self.params = params
+        return FakeResult(
+            [
+                {
+                    "sourceSystemId": params["sourceSystemId"],
+                    "sourceDisplayName": params["sourceDisplayName"],
+                    "sourceSystemType": params["sourceSystemType"],
+                    "sourceTier": params["sourceTier"],
+                    "sourceComponentKind": params["sourceComponentKind"],
+                    "sourceOwnerDomain": params["sourceOwnerDomain"],
+                }
+            ]
+        )
+
+
+# Provides fake records for protocol-specific edge metadata tests.
+class FakeProtocolSession(FakeSession):
+    def run(self, query, params):
+        self.query = query
+        self.params = params
+        return FakeResult(
+            [
+                {
+                    "fromSystem": "source-system",
+                    "toSystem": "target-system",
+                    "protocol": "HTTP",
+                    "interactionType": "sync_api_call",
+                    "impact": "critical",
+                    "propagate": True,
+                    "reason": "Target is required by source.",
+                    "properties": {
+                        "protocol": "HTTP",
+                        "interactionType": "sync_api_call",
+                        "impact": "critical",
+                    },
+                }
+            ]
+        )
+
+
+# Provides fake records for full graph mapping tests.
+class FakeFullGraphSession(FakeSession):
+    def __init__(self):
+        super().__init__()
+        self.queries = []
+
+    def run(self, query, params=None):
+        self.queries.append(query)
+        if query == GET_FULL_NODES_QUERY:
+            return FakeResult(
+                [
+                    {
+                        "id": "source-system",
+                        "properties": {
+                        "systemId": "source-system",
+                        "displayName": "Source System",
+                        "tier": "app",
+                        "environment": "prod",
+                        },
+                    }
+                ]
+            )
+        if query == GET_FULL_EDGES_QUERY:
+            return FakeResult(
+                [
+                    {
+                        "from": "source-system",
+                        "to": "target-system",
+                        "protocol": "HTTP",
+                        "protocal": None,
+                        "interactionType": "sync_api_call",
+                        "impact": "critical",
+                        "propagate": True,
+                        "reason": "Target is required by source.",
+                        "properties": {"protocol": "HTTP"},
+                    }
+                ]
+            )
+        return FakeResult([])
 
 
 # Verifies that repository runs affected query with system id param.
@@ -88,9 +222,43 @@ def test_repository_maps_downstream_path_nodes_and_relationships():
     graph = repository.get_downstream_graph("source-system")
 
     assert session.query == GET_DOWNSTREAM_QUERY
-    assert graph["nodes"] == [{"id": "source-system"}, {"id": "target-system"}]
+    assert graph["nodes"] == [
+        {
+            "id": "source-system",
+            "properties": {
+                "systemId": "source-system",
+                "displayName": "Source System",
+                "tier": "app",
+            },
+        },
+        {
+            "id": "target-system",
+            "properties": {
+                "systemId": "target-system",
+                "displayName": "Target System",
+                "tier": "database",
+            },
+        },
+    ]
     assert graph["edges"] == [
-        {"from": "source-system", "to": "target-system", "protocol": "HTTP"}
+        {
+            "from": "source-system",
+            "to": "target-system",
+            "protocol": "HTTP",
+            "interactionType": "sync_api_call",
+            "impact": "critical",
+            "propagate": True,
+            "reason": "Target is required by source.",
+            "properties": {
+                "source": "source-system",
+                "target": "target-system",
+                "protocol": "HTTP",
+                "interactionType": "sync_api_call",
+                "impact": "critical",
+                "propagate": True,
+                "reason": "Target is required by source.",
+            },
+        }
     ]
 
 
@@ -111,3 +279,185 @@ def test_repository_groups_systems_by_type():
         "count": 2,
         "missingSystemIds": ["MISSING-SVC"],
     }
+
+
+# Verifies grouping by tier uses the stored tier property and preserves missing IDs.
+def test_repository_groups_systems_by_tier():
+    session = FakeGroupSession()
+    repository = Neo4jGraphRepository(session_factory=lambda: session)
+
+    grouped = repository.group_systems_by_tier(["PAYMENTS-SVC", "AUTH-SVC", "MISSING-SVC"])
+
+    assert session.query == GET_SYSTEMS_BY_IDS_QUERY
+    assert grouped == {
+        "groups": [
+            {"tier": "app", "systems": ["PAYMENTS-SVC", "AUTH-SVC"], "count": 2},
+        ],
+        "count": 2,
+        "missingSystemIds": ["MISSING-SVC"],
+    }
+
+
+# Verifies grouping by componentKind uses the stored componentKind property.
+def test_repository_groups_systems_by_component_kind():
+    session = FakeGroupSession()
+    repository = Neo4jGraphRepository(session_factory=lambda: session)
+
+    grouped = repository.group_systems_by_component_kind(["PAYMENTS-SVC", "AUTH-SVC"])
+
+    assert grouped == {
+        "groups": [
+            {"componentKind": "service", "systems": ["PAYMENTS-SVC", "AUTH-SVC"], "count": 2},
+        ],
+        "count": 2,
+        "missingSystemIds": [],
+    }
+
+
+# Verifies grouping by ownerDomain uses the stored ownerDomain property.
+def test_repository_groups_systems_by_owner_domain():
+    session = FakeGroupSession()
+    repository = Neo4jGraphRepository(session_factory=lambda: session)
+
+    grouped = repository.group_systems_by_owner_domain(["PAYMENTS-SVC", "AUTH-SVC"])
+
+    assert grouped == {
+        "groups": [
+            {"ownerDomain": "identity", "systems": ["AUTH-SVC"], "count": 1},
+            {"ownerDomain": "payment", "systems": ["PAYMENTS-SVC"], "count": 1},
+        ],
+        "count": 2,
+        "missingSystemIds": [],
+    }
+
+
+# Verifies node-only import rows are passed to the source node upsert query.
+def test_repository_upserts_imported_system_node():
+    session = FakeNodeUpsertSession()
+    repository = Neo4jGraphRepository(session_factory=lambda: session)
+
+    row = repository.upsert_system_node(
+        {
+            "sourceSystemId": "PAYMENT_CACHE",
+            "sourceDisplayName": "Payment Cache",
+            "sourceSystemType": "Internal",
+            "sourceTier": "app",
+            "sourceComponentKind": "redis",
+            "sourceOwnerDomain": "payment",
+        }
+    )
+
+    assert session.query == UPSERT_SYSTEM_NODE_QUERY
+    assert session.params == {
+        "sourceSystemId": "PAYMENT_CACHE",
+        "sourceDisplayName": "Payment Cache",
+        "sourceSystemType": "Internal",
+        "sourceTier": "app",
+        "sourceComponentKind": "redis",
+        "sourceOwnerDomain": "payment",
+    }
+    assert row["sourceSystemId"] == "PAYMENT_CACHE"
+    assert row["targetSystemId"] == ""
+    assert "REMOVE source.environment" in UPSERT_SYSTEM_NODE_QUERY
+
+
+# Verifies lean dependency rows are passed to the parameterized upsert query.
+def test_repository_upserts_lean_dependency_row():
+    session = FakeUpsertSession()
+    repository = Neo4jGraphRepository(session_factory=lambda: session)
+
+    row = repository.upsert_dependency_row(
+        {
+            "sourceSystemId": "PAYMENT_APP",
+            "sourceDisplayName": "Payment App",
+            "sourceSystemType": "Internal",
+            "sourceTier": "app",
+            "sourceComponentKind": "fastapi_service",
+            "sourceOwnerDomain": "payment",
+            "targetSystemId": "ORDER_APP",
+            "protocol": "HTTP",
+            "interactionType": "sync_api_call",
+            "impact": "critical",
+            "propagate": True,
+            "reason": "Order checkout requires payment authorization",
+        }
+    )
+
+    assert session.query == UPSERT_DEPENDENCY_ROW_QUERY
+    assert session.params["interactionType"] == "sync_api_call"
+    assert session.params["impact"] == "critical"
+    assert session.params["reason"] == "Order checkout requires payment authorization"
+    assert "targetDisplayName" not in session.params
+    assert row["sourceTier"] == "app"
+    assert row["interactionType"] == "sync_api_call"
+    assert "REMOVE source.environment" in UPSERT_DEPENDENCY_ROW_QUERY
+
+
+# Verifies protocol edge lookup returns the new relationship metadata.
+def test_repository_maps_protocol_edges_with_dependency_metadata():
+    session = FakeProtocolSession()
+    repository = Neo4jGraphRepository(session_factory=lambda: session)
+
+    edges = repository.list_edges_by_protocol("HTTP")
+
+    assert session.query == GET_EDGES_BY_PROTOCOL_QUERY
+    assert session.params == {"protocol": "HTTP"}
+    assert edges == [
+        {
+            "fromSystem": "source-system",
+            "toSystem": "target-system",
+            "protocol": "HTTP",
+            "interactionType": "sync_api_call",
+            "impact": "critical",
+            "propagate": True,
+            "reason": "Target is required by source.",
+            "properties": {
+                "protocol": "HTTP",
+                "interactionType": "sync_api_call",
+                "impact": "critical",
+            },
+        }
+    ]
+
+
+# Verifies full graph edges expose tier-aware relationship metadata.
+def test_repository_maps_full_graph_edge_metadata():
+    session = FakeFullGraphSession()
+    repository = Neo4jGraphRepository(session_factory=lambda: session)
+
+    graph = repository.get_full_graph()
+
+    assert graph["edges"] == [
+        {
+            "from": "source-system",
+            "to": "target-system",
+            "protocol": "HTTP",
+            "protocal": None,
+            "interactionType": "sync_api_call",
+            "impact": "critical",
+            "propagate": True,
+            "reason": "Target is required by source.",
+            "properties": {
+                "source": "source-system",
+                "target": "target-system",
+                "protocol": "HTTP",
+                "protocal": None,
+                "interactionType": "sync_api_call",
+                "impact": "critical",
+                "propagate": True,
+                "reason": "Target is required by source.",
+            },
+        }
+    ]
+
+
+# Verifies system reference candidates search display names as well as IDs.
+def test_repository_candidate_query_searches_display_name():
+    assert "coalesce(s.displayName" in GET_SYSTEM_CANDIDATES_QUERY
+    assert "nameLower CONTAINS $queryLower" in GET_SYSTEM_CANDIDATES_QUERY
+
+
+# Verifies dependency imports do not create missing target systems.
+def test_dependency_upsert_query_matches_existing_target():
+    assert "MATCH (target:System {systemId: $targetSystemId})" in UPSERT_DEPENDENCY_ROW_QUERY
+    assert "MERGE (target:System {systemId: $targetSystemId})" not in UPSERT_DEPENDENCY_ROW_QUERY

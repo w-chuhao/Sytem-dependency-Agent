@@ -176,7 +176,7 @@ export function ResultsPanel({
           <ul>
             {protocolEdges.map(edge => (
               <li key={`${edge.fromSystem}->${edge.toSystem}`}>
-                {edge.fromSystem} {"->"} {edge.toSystem} ({edge.protocol})
+                {edge.fromSystem} {"->"} {edge.toSystem} ({[edge.protocol, edge.impact].filter(Boolean).join(", ")})
               </li>
             ))}
           </ul>

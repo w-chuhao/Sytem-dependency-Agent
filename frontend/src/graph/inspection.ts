@@ -43,7 +43,10 @@ export class GraphInspectionFactory {
         target,
         protocol: edge?.protocol || "AFFECTS",
         protocal: edge?.protocal || "",
+        interactionType: edge?.interactionType || "",
+        impact: edge?.impact || "",
         propagate: typeof edge?.propagate === "boolean" ? edge.propagate : true,
+        reason: edge?.reason || "",
         ...(edge?.properties || {})
       }
     };

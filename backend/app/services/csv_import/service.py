@@ -5,11 +5,31 @@ from typing import Any
 from .utils import (
     CSV_FIELD_PATTERNS,
     normalize_header,
+    normalize_tier,
     normalize_system_type,
+    normalize_token,
     parse_boolean,
     read_first_value,
 )
 from ..graph import GraphService, SystemReferenceResolver, normalize_identifier
+
+IMPORT_HEADERS = [
+    "source_system_id",
+    "source_display_name",
+    "source_system_type",
+    "source_tier",
+    "source_component_kind",
+    "source_owner_domain",
+    "target_system_id",
+    "protocol",
+    "interaction_type",
+    "impact",
+    "propagate",
+    "reason",
+]
+
+ALLOWED_TIERS = {"web", "app", "database", "queue", "external", "customer"}
+ALLOWED_IMPACTS = {"critical", "degraded", "non_blocking", "informational"}
 
 
 # Parses raw CSV text into normalized headers and row dictionaries.
@@ -47,30 +67,39 @@ class CsvImportRowMapper:
 
     # Infers dependency fields from known CSV header patterns.
     def build_heuristic_record(self, row: dict[str, Any]) -> dict[str, Any]:
-        source_system_id = read_first_value(row, CSV_FIELD_PATTERNS["sourceSystemId"])
-        target_system_id = read_first_value(row, CSV_FIELD_PATTERNS["targetSystemId"])
-        source_system_type = read_first_value(row, CSV_FIELD_PATTERNS["sourceSystemType"])
-        protocol = read_first_value(row, CSV_FIELD_PATTERNS["protocol"])
+        record = {
+            "sourceSystemId": read_first_value(row, CSV_FIELD_PATTERNS["sourceSystemId"]),
+            "sourceDisplayName": read_first_value(row, CSV_FIELD_PATTERNS["sourceDisplayName"]),
+            "sourceSystemType": read_first_value(row, CSV_FIELD_PATTERNS["sourceSystemType"]),
+            "sourceTier": read_first_value(row, CSV_FIELD_PATTERNS["sourceTier"]),
+            "sourceComponentKind": read_first_value(row, CSV_FIELD_PATTERNS["sourceComponentKind"]),
+            "sourceOwnerDomain": read_first_value(row, CSV_FIELD_PATTERNS["sourceOwnerDomain"]),
+            "targetSystemId": read_first_value(row, CSV_FIELD_PATTERNS["targetSystemId"]),
+            "targetDisplayName": read_first_value(row, CSV_FIELD_PATTERNS["targetDisplayName"]),
+            "targetSystemType": read_first_value(row, CSV_FIELD_PATTERNS["targetSystemType"]),
+            "targetTier": read_first_value(row, CSV_FIELD_PATTERNS["targetTier"]),
+            "targetComponentKind": read_first_value(row, CSV_FIELD_PATTERNS["targetComponentKind"]),
+            "targetOwnerDomain": read_first_value(row, CSV_FIELD_PATTERNS["targetOwnerDomain"]),
+            "protocol": read_first_value(row, CSV_FIELD_PATTERNS["protocol"]),
+            "interactionType": read_first_value(row, CSV_FIELD_PATTERNS["interactionType"]),
+            "impact": read_first_value(row, CSV_FIELD_PATTERNS["impact"]),
+            "reason": read_first_value(row, CSV_FIELD_PATTERNS["reason"]),
+        }
         propagate_value = read_first_value(row, CSV_FIELD_PATTERNS["propagate"])
         propagate = parse_boolean(propagate_value)
         issues = []
+        has_target = bool(record["targetSystemId"])
 
-        if not source_system_id:
+        if not record["sourceSystemId"]:
             issues.append("Missing source system identifier.")
-        if not target_system_id:
-            issues.append("Missing target system identifier.")
-        if not propagate_value:
+        if has_target and not propagate_value:
             issues.append("Missing propagate value.")
-        elif propagate is None:
+        elif has_target and propagate is None:
             issues.append(f'Invalid propagate value "{propagate_value}". Use only true or false.')
 
         return {
-            "action": "upsert" if source_system_id and target_system_id else "skip",
-            "sourceSystemId": source_system_id,
-            "sourceSystemType": normalize_system_type(source_system_type),
-            "targetSystemId": target_system_id,
-            "targetSystemType": "",
-            "protocol": protocol,
+            **record,
+            "action": "upsert" if record["sourceSystemId"] else "skip",
             "propagate": propagate if propagate is not None else True,
             "confidence": 0.65 if not issues else 0.2,
             "issues": issues,
@@ -87,11 +116,22 @@ class CsvImportRowMapper:
         return {
             "action": "skip" if record.get("action") == "skip" else "upsert",
             "sourceSystemId": str(record.get("sourceSystemId") or "").strip(),
+            "sourceDisplayName": str(record.get("sourceDisplayName") or "").strip(),
             "sourceSystemType": normalize_system_type(record.get("sourceSystemType")),
+            "sourceTier": normalize_tier(record.get("sourceTier")),
+            "sourceComponentKind": normalize_token(record.get("sourceComponentKind")),
+            "sourceOwnerDomain": normalize_token(record.get("sourceOwnerDomain")),
             "targetSystemId": str(record.get("targetSystemId") or "").strip(),
+            "targetDisplayName": str(record.get("targetDisplayName") or "").strip(),
             "targetSystemType": normalize_system_type(record.get("targetSystemType")),
-            "protocol": str(record.get("protocol") or "AFFECTS").strip() or "AFFECTS",
+            "targetTier": normalize_tier(record.get("targetTier")),
+            "targetComponentKind": normalize_token(record.get("targetComponentKind")),
+            "targetOwnerDomain": normalize_token(record.get("targetOwnerDomain")),
+            "protocol": str(record.get("protocol") or "").strip(),
+            "interactionType": normalize_token(record.get("interactionType")),
+            "impact": normalize_token(record.get("impact")),
             "propagate": record.get("propagate") if isinstance(record.get("propagate"), bool) else True,
+            "reason": str(record.get("reason") or "").strip(),
             "confidence": confidence_value,
             "issues": [str(issue).strip() for issue in record.get("issues", []) if str(issue).strip()],
         }
@@ -103,19 +143,23 @@ class CsvImportRecordValidator:
     def validate_raw_row(self, raw_row: dict[str, Any]) -> list[str]:
         issues = []
         source_system_id = read_first_value(raw_row, CSV_FIELD_PATTERNS["sourceSystemId"])
-        target_system_id = read_first_value(raw_row, CSV_FIELD_PATTERNS["targetSystemId"])
         protocol = read_first_value(raw_row, CSV_FIELD_PATTERNS["protocol"])
         propagate_value = read_first_value(raw_row, CSV_FIELD_PATTERNS["propagate"])
+        interaction_type = read_first_value(raw_row, CSV_FIELD_PATTERNS["interactionType"])
+        impact = read_first_value(raw_row, CSV_FIELD_PATTERNS["impact"])
+        has_target = bool(read_first_value(raw_row, CSV_FIELD_PATTERNS["targetSystemId"]))
 
         if not source_system_id:
             issues.append("Missing source system identifier.")
-        if not target_system_id:
-            issues.append("Missing target system identifier.")
-        if not protocol:
+        if has_target and not protocol:
             issues.append("Missing protocol.")
-        if not propagate_value:
+        if has_target and not interaction_type:
+            issues.append("Missing interaction type.")
+        if has_target and not impact:
+            issues.append("Missing impact.")
+        if has_target and not propagate_value:
             issues.append("Missing propagate value.")
-        elif parse_boolean(propagate_value) is None:
+        elif has_target and parse_boolean(propagate_value) is None:
             issues.append(f'Invalid propagate value "{propagate_value}". Use only true or false.')
 
         return issues
@@ -128,12 +172,19 @@ class CsvImportRecordValidator:
 
         if not record.get("sourceSystemId"):
             issues.append("Mapped row is missing sourceSystemId.")
-        if not record.get("targetSystemId"):
-            issues.append("Mapped row is missing targetSystemId.")
-        if not record.get("protocol"):
+        has_target = bool(record.get("targetSystemId"))
+        if has_target and not record.get("protocol"):
             issues.append("Mapped row is missing protocol.")
+        if has_target and not record.get("interactionType"):
+            issues.append("Mapped row is missing interactionType.")
+        if has_target and not record.get("impact"):
+            issues.append("Mapped row is missing impact.")
         if record.get("sourceSystemType") and record.get("sourceSystemType") not in ["Internal", "External"]:
             issues.append("sourceSystemType must be Internal or External when provided.")
+        if record.get("sourceTier") and record["sourceTier"] not in ALLOWED_TIERS:
+            issues.append(f"source_tier must be one of {', '.join(sorted(ALLOWED_TIERS))}.")
+        if record.get("impact") and record["impact"] not in ALLOWED_IMPACTS:
+            issues.append(f"impact must be one of {', '.join(sorted(ALLOWED_IMPACTS))}.")
 
         return issues
 
@@ -141,13 +192,7 @@ class CsvImportRecordValidator:
 # Builds a corrected CSV document from editable preview rows.
 class EditableCsvBuilder:
     def __init__(self):
-        self.headers = [
-            "source_system_id",
-            "target_system_id",
-            "source_system_type",
-            "protocol",
-            "propagate",
-        ]
+        self.headers = IMPORT_HEADERS
 
     # Builds the final serialized representation from accumulated rows.
     def build(self, rows: list[dict[str, Any]]) -> str:
@@ -156,15 +201,23 @@ class EditableCsvBuilder:
         writer.writerow(self.headers)
         for row in rows:
             mapped = row.get("mapped", {})
+            has_target = bool(mapped.get("targetSystemId"))
             writer.writerow(
                 [
                     mapped.get("sourceSystemId", ""),
-                    mapped.get("targetSystemId", ""),
+                    mapped.get("sourceDisplayName", ""),
                     mapped.get("sourceSystemType", ""),
-                    mapped.get("protocol", ""),
+                    mapped.get("sourceTier", ""),
+                    mapped.get("sourceComponentKind", ""),
+                    mapped.get("sourceOwnerDomain", ""),
+                    mapped.get("targetSystemId", ""),
+                    mapped.get("protocol", "") if has_target else "",
+                    mapped.get("interactionType", "") if has_target else "",
+                    mapped.get("impact", "") if has_target else "",
                     str(mapped.get("propagate", "")).lower()
-                    if isinstance(mapped.get("propagate"), bool)
-                    else mapped.get("propagate", ""),
+                    if has_target and isinstance(mapped.get("propagate"), bool)
+                    else mapped.get("propagate", "") if has_target else "",
+                    mapped.get("reason", "") if has_target else "",
                 ]
             )
         return output.getvalue().rstrip("\n")
@@ -257,6 +310,8 @@ class CsvImportService:
         for index, raw_row in enumerate(parsed["rows"]):
             mapped_rows.append(self.map_import_row(raw_row, index, filename))
 
+        planned_source_ids = self.collect_planned_source_ids(mapped_rows)
+        self.mark_missing_targets(mapped_rows, planned_source_ids)
         self.mark_duplicate_rows(mapped_rows)
         has_validation_errors = any(row["issues"] for row in mapped_rows)
         counts = self.persist_valid_rows(mapped_rows, apply_import, has_validation_errors)
@@ -268,6 +323,15 @@ class CsvImportService:
             "hasValidationErrors": has_validation_errors,
             "editableCsv": self.editable_csv_builder.build(mapped_rows),
             "rows": mapped_rows,
+        }
+
+    # Collects source IDs that this same CSV batch can create before edges run.
+    def collect_planned_source_ids(self, rows: list[dict[str, Any]]) -> set[str]:
+        return {
+            normalize_identifier(row.get("mapped", {}).get("sourceSystemId"))
+            for row in rows
+            if row.get("mapped", {}).get("action") == "upsert"
+            and row.get("mapped", {}).get("sourceSystemId")
         }
 
     # Converts one parsed CSV row into preview data with mapped fields and issues.
@@ -290,7 +354,7 @@ class CsvImportService:
 
     # Flags duplicate dependency rows within one CSV import batch.
     def mark_duplicate_rows(self, rows: list[dict[str, Any]]) -> None:
-        first_row_by_key: dict[tuple[str, str, str, bool], int] = {}
+        first_row_by_key: dict[tuple[str, ...], int] = {}
 
         for row in rows:
             mapped = row.get("mapped") or {}
@@ -311,16 +375,44 @@ class CsvImportService:
             self.add_unique_issue(mapped, duplicate_issue)
 
     # Builds a normalized key used to detect duplicate dependency rows.
-    def build_duplicate_key(self, mapped: dict[str, Any]) -> tuple[str, str, str, bool] | None:
+    def build_duplicate_key(self, mapped: dict[str, Any]) -> tuple[str, ...] | None:
         source_system_id = str(mapped.get("sourceSystemId") or "").strip().lower()
         target_system_id = str(mapped.get("targetSystemId") or "").strip().lower()
-        protocol = str(mapped.get("protocol") or "AFFECTS").strip().lower()
-        propagate = mapped.get("propagate")
+        protocol = str(mapped.get("protocol") or "").strip().lower()
+        interaction_type = str(mapped.get("interactionType") or "").strip().lower()
 
-        if not source_system_id or not target_system_id or not protocol or not isinstance(propagate, bool):
+        if not source_system_id:
+            return None
+        if not target_system_id:
+            return ("node", source_system_id)
+        if not protocol:
             return None
 
-        return (source_system_id, target_system_id, protocol, propagate)
+        return ("edge", source_system_id, target_system_id, protocol, interaction_type)
+
+    # Flags edge rows whose target is neither in Neo4j nor planned in this CSV.
+    def mark_missing_targets(self, rows: list[dict[str, Any]], planned_source_ids: set[str]) -> None:
+        existing_target_cache: dict[str, bool] = {}
+
+        for row in rows:
+            mapped = row.get("mapped", {})
+            target_system_id = str(mapped.get("targetSystemId") or "").strip()
+            if not target_system_id:
+                continue
+
+            normalized_target_id = normalize_identifier(target_system_id)
+            if normalized_target_id in planned_source_ids:
+                continue
+
+            if normalized_target_id not in existing_target_cache:
+                existing_target_cache[normalized_target_id] = bool(
+                    self.graph_service.get_system_by_id(target_system_id)
+                )
+
+            if not existing_target_cache[normalized_target_id]:
+                issue = f'Target system "{target_system_id}" does not exist.'
+                self.add_unique_issue(row, issue)
+                self.add_unique_issue(mapped, issue)
 
     # Adds a validation issue only if it is not already present.
     def add_unique_issue(self, target: dict[str, Any], issue: str) -> None:
@@ -340,13 +432,20 @@ class CsvImportService:
         if not apply_import or has_validation_errors:
             return {"importedCount": 0, "skippedCount": len(rows)}
 
-        imported_count = 0
-        skipped_count = 0
+        imported_count = sum(1 for row in rows if row["mapped"].get("action") == "upsert")
+        skipped_count = sum(1 for row in rows if row["mapped"].get("action") != "upsert")
+        persisted_node_ids: set[str] = set()
         for row in rows:
             if row["mapped"].get("action") == "upsert":
+                normalized_source_id = normalize_identifier(row["mapped"].get("sourceSystemId"))
+                if normalized_source_id not in persisted_node_ids:
+                    row["persisted"] = self.graph_service.upsert_system_node(row["mapped"])
+                    persisted_node_ids.add(normalized_source_id)
+                elif not row["mapped"].get("targetSystemId"):
+                    row["persisted"] = self.graph_service.upsert_system_node(row["mapped"])
+
+        for row in rows:
+            if row["mapped"].get("action") == "upsert" and row["mapped"].get("targetSystemId"):
                 row["persisted"] = self.graph_service.upsert_dependency_row(row["mapped"])
-                imported_count += 1
-            else:
-                skipped_count += 1
 
         return {"importedCount": imported_count, "skippedCount": skipped_count}

@@ -1,5 +1,34 @@
 import { wrapNodeLabel } from "../utils/formatters.js";
-import { getNodeStatus, getNodeTier } from "./status.js";
+import { getNodeScope, getNodeStatus, getNodeTier } from "./status.js";
+
+const NODE_TIER_SIZES = {
+  app: { size: 86, labelSize: 11, labelWidth: 78 },
+  database: { size: 62, labelSize: 9, labelWidth: 58 },
+  web: { size: 58, labelSize: 9, labelWidth: 56 },
+  queue: { size: 58, labelSize: 9, labelWidth: 56 },
+  external: { size: 60, labelSize: 9, labelWidth: 58 },
+  customer: { size: 60, labelSize: 9, labelWidth: 58 },
+  default: { size: 56, labelSize: 9, labelWidth: 54 }
+};
+
+function getNodeVisualSize(tier, isPrimary, isConnectedHub) {
+  const base = NODE_TIER_SIZES[tier] || NODE_TIER_SIZES.default;
+  if (isPrimary) {
+    return {
+      size: Math.max(base.size + 18, tier === "app" ? 106 : 88),
+      labelSize: Math.max(base.labelSize + 2, 12),
+      labelWidth: Math.max(base.labelWidth + 16, 76)
+    };
+  }
+  if (isConnectedHub) {
+    return {
+      size: base.size + 10,
+      labelSize: base.labelSize + 1,
+      labelWidth: base.labelWidth + 10
+    };
+  }
+  return base;
+}
 
 /**
  * Convert backend graph records into the element format expected by Cytoscape.
@@ -8,7 +37,7 @@ import { getNodeStatus, getNodeTier } from "./status.js";
  * display labels and query-driven highlight metadata.
  *
  * @param {{
- *   graph: { nodes: { id: string, properties?: Record<string, unknown> }[], edges: { from: string, to: string, protocol?: string, protocal?: string, propagate?: boolean, properties?: Record<string, unknown> }[] },
+ *   graph: { nodes: { id: string, properties?: Record<string, unknown> }[], edges: { from: string, to: string, protocol?: string, protocal?: string, interactionType?: string, impact?: string, propagate?: boolean, reason?: string, properties?: Record<string, unknown> }[] },
  *   selected: string,
  *   queryMode: string,
  *   affectedSet: Set<string>,
@@ -46,18 +75,21 @@ export function buildGraphElements({
       const degree = nodeDegrees.get(node.id) || 0;
       const isPrimary = node.id === primaryNodeId;
       const isLarge = isPrimary || (degree >= 3 && degree >= largeDegree);
-      const wrapLength = isPrimary ? 15 : isLarge ? 13 : 10;
+      const nodeTier = getNodeTier(node.properties?.tier, node.properties?.systemType);
+      const nodeSize = getNodeVisualSize(nodeTier, isPrimary, isLarge);
+      const wrapLength = isPrimary ? 15 : isLarge ? 13 : nodeTier === "app" ? 12 : 10;
 
       return {
         data: {
           id: node.id,
           label: wrapNodeLabel(node.id, wrapLength),
           degree,
-          nodeTier: getNodeTier(node.properties?.systemType),
+          nodeTier,
+          nodeScope: getNodeScope(node.properties?.systemType),
           nodeRole: isPrimary ? "primary" : isLarge ? "large" : "standard",
-          nodeSize: isPrimary ? 108 : isLarge ? 82 : 54,
-          labelSize: isPrimary ? 13 : isLarge ? 11 : 8,
-          labelWidth: isPrimary ? 96 : isLarge ? 76 : 52,
+          nodeSize: nodeSize.size,
+          labelSize: nodeSize.labelSize,
+          labelWidth: nodeSize.labelWidth,
           properties: node.properties || {},
           status: getNodeStatus({
             id: node.id,
@@ -79,7 +111,10 @@ export function buildGraphElements({
         label: edge.protocol || "AFFECTS",
         protocol: edge.protocol || "AFFECTS",
         protocal: edge.protocal || "",
+        interactionType: edge.interactionType || "",
+        impact: edge.impact || "",
         propagate: typeof edge.propagate === "boolean" ? edge.propagate : true,
+        reason: edge.reason || "",
         properties: edge.properties || {}
       }
     }))

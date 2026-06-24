@@ -108,6 +108,9 @@ def _is_primary_graph_result(tool: str, result: Any, current_primary: Any = None
         "getEdgesByProtocol",
         "getSystemsByType",
         "groupSystemsByType",
+        "groupSystemsByTier",
+        "groupSystemsByComponentKind",
+        "groupSystemsByOwnerDomain",
     }:
         return True
     if tool == "getSystemById":

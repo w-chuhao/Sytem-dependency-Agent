@@ -132,8 +132,6 @@ export function useGraphWorkspace() {
     const cy = cyRef.current;
     if (!cy) return;
     cy.fit(cy.elements(), 40);
-    cy.zoom(1);
-    cy.center();
   }, []);
 
   const resetGraphState = useCallback(() => {

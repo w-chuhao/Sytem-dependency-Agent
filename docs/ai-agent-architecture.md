@@ -72,6 +72,12 @@ listRootCauses
 getFullGraph
 ```
 
+These tools use the current tier-aware Neo4j graph schema. `System` nodes may
+include `displayName`, `systemType`, `tier`, `componentKind`, `ownerDomain`,
+and `ownerDomain`. Directed `AFFECTS` relationships may include `protocol`,
+`interactionType`, `impact`, `propagate`, and `reason`; the relationship
+direction is failure-impact direction.
+
 `UserPreferenceToolProvider` exposes controlled profile-memory tools:
 
 ```text

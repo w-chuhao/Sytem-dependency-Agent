@@ -117,15 +117,15 @@ Dependency graph tools:
 | Tool | Purpose |
 | --- | --- |
 | `resolveSystemReference` | Resolve an approximate system name to a stored `systemId` |
-| `getSystemById` | Read one stored system |
+| `getSystemById` | Read one stored system and its node metadata |
 | `listSystems` | List all system IDs |
 | `countSystems` | Count stored systems |
 | `listSystemTypes` | List distinct system types |
 | `listProtocols` | List distinct dependency protocols |
-| `getEdgesByProtocol` | List direct edges for one protocol |
+| `getEdgesByProtocol` | List direct edges for one protocol, including relationship metadata |
 | `getSystemsByType` | List systems matching one type |
 | `groupSystemsByType` | Group explicit or previous-result systems by `systemType` |
-| `getDownstreamGraph` | Get the direct downstream graph for one system |
+| `getDownstreamGraph` | Get the direct downstream graph for one system, including node and edge metadata |
 | `listAffectedSystems` | List impacted downstream systems |
 | `listRootCauses` | List upstream root-cause candidates |
 | `getFullGraph` | Read the full graph topology |
@@ -146,6 +146,13 @@ Session-memory tool:
 `saveUserPreference` is limited to user profile preferences. Graph data writes
 remain outside graph chat. `proposeSessionMemoryUpdate` does not persist by
 itself; the backend validates proposals before updating `session_state`.
+
+Neo4j graph tools expose the tier-aware schema. `System` nodes may include
+`displayName`, `systemType`, `tier`, `componentKind`, `ownerDomain`, and
+`ownerDomain`. `AFFECTS` relationships may include `protocol`,
+`interactionType`, `impact`, `propagate`, and `reason`. `AFFECTS` direction is
+failure-impact direction: if the source node is down, degraded, or changed, the
+target node may be affected.
 
 ## Entity Resolution
 

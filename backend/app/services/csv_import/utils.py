@@ -19,8 +19,24 @@ CSV_FIELD_PATTERNS = {
         re.compile(r"^from.*type$"),
         re.compile(r"^system_a_type$"),
     ],
+    "targetSystemType": [
+        re.compile(r"^target.*type$"),
+        re.compile(r"^to.*type$"),
+        re.compile(r"^system_b_type$"),
+    ],
+    "sourceDisplayName": [re.compile(r"^source.*display.*name$"), re.compile(r"^source.*name$")],
+    "targetDisplayName": [re.compile(r"^target.*display.*name$"), re.compile(r"^target.*name$")],
+    "sourceTier": [re.compile(r"^source.*tier$")],
+    "targetTier": [re.compile(r"^target.*tier$")],
+    "sourceComponentKind": [re.compile(r"^source.*component.*kind$"), re.compile(r"^source.*kind$")],
+    "targetComponentKind": [re.compile(r"^target.*component.*kind$"), re.compile(r"^target.*kind$")],
+    "sourceOwnerDomain": [re.compile(r"^source.*owner.*domain$"), re.compile(r"^source.*domain$")],
+    "targetOwnerDomain": [re.compile(r"^target.*owner.*domain$"), re.compile(r"^target.*domain$")],
     "protocol": [re.compile(r"protocol"), re.compile(r"interface"), re.compile(r"channel")],
+    "interactionType": [re.compile(r"interaction.*type"), re.compile(r"dependency.*type")],
+    "impact": [re.compile(r"^impact$"), re.compile(r"criticality"), re.compile(r"severity")],
     "propagate": [re.compile(r"propagate"), re.compile(r"cascade"), re.compile(r"transitive")],
+    "reason": [re.compile(r"reason"), re.compile(r"description"), re.compile(r"explanation")],
 }
 
 
@@ -43,6 +59,19 @@ def normalize_system_type(value: Any) -> str:
     if normalized == "external":
         return "External"
     return text
+
+
+# Normalizes CSV enum-style values into the lowercase tokens used by graph metadata.
+def normalize_token(value: Any) -> str:
+    return str(value or "").strip().lower().replace(" ", "_").replace("-", "_")
+
+
+# Normalizes tier values while accepting common CSV shorthand.
+def normalize_tier(value: Any) -> str:
+    normalized = normalize_token(value)
+    if normalized == "db":
+        return "database"
+    return normalized
 
 
 # Normalizes a CSV header for field-pattern matching.

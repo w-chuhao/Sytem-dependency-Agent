@@ -61,6 +61,36 @@ class StubGraphService:
             "missingSystemIds": [],
         }
 
+    # Groups a previous result set by stored tier for follow-up tests.
+    def group_systems_by_tier(self, system_ids):
+        return {
+            "groups": [
+                {"tier": "app", "systems": list(system_ids), "count": len(system_ids)},
+            ],
+            "count": len(system_ids),
+            "missingSystemIds": [],
+        }
+
+    # Groups a previous result set by stored component kind for follow-up tests.
+    def group_systems_by_component_kind(self, system_ids):
+        return {
+            "groups": [
+                {"componentKind": "service", "systems": list(system_ids), "count": len(system_ids)},
+            ],
+            "count": len(system_ids),
+            "missingSystemIds": [],
+        }
+
+    # Groups a previous result set by stored owner domain for follow-up tests.
+    def group_systems_by_owner_domain(self, system_ids):
+        return {
+            "groups": [
+                {"ownerDomain": "payment", "systems": list(system_ids), "count": len(system_ids)},
+            ],
+            "count": len(system_ids),
+            "missingSystemIds": [],
+        }
+
 
 # Provides a test double used to isolate behavior in this test module.
 class StubAgentRunner:
@@ -758,6 +788,12 @@ def test_graph_tool_metadata_registers_current_tools():
     assert GRAPH_TOOL_METADATA["listAffectedSystems"].requires_resolved_system is True
     assert GRAPH_TOOL_METADATA["groupSystemsByType"].mode == "read_only"
     assert GRAPH_TOOL_METADATA["groupSystemsByType"].requires_resolved_system is False
+    assert GRAPH_TOOL_METADATA["groupSystemsByTier"].mode == "read_only"
+    assert GRAPH_TOOL_METADATA["groupSystemsByTier"].requires_resolved_system is False
+    assert GRAPH_TOOL_METADATA["groupSystemsByComponentKind"].mode == "read_only"
+    assert GRAPH_TOOL_METADATA["groupSystemsByComponentKind"].requires_resolved_system is False
+    assert GRAPH_TOOL_METADATA["groupSystemsByOwnerDomain"].mode == "read_only"
+    assert GRAPH_TOOL_METADATA["groupSystemsByOwnerDomain"].requires_resolved_system is False
     assert GRAPH_TOOL_METADATA["countSystems"].requires_resolved_system is False
     assert GRAPH_TOOL_METADATA["recallUserPreferences"].domain == "memory"
     assert GRAPH_TOOL_METADATA["saveUserPreference"].mode == "write_profile"
@@ -768,6 +804,9 @@ def test_dependency_graph_tool_provider_registers_grouping_tool():
     tool_names = {tool.name for tool in DependencyGraphToolProvider().build_tools()}
 
     assert "groupSystemsByType" in tool_names
+    assert "groupSystemsByTier" in tool_names
+    assert "groupSystemsByComponentKind" in tool_names
+    assert "groupSystemsByOwnerDomain" in tool_names
 
 
 # Verifies the explicit LangGraph loop records a multi-step tool trace.
@@ -1114,6 +1153,9 @@ def test_langgraph_prompt_includes_closest_tool_workflow():
     assert "Use getFullGraph when the question needs graph-wide node or edge metadata" in INVESTIGATION_AGENT_PROMPT
     assert "lastResultSet.systemIds" in INVESTIGATION_AGENT_PROMPT
     assert "call groupSystemsByType" in INVESTIGATION_AGENT_PROMPT
+    assert "call groupSystemsByTier" in INVESTIGATION_AGENT_PROMPT
+    assert "call groupSystemsByComponentKind" in INVESTIGATION_AGENT_PROMPT
+    assert "call groupSystemsByOwnerDomain" in INVESTIGATION_AGENT_PROMPT
     assert "Do not continue with that closest candidate unless the user explicitly chooses it" in INVESTIGATION_AGENT_PROMPT
 
 

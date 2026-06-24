@@ -85,7 +85,23 @@ class GraphService:
     def group_systems_by_type(self, system_ids: list[str]) -> dict[str, Any]:
         return self._repository.group_systems_by_type(system_ids)
 
+    # Groups provided system IDs by tier for follow-up analysis of prior result sets.
+    def group_systems_by_tier(self, system_ids: list[str]) -> dict[str, Any]:
+        return self._repository.group_systems_by_tier(system_ids)
+
+    # Groups provided system IDs by componentKind for follow-up analysis of prior result sets.
+    def group_systems_by_component_kind(self, system_ids: list[str]) -> dict[str, Any]:
+        return self._repository.group_systems_by_component_kind(system_ids)
+
+    # Groups provided system IDs by ownerDomain for follow-up analysis of prior result sets.
+    def group_systems_by_owner_domain(self, system_ids: list[str]) -> dict[str, Any]:
+        return self._repository.group_systems_by_owner_domain(system_ids)
+
     # Relationship edge operations.
+
+    # Merges one source system node from a CSV import row.
+    def upsert_system_node(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._repository.upsert_system_node(payload)
 
     # Merges one dependency import row into source, target, and relationship data.
     def upsert_dependency_row(self, payload: dict[str, Any]) -> dict[str, Any]:

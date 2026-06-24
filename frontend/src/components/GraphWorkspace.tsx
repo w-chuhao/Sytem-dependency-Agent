@@ -59,11 +59,13 @@ export function GraphWorkspace({
       <div className="graph-workspace-main">
         <section className="graph-status-row" aria-label="Graph summary">
           <div className="legend">
-            <span><i className="dot internal" />Internal</span>
+            <span><i className="dot web" />Web</span>
+            <span><i className="dot app" />App</span>
+            <span><i className="dot database" />Database</span>
             <span><i className="dot external" />External</span>
             <span><i className="dot normal" />Unclassified</span>
-            <span><i className="dot selected" />Selected system</span>
-            <span><i className="dot affected" />Query match</span>
+            <span><i className="dot selected" />Down / selected</span>
+            <span><i className="dot affected" />Affected</span>
           </div>
           <div className="counts">
             <span><strong>{graph.nodes.length}</strong> systems</span>

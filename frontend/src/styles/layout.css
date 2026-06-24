@@ -166,8 +166,16 @@
   background: var(--cy-node-default-bg);
 }
 
-.dot.internal {
-  background: var(--cy-node-internal-bg);
+.dot.web {
+  background: var(--cy-node-web-bg);
+}
+
+.dot.app {
+  background: var(--cy-node-app-bg);
+}
+
+.dot.database {
+  background: var(--cy-node-database-bg);
 }
 
 .dot.external {
@@ -179,7 +187,8 @@
 }
 
 .dot.affected {
-  background: var(--danger);
+  background: var(--cy-node-affected-bg);
+  border: 1px solid var(--cy-node-affected-border);
 }
 
 .graph-layout {

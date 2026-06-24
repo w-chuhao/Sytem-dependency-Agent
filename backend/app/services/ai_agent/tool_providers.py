@@ -84,9 +84,8 @@ class DependencyGraphToolProvider(ToolProvider):
             context = get_context()
             return context.graph_service.list_systems_by_type(systemType.strip())
 
-        # Groups explicit or previous-result systems by their stored systemType.
-        def group_systems_by_type(systemIds: list[str] | None = None) -> dict[str, Any]:
-            context = get_context()
+        # Returns explicit system IDs or falls back to the previous system result set.
+        def requested_or_previous_system_ids(context: AgentRunContext, systemIds: list[str] | None = None) -> list[str]:
             requested_system_ids = [str(system_id).strip() for system_id in (systemIds or []) if str(system_id).strip()]
             if not requested_system_ids:
                 last_result_set = context.session_state.get("lastResultSet") if isinstance(context.session_state, dict) else {}
@@ -96,6 +95,15 @@ class DependencyGraphToolProvider(ToolProvider):
                         for system_id in last_result_set.get("systemIds", [])
                         if str(system_id).strip()
                     ]
+            return requested_system_ids
+
+        # Groups explicit or previous-result systems with one approved graph service method.
+        def group_systems(
+            systemIds: list[str] | None,
+            grouping_method: Any,
+        ) -> dict[str, Any]:
+            context = get_context()
+            requested_system_ids = requested_or_previous_system_ids(context, systemIds)
             if not requested_system_ids:
                 return {
                     "groups": [],
@@ -103,7 +111,27 @@ class DependencyGraphToolProvider(ToolProvider):
                     "missingSystemIds": [],
                     "message": "No previous system result set is available for grouping.",
                 }
-            return context.graph_service.group_systems_by_type(requested_system_ids)
+            return grouping_method(requested_system_ids)
+
+        # Groups explicit or previous-result systems by their stored systemType.
+        def group_systems_by_type(systemIds: list[str] | None = None) -> dict[str, Any]:
+            context = get_context()
+            return group_systems(systemIds, context.graph_service.group_systems_by_type)
+
+        # Groups explicit or previous-result systems by their stored tier.
+        def group_systems_by_tier(systemIds: list[str] | None = None) -> dict[str, Any]:
+            context = get_context()
+            return group_systems(systemIds, context.graph_service.group_systems_by_tier)
+
+        # Groups explicit or previous-result systems by their stored componentKind.
+        def group_systems_by_component_kind(systemIds: list[str] | None = None) -> dict[str, Any]:
+            context = get_context()
+            return group_systems(systemIds, context.graph_service.group_systems_by_component_kind)
+
+        # Groups explicit or previous-result systems by their stored ownerDomain.
+        def group_systems_by_owner_domain(systemIds: list[str] | None = None) -> dict[str, Any]:
+            context = get_context()
+            return group_systems(systemIds, context.graph_service.group_systems_by_owner_domain)
 
         # Fetches the direct downstream graph for one system.
         def get_downstream_graph(systemId: str) -> dict[str, Any]:
@@ -137,7 +165,7 @@ class DependencyGraphToolProvider(ToolProvider):
             make_tool(
                 get_system_by_id,
                 name="getSystemById",
-                description="Get one stored system by exact resolved systemId, including available node properties such as systemType.",
+                description="Get one stored system by exact resolved systemId, including node properties such as displayName, systemType, tier, componentKind, and ownerDomain.",
                 args_schema=SystemIdArgs,
             ),
             make_tool(
@@ -164,7 +192,7 @@ class DependencyGraphToolProvider(ToolProvider):
             make_tool(
                 get_edges_by_protocol,
                 name="getEdgesByProtocol",
-                description="List direct dependency edges for one protocol.",
+                description="List direct AFFECTS edges for one protocol, including interactionType, impact, propagate, reason, and relationship properties.",
                 args_schema=ProtocolArgs,
             ),
             make_tool(
@@ -179,11 +207,29 @@ class DependencyGraphToolProvider(ToolProvider):
                 description="Group explicit systemIds, or the previous session result set when systemIds is omitted, by stored systemType. Use for follow-ups like split them by internal and external.",
                 args_schema=SystemIdsArgs,
             ),
+            make_tool(
+                group_systems_by_tier,
+                name="groupSystemsByTier",
+                description="Group explicit systemIds, or the previous session result set when systemIds is omitted, by stored tier such as web, app, database, queue, external, or customer.",
+                args_schema=SystemIdsArgs,
+            ),
+            make_tool(
+                group_systems_by_component_kind,
+                name="groupSystemsByComponentKind",
+                description="Group explicit systemIds, or the previous session result set when systemIds is omitted, by stored componentKind such as service, postgres, kafka_topic, or external_api.",
+                args_schema=SystemIdsArgs,
+            ),
+            make_tool(
+                group_systems_by_owner_domain,
+                name="groupSystemsByOwnerDomain",
+                description="Group explicit systemIds, or the previous session result set when systemIds is omitted, by stored ownerDomain such as payment, order, inventory, or platform.",
+                args_schema=SystemIdsArgs,
+            ),
             # Dependency traversal and graph projection tools.
             make_tool(
                 get_downstream_graph,
                 name="getDownstreamGraph",
-                description="Get the direct downstream graph for one system.",
+                description="Get the direct downstream graph for one system, including node metadata and AFFECTS edge metadata.",
                 args_schema=SystemIdArgs,
             ),
             make_tool(

@@ -25,17 +25,21 @@
   --shadow-soft: 0 8px 22px rgba(15, 23, 42, 0.06);
   --glow: 0 10px 26px rgba(56, 189, 248, 0.16);
 
-  --cy-node-internal-bg: #1f8fa4;
-  --cy-node-external-bg: #bf6f8f;
-  --cy-node-default-bg: #3f4247;
+  --cy-node-web-bg: #2f80ed;
+  --cy-node-app-bg: #16a085;
+  --cy-node-database-bg: #7c3aed;
+  --cy-node-queue-bg: #d97706;
+  --cy-node-external-bg: #b45309;
+  --cy-node-customer-bg: #c2410c;
+  --cy-node-default-bg: #64748b;
   --cy-node-text: #15181d;
   --cy-node-bright-text: #f7f8fa;
   --cy-node-primary-border: #15171a;
-  --cy-node-selected-bg: #c9473f;
+  --cy-node-selected-bg: #dc2626;
   --cy-node-selected-border: #ffffff;
-  --cy-node-affected-bg: #9cae31;
-  --cy-node-affected-border: #dce78a;
-  --cy-node-highlight-text: #ffffff;
+  --cy-node-affected-bg: #fecaca;
+  --cy-node-affected-border: #ef4444;
+  --cy-node-highlight-text: #7f1d1d;
   --cy-edge-color: rgba(61, 64, 70, 0.54);
   --cy-graph-border: rgba(255, 255, 255, 0.9);
   --cy-edge-text: #3f4650;

@@ -19,14 +19,14 @@ GRAPH_EXPLANATION_INSTRUCTIONS = [
 
 GRAPH_EXPLANATION_TASK_INSTRUCTIONS = [
     "Explain what the current result means, what stands out, and what the operator should inspect next.",
-    "In the explanation, group the systems according to their system types.",
+    "When metadata is available, group or compare systems by tier, systemType, ownerDomain, componentKind, or impact.",
 ]
 
 TOOL_RESULT_EXPLANATION_INSTRUCTIONS = [
     "You are explaining a read-only graph tool result to an operator.",
     "Use only the provided tool trace and graph data.",
     "Do not say no results, no dependencies, or empty graph if graphData contains systems, nodes, edges, or affected/root-cause rows.",
-    "Do not invent systems, protocols, owners, causes, severity, health status, or business impact.",
+    "Do not invent systems, protocols, interaction types, owners, causes, impact, health status, or business impact.",
     "Write a polished operator-facing explanation with short sections.",
     "Use this structure when useful:",
     "- Impact Analysis Summary: <selected system>",
@@ -50,7 +50,7 @@ GRAPH_ANSWER_VERIFIER_INSTRUCTIONS = [
     "You are a verifier for a read-only Neo4j dependency graph chatbot.",
     "Check whether the draft answer is fully grounded in the provided tool trace and graph data.",
     "The tool trace and graph data are the only source of graph truth.",
-    "Flag invented systems, protocols, causes, severity, owners, operational status, or business impact.",
+    "Flag invented systems, protocols, interaction types, causes, impact, owners, operational status, or business impact.",
     "Preserve useful wording when it is grounded.",
     "If the draft is grounded, approve it.",
     "If unsupported claims exist, revise the answer so every claim is supported by the provided data.",

@@ -76,7 +76,7 @@ const graphDataLoader = new GraphDataLoader();
  *   graph: { nodes: any[], edges: any[] },
  *   affected: string[],
  *   rootCauses: { systemId: string, minHops: number }[],
- *   protocolEdges: { fromSystem: string, toSystem: string, protocol: string }[],
+ *   protocolEdges: { fromSystem: string, toSystem: string, protocol: string, interactionType?: string, impact?: string, propagate?: boolean, reason?: string }[],
  *   typedSystems: string[],
  *   loading: boolean,
  *   error: string,

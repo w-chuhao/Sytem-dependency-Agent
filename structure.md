@@ -223,8 +223,22 @@ Import behavior:
 
 ```text
 apply: false -> preview rows and return validation issues
-apply: true  -> persist valid dependency rows to Neo4j
+apply: true  -> persist valid node and dependency rows to Neo4j
 ```
+
+Each CSV row creates or updates the source `System` node. If `target_system_id`
+is present, the same row also creates or updates one directed `AFFECTS` edge to
+an existing Neo4j node or a node planned as a `source_system_id` elsewhere in
+the same CSV batch. The current recommended headers are:
+
+```text
+source_system_id,source_display_name,source_system_type,source_tier,source_component_kind,source_owner_domain,target_system_id,protocol,interaction_type,impact,propagate,reason
+```
+
+Rows without a target are node-only. Rows with a target are node-plus-edge rows
+and require `protocol`, `interaction_type`, `impact`, and `propagate`. The
+source is the failure source and the target is the affected component; for a
+three-tier stack this usually means `database -> app -> web`.
 
 After a successful apply, the frontend calls `refreshAll()` so the graph reloads
 from Neo4j.
@@ -552,6 +566,9 @@ Neo4j:
 
 - Source of truth for `System` nodes.
 - Source of truth for directed `AFFECTS` relationships.
+- Stores node metadata such as `tier`, `componentKind`, and `ownerDomain`.
+- Stores edge metadata such as `protocol`, `interactionType`, `impact`,
+  `propagate`, and `reason`.
 - Owns dependency traversal, protocol filters, type filters, and graph topology.
 
 Postgres:

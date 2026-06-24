@@ -5,8 +5,12 @@
  * or edge styling without mixing presentation rules into the main app component.
  *
  * @param {{
- *   nodeInternalBg: string,
+ *   nodeWebBg: string,
+ *   nodeAppBg: string,
+ *   nodeDatabaseBg: string,
+ *   nodeQueueBg: string,
  *   nodeExternalBg: string,
+ *   nodeCustomerBg: string,
  *   nodeDefaultBg: string,
  *   nodeText: string,
  *   nodeBrightText: string,
@@ -39,8 +43,7 @@ export function buildStylesheet(cyTheme) {
         "min-zoomed-font-size": 7,
         width: "data(nodeSize)",
         height: "data(nodeSize)",
-        "border-width": 2,
-        "border-color": "rgba(255, 255, 255, 0.78)",
+        "border-width": 0,
         "overlay-padding": 6,
         "transition-property": "background-color, border-color, width, height, opacity",
         "transition-duration": "150ms"
@@ -59,33 +62,57 @@ export function buildStylesheet(cyTheme) {
     {
       selector: "node[nodeRole = 'large']",
       style: {
-        "border-width": 2.5,
         "line-height": 1.08
       }
     },
     {
       selector: "node[nodeRole = 'primary']",
       style: {
-        "border-width": 4,
-        "border-color": cyTheme.nodePrimaryBorder,
         "font-weight": "800",
         "line-height": 1.08
       }
     },
     {
-      selector: "node[nodeTier = 'internal']",
+      selector: "node[nodeTier = 'web']",
       style: {
-        "background-color": cyTheme.nodeInternalBg,
+        "background-color": cyTheme.nodeWebBg,
+        color: cyTheme.nodeBrightText
+      }
+    },
+    {
+      selector: "node[nodeTier = 'app']",
+      style: {
+        "background-color": cyTheme.nodeAppBg,
         color: cyTheme.nodeBrightText,
-        "border-color": cyTheme.graphBorder
+        "font-weight": "700"
+      }
+    },
+    {
+      selector: "node[nodeTier = 'database']",
+      style: {
+        "background-color": cyTheme.nodeDatabaseBg,
+        color: cyTheme.nodeBrightText
+      }
+    },
+    {
+      selector: "node[nodeTier = 'queue']",
+      style: {
+        "background-color": cyTheme.nodeQueueBg,
+        color: cyTheme.nodeBrightText
       }
     },
     {
       selector: "node[nodeTier = 'external']",
       style: {
         "background-color": cyTheme.nodeExternalBg,
-        color: cyTheme.nodeBrightText,
-        "border-color": cyTheme.graphBorder
+        color: cyTheme.nodeBrightText
+      }
+    },
+    {
+      selector: "node[nodeTier = 'customer']",
+      style: {
+        "background-color": cyTheme.nodeCustomerBg,
+        color: cyTheme.nodeBrightText
       }
     },
     {
@@ -94,10 +121,8 @@ export function buildStylesheet(cyTheme) {
         label: "data(label)",
         "min-zoomed-font-size": 0,
         "background-color": cyTheme.nodeSelectedBg,
-        color: cyTheme.nodeHighlightText,
-        "font-weight": "700",
-        "border-width": 4,
-        "border-color": cyTheme.nodeSelectedBorder
+        color: "#ffffff",
+        "font-weight": "700"
       }
     },
     {
@@ -106,9 +131,7 @@ export function buildStylesheet(cyTheme) {
         label: "data(label)",
         "background-color": cyTheme.nodeAffectedBg,
         color: cyTheme.nodeHighlightText,
-        "font-weight": "700",
-        "border-width": 3,
-        "border-color": cyTheme.nodeAffectedBorder
+        "font-weight": "700"
       }
     },
     {

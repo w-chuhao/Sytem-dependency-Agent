@@ -1,9 +1,16 @@
 const EDITABLE_IMPORT_HEADERS = [
   "source_system_id",
-  "target_system_id",
+  "source_display_name",
   "source_system_type",
+  "source_tier",
+  "source_component_kind",
+  "source_owner_domain",
+  "target_system_id",
   "protocol",
-  "propagate"
+  "interaction_type",
+  "impact",
+  "propagate",
+  "reason"
 ];
 
 class CsvCell {
@@ -50,12 +57,20 @@ export class CsvImportRows {
    */
   serializeRow(row) {
     const mapped = row.mapped || {};
+    const hasTarget = Boolean(mapped.targetSystemId);
     const values = {
       source_system_id: mapped.sourceSystemId,
-      target_system_id: mapped.targetSystemId,
+      source_display_name: mapped.sourceDisplayName,
       source_system_type: mapped.sourceSystemType,
-      protocol: mapped.protocol,
-      propagate: typeof mapped.propagate === "boolean" ? String(mapped.propagate) : mapped.propagate
+      source_tier: mapped.sourceTier,
+      source_component_kind: mapped.sourceComponentKind,
+      source_owner_domain: mapped.sourceOwnerDomain,
+      target_system_id: mapped.targetSystemId,
+      protocol: hasTarget ? mapped.protocol : "",
+      interaction_type: hasTarget ? mapped.interactionType : "",
+      impact: hasTarget ? mapped.impact : "",
+      propagate: hasTarget && typeof mapped.propagate === "boolean" ? String(mapped.propagate) : hasTarget ? mapped.propagate : "",
+      reason: hasTarget ? mapped.reason : ""
     };
 
     return EDITABLE_IMPORT_HEADERS
