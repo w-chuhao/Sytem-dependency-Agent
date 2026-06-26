@@ -164,15 +164,23 @@ Base URL: `http://localhost:8000`
   rather than arbitrary model-generated Cypher or SQL.
 - `docs/database.md` explains the current Neo4j/Postgres responsibilities and
   each Postgres memory table.
+- `docs/rag-architecture.md` summarizes the future RAG/OpenSearch evidence
+  architecture, including ingestion, chunking, metadata, retrieval tools,
+  full-source fallback, conversation control, and evaluation.
 - The long-term architecture direction is documented in
   `docs/future-architecture.md`. Future changes should keep the dependency graph
   as the center of the product while preparing for Kubernetes discovery,
   observability integrations, incident detection, OpenSearch-backed retrieval,
-  and typed AI tooling.
+  typed AI tooling, and chat-ops channels such as a Telegram bot MVP followed
+  by a possible Microsoft Teams bot.
 - The AI architecture intentionally uses approved typed tools instead of
   model-generated Cypher, SQL, OpenSearch DSL, Loki queries, or PromQL in the
   normal user workflow. Future generic tools should expose flexible validated
   parameters while backend services own query construction.
+- Future storage boundaries should keep Prometheus as metrics truth, Neo4j as
+  dependency truth, Postgres as memory/session/audit truth, and OpenSearch as a
+  search database for logs, operational evidence, and rebuildable long-term
+  memory search projections.
 - LangGraph remains the primary orchestration layer. PydanticAI can be
   considered later for narrow structured-output helper nodes, but it should not
   replace the current LangGraph workflow unless it clearly improves control,

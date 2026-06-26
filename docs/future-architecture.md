@@ -2,7 +2,8 @@
 
 This document is a roadmap. It describes the long-term product direction beyond
 the current dependency graph app. Current implementation details live in
-`structure.md`, and AI/memory details live in `docs/ai-agent-architecture.md`.
+`structure.md`, AI/memory details live in `docs/ai-agent-architecture.md`, and
+RAG/OpenSearch evidence details live in `docs/rag-architecture.md`.
 
 ## Current vs Future
 
@@ -20,6 +21,9 @@ Roadmap, not yet fully implemented:
 
 - Kubernetes discovery workers.
 - Logs, metrics, traces, alerts, and incident stores.
+- Chat-ops delivery through external messaging channels, starting with a
+  Telegram bot MVP for alerts, suggestions, and user queries, with Microsoft
+  Teams as a later enterprise channel.
 - Richer long-term memory records in Postgres with optional `pgvector`
   embeddings and RAG over prior investigations, incidents, runbooks, and
   evidence references.
@@ -71,6 +75,8 @@ Postgres and pgvector
 
 OpenSearch
   -> Runbook, incident, ticket, log, alert, and investigation-document search
+  -> Optional raw log store when the deployment chooses OpenSearch for logs
+  -> Rebuildable search/vector projections of selected long-term memories
   -> Hybrid keyword/vector retrieval, filtering, and aggregations
 ```
 
@@ -99,6 +105,7 @@ The backend should own stable APIs for:
 - health state
 - logs and metrics lookup
 - alerts and incidents
+- chat-ops channel adapters for Telegram first and Teams later
 - AI chat and tool execution
 - memory retrieval, memory writes, and audit records
 - operational document ingestion and retrieval
@@ -108,6 +115,49 @@ Near-term changes should continue using the existing FastAPI backend.
 Additional workers or services should be introduced only when they provide a
 clear benefit for Kubernetes integrations, anomaly detection, or typed AI
 orchestration.
+
+## Chat-Ops Channel Roadmap
+
+External messaging channels should be treated as thin delivery and input
+adapters over the same backend services used by the web app. The next MVP
+channel should be a Telegram bot because it is free to start, has a simple
+HTTP-based bot API, and is suitable for personal or small-team alerts,
+suggestions, and dependency queries.
+
+Near-term Telegram bot capabilities:
+
+- receive deterministic alerts or risk suggestions from the backend
+- accept short user queries such as impacted systems, possible root causes, or
+  recent risk signals
+- call the same FastAPI/LangGraph graph-chat endpoint or a channel-specific
+  backend facade
+- return concise text plus stable references to systems, incidents, or evidence
+- preserve read-only graph behavior unless a future confirmed action flow is
+  explicitly designed
+
+Microsoft Teams is feasible later and should be treated as an enterprise
+chat-ops channel. Teams can support conversational bots, notification bots,
+command bots, and workflow bots, but it usually adds more setup around app
+registration, tenant permissions, installation scopes, and enterprise identity.
+The platform should therefore keep channel-specific code behind adapters so
+Telegram can be replaced or complemented by Teams without rewriting graph,
+alerting, memory, or AI orchestration logic.
+
+Suggested channel boundary:
+
+```text
+Telegram or Teams webhook/activity
+  -> channel adapter
+  -> backend channel service
+  -> graph, alert, incident, memory, or LangGraph tools
+  -> normalized response
+  -> channel formatter
+```
+
+Channel adapters should not contain dependency traversal, incident scoring, or
+AI prompt logic. They should authenticate the sender, normalize the incoming
+message, map the channel user or chat to an internal user/session identity,
+call backend services, and format the response for that channel.
 
 ## Graph Data Layer
 
@@ -162,7 +212,8 @@ Use existing observability tools instead of building collectors from scratch.
 
 Likely integrations:
 
-- logs through Fluent Bit, Promtail, or Vector into Loki
+- logs through Fluent Bit, Promtail, Vector, or OpenTelemetry Collector into
+  Loki or OpenSearch
 - metrics through Prometheus or VictoriaMetrics
 - traces through OpenTelemetry Collector into Tempo or Jaeger
 - Kubernetes events through the Kubernetes API
@@ -180,23 +231,32 @@ typed metric tools such as:
 - `get_latency(service_id, window)`
 - `get_restart_count(service_id, window)`
 
-Loki should be the primary log source. It should answer recent and historical
-log questions using service, namespace, pod, container, and time-window labels.
-The backend should expose typed log tools such as:
+Logs should have one primary raw log source. Loki and OpenSearch are both
+acceptable choices; use Loki when the stack wants a purpose-built log store, or
+OpenSearch when log search, document search, and dashboards are intentionally
+consolidated there. Avoid duplicating all raw logs into both systems without a
+specific retention, cost, or query reason.
+
+The raw log source should answer recent and historical log questions using
+service, namespace, pod, container, and time-window labels. The backend should
+expose typed log tools such as:
 
 - `get_recent_logs(service_id, minutes)`
 - `search_logs(service_id, query, window)`
 - `get_error_logs(service_id, window)`
 
 Do not copy raw logs into Postgres memory. Long-term memory should store compact
-investigation summaries and evidence references such as the Loki query, time
-window, service ID, and short result summary. Loki remains the log store.
+investigation summaries and evidence references such as the log query, time
+window, service ID, backend source, and short result summary. The selected raw
+log backend remains the log source of truth.
 
-OpenSearch can complement Loki when the product needs cross-source operational
-search across runbooks, incidents, tickets, alert summaries, investigation
-documents, and selected log-derived summaries. It should not replace the
-primary log or metric stores. Treat it as an evidence search and retrieval
-backend with stable references back to source systems and original records.
+OpenSearch can complement a separate log store when the product needs
+cross-source operational search across runbooks, incidents, tickets, alert
+summaries, investigation documents, and selected log-derived summaries. If
+OpenSearch is chosen as the raw log store, keep metrics in Prometheus and keep
+app memory/session truth in Postgres; do not turn OpenSearch into the owner for
+all platform data. Treat OpenSearch as a search database with stable references
+back to source systems and original records.
 
 ## OpenSearch Evidence Layer
 
@@ -208,7 +268,13 @@ just a library and not a text-to-SQL engine.
 Recommended responsibilities:
 
 - Store searchable chunks and metadata for runbooks, incident reports, tickets,
-  alert summaries, log summaries, deployment notes, and investigation artifacts.
+  alert summaries, log summaries or selected raw log events, deployment notes,
+  and investigation artifacts.
+- Store raw logs only when the deployment explicitly chooses OpenSearch as the
+  log platform. Otherwise store compact log findings or summaries with
+  references back to the log source.
+- Store rebuildable search/vector projections of selected long-term memory
+  records, keyed back to authoritative Postgres memory IDs.
 - Support hybrid retrieval where lexical search and vector similarity both
   matter.
 - Support filters such as `systemId`, source type, time range, severity, owner
@@ -223,10 +289,14 @@ Recommended boundaries:
 - Neo4j remains the source of truth for dependency relationships.
 - Postgres remains the source of truth for sessions, audit records, durable
   app memory, and user preferences.
-- Loki/Prometheus or equivalent observability systems remain the source of
-  truth for raw logs and metrics.
+- Prometheus or an equivalent metrics system remains the source of truth for raw
+  metric time series.
+- Loki or OpenSearch can be the source of truth for raw logs, but choose one
+  primary raw log backend unless duplication is deliberate.
 - OpenSearch stores searchable evidence and selected denormalized metadata; it
-  should not silently override current graph, log, metric, or incident truth.
+  should not silently override current graph, metric, memory, or incident truth.
+  For long-term memory, OpenSearch should be treated as a rebuildable search
+  index over Postgres-owned memory records.
 
 Potential indexes:
 
@@ -235,8 +305,9 @@ runbook_chunks
 incident_chunks
 ticket_chunks
 alert_summaries
-log_summaries or selected log_events
+log_events or log_summaries
 investigation_summaries
+memory_chunks
 ```
 
 Each indexed record should include stable identifiers and references:
@@ -329,7 +400,7 @@ pre-failure signals, normal baseline windows, resolutions, and false positives.
 Recommended future detection flow:
 
 ```text
-Loki, Prometheus, Kubernetes API, OpenSearch evidence
+Selected log backend, Prometheus, Kubernetes API, OpenSearch evidence
   -> Detection worker
       -> Extract structured risk signals
       -> Compare against baselines and thresholds
@@ -356,14 +427,15 @@ Useful future records may include:
 - `failure_patterns` as long-term memory records that describe what was
   observed before a confirmed incident.
 
-Raw Loki logs and raw Prometheus samples should remain in their native stores.
-The platform should store compact summaries and references in Postgres memory,
-such as:
+Raw log records and raw Prometheus samples should remain in their native stores.
+If OpenSearch is the chosen log backend, raw logs remain in OpenSearch rather
+than being copied into Postgres memory. The platform should store compact
+summaries and references in Postgres memory, such as:
 
 - the service or system ID
 - the signal type
 - the time window
-- the Loki or Prometheus query
+- the log or Prometheus query
 - a short result summary
 - related dependency path
 - confirmed root cause and resolution when known
@@ -458,8 +530,8 @@ Long-term memory should store:
 - summarized Prometheus findings with metric-query references
 - runbook references
 - user-confirmed durable preferences
-- evidence references to Loki, Prometheus, Neo4j, Kubernetes events, and future
-  trace stores
+- evidence references to the selected log backend, Prometheus, Neo4j,
+  Kubernetes events, and future trace stores
 
 Recommended storage shape:
 
@@ -480,10 +552,28 @@ long_term_memories
   embedding
 ```
 
-Use `pgvector` for semantic retrieval after exact metadata retrieval works.
-The first version should support simple filters by user ID, memory type, system
-ID, and time. Embeddings can then improve retrieval for similar past incidents,
-related runbooks, and prior investigations.
+Use `pgvector` or OpenSearch vector fields for semantic retrieval after exact
+metadata retrieval works. The first version should support simple filters by
+user ID, memory type, system ID, and time. Embeddings can then improve
+retrieval for similar past incidents, related runbooks, and prior
+investigations.
+
+When OpenSearch is used for memory retrieval, it should store a derived
+`memory_chunks` search projection, not become the memory source of truth:
+
+```text
+Postgres long_term_memories
+  -> authoritative memory ID, ownership, confidence, lifecycle, audit metadata
+
+OpenSearch memory_chunks
+  -> searchable text, tags, system IDs, optional embedding, sourceId -> memory ID
+```
+
+This intentional duplication gives memory two capabilities: Postgres governs
+whether a memory is active, deleted, expired, superseded, user-confirmed, or
+visible to a user/team; OpenSearch finds relevant memories quickly through
+keyword, filter, and vector search. The OpenSearch index should be rebuildable
+from Postgres, and indexing failures should not destroy the underlying memory.
 
 Vectorize compact long-term summaries and failure patterns, not short-term
 session state, raw logs, or raw metric samples. Useful embedded text includes:
@@ -496,7 +586,7 @@ session state, raw logs, or raw metric samples. Useful embedded text includes:
 
 This allows the agent and detection worker to answer questions such as "have we
 seen this before?" or "does this risk pattern look similar to a previous
-incident?" while still checking current Loki, Prometheus, Kubernetes, and Neo4j
+incident?" while still checking current log, Prometheus, Kubernetes, and Neo4j
 evidence before making claims.
 
 Memory precedence should remain:
@@ -557,9 +647,9 @@ Example evidence references:
 }
 ```
 
-The agent should query Loki, Prometheus, Neo4j, and long-term memory through
-typed backend tools, combine the evidence, and persist only compact summaries
-and references into Postgres memory.
+The agent should query the selected log backend, Prometheus, Neo4j, and
+long-term memory through typed backend tools, combine the evidence, and persist
+only compact summaries and references into Postgres memory.
 
 OpenSearch evidence references should use the same style:
 

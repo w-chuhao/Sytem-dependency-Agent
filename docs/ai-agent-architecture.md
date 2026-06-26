@@ -4,8 +4,9 @@ This document is the detailed AI, tool-use, and memory reference for the
 system dependency platform. Use it when changing graph chat, LangGraph workflow
 behavior, tool safety, structured evidence, verifier behavior, or memory.
 
-For the current end-to-end request flow, see `structure.md`. For durable repo
-rules, see `AGENTS.md`.
+For the current end-to-end request flow, see `structure.md`. For RAG and
+OpenSearch evidence architecture, see `docs/rag-architecture.md`. For durable
+repo rules, see `AGENTS.md`.
 
 ## Current AI Graph Chat
 
@@ -205,6 +206,9 @@ Roadmap items:
   the product starts ingesting runbooks, incidents, tickets, logs, alert
   records, and investigation documents that need hybrid keyword/vector search
   and filtering.
+- If OpenSearch is used for memory retrieval, index selected long-term memories
+  as a rebuildable `memory_chunks` search projection keyed back to Postgres
+  memory IDs. Do not make OpenSearch the authoritative memory store.
 - Add a memory retrieval node to the LangGraph workflow before answer generation
   or deeper investigation.
 - Return memory citations for prior sessions, incidents, runbooks, documents,
@@ -218,8 +222,26 @@ Use Postgres and `pgvector` for durable memory summaries, user-scoped memory,
 investigation summaries, and metadata-rich records that belong to the app.
 Use OpenSearch for high-volume or text-heavy operational evidence such as
 runbook chunks, incident documents, tickets, log events or log summaries, and
-searchable investigation artifacts. Neo4j remains the source of truth for
-dependency relationships.
+searchable investigation artifacts. OpenSearch may also hold a derived
+search/vector copy of selected long-term memory records. Neo4j remains the
+source of truth for dependency relationships.
+
+The durable memory split should be:
+
+```text
+Postgres owns memory:
+  identity, user/tenant scope, confidence, source session/tool run, status,
+  expiry, deletion, supersession, and audit metadata
+
+OpenSearch finds memory:
+  searchable text, tags, system IDs, optional embedding, score, and sourceId
+  pointing back to the Postgres memory record
+```
+
+This gives the AI strong retrieval without weakening governance. If a user
+corrects, deletes, or supersedes a memory, update Postgres first and then
+delete or reindex the OpenSearch projection. If OpenSearch is unavailable, the
+memory still exists and can be reindexed later.
 
 ## Roadmap Agent Architecture
 
@@ -236,12 +258,21 @@ Future investigation workflows may add:
 - runbook retrieval tools
 - OpenSearch hybrid search tools
 - richer memory retrieval tools
+- channel delivery tools for approved alert or suggestion notifications
 
 Keep the same safety model: route intent, plan evidence gathering, call typed
 tools, normalize evidence, verify claims, and return frontend-ready references.
 Separate LangGraph workflows should be added only when a capability becomes
 genuinely distinct, such as full incident investigation or Kubernetes health
 analysis.
+
+Channel tools should be used sparingly and behind explicit backend policy.
+Telegram should be the first external channel MVP for alerts, suggestions, and
+queries. A later Microsoft Teams bot is feasible as a separate adapter, but the
+agent workflow should still use the same typed backend tools and audit trail.
+The model should not send arbitrary outbound messages directly; backend code
+should decide which alert or suggestion is allowed, who can receive it, and what
+evidence references are included.
 
 ## Bounded Parallel Evidence Gathering
 
@@ -277,7 +308,8 @@ Use semaphores or equivalent concurrency gates at multiple levels:
 
 Tool failures should be normalized as partial evidence instead of failing the
 entire investigation whenever possible. For example, an answer can use Neo4j
-and Prometheus evidence while reporting that OpenSearch or log search timed out.
+and Prometheus evidence while reporting that OpenSearch log or evidence search
+timed out.
 
 ## Retrieval And Evaluation Roadmap
 

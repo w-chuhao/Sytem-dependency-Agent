@@ -98,6 +98,7 @@ docs/chatbot.md                  graph-chat request and tool behavior
 docs/database.md                 Neo4j/Postgres responsibilities and table docs
 docs/future-architecture.md      long-term platform roadmap
 docs/graph-schema.md             Neo4j graph model and query semantics
+docs/rag-architecture.md         RAG, OpenSearch evidence, ingestion, and evaluation direction
 ```
 
 ## Frontend Routing

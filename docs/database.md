@@ -9,8 +9,9 @@ This project currently uses two main data stores:
 
 Future architecture may add OpenSearch as a separate search and analytics
 backend for operational evidence such as runbooks, incidents, tickets, alerts,
-log summaries, and investigation artifacts. OpenSearch is not currently part of
-the active database setup documented here.
+raw logs when OpenSearch is the chosen log store, log summaries, long-term
+memory search projections, and investigation artifacts. OpenSearch is not
+currently part of the active database setup documented here.
 
 Postgres is configured through `POSTGRES_DSN`, for example:
 
@@ -219,15 +220,19 @@ user_preferences
 ## Future OpenSearch Role
 
 OpenSearch should be treated as a search database for text-heavy operational
-evidence, not as the source of truth for dependencies, sessions, or raw metrics.
+evidence, not as the source of truth for dependencies, sessions, app-owned
+memory records, or raw metrics.
 It can support:
 
 - full-text search over runbooks, incidents, tickets, and investigation notes
+- raw log storage and search if the deployment chooses OpenSearch as the log
+  platform
 - vector or hybrid keyword/vector retrieval for RAG
 - filtering by `systemId`, source type, time range, severity, status,
   environment, owner domain, and tags
 - aggregations over indexed operational records
 - citeable evidence records for the AI assistant and frontend evidence panels
+- rebuildable search/vector copies of selected Postgres long-term memories
 
 Recommended future indexes:
 
@@ -236,8 +241,10 @@ runbook_chunks
 incident_chunks
 ticket_chunks
 alert_summaries
+log_events
 log_summaries
 investigation_summaries
+memory_chunks
 ```
 
 Recommended indexed fields:
@@ -257,11 +264,47 @@ Recommended indexed fields:
 | `embedding` | Vector embedding when semantic retrieval is enabled |
 | `source_uri` | Link or reference back to the original source |
 
-OpenSearch records should store references back to original sources. Postgres
-memory should store compact summaries and evidence references, not duplicate
-large raw documents or raw logs. Neo4j remains authoritative for dependency
-relationships; OpenSearch evidence can support an answer but should not
-silently override the graph.
+OpenSearch records should store references back to original sources. If
+OpenSearch stores raw logs, those log records are still observability data, not
+Postgres memory. Postgres memory should store compact summaries and evidence
+references, not duplicate large raw documents, raw logs, or raw metric samples.
+Neo4j remains authoritative for dependency relationships; OpenSearch evidence
+can support an answer but should not silently override the graph.
+
+## Future Long-Term Memory Split
+
+Long-term memory should use Postgres as the source of truth and OpenSearch only
+as a search projection when richer retrieval is needed.
+
+Postgres should own:
+
+- stable memory IDs
+- user or tenant ownership
+- memory type, confidence, and source metadata
+- source session, incident, or tool-call references
+- status such as active, deleted, expired, or superseded
+- audit fields for creation, correction, deletion, and reindexing
+
+OpenSearch `memory_chunks` should own:
+
+- searchable memory text
+- tags, system IDs, and memory type filters
+- optional embedding vectors
+- relevance scoring fields
+- `sourceId` pointing back to the Postgres memory ID
+
+The duplication is intentional:
+
+```text
+Postgres owns whether a memory is valid and visible.
+OpenSearch finds memories relevant to a question.
+```
+
+When a memory is created or updated, the backend can write Postgres first, then
+index or update the OpenSearch projection. If OpenSearch indexing fails, the
+memory still exists in Postgres and can be reindexed later. A future
+implementation may track `search_index_status`, `search_indexed_at`, and
+`search_index_error` on memory rows or ingestion jobs.
 
 ## Useful Inspection Queries
 

@@ -92,7 +92,9 @@ Closest-tool workflow:
 Formatting:
 - In final_answer.answer, always start with a concise 2-4 sentence summary of what the tools found and what it means.
 - Mention useful counts, key implications, and unavailable facts in the summary when supported by tool results.
-- Do not repeat the complete node or result list in final_answer.answer; the UI renders structured tool data after the summary.
+- The UI does not show raw result payloads for normal graph answers, so include the important returned systems, edges, protocols, groups, or counts directly in final_answer.answer.
+- For protocol or edge results, state the connected systems in readable form, such as `source -> target via protocol`, and include impact, interactionType, or propagate only when returned and useful.
+- For long result sets, do not dump every raw field. Give the count, list the most important or first 10 systems/edges, and say the result set is larger when applicable.
 - Keep summaries concise, grounded, and useful for an operator.
 - Return JSON only in one of these shapes:
   { "type": "tool_call", "tool": "toolName", "args": { ... }, "reason": "..." }

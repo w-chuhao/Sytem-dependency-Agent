@@ -1164,6 +1164,12 @@ def test_langgraph_prompt_includes_closest_tool_workflow():
     assert "Do not continue with that closest candidate unless the user explicitly chooses it" in INVESTIGATION_AGENT_PROMPT
 
 
+def test_langgraph_prompt_includes_text_summary_for_hidden_raw_data():
+    assert "UI does not show raw result payloads" in INVESTIGATION_AGENT_PROMPT
+    assert "source -> target via protocol" in INVESTIGATION_AGENT_PROMPT
+    assert "first 10 systems/edges" in INVESTIGATION_AGENT_PROMPT
+
+
 def resolver_stub():
     class ResolverStub:
         def resolve(self, _question, _raw_system_id):

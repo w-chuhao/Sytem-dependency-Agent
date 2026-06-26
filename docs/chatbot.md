@@ -220,7 +220,8 @@ while preserving the same architecture: route intent, plan evidence gathering,
 call typed backend tools, verify claims, and return structured references.
 
 Future capabilities may include log, metric, incident, runbook, Kubernetes, and
-richer memory retrieval tools. Those should be implemented behind backend
+richer memory retrieval tools, plus external chat-ops channels for alerts,
+suggestions, and user queries. Those should be implemented behind backend
 services and typed tools, not as direct model access to production systems.
 
 Useful future tool families:
@@ -234,6 +235,7 @@ Useful future tool families:
 | Metric lookup | Fetch error rate, latency, saturation, restart count, and availability signals |
 | Incident search | Find similar incidents, timelines, root causes, and resolutions |
 | Evaluation | Compare chunking and retrieval strategies with coverage and precision metrics |
+| Channel adapter | Send or receive approved alert, suggestion, and query messages through Telegram first, then Teams later |
 
 OpenSearch should be treated as the operational evidence search backend when
 the platform needs large-scale document search, hybrid keyword/vector retrieval,
@@ -245,3 +247,9 @@ PydanticAI is not forbidden as a technology choice, but LangGraph should remain
 the primary workflow engine. If PydanticAI is introduced, prefer narrow helper
 roles such as structured output synthesis or schema validation inside a
 LangGraph node, not replacement of the full graph-chat workflow.
+
+The next chat-ops MVP should be a Telegram bot. It should call the same backend
+chat and alert services as the web app, map Telegram users or chats to internal
+user/session identities, and keep dependency graph writes out of chat by
+default. Microsoft Teams can be added later as an enterprise channel through a
+separate adapter with the same backend contract.

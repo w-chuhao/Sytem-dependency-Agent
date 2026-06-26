@@ -75,6 +75,11 @@ agents do not spend tokens on long background docs unless a task needs them.
   retrieval should follow the same tool contract: the model selects approved
   tools and structured parameters, while backend services build and execute the
   actual query.
+- Keep Postgres authoritative for session state, user preferences, durable
+  long-term memory records, ownership, lifecycle, and audit. OpenSearch may
+  store raw logs if chosen as the log backend and may store rebuildable
+  search/vector projections of long-term memories, but it should not own memory
+  validity or lifecycle.
 - For detailed AI architecture, tool safety, and memory rules, read
   `docs/ai-agent-architecture.md`.
 
