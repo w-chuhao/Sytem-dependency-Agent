@@ -1,6 +1,22 @@
-from typing import Any, Literal, TypedDict
+from typing import Any, TypedDict
 
 from pydantic import BaseModel, Field
+
+from .tools.dependency_graph_schemas import (
+    GraphQueryFilterArgs,
+    ProtocolArgs,
+    QueryDependencyGraphArgs,
+    ResolveSystemReferenceArgs,
+    SystemIdsArgs,
+    SystemIdArgs,
+    SystemTypeArgs,
+)
+from .tools.memory_schemas import (
+    ProposeLongTermMemoryArgs,
+    ProposeSessionMemoryUpdateArgs,
+    RecallLongTermMemoryArgs,
+    SaveUserPreferenceArgs,
+)
 
 
 # Defines the final answer shape that LangGraph returns to the API layer.
@@ -9,94 +25,6 @@ class AgentFinalAnswer(BaseModel):
     message: str = "Answered via read-only investigation agent."
     answer: str = ""
     followUpSuggestions: list[str] = Field(default_factory=list)
-
-
-# Defines arguments for resolving approximate system names before graph lookups.
-class ResolveSystemReferenceArgs(BaseModel):
-    rawSystemId: str
-
-
-# Defines arguments for tools that require one exact systemId.
-class SystemIdArgs(BaseModel):
-    systemId: str
-
-
-# Defines arguments for protocol-filtered graph edge tools.
-class ProtocolArgs(BaseModel):
-    protocol: str
-
-
-# Defines arguments for system-type inventory tools.
-class SystemTypeArgs(BaseModel):
-    systemType: str
-
-
-# Defines arguments for tools that operate on a previous or explicit system set.
-class SystemIdsArgs(BaseModel):
-    systemIds: list[str] = Field(default_factory=list)
-
-
-# Defines one allowlisted graph-query filter. Backend services validate field,
-# operator, and scope before the repository builds parameterized Cypher.
-class GraphQueryFilterArgs(BaseModel):
-    field: str
-    operator: Literal["equals", "in", "contains", "exists"] = "equals"
-    value: Any = None
-    scope: Literal["source", "target", "any"] = "any"
-
-
-# Defines a flexible read-only dependency graph query. The model fills this
-# schema; backend code owns validation and Cypher generation.
-class QueryDependencyGraphArgs(BaseModel):
-    startSystemId: str = ""
-    direction: Literal["downstream", "upstream"] = "downstream"
-    maxDepth: int = Field(default=1, ge=1, le=4)
-    systemFilters: list[GraphQueryFilterArgs] = Field(default_factory=list)
-    dependencyFilters: list[GraphQueryFilterArgs] = Field(default_factory=list)
-    returnShape: Literal["graph", "systems", "edges", "count", "groups"] = "graph"
-    groupBy: Literal[
-        "",
-        "systemType",
-        "tier",
-        "componentKind",
-        "ownerDomain",
-        "protocol",
-        "interactionType",
-        "impact",
-        "propagate",
-    ] = ""
-    limit: int = Field(default=100, ge=1, le=200)
-
-
-# Defines arguments for saving one confirmed user preference.
-class SaveUserPreferenceArgs(BaseModel):
-    key: str
-    value: str
-    confidence: float = 1.0
-
-
-# Defines advisory session-memory proposals. The tool records candidates only;
-# graph-chat memory services decide whether anything is persisted.
-class ProposeSessionMemoryUpdateArgs(BaseModel):
-    conversationType: Literal[
-        "small_talk",
-        "graph_task",
-        "graph_followup",
-        "session_preference",
-        "clarification_reply",
-        "unsupported",
-    ] = "unsupported"
-    memoryType: Literal[
-        "session_goal",
-        "temporary_filter",
-        "session_preference",
-        "clarification",
-        "none",
-    ]
-    text: str = ""
-    confidence: float = 0.0
-    entities: dict[str, Any] = Field(default_factory=dict)
-    reason: str = ""
 
 
 # Tracks the mutable state passed between LangGraph nodes.

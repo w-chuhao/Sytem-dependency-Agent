@@ -1,0 +1,290 @@
+import re
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
+from uuid import UUID, uuid4
+
+from ...core.config import get_settings
+from ...repositories.long_term_memory_repository import LongTermMemoryRepository
+from ..ai_model import GeminiEmbeddingClient
+
+
+LONG_TERM_MEMORY_TYPES = {
+    "durable_preference",
+    "investigation_summary",
+    "resolution_note",
+    "failure_pattern",
+}
+MIN_LONG_TERM_MEMORY_CONFIDENCE = 0.75
+MAX_TITLE_LENGTH = 120
+MAX_SUMMARY_LENGTH = 1200
+MAX_EMBEDDING_TEXT_LENGTH = 2000
+
+
+@dataclass(frozen=True)
+class LongTermMemoryDecision:
+    allowed: bool
+    proposal: dict[str, Any] | None = None
+    reason: str = ""
+
+
+@dataclass
+class LongTermMemoryWriteGuard:
+    _secret_patterns: list[re.Pattern[str]] = field(
+        default_factory=lambda: [
+            re.compile(r"(?i)\b(api[_ -]?key|token|password|secret|credential)\s*[:=]\s*\S+"),
+            re.compile(r"(?i)\b(postgresql|postgres|neo4j|mysql|mongodb)://\S+"),
+            re.compile(r"(?i)\bsk-[A-Za-z0-9_-]+"),
+        ]
+    )
+
+    def validate_many(
+        self,
+        proposals: list[Any],
+        response: dict[str, Any],
+    ) -> list[dict[str, Any]]:
+        return [
+            decision.proposal
+            for proposal in proposals
+            if (decision := self.validate(proposal, response)).allowed and decision.proposal
+        ]
+
+    def validate(self, proposal: Any, response: dict[str, Any] | None = None) -> LongTermMemoryDecision:
+        if not isinstance(proposal, dict):
+            return self._reject("Proposal must be an object.")
+
+        memory_type = str(proposal.get("memoryType") or "").strip()
+        if memory_type not in LONG_TERM_MEMORY_TYPES:
+            return self._reject("Unsupported long-term memory type.")
+
+        confidence = self._bounded_confidence(proposal.get("confidence"))
+        if confidence < MIN_LONG_TERM_MEMORY_CONFIDENCE:
+            return self._reject("Long-term memory confidence is too low.")
+
+        title = self._compact(proposal.get("title"), MAX_TITLE_LENGTH)
+        summary = self._compact(proposal.get("summary"), MAX_SUMMARY_LENGTH)
+        if not title or not summary:
+            return self._reject("Long-term memory requires title and summary.")
+        if self._contains_secret(title) or self._contains_secret(summary):
+            return self._reject("Long-term memory contains a secret-like value.")
+
+        details = proposal.get("details") if isinstance(proposal.get("details"), dict) else {}
+        evidence_references = self._normalize_evidence_references(proposal.get("evidenceReferences"))
+        system_ids = self._normalize_system_ids(proposal.get("systemIds"))
+
+        if memory_type in {"investigation_summary", "resolution_note", "failure_pattern"}:
+            if not evidence_references and not self._has_current_evidence(response):
+                return self._reject("Investigation memories require evidence references.")
+        if memory_type == "failure_pattern" and not system_ids:
+            return self._reject("Failure patterns require related system IDs.")
+
+        embedding_text = self._compact(
+            proposal.get("embeddingText") or self._build_embedding_text(memory_type, title, summary, details),
+            MAX_EMBEDDING_TEXT_LENGTH,
+        )
+        if not embedding_text or self._contains_secret(embedding_text):
+            return self._reject("Long-term memory embedding text is invalid.")
+
+        return self._allow(
+            {
+                "memoryType": memory_type,
+                "title": title,
+                "summary": summary,
+                "details": details,
+                "systemIds": system_ids,
+                "evidenceReferences": evidence_references or self._evidence_from_response(response),
+                "confidence": confidence,
+                "embeddingText": embedding_text,
+                "expiresAt": proposal.get("expiresAt"),
+            }
+        )
+
+    def _build_embedding_text(self, memory_type: str, title: str, summary: str, details: dict[str, Any]) -> str:
+        detail_parts = []
+        for key in ("likelyCause", "impact", "resolution", "dependencyPath", "observedSignals"):
+            value = details.get(key)
+            if value:
+                detail_parts.append(f"{key}: {value}")
+        return "\n".join([f"type: {memory_type}", f"title: {title}", f"summary: {summary}", *detail_parts])
+
+    def _normalize_system_ids(self, value: Any) -> list[str]:
+        if not isinstance(value, list):
+            return []
+        normalized = []
+        for item in value:
+            system_id = str(item or "").strip()
+            if system_id and len(system_id) <= 120 and not self._contains_secret(system_id):
+                normalized.append(system_id)
+        return list(dict.fromkeys(normalized))[:20]
+
+    def _normalize_evidence_references(self, value: Any) -> list[dict[str, Any]]:
+        if not isinstance(value, list):
+            return []
+        return [item for item in value[:20] if isinstance(item, dict)]
+
+    def _has_current_evidence(self, response: dict[str, Any] | None) -> bool:
+        return bool(response and (response.get("evidence") or response.get("toolTrace") or response.get("references")))
+
+    def _evidence_from_response(self, response: dict[str, Any] | None) -> list[dict[str, Any]]:
+        if not response:
+            return []
+        evidence = response.get("evidence") if isinstance(response.get("evidence"), list) else []
+        references = response.get("references") if isinstance(response.get("references"), list) else []
+        tool_trace = response.get("toolTrace") if isinstance(response.get("toolTrace"), list) else []
+        compact_tools = [
+            {
+                "type": "tool_trace",
+                "tool": item.get("tool"),
+                "status": item.get("status"),
+                "args": item.get("args"),
+            }
+            for item in tool_trace[:10]
+            if isinstance(item, dict)
+        ]
+        return [*evidence[:10], *references[:10], *compact_tools][:20]
+
+    def _compact(self, value: Any, max_length: int) -> str:
+        text = " ".join(str(value or "").split())
+        return text[:max_length].rstrip()
+
+    def _contains_secret(self, text: str) -> bool:
+        return any(pattern.search(str(text or "")) for pattern in self._secret_patterns)
+
+    def _bounded_confidence(self, value: Any) -> float:
+        try:
+            return max(0.0, min(1.0, float(value)))
+        except (TypeError, ValueError):
+            return 0.0
+
+    def _allow(self, proposal: dict[str, Any]) -> LongTermMemoryDecision:
+        return LongTermMemoryDecision(allowed=True, proposal=proposal)
+
+    def _reject(self, reason: str) -> LongTermMemoryDecision:
+        return LongTermMemoryDecision(allowed=False, reason=reason)
+
+
+# Coordinates validation, embedding generation, persistence, and response mapping.
+class LongTermMemoryService:
+    def __init__(
+        self,
+        repository: LongTermMemoryRepository | None = None,
+        embedding_client: GeminiEmbeddingClient | None = None,
+    ):
+        self.repository = repository or LongTermMemoryRepository()
+        self.embedding_client = embedding_client or GeminiEmbeddingClient()
+        self.settings = get_settings()
+
+    def save_memory(
+        self,
+        user_id: str,
+        proposal: dict[str, Any],
+        source_session_id: str | None = None,
+    ) -> dict[str, Any]:
+        normalized_user_id = self._required_user_id(user_id)
+        embedding_text = str(proposal.get("embeddingText") or "").strip()
+        embedding = self.embedding_client.embed_text(embedding_text, "long-term memory embedding")
+        row = self.repository.insert_memory(
+            {
+                "id": uuid4(),
+                "user_id": normalized_user_id,
+                "memory_type": proposal["memoryType"],
+                "title": proposal["title"],
+                "summary": proposal["summary"],
+                "details": proposal.get("details") or {},
+                "system_ids": proposal.get("systemIds") or [],
+                "source_session_id": self._optional_uuid(source_session_id),
+                "source_event_ids": [],
+                "evidence_references": proposal.get("evidenceReferences") or [],
+                "confidence": proposal.get("confidence") or MIN_LONG_TERM_MEMORY_CONFIDENCE,
+                "embedding_text": embedding_text,
+                "embedding_provider": "gemini",
+                "embedding_model": self.settings.ai_embedding_model,
+                "embedding": embedding,
+                "expires_at": self._optional_datetime(proposal.get("expiresAt")),
+            }
+        )
+        return self._map_memory(row)
+
+    def save_many(
+        self,
+        user_id: str,
+        proposals: list[dict[str, Any]],
+        source_session_id: str | None = None,
+    ) -> list[dict[str, Any]]:
+        saved = []
+        for proposal in proposals:
+            try:
+                saved.append(self.save_memory(user_id, proposal, source_session_id))
+            except Exception as error:
+                print("[MemoryTool] saveLongTermMemory failed:", str(error))
+        return saved
+
+    def recall_memories(
+        self,
+        user_id: str,
+        query: str,
+        memory_type: str = "",
+        system_ids: list[str] | None = None,
+        limit: int = 5,
+    ) -> list[dict[str, Any]]:
+        normalized_user_id = self._required_user_id(user_id)
+        normalized_type = str(memory_type or "").strip()
+        normalized_system_ids = [str(item).strip() for item in (system_ids or []) if str(item).strip()]
+        normalized_limit = max(1, min(10, int(limit or 5)))
+        query_text = " ".join(str(query or "").split())
+        if not query_text:
+            rows = self.repository.list_memories(
+                normalized_user_id,
+                normalized_type,
+                normalized_system_ids,
+                normalized_limit,
+            )
+        else:
+            embedding = self.embedding_client.embed_text(query_text, "long-term memory recall")
+            rows = self.repository.search_memories(
+                normalized_user_id,
+                embedding,
+                normalized_type,
+                normalized_system_ids,
+                normalized_limit,
+            )
+        return [self._map_memory(row) for row in rows]
+
+    def _map_memory(self, row: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "type": "long_term_memory",
+            "memoryId": str(row.get("id")),
+            "memoryType": row.get("memory_type"),
+            "title": row.get("title"),
+            "summary": row.get("summary"),
+            "systemIds": list(row.get("system_ids") or []),
+            "confidence": float(row.get("confidence") or 0),
+            "evidenceReferences": row.get("evidence_references") or [],
+            "similarity": float(row["similarity"]) if row.get("similarity") is not None else None,
+            "createdAt": row["created_at"].isoformat() if row.get("created_at") else None,
+            "updatedAt": row["updated_at"].isoformat() if row.get("updated_at") else None,
+        }
+
+    def _required_user_id(self, user_id: str) -> str:
+        normalized = str(user_id or "").strip()
+        if not normalized:
+            raise ValueError("userId is required for long-term memory.")
+        return normalized
+
+    def _optional_uuid(self, value: str | None) -> UUID | None:
+        if not value:
+            return None
+        try:
+            return UUID(str(value))
+        except ValueError:
+            return None
+
+    def _optional_datetime(self, value: Any) -> datetime | None:
+        if not value:
+            return None
+        if isinstance(value, datetime):
+            return value
+        try:
+            return datetime.fromisoformat(str(value))
+        except ValueError:
+            return None

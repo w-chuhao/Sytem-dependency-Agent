@@ -1,10 +1,18 @@
 from backend.app.services.graph_chat import GraphChatService
 from backend.app.services.ai_agent import (
+    DEPENDENCY_GRAPH_TOOL_METADATA,
     DependencyGraphToolProvider,
     GRAPH_TOOL_METADATA,
     AgentRunContext,
     INVESTIGATION_AGENT_PROMPT,
+    LONG_TERM_MEMORY_TOOL_METADATA,
     LangGraphInvestigationAgentRunner,
+    SHORT_TERM_MEMORY_TOOL_METADATA,
+    USER_PROFILE_MEMORY_TOOL_METADATA,
+    SessionMemoryToolProvider,
+    ShortTermMemoryToolProvider,
+    UserPreferenceToolProvider,
+    UserProfileMemoryToolProvider,
 )
 
 
@@ -183,6 +191,31 @@ class DefaultGroupingPreferenceService:
     def recall_preferences(self, user_id):
         self.recalled_user_id = user_id
         return [{"key": "default_result_grouping", "value": "internal_external", "confidence": 1}]
+
+
+# Provides deterministic long-term memory recall without calling an embedding provider.
+class StubLongTermMemoryService:
+    def __init__(self, memories=None):
+        self.memories = [
+            {
+                "type": "long_term_memory",
+                "memoryId": "memory-1",
+                "memoryType": "failure_pattern",
+                "title": "Payment gateway Redis pool exhaustion",
+                "summary": "Previous payment gateway outage was fixed by rolling back concurrency and flushing stale Redis clients.",
+                "systemIds": ["AUTH-SVC"],
+                "confidence": 0.92,
+                "evidenceReferences": [],
+                "similarity": 0.88,
+                "createdAt": "2026-06-29T00:00:00+00:00",
+                "updatedAt": "2026-06-29T00:00:00+00:00",
+            }
+        ] if memories is None else memories
+        self.requests = []
+
+    def recall_memories(self, user_id, query, memory_type="", system_ids=None, limit=5):
+        self.requests.append((user_id, query, memory_type, system_ids or [], limit))
+        return self.memories
 
 
 # Provides a deterministic one-tool lookup response for verifier policy tests.
@@ -504,6 +537,7 @@ def test_graph_chat_service_skips_memory_for_blocked_write_request():
         agent_runner=agent_runner,
         session_service=session_service,
         preference_service=StubPreferenceService(),
+        long_term_memory_service=StubLongTermMemoryService([]),
     )
 
     result = service.answer_graph_query("delete the graph node AUTH-SVC", [], user_id="local-user-1")
@@ -641,10 +675,16 @@ def test_graph_chat_service_blocks_stale_system_id_and_recovers_with_current_res
     assert [item["tool"] for item in result["toolTrace"]] == [
         "listAffectedSystems",
         "resolveSystemReference",
+        "recallLongTermMemory",
         "listAffectedSystems",
     ]
     assert result["toolTrace"][0]["status"] == "error"
     assert result["toolTrace"][0]["errorType"] == "stale_or_ungrounded_system_id"
+    assert result["toolTrace"][2]["args"] == {
+        "query": "what will happen if canvas is down",
+        "systemIds": ["CANVAS"],
+        "limit": 5,
+    }
     assert result["toolTrace"][-1]["args"] == {"systemId": "CANVAS"}
     assert "CANVAS" in result["answer"]
 
@@ -780,6 +820,8 @@ def test_graph_tool_provider_registers_graph_tools():
     assert "queryDependencyGraph" in tool_names
     assert "recallUserPreferences" in tool_names
     assert "saveUserPreference" in tool_names
+    assert "recallLongTermMemory" in tool_names
+    assert "proposeLongTermMemory" in tool_names
 
 
 # Verifies static metadata exists for the current graph tool surface.
@@ -800,6 +842,17 @@ def test_graph_tool_metadata_registers_current_tools():
     assert GRAPH_TOOL_METADATA["countSystems"].requires_resolved_system is False
     assert GRAPH_TOOL_METADATA["recallUserPreferences"].domain == "memory"
     assert GRAPH_TOOL_METADATA["saveUserPreference"].mode == "write_profile"
+    assert GRAPH_TOOL_METADATA["recallLongTermMemory"].mode == "read_only"
+    assert GRAPH_TOOL_METADATA["proposeLongTermMemory"].mode == "memory_proposal"
+    assert DEPENDENCY_GRAPH_TOOL_METADATA["listAffectedSystems"] == GRAPH_TOOL_METADATA["listAffectedSystems"]
+    assert SHORT_TERM_MEMORY_TOOL_METADATA["proposeSessionMemoryUpdate"] == GRAPH_TOOL_METADATA["proposeSessionMemoryUpdate"]
+    assert USER_PROFILE_MEMORY_TOOL_METADATA["saveUserPreference"] == GRAPH_TOOL_METADATA["saveUserPreference"]
+    assert LONG_TERM_MEMORY_TOOL_METADATA["proposeLongTermMemory"] == GRAPH_TOOL_METADATA["proposeLongTermMemory"]
+
+
+def test_memory_tool_provider_aliases_keep_old_import_names():
+    assert SessionMemoryToolProvider is ShortTermMemoryToolProvider
+    assert UserPreferenceToolProvider is UserProfileMemoryToolProvider
 
 
 # Verifies the dependency graph provider exposes the previous-result grouping tool.
@@ -836,6 +889,44 @@ def test_langgraph_agent_runs_multi_step_tool_loop():
     assert [item["status"] for item in result["evidence"]] == ["ok", "ok"]
     assert result["references"] == []
     assert len(model_client.prompts) == 3
+
+
+def test_langgraph_agent_auto_recalls_long_term_memory_after_system_resolution():
+    model_client = SequenceModelClient(
+        [
+            '{"type":"tool_call","tool":"resolveSystemReference","args":{"rawSystemId":"auth"},"reason":"Resolve approximate system."}',
+            '{"type":"tool_call","tool":"listAffectedSystems","args":{"systemId":"AUTH-SVC"},"reason":"Find downstream systems."}',
+            '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.","answer":"AUTH-SVC affects PAYMENTS-SVC. Prior memory says to check Redis pools.","followUpSuggestions":[],"intent":"graphToolAgent"}',
+        ]
+    )
+    long_term_memory_service = StubLongTermMemoryService()
+    runner = LangGraphInvestigationAgentRunner(model_client=model_client)
+
+    result = runner.run(
+        "What is affected if auth is down?",
+        [],
+        StubGraphService(),
+        resolver_stub(),
+        user_id="local-user-1",
+        long_term_memory_service=long_term_memory_service,
+    )
+
+    assert [item["tool"] for item in result["toolTrace"]] == [
+        "resolveSystemReference",
+        "recallLongTermMemory",
+        "listAffectedSystems",
+    ]
+    assert result["toolTrace"][1]["args"] == {
+        "query": "What is affected if auth is down?",
+        "systemIds": ["AUTH-SVC"],
+        "limit": 5,
+    }
+    assert result["evidence"][1]["source"] == "long_term_memory"
+    assert result["memoryReferences"] == long_term_memory_service.memories
+    assert long_term_memory_service.requests == [
+        ("local-user-1", "What is affected if auth is down?", "", ["AUTH-SVC"], 5)
+    ]
+    assert result["data"] == ["PAYMENTS-SVC"]
 
 
 # Verifies result data preserves the main graph result when later tools fetch details.
@@ -932,6 +1023,50 @@ def test_langgraph_agent_groups_previous_result_set_from_session_state():
         "count": 2,
         "missingSystemIds": [],
     }
+
+
+def test_langgraph_agent_blocks_stale_grouping_for_new_outage_prompt():
+    model_client = SequenceModelClient(
+        [
+            (
+                '{"type":"tool_call","tool":"groupSystemsByOwnerDomain",'
+                '"args":{"systemIds":["order-app","payment-app"]},'
+                '"reason":"Incorrectly group previous result set."}'
+            ),
+            (
+                '{"type":"tool_call","tool":"resolveSystemReference",'
+                '"args":{"rawSystemId":"payment gateway"},"reason":"Resolve current outage system."}'
+            ),
+            (
+                '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.",'
+                '"answer":"payment-gateway is now grounded for investigation.","followUpSuggestions":[],"intent":"graphToolAgent"}'
+            ),
+        ]
+    )
+    runner = LangGraphInvestigationAgentRunner(model_client=model_client)
+
+    result = runner.run(
+        "payment gateway is down",
+        [],
+        StubGraphService(),
+        payment_gateway_resolver_stub(),
+        session_state={
+            "lastResultSet": {
+                "sourceTool": "listAffectedSystems",
+                "resultType": "systems",
+                "systemIds": ["order-app", "payment-app"],
+                "count": 2,
+            }
+        },
+    )
+
+    assert [item["tool"] for item in result["toolTrace"]] == [
+        "groupSystemsByOwnerDomain",
+        "resolveSystemReference",
+    ]
+    assert result["toolTrace"][0]["status"] == "error"
+    assert result["toolTrace"][0]["errorType"] == "stale_or_ungrounded_system_id"
+    assert result["toolTrace"][1]["result"]["resolvedSystemId"] == "payment-gateway"
 
 
 def test_langgraph_agent_exposes_session_memory_proposal_tool():
@@ -1036,6 +1171,10 @@ def test_investigation_agent_prompt_uses_memory_tool_only_for_useful_memory():
     assert "For small_talk or unsupported messages, do not call proposeSessionMemoryUpdate" in INVESTIGATION_AGENT_PROMPT
     assert "backend persists only validated proposals plus factual tool execution state" in INVESTIGATION_AGENT_PROMPT
     assert "default_result_grouping=internal_external" in INVESTIGATION_AGENT_PROMPT
+    assert "proposeLongTermMemory is advisory only" in INVESTIGATION_AGENT_PROMPT
+    assert "Do not store raw logs, raw metrics" in INVESTIGATION_AGENT_PROMPT
+    assert "Memory-aware investigation flow:" in INVESTIGATION_AGENT_PROMPT
+    assert "After resolving mentioned systems, call recallLongTermMemory" in INVESTIGATION_AGENT_PROMPT
 
 
 # Verifies max-step protection returns unsupported with preserved tool trace.
@@ -1174,5 +1313,13 @@ def resolver_stub():
     class ResolverStub:
         def resolve(self, _question, _raw_system_id):
             return {"status": "resolved", "resolvedSystemId": "AUTH-SVC", "candidates": []}
+
+    return ResolverStub()
+
+
+def payment_gateway_resolver_stub():
+    class ResolverStub:
+        def resolve(self, _question, _raw_system_id):
+            return {"status": "resolved", "resolvedSystemId": "payment-gateway", "candidates": []}
 
     return ResolverStub()

@@ -14,10 +14,12 @@ from .context import (
     set_current_run_context,
 )
 from .schemas import AgentFinalAnswer, AgentState
-from .session_memory_tool_provider import SessionMemoryToolProvider
 from .tool_execution_guard import ToolExecutionGuard, build_tool_error_result
-from .tool_providers import DependencyGraphToolProvider, ToolProvider
-from .user_preference_tool_provider import UserPreferenceToolProvider
+from .tools.base import ToolProvider
+from .tools.dependency_graph import DependencyGraphToolProvider
+from .tools.long_term_memory import LongTermMemoryToolProvider
+from .tools.short_term_memory import ShortTermMemoryToolProvider
+from .tools.user_profile_memory import UserProfileMemoryToolProvider
 from .memory_references import build_user_preference_memory_references
 
 
@@ -28,6 +30,20 @@ SYSTEM_RESULT_TOOLS = {
     "getSystemsByType",
     "listSystems",
 }
+GROUPING_TOOLS = {
+    "groupSystemsByType",
+    "groupSystemsByTier",
+    "groupSystemsByComponentKind",
+    "groupSystemsByOwnerDomain",
+}
+SYSTEM_STATUS_MEMORY_SIGNALS = re.compile(
+    r"\b("
+    r"affected|affects|blast radius|broken|degraded|dependency|dependencies|down|"
+    r"failed|failure|impact|incident|outage|root cause|root-cause|status|"
+    r"troubleshoot|troubleshooting|unavailable"
+    r")\b",
+    re.IGNORECASE,
+)
 
 
 # Runs the read-only LangGraph workflow that selects backend tools and returns a frontend-ready answer.
@@ -42,8 +58,9 @@ class LangGraphInvestigationAgentRunner:
     ):
         self.tool_providers = tool_providers or [
             DependencyGraphToolProvider(),
-            UserPreferenceToolProvider(),
-            SessionMemoryToolProvider(),
+            UserProfileMemoryToolProvider(),
+            ShortTermMemoryToolProvider(),
+            LongTermMemoryToolProvider(),
         ]
         self.summarizer = summarizer or GraphToolResultSummarizer()
         self.model_client = model_client or GeminiTextClient()
@@ -67,6 +84,7 @@ class LangGraphInvestigationAgentRunner:
         session_events: list[dict[str, Any]] | None = None,
         profile_preferences: list[dict[str, Any]] | None = None,
         preference_service: Any = None,
+        long_term_memory_service: Any = None,
     ) -> dict[str, Any]:
         context = AgentRunContext(
             graph_service=graph_service,
@@ -75,6 +93,7 @@ class LangGraphInvestigationAgentRunner:
             user_id=user_id,
             session_id=session_id,
             preference_service=preference_service,
+            long_term_memory_service=long_term_memory_service,
             profile_preferences=profile_preferences or [],
             session_state=session_state or {},
         )
@@ -119,8 +138,14 @@ class LangGraphInvestigationAgentRunner:
             "references": context.references,
             "memoryReferences": build_user_preference_memory_references(context.profile_preferences),
             "memoryProposals": context.memory_proposals,
+            "longTermMemoryProposals": context.long_term_memory_proposals,
             "followUpSuggestions": final_answer.followUpSuggestions,
         }
+        if context.long_term_memory_references:
+            response["memoryReferences"] = [
+                *response.get("memoryReferences", []),
+                *context.long_term_memory_references,
+            ]
         if isinstance(context.last_tool_data, dict) and isinstance(context.last_tool_data.get("candidates"), list):
             response["candidates"] = context.last_tool_data["candidates"]
         return response
@@ -216,7 +241,7 @@ class LangGraphInvestigationAgentRunner:
         reason = str(action.get("reason") or "Selected by LangGraph tool loop.").strip()
 
         decision = self.execution_guard.validate(tool_name, tool, args)
-        source = self._tool_trace_source(decision.metadata)
+        source = self._tool_trace_source(tool_name, decision.metadata)
         if not decision.allowed:
             result = build_tool_error_result(tool_name, decision)
             record_tool_result(
@@ -252,6 +277,40 @@ class LangGraphInvestigationAgentRunner:
                 "issues": [
                     "Do not reuse selectedSystems, visitedSystemIds, or lastResultSet for a new system-specific question.",
                     "Call resolveSystemReference for the system named in the current question before running this tool.",
+                ],
+            }
+            record_tool_result(
+                context,
+                self.summarizer,
+                tool_name,
+                args,
+                result,
+                reason,
+                status="error",
+                error_type="stale_or_ungrounded_system_id",
+                source=source,
+            )
+            return {
+                **state,
+                "toolTrace": context.tool_trace,
+                "evidence": context.evidence,
+                "references": context.references,
+                "lastToolData": context.last_tool_data,
+                "nextAction": {},
+                "status": "tool_executed",
+            }
+
+        if self._uses_stale_or_ungrounded_grouping_context(context, tool_name, args):
+            result = {
+                "status": "stale_or_ungrounded_system_id",
+                "tool": tool_name,
+                "message": (
+                    f"{tool_name} cannot group a previous result set for a new system-specific outage "
+                    "or status question before the mentioned system is resolved in this turn."
+                ),
+                "issues": [
+                    "Do not reuse lastResultSet for a new outage, impact, or system-status question.",
+                    "Call resolveSystemReference for the system named in the current question before grouping or traversal.",
                 ],
             }
             record_tool_result(
@@ -325,6 +384,8 @@ class LangGraphInvestigationAgentRunner:
         self._apply_default_result_grouping(context, tool_name, result)
         if tool_name == "recallUserPreferences" and isinstance(result, list):
             context.profile_preferences = result
+        if tool_name == "recallLongTermMemory" and isinstance(result, list):
+            context.long_term_memory_references = result
         if tool_name == "resolveSystemReference" and isinstance(result, dict) and result.get("status") != "resolved":
             return {
                 **state,
@@ -336,6 +397,8 @@ class LangGraphInvestigationAgentRunner:
                 "status": "final_answer",
                 "finalAnswer": self._build_reference_resolution_answer(result),
             }
+        if tool_name == "resolveSystemReference":
+            self._auto_recall_long_term_memory(context, result)
         return {
             **state,
             "toolTrace": context.tool_trace,
@@ -362,7 +425,10 @@ class LangGraphInvestigationAgentRunner:
     def _response_data(self, context: AgentRunContext) -> Any:
         if context.primary_tool_data is not None:
             return context.primary_tool_data
-        if context.tool_trace and context.tool_trace[-1].get("tool") == "proposeSessionMemoryUpdate":
+        if context.tool_trace and context.tool_trace[-1].get("tool") in {
+            "proposeSessionMemoryUpdate",
+            "proposeLongTermMemory",
+        }:
             return None
         return context.last_tool_data
 
@@ -418,9 +484,11 @@ class LangGraphInvestigationAgentRunner:
             return [str(item).strip() for item in value if isinstance(item, str) and str(item).strip()]
         return []
 
-    def _tool_trace_source(self, metadata: Any) -> str:
+    def _tool_trace_source(self, tool_name: str, metadata: Any) -> str:
+        if tool_name in {"recallLongTermMemory", "proposeLongTermMemory"}:
+            return "long_term_memory"
         if metadata and metadata.mode == "memory_proposal":
-            return "session_memory"
+            return "long_term_memory" if metadata.risk == "medium" else "session_memory"
         if metadata and metadata.domain == "memory":
             return "user_profile"
         return "dependency_graph"
@@ -448,6 +516,115 @@ class LangGraphInvestigationAgentRunner:
             return False
 
         return system_id not in self._current_turn_resolved_system_ids(context.tool_trace)
+
+    # Blocks previous-result grouping when the current turn is a new outage/status prompt.
+    def _uses_stale_or_ungrounded_grouping_context(
+        self,
+        context: AgentRunContext,
+        tool_name: str,
+        args: dict[str, Any],
+    ) -> bool:
+        if tool_name not in GROUPING_TOOLS:
+            return False
+        if self._question_allows_previous_system_context(context.question):
+            return False
+        if not self._looks_like_memory_relevant_system_question(context.question):
+            return False
+
+        current_turn_systems = self._current_turn_resolved_system_ids(context.tool_trace)
+        requested_system_ids = [
+            str(item).strip()
+            for item in (args.get("systemIds") or [])
+            if str(item).strip()
+        ]
+        if not requested_system_ids:
+            return True
+
+        normalized_question = self._normalize_identifier(context.question)
+        for system_id in requested_system_ids:
+            normalized_system_id = self._normalize_identifier(system_id)
+            if system_id in current_turn_systems:
+                continue
+            if normalized_system_id and normalized_system_id in normalized_question:
+                continue
+            return True
+        return False
+
+    # Recalls durable memories after a system is grounded, without depending on model tool choice.
+    def _auto_recall_long_term_memory(
+        self,
+        context: AgentRunContext,
+        resolve_result: Any,
+    ) -> None:
+        if not isinstance(resolve_result, dict) or resolve_result.get("status") != "resolved":
+            return
+        if not context.user_id or not context.long_term_memory_service:
+            return
+        if not self._looks_like_memory_relevant_system_question(context.question):
+            return
+
+        system_id = str(resolve_result.get("resolvedSystemId") or "").strip()
+        if not system_id or self._already_recalled_long_term_memory(context, system_id):
+            return
+
+        args = {"query": context.question, "systemIds": [system_id], "limit": 5}
+        started_at = time.perf_counter()
+        try:
+            memories = context.long_term_memory_service.recall_memories(
+                context.user_id,
+                context.question,
+                system_ids=[system_id],
+                limit=5,
+            )
+        except Exception as error:
+            duration_ms = self._elapsed_ms(started_at)
+            result = {
+                "status": "tool_runtime_error",
+                "tool": "recallLongTermMemory",
+                "message": "recallLongTermMemory failed during execution.",
+                "issues": [str(error) or "Tool invocation failed."],
+            }
+            record_tool_result(
+                context,
+                self.summarizer,
+                "recallLongTermMemory",
+                args,
+                result,
+                "Automatically recalled long-term memory after resolving the current system.",
+                status="error",
+                error_type="tool_runtime_error",
+                duration_ms=duration_ms,
+                source="long_term_memory",
+            )
+            return
+
+        duration_ms = self._elapsed_ms(started_at)
+        context.long_term_memory_references = memories
+        record_tool_result(
+            context,
+            self.summarizer,
+            "recallLongTermMemory",
+            args,
+            memories,
+            "Automatically recalled long-term memory after resolving the current system.",
+            status="ok",
+            error_type=None,
+            duration_ms=duration_ms,
+            source="long_term_memory",
+        )
+
+    def _already_recalled_long_term_memory(self, context: AgentRunContext, system_id: str) -> bool:
+        for trace_item in context.tool_trace:
+            if not isinstance(trace_item, dict) or trace_item.get("tool") != "recallLongTermMemory":
+                continue
+            args = trace_item.get("args") if isinstance(trace_item.get("args"), dict) else {}
+            recalled_system_ids = [str(item).strip() for item in args.get("systemIds", []) if str(item).strip()]
+            if system_id in recalled_system_ids:
+                return True
+        return False
+
+    def _looks_like_memory_relevant_system_question(self, question: str) -> bool:
+        return bool(SYSTEM_STATUS_MEMORY_SIGNALS.search(str(question or "")))
 
     # Allows previous selected/result systems only for explicit follow-up wording.
     def _question_allows_previous_system_context(self, question: str) -> bool:

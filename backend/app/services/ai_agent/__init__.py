@@ -11,24 +11,31 @@ from .schemas import (
     AgentFinalAnswer,
     AgentState,
     ProtocolArgs,
+    ProposeLongTermMemoryArgs,
     ProposeSessionMemoryUpdateArgs,
+    RecallLongTermMemoryArgs,
     ResolveSystemReferenceArgs,
     SaveUserPreferenceArgs,
     SystemIdsArgs,
     SystemIdArgs,
     SystemTypeArgs,
 )
-from .tool_providers import (
-    DependencyGraphToolProvider,
-    ToolProvider,
-)
-from .session_memory_tool_provider import SessionMemoryToolProvider
-from .user_preference_tool_provider import UserPreferenceToolProvider
-from .tool_execution_guard import (
+from .tools.base import ToolProvider
+from .tools.dependency_graph import DependencyGraphToolProvider
+from .tools.long_term_memory import LongTermMemoryToolProvider
+from .tools.metadata import (
+    DEPENDENCY_GRAPH_TOOL_METADATA,
     GRAPH_TOOL_METADATA,
+    LONG_TERM_MEMORY_TOOL_METADATA,
+    SHORT_TERM_MEMORY_TOOL_METADATA,
+    USER_PROFILE_MEMORY_TOOL_METADATA,
+    ToolMetadata,
+)
+from .tools.short_term_memory import SessionMemoryToolProvider, ShortTermMemoryToolProvider
+from .tools.user_profile_memory import UserPreferenceToolProvider, UserProfileMemoryToolProvider
+from .tool_execution_guard import (
     ToolExecutionDecision,
     ToolExecutionGuard,
-    ToolMetadata,
 )
 
 __all__ = [
@@ -38,18 +45,27 @@ __all__ = [
     "AgentRunContext",
     "AgentState",
     "DependencyGraphToolProvider",
+    "DEPENDENCY_GRAPH_TOOL_METADATA",
     "GRAPH_TOOL_METADATA",
     "LangGraphInvestigationAgentRunner",
+    "LONG_TERM_MEMORY_TOOL_METADATA",
+    "LongTermMemoryToolProvider",
     "ProtocolArgs",
+    "ProposeLongTermMemoryArgs",
     "ProposeSessionMemoryUpdateArgs",
+    "RecallLongTermMemoryArgs",
     "ResolveSystemReferenceArgs",
     "SaveUserPreferenceArgs",
+    "SHORT_TERM_MEMORY_TOOL_METADATA",
     "SystemIdsArgs",
     "SystemIdArgs",
     "SystemTypeArgs",
     "ToolProvider",
     "SessionMemoryToolProvider",
+    "ShortTermMemoryToolProvider",
+    "USER_PROFILE_MEMORY_TOOL_METADATA",
     "UserPreferenceToolProvider",
+    "UserProfileMemoryToolProvider",
     "ToolExecutionDecision",
     "ToolExecutionGuard",
     "ToolMetadata",

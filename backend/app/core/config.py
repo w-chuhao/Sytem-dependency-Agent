@@ -27,6 +27,11 @@ class Settings(BaseSettings):
         default="gemini-2.5-flash-lite",
         validation_alias=AliasChoices("AI_VERIFIER_MODEL", "GEMINI_VERIFIER_MODEL"),
     )
+    ai_embedding_model: str = Field(
+        default="text-embedding-004",
+        validation_alias=AliasChoices("AI_EMBEDDING_MODEL", "GEMINI_EMBEDDING_MODEL"),
+    )
+    ai_embedding_dimensions: int = Field(default=768, validation_alias=AliasChoices("AI_EMBEDDING_DIMENSIONS"))
     system_candidate_pool_limit: int = 40
 
     model_config = SettingsConfigDict(

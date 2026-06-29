@@ -18,7 +18,7 @@ Second is the backend. FastAPI receives the request, validates it, and passes it
 
 Third is the graph database. Neo4j is the source of truth for dependency data. It stores `System` nodes and directed `AFFECTS` relationships, together with node metadata like tier, component kind, and owner domain, plus relationship metadata like protocol, interaction type, impact, propagation, and reason.
 
-The postgres database is used to store short-term memory to provide session context to allow more related and detailed ai prompts, in the future we will integrate long-term memory also which can store things like user-preference, system logs, past incidents, how past incidents were handled e.t.c.
+The postgres database is used to store short-term memory to provide session context to allow more related and detailed AI prompts. In the future we will integrate long-term memory for compact governed records such as user preferences, investigation summaries, failure patterns, and how past incidents were handled. Raw system logs and full incident documents should stay in the selected observability or search backend, such as OpenSearch, with Postgres memory storing summaries and evidence references.
 
 Fourth is the AI agent. Gemini helps with routing, tool selection, answer drafting, and verification, but it does not directly query the database. All graph access still goes through approved backend tools and services.
 
@@ -58,7 +58,7 @@ The agent then turns that prompt into approved backend tool calls. Those tools q
 
 Finally, the UI shows the response together with supporting structure such as graph highlights and verification-related metadata.
 
-In the future the AI explanation will be powered with long-term memory also, with data relating to past incidents and system logs e.t.c.
+In the future the AI explanation will be powered with long-term memory also, using compact summaries and evidence references for past incidents, failure patterns, and relevant operational evidence.
 
 So this slide is useful for setting up the rest of the presentation: the user asks one natural-language question, and the system handles the translation, data retrieval, and grounded response."
 

@@ -1,0 +1,87 @@
+from typing import Any, override
+
+from ..context import AgentRunContext
+from .base import ToolProvider, make_structured_tool, require_run_context
+from .memory_schemas import ProposeLongTermMemoryArgs, RecallLongTermMemoryArgs
+
+
+# Exposes long-term memory recall and advisory proposal tools.
+class LongTermMemoryToolProvider(ToolProvider):
+    @override
+    def build_tools(self, context: AgentRunContext | None = None) -> list[Any]:
+        def make_tool(function: Any, name: str, description: str, args_schema: Any = None) -> Any:
+            return make_structured_tool(function, name, description, args_schema)
+
+        def get_context() -> AgentRunContext:
+            current = require_run_context(context)
+            if not current.long_term_memory_service:
+                raise RuntimeError("Long-term memory service is not available.")
+            if not current.user_id:
+                raise RuntimeError("userId is required for long-term memory.")
+            return current
+
+        def propose_long_term_memory(
+            memoryType: str,
+            title: str,
+            summary: str,
+            confidence: float = 0.0,
+            systemIds: list[str] | None = None,
+            details: dict[str, Any] | None = None,
+            evidenceReferences: list[dict[str, Any]] | None = None,
+            embeddingText: str = "",
+            expiresAt: str = "",
+            reason: str = "",
+        ) -> dict[str, Any]:
+            current = get_context()
+            proposal = {
+                "memoryType": str(memoryType or "").strip(),
+                "title": str(title or "").strip(),
+                "summary": str(summary or "").strip(),
+                "confidence": float(confidence or 0.0),
+                "systemIds": systemIds or [],
+                "details": details or {},
+                "evidenceReferences": evidenceReferences or [],
+                "embeddingText": str(embeddingText or "").strip(),
+                "expiresAt": str(expiresAt or "").strip(),
+                "reason": str(reason or "").strip(),
+            }
+            current.long_term_memory_proposals.append(proposal)
+            return {"status": "proposed", "proposal": proposal}
+
+        def recall_long_term_memory(
+            query: str,
+            memoryType: str = "",
+            systemIds: list[str] | None = None,
+            limit: int = 5,
+        ) -> list[dict[str, Any]]:
+            current = get_context()
+            memories = current.long_term_memory_service.recall_memories(
+                current.user_id,
+                query,
+                memory_type=memoryType,
+                system_ids=systemIds or [],
+                limit=limit,
+            )
+            current.long_term_memory_references = memories
+            return memories
+
+        return [
+            make_tool(
+                propose_long_term_memory,
+                name="proposeLongTermMemory",
+                description=(
+                    "Propose a durable cross-session memory. Advisory only: it does not write "
+                    "to Postgres until backend validation approves it."
+                ),
+                args_schema=ProposeLongTermMemoryArgs,
+            ),
+            make_tool(
+                recall_long_term_memory,
+                name="recallLongTermMemory",
+                description=(
+                    "Recall active long-term memories for the current user by query, optional "
+                    "memory type, optional system IDs, and limit."
+                ),
+                args_schema=RecallLongTermMemoryArgs,
+            ),
+        ]

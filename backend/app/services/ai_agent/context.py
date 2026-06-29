@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..graph import GraphService, GraphToolResultSummarizer, SystemReferenceResolver
+from .tools.result_policy import is_primary_graph_result
 
 
 # Per-run state shared by registered tool functions without storing request data globally.
@@ -14,6 +15,7 @@ class AgentRunContext:
     user_id: str = ""
     session_id: str = ""
     preference_service: Any = None
+    long_term_memory_service: Any = None
     profile_preferences: list[dict[str, Any]] = field(default_factory=list)
     session_state: dict[str, Any] = field(default_factory=dict)
     tool_trace: list[dict[str, Any]] = field(default_factory=list)
@@ -22,6 +24,8 @@ class AgentRunContext:
     last_tool_data: Any = None
     primary_tool_data: Any = None
     memory_proposals: list[dict[str, Any]] = field(default_factory=list)
+    long_term_memory_proposals: list[dict[str, Any]] = field(default_factory=list)
+    long_term_memory_references: list[dict[str, Any]] = field(default_factory=list)
 
 
 _CURRENT_RUN_CONTEXT: ContextVar[AgentRunContext | None] = ContextVar(
@@ -62,7 +66,7 @@ def record_tool_result(
     step = len(context.tool_trace) + 1
     summarized = summarizer.summarize(result)
     context.last_tool_data = result
-    if _is_primary_graph_result(tool, result, context.primary_tool_data):
+    if is_primary_graph_result(tool, result, context.primary_tool_data):
         context.primary_tool_data = result
     trace_item = {
         "step": step,
@@ -93,26 +97,3 @@ def record_tool_result(
         {"step": step, "tool": tool, "args": args, "status": status, "errorType": error_type, "result": summarized},
     )
     return result
-
-
-def _is_primary_graph_result(tool: str, result: Any, current_primary: Any = None) -> bool:
-    if tool in {
-        "listAffectedSystems",
-        "listRootCauses",
-        "getDownstreamGraph",
-        "getFullGraph",
-        "listSystems",
-        "countSystems",
-        "listProtocols",
-        "listSystemTypes",
-        "getEdgesByProtocol",
-        "getSystemsByType",
-        "groupSystemsByType",
-        "groupSystemsByTier",
-        "groupSystemsByComponentKind",
-        "groupSystemsByOwnerDomain",
-    }:
-        return True
-    if tool == "getSystemById":
-        return current_primary is None and result is not None
-    return False

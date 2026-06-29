@@ -143,8 +143,9 @@ to chat sessions and stable system IDs where available.
 
 ## Current Memory Implementation
 
-Current memory is partly implemented with Postgres-backed session and user
-preference services. It is not yet the full roadmap memory architecture.
+Current memory is implemented with Postgres-backed session, user preference,
+and long-term memory services. It is still not the full RAG/OpenSearch roadmap
+architecture.
 
 Implemented pieces:
 
@@ -152,9 +153,11 @@ Implemented pieces:
 backend/app/services/memory/service.py
 backend/app/repositories/postgres_session_repository.py
 backend/app/repositories/user_preference_repository.py
+backend/app/repositories/long_term_memory_repository.py
 backend/app/services/graph_chat/memory_coordinator.py
 backend/app/services/graph_chat/memory_write_guard.py
 backend/app/services/graph_chat/short_term_memory.py
+backend/app/services/memory/long_term_memory.py
 ```
 
 Current short-term/session memory includes:
@@ -174,6 +177,17 @@ Current long-term/profile memory includes:
 - `saveUserPreference` for user-confirmed preference writes.
 - `memoryReferences` in graph-chat responses when preferences influence the
   answer.
+- `long_term_memories` for governed cross-session memories such as
+  investigation summaries, resolution notes, and failure patterns.
+- `proposeLongTermMemory` for advisory long-term memory proposals that must
+  pass backend validation before persistence.
+- `recallLongTermMemory` for retrieving active, unexpired long-term memories by
+  user, query, memory type, and related `systemId` values.
+- Backend-generated Gemini embeddings stored in Postgres `pgvector` for
+  semantic long-term memory recall.
+- Automatic best-effort long-term memory recall after a system is resolved for
+  outage, incident, troubleshooting, dependency-impact, or system-status
+  prompts.
 
 Memory is advisory context. Neo4j graph data and current tool results remain the
 source of truth for dependency questions.
@@ -198,10 +212,14 @@ without weakening graph safety.
 
 Roadmap items:
 
-- Persist richer completed-investigation summaries.
-- Add long-term memory records with type, source metadata, confidence,
-  timestamps, and stable system links.
-- Add embeddings and semantic retrieval with Postgres plus `pgvector`.
+- Expand richer completed-investigation summaries and lifecycle management.
+- Continue hardening long-term memory records with type, source metadata,
+  confidence, timestamps, stable system links, correction, deletion, and
+  supersession flows.
+- Continue using Postgres plus `pgvector` for semantic memory retrieval.
+  Embedding generation is owned by backend services that call the chosen
+  embedding model provider and write vectors to Postgres; `pgai` is not part of
+  the project direction.
 - Add OpenSearch as the large-scale operational evidence search backend when
   the product starts ingesting runbooks, incidents, tickets, logs, alert
   records, and investigation documents that need hybrid keyword/vector search
@@ -220,6 +238,8 @@ remain auditable and citeable.
 
 Use Postgres and `pgvector` for durable memory summaries, user-scoped memory,
 investigation summaries, and metadata-rich records that belong to the app.
+The backend should generate and update memory embeddings through an explicit
+embedding service rather than a database-side `pgai` vectorizer.
 Use OpenSearch for high-volume or text-heavy operational evidence such as
 runbook chunks, incident documents, tickets, log events or log summaries, and
 searchable investigation artifacts. OpenSearch may also hold a derived
@@ -242,6 +262,13 @@ This gives the AI strong retrieval without weakening governance. If a user
 corrects, deletes, or supersedes a memory, update Postgres first and then
 delete or reindex the OpenSearch projection. If OpenSearch is unavailable, the
 memory still exists and can be reindexed later.
+
+Vectorize compact long-term summaries and failure patterns, not short-term
+session state, raw logs, or raw metric samples. The backend embedding service
+should build the compact embedding text, call the configured embedding model,
+store the resulting vector in `pgvector`, and record the provider/model used.
+This keeps embedding behavior testable and replaceable without requiring
+database-side AI extensions such as `pgai`.
 
 ## Roadmap Agent Architecture
 

@@ -294,14 +294,18 @@ This lets exact operational terms such as error codes, system IDs, and incident
 IDs matter while still matching semantically similar wording.
 
 Embedding generation should be isolated behind a backend service so the model
-provider can change without rewriting ingestion or search logic.
+provider can change without rewriting ingestion or search logic. The project
+should not use `pgai` as a database-side embedding dependency; backend services
+should call the embedding provider and persist vectors into `pgvector` or
+OpenSearch fields.
 
 For long-term memory, vectorization can happen after the Postgres write:
 
 ```text
 write authoritative memory to Postgres
 -> build searchable memory text
--> generate embedding
+-> backend embedding service generates embedding
+-> store provider, model, and vector in Postgres pgvector
 -> index or update memory_chunks in OpenSearch
 -> mark indexing status if the application tracks it
 ```

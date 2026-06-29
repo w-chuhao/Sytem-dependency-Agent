@@ -1,0 +1,148 @@
+from typing import Any, Callable
+from uuid import UUID
+
+from ..core.postgres import postgres_connection
+
+
+# Owns SQL for governed cross-session long-term memories.
+class LongTermMemoryRepository:
+    def __init__(self, connection_factory: Callable[[], Any] = postgres_connection):
+        self.connection_factory = connection_factory
+
+    def insert_memory(self, memory: dict[str, Any]) -> dict[str, Any]:
+        with self.connection_factory() as connection:
+            row = connection.execute(
+                """
+                INSERT INTO long_term_memories (
+                    id,
+                    user_id,
+                    memory_type,
+                    title,
+                    summary,
+                    details,
+                    system_ids,
+                    source_session_id,
+                    source_event_ids,
+                    evidence_references,
+                    confidence,
+                    embedding_text,
+                    embedding_provider,
+                    embedding_model,
+                    embedding,
+                    embedding_updated_at,
+                    expires_at
+                )
+                VALUES (
+                    %(id)s,
+                    %(user_id)s,
+                    %(memory_type)s,
+                    %(title)s,
+                    %(summary)s,
+                    %(details)s,
+                    %(system_ids)s,
+                    %(source_session_id)s,
+                    %(source_event_ids)s,
+                    %(evidence_references)s,
+                    %(confidence)s,
+                    %(embedding_text)s,
+                    %(embedding_provider)s,
+                    %(embedding_model)s,
+                    %(embedding)s::vector,
+                    CASE WHEN %(embedding)s IS NULL THEN NULL ELSE now() END,
+                    %(expires_at)s
+                )
+                RETURNING *
+                """,
+                {
+                    **memory,
+                    "details": self._json(memory.get("details") or {}),
+                    "evidence_references": self._json(memory.get("evidence_references") or []),
+                    "embedding": self._vector(memory.get("embedding")),
+                },
+            ).fetchone()
+        return dict(row)
+
+    def list_memories(
+        self,
+        user_id: str,
+        memory_type: str = "",
+        system_ids: list[str] | None = None,
+        limit: int = 10,
+    ) -> list[dict[str, Any]]:
+        filters = [
+            "user_id = %(user_id)s",
+            "status = 'active'",
+            "(expires_at IS NULL OR expires_at > now())",
+        ]
+        params: dict[str, Any] = {"user_id": user_id, "limit": max(1, limit)}
+        if memory_type:
+            filters.append("memory_type = %(memory_type)s")
+            params["memory_type"] = memory_type
+        if system_ids:
+            filters.append("system_ids && %(system_ids)s")
+            params["system_ids"] = system_ids
+
+        with self.connection_factory() as connection:
+            rows = connection.execute(
+                f"""
+                SELECT *
+                FROM long_term_memories
+                WHERE {' AND '.join(filters)}
+                ORDER BY updated_at DESC
+                LIMIT %(limit)s
+                """,
+                params,
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def search_memories(
+        self,
+        user_id: str,
+        query_embedding: list[float],
+        memory_type: str = "",
+        system_ids: list[str] | None = None,
+        limit: int = 5,
+    ) -> list[dict[str, Any]]:
+        filters = [
+            "user_id = %(user_id)s",
+            "status = 'active'",
+            "embedding IS NOT NULL",
+            "(expires_at IS NULL OR expires_at > now())",
+        ]
+        params: dict[str, Any] = {
+            "user_id": user_id,
+            "query_embedding": self._vector(query_embedding),
+            "limit": max(1, limit),
+        }
+        if memory_type:
+            filters.append("memory_type = %(memory_type)s")
+            params["memory_type"] = memory_type
+        if system_ids:
+            filters.append("system_ids && %(system_ids)s")
+            params["system_ids"] = system_ids
+
+        with self.connection_factory() as connection:
+            rows = connection.execute(
+                f"""
+                SELECT *,
+                       1 - (embedding <=> %(query_embedding)s::vector) AS similarity
+                FROM long_term_memories
+                WHERE {' AND '.join(filters)}
+                ORDER BY embedding <=> %(query_embedding)s::vector
+                LIMIT %(limit)s
+                """,
+                params,
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def _json(self, value: Any) -> Any:
+        try:
+            from psycopg.types.json import Jsonb
+        except ImportError:
+            return value
+        return Jsonb(value)
+
+    def _vector(self, value: Any) -> str | None:
+        if not value:
+            return None
+        return "[" + ",".join(str(float(item)) for item in value) + "]"

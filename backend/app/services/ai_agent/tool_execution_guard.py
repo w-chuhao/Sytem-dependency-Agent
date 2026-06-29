@@ -1,14 +1,7 @@
 from dataclasses import dataclass
 from typing import Any
 
-
-# Describes the safety metadata required before a tool can run.
-@dataclass(frozen=True)
-class ToolMetadata:
-    domain: str
-    mode: str
-    risk: str
-    requires_resolved_system: bool = False
+from .tools.metadata import GRAPH_TOOL_METADATA, ToolMetadata
 
 
 # Captures the validation result for one proposed model-selected tool call.
@@ -20,29 +13,6 @@ class ToolExecutionDecision:
     message: str = ""
     metadata: ToolMetadata | None = None
 
-
-GRAPH_TOOL_METADATA: dict[str, ToolMetadata] = {
-    "resolveSystemReference": ToolMetadata(domain="graph", mode="read_only", risk="low"),
-    "getSystemById": ToolMetadata(domain="graph", mode="read_only", risk="low", requires_resolved_system=True),
-    "listSystems": ToolMetadata(domain="graph", mode="read_only", risk="low"),
-    "countSystems": ToolMetadata(domain="graph", mode="read_only", risk="low"),
-    "listSystemTypes": ToolMetadata(domain="graph", mode="read_only", risk="low"),
-    "listProtocols": ToolMetadata(domain="graph", mode="read_only", risk="low"),
-    "getEdgesByProtocol": ToolMetadata(domain="graph", mode="read_only", risk="low"),
-    "getSystemsByType": ToolMetadata(domain="graph", mode="read_only", risk="low"),
-    "groupSystemsByType": ToolMetadata(domain="graph", mode="read_only", risk="low"),
-    "groupSystemsByTier": ToolMetadata(domain="graph", mode="read_only", risk="low"),
-    "groupSystemsByComponentKind": ToolMetadata(domain="graph", mode="read_only", risk="low"),
-    "groupSystemsByOwnerDomain": ToolMetadata(domain="graph", mode="read_only", risk="low"),
-    "getDownstreamGraph": ToolMetadata(domain="graph", mode="read_only", risk="medium", requires_resolved_system=True),
-    "listAffectedSystems": ToolMetadata(domain="graph", mode="read_only", risk="medium", requires_resolved_system=True),
-    "listRootCauses": ToolMetadata(domain="graph", mode="read_only", risk="medium", requires_resolved_system=True),
-    "getFullGraph": ToolMetadata(domain="graph", mode="read_only", risk="medium"),
-    "queryDependencyGraph": ToolMetadata(domain="graph", mode="read_only", risk="medium", requires_resolved_system=True),
-    "recallUserPreferences": ToolMetadata(domain="memory", mode="read_only", risk="low"),
-    "saveUserPreference": ToolMetadata(domain="memory", mode="write_profile", risk="medium"),
-    "proposeSessionMemoryUpdate": ToolMetadata(domain="memory", mode="memory_proposal", risk="low"),
-}
 GRAPH_QUERY_SYSTEM_FIELDS = {"systemId", "displayName", "systemType", "tier", "componentKind", "ownerDomain"}
 GRAPH_QUERY_DEPENDENCY_FIELDS = {"protocol", "interactionType", "impact", "propagate", "reason"}
 GRAPH_QUERY_OPERATORS = {"equals", "in", "contains", "exists"}

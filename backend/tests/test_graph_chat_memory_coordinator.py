@@ -50,6 +50,27 @@ class StubPreferenceService:
         return [{"key": "dietary", "value": "vegetarian", "confidence": 1}]
 
 
+class StubLongTermMemoryService:
+    def __init__(self):
+        self.saved = []
+
+    def save_many(self, user_id, proposals, source_session_id=None):
+        self.saved.append((user_id, proposals, source_session_id))
+        return [
+            {
+                "type": "long_term_memory",
+                "memoryId": "memory-1",
+                "memoryType": item["memoryType"],
+                "title": item["title"],
+                "summary": item["summary"],
+                "systemIds": item.get("systemIds", []),
+                "confidence": item.get("confidence", 0),
+                "evidenceReferences": item.get("evidenceReferences", []),
+            }
+            for item in proposals
+        ]
+
+
 def test_memory_coordinator_prepares_session_context_without_raw_user_event():
     session_service = StubSessionService()
     preference_service = StubPreferenceService()
@@ -212,3 +233,47 @@ def test_memory_coordinator_rejects_low_information_memory_proposal():
     result = coordinator.finalize(context, "hello", response)
 
     assert result["sessionState"]["currentGoal"] is None
+
+
+def test_memory_coordinator_persists_validated_long_term_memory_proposal():
+    session_service = StubSessionService()
+    preference_service = StubPreferenceService()
+    long_term_memory_service = StubLongTermMemoryService()
+    coordinator = GraphChatMemoryCoordinator(
+        session_service,
+        preference_service,
+        long_term_memory_service,
+    )
+    context = coordinator.prepare("local-user", "", "What caused the checkout timeout?")
+    response = {
+        "status": "ok",
+        "intent": "graphToolAgent",
+        "message": "Answered via read-only graph agent.",
+        "answer": "payment-api 504s affected checkout-api.",
+        "toolTrace": [
+            {
+                "tool": "proposeLongTermMemory",
+                "status": "ok",
+                "args": {"memoryType": "failure_pattern"},
+                "result": {"status": "proposed"},
+            }
+        ],
+        "longTermMemoryProposals": [
+            {
+                "memoryType": "failure_pattern",
+                "title": "Checkout timeout after payment-api 504s",
+                "summary": "Checkout timeout incidents can follow payment-api 504 spikes.",
+                "confidence": 0.9,
+                "systemIds": ["checkout-api", "payment-api"],
+                "details": {"likelyCause": "payment-api degradation"},
+            }
+        ],
+    }
+
+    result = coordinator.finalize(context, "What caused the checkout timeout?", response)
+
+    saved = long_term_memory_service.saved[0]
+    assert saved[0] == "local-user"
+    assert saved[2] == "11111111-1111-1111-1111-111111111111"
+    assert saved[1][0]["memoryType"] == "failure_pattern"
+    assert result["memoryReferences"][-1]["type"] == "long_term_memory"

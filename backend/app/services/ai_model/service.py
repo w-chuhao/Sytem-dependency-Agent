@@ -93,6 +93,112 @@ class GeminiTextClient:
         return RuntimeError(str(error) or "Gemini request failed.")
 
 
+# Wraps Gemini embedding calls behind the same provider boundary as text generation.
+class GeminiEmbeddingClient:
+    def __init__(
+        self,
+        model: str | None = None,
+        dimensions: int | None = None,
+        max_retries: int = 2,
+        retry_delay_seconds: float = 0.5,
+    ):
+        self.settings = get_settings()
+        self.model = model or self.settings.ai_embedding_model
+        self.dimensions = dimensions or self.settings.ai_embedding_dimensions
+        self.max_retries = max_retries
+        self.retry_delay_seconds = retry_delay_seconds
+        self._client = None
+
+    # Sends text to Gemini embeddings and returns one vector.
+    def embed_text(self, text: str, purpose: str = "embedding") -> list[float]:
+        normalized = " ".join(str(text or "").split())
+        if not normalized:
+            return []
+        if not self.settings.ai_model_api_key:
+            raise RuntimeError("AI_MODEL_API_KEY is not configured.")
+
+        client = self._get_client()
+        for attempt in range(self.max_retries + 1):
+            try:
+                print(f"[Gemini] {purpose} using {self.model}")
+                kwargs = {
+                    "model": self.model,
+                    "contents": normalized,
+                }
+                embedding_config = self._build_embedding_config()
+                if embedding_config is not None:
+                    kwargs["config"] = embedding_config
+                response = client.models.embed_content(**kwargs)
+                embedding = self._extract_embedding(response)
+                self._validate_embedding_dimensions(embedding)
+                return embedding
+            except Exception as error:
+                status = self._get_error_status(error)
+                if status not in RETRYABLE_STATUS_CODES or attempt >= self.max_retries:
+                    raise self._normalize_error(error) from error
+                time.sleep(self.retry_delay_seconds * (2 ** attempt))
+
+        raise RuntimeError("Gemini embedding request failed after retries.")
+
+    def _get_client(self):
+        if self._client is not None:
+            return self._client
+
+        try:
+            from google import genai
+        except ImportError:
+            raise RuntimeError("google-genai is not installed.")
+
+        self._client = genai.Client(api_key=self.settings.ai_model_api_key)
+        return self._client
+
+    def _build_embedding_config(self) -> Any | None:
+        if not self.dimensions:
+            return None
+        try:
+            from google.genai import types
+        except ImportError:
+            return None
+
+        return types.EmbedContentConfig(output_dimensionality=self.dimensions)
+
+    def _extract_embedding(self, response: Any) -> list[float]:
+        candidates = [
+            getattr(response, "embedding", None),
+            getattr(response, "embeddings", None),
+        ]
+        for candidate in candidates:
+            values = self._coerce_embedding(candidate)
+            if values:
+                return values
+        raise RuntimeError("Gemini embedding response did not include a vector.")
+
+    def _coerce_embedding(self, value: Any) -> list[float]:
+        if value is None:
+            return []
+        if isinstance(value, list) and value:
+            if all(isinstance(item, (int, float)) for item in value):
+                return [float(item) for item in value]
+            return self._coerce_embedding(value[0])
+        nested = getattr(value, "values", None) or getattr(value, "embedding", None)
+        if nested is not None:
+            return self._coerce_embedding(nested)
+        return []
+
+    def _validate_embedding_dimensions(self, embedding: list[float]) -> None:
+        if self.dimensions and len(embedding) != self.dimensions:
+            raise RuntimeError(
+                f"Gemini embedding returned {len(embedding)} dimensions, "
+                f"but AI_EMBEDDING_DIMENSIONS is {self.dimensions}."
+            )
+
+    def _get_error_status(self, error: Exception) -> int | None:
+        return GeminiTextClient()._get_error_status(error)
+
+    def _normalize_error(self, error: Exception) -> RuntimeError:
+        return GeminiTextClient()._normalize_error(error)
+
+
 # Creates deterministic or model-generated explanations for visible graph state.
 class GraphExplanationService:
     def __init__(self, model_client: GeminiTextClient | None = None):

@@ -9,7 +9,7 @@ from ..graph import (
     SystemReferenceResolver,
 )
 from ..ai_agent import LangGraphInvestigationAgentRunner
-from ..memory import PostgresSessionService, UserPreferenceService
+from ..memory import LongTermMemoryService, PostgresSessionService, UserPreferenceService
 from .constants import DEFAULT_FOLLOW_UPS
 from .intent_routing import GraphIntentClassifier, GraphToolRoutingPolicy
 from .memory_coordinator import GraphChatMemoryCoordinator
@@ -36,6 +36,7 @@ class GraphChatService:
         verification_policy: GraphAnswerVerificationPolicy | None = None,
         session_service: PostgresSessionService | None = None,
         preference_service: UserPreferenceService | None = None,
+        long_term_memory_service: LongTermMemoryService | None = None,
         memory_coordinator: GraphChatMemoryCoordinator | None = None,
     ):
         self.graph_service = graph_service or GraphService()
@@ -58,6 +59,7 @@ class GraphChatService:
         self.memory_coordinator = memory_coordinator or GraphChatMemoryCoordinator(
             session_service,
             preference_service,
+            long_term_memory_service,
             self.history_normalizer,
         )
 
@@ -135,6 +137,9 @@ class GraphChatService:
                 session_events=memory_context.get("sessionEvents", []) if memory_context else [],
                 profile_preferences=memory_context.get("profilePreferences", []) if memory_context else [],
                 preference_service=self.memory_coordinator.preference_service if memory_context else None,
+                long_term_memory_service=(
+                    self.memory_coordinator.long_term_memory_service if memory_context else None
+                ),
             )
             agent_result["aiExplanation"] = self._synthesize_graph_tool_explanation(
                 question,

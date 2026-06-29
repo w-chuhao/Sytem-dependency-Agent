@@ -1,7 +1,7 @@
 from typing import Any
 
 from ..ai_agent.memory_references import build_user_preference_memory_references
-from ..memory import PostgresSessionService, UserPreferenceService
+from ..memory import LongTermMemoryService, LongTermMemoryWriteGuard, PostgresSessionService, UserPreferenceService
 from .memory_write_guard import MemoryWriteGuard
 from .response_builders import GraphChatHistoryNormalizer
 from .short_term_memory import ShortTermMemoryBuilder
@@ -13,15 +13,19 @@ class GraphChatMemoryCoordinator:
         self,
         session_service: PostgresSessionService | None = None,
         preference_service: UserPreferenceService | None = None,
+        long_term_memory_service: LongTermMemoryService | None = None,
         history_normalizer: GraphChatHistoryNormalizer | None = None,
         memory_builder: ShortTermMemoryBuilder | None = None,
         memory_write_guard: MemoryWriteGuard | None = None,
+        long_term_memory_write_guard: LongTermMemoryWriteGuard | None = None,
     ):
         self.session_service = session_service or PostgresSessionService()
         self.preference_service = preference_service or UserPreferenceService()
+        self.long_term_memory_service = long_term_memory_service or LongTermMemoryService()
         self.history_normalizer = history_normalizer or GraphChatHistoryNormalizer()
         self.memory_builder = memory_builder or ShortTermMemoryBuilder()
         self.memory_write_guard = memory_write_guard or MemoryWriteGuard()
+        self.long_term_memory_write_guard = long_term_memory_write_guard or LongTermMemoryWriteGuard()
 
     # Creates or resumes a durable chat session and loads event/state/profile memory.
     def prepare(self, user_id: str, session_id: str, question: str) -> dict[str, Any] | None:
@@ -126,6 +130,25 @@ class GraphChatMemoryCoordinator:
                 )
 
         validated_proposals = self.memory_write_guard.validate_many(response.get("memoryProposals") or [])
+        validated_long_term_proposals = self.long_term_memory_write_guard.validate_many(
+            response.get("longTermMemoryProposals") or [],
+            response,
+        )
+        saved_long_term_memories = self.long_term_memory_service.save_many(
+            memory_context["userId"],
+            validated_long_term_proposals,
+            source_session_id=session_id,
+        )
+        if response.get("longTermMemoryProposals") or saved_long_term_memories:
+            self._log_tool(
+                "saveLongTermMemory",
+                {
+                    "sessionId": session_id,
+                    "proposalCount": len(response.get("longTermMemoryProposals") or []),
+                    "validatedProposalCount": len(validated_long_term_proposals),
+                    "savedCount": len(saved_long_term_memories),
+                },
+            )
         memory_update = self.memory_builder.build(
             memory_context.get("sessionState") or {},
             question,
@@ -164,13 +187,21 @@ class GraphChatMemoryCoordinator:
                 "eventType": "state_update",
             },
         )
+        memory_references = response.get("memoryReferences")
+        if memory_references:
+            memory_references = [*memory_references, *saved_long_term_memories]
+        else:
+            memory_references = [
+                *build_user_preference_memory_references(memory_context.get("profilePreferences") or []),
+                *saved_long_term_memories,
+            ]
+
         response_with_memory = {
             **response,
             "sessionId": session_id,
             "userId": memory_context["userId"],
             "sessionState": session_state,
-            "memoryReferences": response.get("memoryReferences")
-            or build_user_preference_memory_references(memory_context.get("profilePreferences") or []),
+            "memoryReferences": memory_references,
         }
         self.session_service.append_event(
             session_id,
@@ -212,6 +243,7 @@ class GraphChatMemoryCoordinator:
                 "userId",
                 "memoryReferences",
                 "memoryProposals",
+                "longTermMemoryProposals",
             ]
             if key in response
         }

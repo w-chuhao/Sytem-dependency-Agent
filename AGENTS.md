@@ -80,6 +80,8 @@ agents do not spend tokens on long background docs unless a task needs them.
   store raw logs if chosen as the log backend and may store rebuildable
   search/vector projections of long-term memories, but it should not own memory
   validity or lifecycle.
+- Use backend-owned embedding services with `pgvector` for memory embeddings.
+  Do not add `pgai` as a project dependency or database-side embedding path.
 - For detailed AI architecture, tool safety, and memory rules, read
   `docs/ai-agent-architecture.md`.
 
