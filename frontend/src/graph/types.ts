@@ -1,0 +1,92 @@
+export type GraphProperties = Record<string, unknown>;
+
+export type GraphNode = {
+  id: string;
+  properties?: GraphProperties;
+};
+
+export type GraphEdge = {
+  from: string;
+  to: string;
+  protocol?: string;
+  protocal?: string;
+  interactionType?: string;
+  impact?: string;
+  propagate?: boolean;
+  reason?: string;
+  properties?: GraphProperties;
+};
+
+export type DependencyGraph = {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+};
+
+export type RootCauseResult = {
+  systemId: string;
+  minHops?: number;
+};
+
+export type ProtocolEdgeResult = {
+  fromSystem?: string;
+  toSystem?: string;
+  from?: string;
+  to?: string;
+  protocol?: string;
+  interactionType?: string;
+  impact?: string;
+  propagate?: boolean;
+  reason?: string;
+};
+
+export type GraphInspection = {
+  type: "node" | "edge";
+  title: string;
+  properties: GraphProperties;
+};
+
+export type ChatToolTraceItem = {
+  tool?: string;
+  args?: Record<string, unknown>;
+  result?: {
+    status?: string;
+  };
+};
+
+export type GraphChatResult = {
+  answer?: string;
+  data?: unknown;
+  intent?: string | null;
+  message?: string;
+  params?: Record<string, unknown>;
+  sessionId?: string;
+  toolTrace?: ChatToolTraceItem[];
+};
+
+export type ChatHistoryItem = {
+  role: "user" | "assistant";
+  message?: string;
+  answer?: string;
+  intent?: string | null;
+  params?: Record<string, unknown>;
+  result?: GraphChatResult;
+};
+
+export type ChatSessionSummary = {
+  sessionId?: string;
+  title?: string;
+  updatedAt?: string;
+};
+
+export type CsvImportResult = {
+  rows: {
+    rowNumber?: number;
+    issues?: unknown[];
+    mapped?: Record<string, unknown>;
+  }[];
+  editableCsv?: string;
+  hasValidationErrors?: boolean;
+  importedCount?: number;
+  parsedRowCount?: number;
+  skippedCount?: number;
+};

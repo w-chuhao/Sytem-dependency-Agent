@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { getChatSessionHistory, listChatSessions, queryGraph } from "../api/aiApi.js";
+import type { ChatHistoryItem, ChatSessionSummary, GraphChatResult } from "../graph/types.js";
 
 const USER_ID_STORAGE_KEY = "systemDependencyUserId";
 const SESSION_ID_STORAGE_KEY = "systemDependencyGraphChatSessionId";
@@ -24,14 +25,18 @@ function readOrCreateStoredId(key, prefix) {
 /**
  * Owns graph-chat request state, compact history, and suggestion submission.
  */
-export function useGraphChat({ onGraphAction }: { onGraphAction?: (result: any) => void } = {}) {
+export function useGraphChat({
+  onGraphAction
+}: {
+  onGraphAction?: (result: GraphChatResult) => void;
+} = {}) {
   const [chatQuestion, setChatQuestion] = useState("");
   const [chatPendingQuestion, setChatPendingQuestion] = useState("");
-  const [chatHistory, setChatHistory] = useState([]);
-  const [chatResult, setChatResult] = useState(null);
+  const [chatHistory, setChatHistory] = useState<ChatHistoryItem[]>([]);
+  const [chatResult, setChatResult] = useState<GraphChatResult | null>(null);
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState("");
-  const [chatSessions, setChatSessions] = useState([]);
+  const [chatSessions, setChatSessions] = useState<ChatSessionSummary[]>([]);
   const [chatSessionsLoading, setChatSessionsLoading] = useState(false);
   const [userId] = useState(() => readOrCreateStoredId(USER_ID_STORAGE_KEY, "local-user"));
   const [sessionId, setSessionId] = useState("");

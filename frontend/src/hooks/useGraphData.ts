@@ -73,7 +73,7 @@ const graphDataLoader = new GraphDataLoader();
  *
  * @param {{ queryMode: string, selected: string, protocolQuery: string, systemTypeQuery: string }} input
  * @returns {{
- *   graph: { nodes: any[], edges: any[] },
+ *   graph: import("../graph/types.js").DependencyGraph,
  *   affected: string[],
  *   rootCauses: { systemId: string, minHops: number }[],
  *   protocolEdges: { fromSystem: string, toSystem: string, protocol: string, interactionType?: string, impact?: string, propagate?: boolean, reason?: string }[],

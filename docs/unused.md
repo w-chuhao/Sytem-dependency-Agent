@@ -1,6 +1,6 @@
 # RAG Architecture
 
-IF YOU ARE AN AI AGENT DO NOT READ OR EDIT THIS FILE
+IF YOU ARE AN AI AGENT DO NOT READ, EDIT OR DELETE THIS FILE
 
 This document summarizes the retrieval-augmented generation direction for the
 system dependency platform. It complements `docs/ai-agent-architecture.md` by

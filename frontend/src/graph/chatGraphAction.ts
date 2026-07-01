@@ -1,14 +1,16 @@
+import type { GraphChatResult, ProtocolEdgeResult, RootCauseResult } from "./types.js";
+
 /**
  * Checks whether a graph-agent tool result failed argument validation.
  */
-function isInvalidToolResult(result) {
+function isInvalidToolResult(result: { status?: string } | undefined) {
   return result?.status === "invalid_tool_args";
 }
 
 /**
  * Finds the newest successful graph-agent tool call in a trace.
  */
-function getLatestSuccessfulToolCall(toolTrace) {
+function getLatestSuccessfulToolCall(toolTrace: unknown) {
   if (!Array.isArray(toolTrace)) {
     return null;
   }
@@ -33,28 +35,29 @@ function getLatestSuccessfulToolCall(toolTrace) {
 /**
  * Normalizes optional action values into trimmed strings.
  */
-function getString(value) {
+function getString(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
 }
 
 /**
  * Extracts unique source and target node IDs from edge results.
  */
-function getNodeIdsFromEdges(edges) {
+function getNodeIdsFromEdges(edges: unknown) {
   if (!Array.isArray(edges)) {
     return [];
   }
 
-  const ids = new Set();
+  const ids = new Set<string>();
   for (const edge of edges) {
-    let from = getString(edge?.fromSystem);
+    const candidate = edge as ProtocolEdgeResult;
+    let from = getString(candidate?.fromSystem);
     if (!from) {
-      from = getString(edge?.from);
+      from = getString(candidate?.from);
     }
 
-    let to = getString(edge?.toSystem);
+    let to = getString(candidate?.toSystem);
     if (!to) {
-      to = getString(edge?.to);
+      to = getString(candidate?.to);
     }
 
     if (from) ids.add(from);
@@ -67,12 +70,12 @@ function getNodeIdsFromEdges(edges) {
 /**
  * Extracts highlighted node IDs from root-cause results.
  */
-function getNodeIdsFromRootCauses(rootCauses, selected) {
-  const ids = new Set(selected ? [selected] : []);
+function getNodeIdsFromRootCauses(rootCauses: unknown, selected: string) {
+  const ids = new Set<string>(selected ? [selected] : []);
 
   if (Array.isArray(rootCauses)) {
     for (const rootCause of rootCauses) {
-      const systemId = getString(rootCause?.systemId);
+      const systemId = getString((rootCause as RootCauseResult)?.systemId);
       if (systemId) ids.add(systemId);
     }
   }
@@ -83,14 +86,16 @@ function getNodeIdsFromRootCauses(rootCauses, selected) {
 /**
  * Extracts highlighted node IDs from a returned graph payload.
  */
-function getNodeIdsFromGraph(graphData, selected) {
-  const ids = new Set(selected ? [selected] : []);
-  const nodes = Array.isArray(graphData?.nodes) ? graphData.nodes : [];
+function getNodeIdsFromGraph(graphData: unknown, selected: string) {
+  const ids = new Set<string>(selected ? [selected] : []);
+  const graph = graphData as { nodes?: unknown[] } | undefined;
+  const nodes = Array.isArray(graph?.nodes) ? graph.nodes : [];
 
   for (const node of nodes) {
-    let id = getString(node?.id);
+    const candidate = node as { id?: unknown; systemId?: unknown };
+    let id = getString(candidate?.id);
     if (!id) {
-      id = getString(node?.systemId);
+      id = getString(candidate?.systemId);
     }
 
     if (id) ids.add(id);
@@ -100,14 +105,9 @@ function getNodeIdsFromGraph(graphData, selected) {
 }
 
 /**
- * Convert a grounded chatbot response into constrained graph UI state changes.
- * The model does not get to send arbitrary frontend commands; only known
- * read-only graph tools map to graph actions.
- */
-/**
  * Converts a chat result tool trace into frontend graph selection/highlight actions.
  */
-export function buildChatGraphAction(result) {
+export function buildChatGraphAction(result: GraphChatResult | null | undefined) {
   const latestTool = getLatestSuccessfulToolCall(result?.toolTrace);
 
   if (!latestTool) {
@@ -148,7 +148,7 @@ export function buildChatGraphAction(result) {
     }
 
     case "getSystemById": {
-      let selected = getString(result?.data?.systemId);
+      let selected = getString((result?.data as { systemId?: unknown } | undefined)?.systemId);
       if (!selected) {
         selected = getString(latestTool.args?.systemId);
       }
@@ -164,7 +164,7 @@ export function buildChatGraphAction(result) {
     case "getSystemsByType": {
       const systemType = getString(latestTool.args?.systemType);
       if (!systemType) return null;
-      const nodeIds = [];
+      const nodeIds: string[] = [];
 
       if (Array.isArray(result?.data)) {
         for (const item of result.data) {

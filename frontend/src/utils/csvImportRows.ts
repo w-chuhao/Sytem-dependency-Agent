@@ -11,7 +11,28 @@ const EDITABLE_IMPORT_HEADERS = [
   "impact",
   "propagate",
   "reason"
-];
+] as const;
+
+type EditableImportHeader = typeof EDITABLE_IMPORT_HEADERS[number];
+
+type CsvImportMappedRow = {
+  sourceSystemId?: unknown;
+  sourceDisplayName?: unknown;
+  sourceSystemType?: unknown;
+  sourceTier?: unknown;
+  sourceComponentKind?: unknown;
+  sourceOwnerDomain?: unknown;
+  targetSystemId?: unknown;
+  protocol?: unknown;
+  interactionType?: unknown;
+  impact?: unknown;
+  propagate?: unknown;
+  reason?: unknown;
+};
+
+type CsvImportPreviewRow = {
+  mapped?: CsvImportMappedRow;
+};
 
 class CsvCell {
   value: unknown;
@@ -19,7 +40,7 @@ class CsvCell {
   /**
    * Stores a single value that can later be emitted as a valid CSV cell.
    */
-  constructor(value) {
+  constructor(value: unknown) {
     this.value = value;
   }
 
@@ -33,12 +54,12 @@ class CsvCell {
 }
 
 export class CsvImportRows {
-  rows: any[];
+  rows: CsvImportPreviewRow[];
 
   /**
    * Stores preview rows returned by the backend for CSV re-serialization.
    */
-  constructor(rows) {
+  constructor(rows: unknown) {
     this.rows = Array.isArray(rows) ? rows : [];
   }
 
@@ -55,10 +76,10 @@ export class CsvImportRows {
   /**
    * Serializes one backend import row using the editable import header order.
    */
-  serializeRow(row) {
+  serializeRow(row: CsvImportPreviewRow) {
     const mapped = row.mapped || {};
     const hasTarget = Boolean(mapped.targetSystemId);
-    const values = {
+    const values: Record<EditableImportHeader, unknown> = {
       source_system_id: mapped.sourceSystemId,
       source_display_name: mapped.sourceDisplayName,
       source_system_type: mapped.sourceSystemType,
@@ -82,6 +103,6 @@ export class CsvImportRows {
 /**
  * Builds editable CSV text from backend import preview rows.
  */
-export function buildCsvFromImportRows(rows) {
+export function buildCsvFromImportRows(rows: unknown) {
   return new CsvImportRows(rows).toEditableCsv();
 }

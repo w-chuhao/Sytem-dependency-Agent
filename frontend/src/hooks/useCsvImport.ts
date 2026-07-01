@@ -1,12 +1,13 @@
 import { useCallback, useState } from "react";
 import { importDependenciesCsv } from "../api/graphApi.js";
+import type { CsvImportResult } from "../graph/types.js";
 import { buildCsvFromImportRows } from "../utils/csvImportRows.js";
 
-function countRowsWithIssues(rows) {
+function countRowsWithIssues(rows: CsvImportResult["rows"]) {
   return rows.filter(row => row.issues?.length).length;
 }
 
-function buildCsvImportStatus(data, apply) {
+function buildCsvImportStatus(data: CsvImportResult, apply: boolean) {
   if (data.hasValidationErrors) {
     const issueCount = countRowsWithIssues(data.rows);
     return `Validation found issues in ${issueCount} row(s). Fix them before applying.`;
@@ -19,7 +20,7 @@ function buildCsvImportStatus(data, apply) {
   return `Previewed ${data.parsedRowCount} row(s).`;
 }
 
-function buildEditedCsvImportStatus(data) {
+function buildEditedCsvImportStatus(data: CsvImportResult) {
   if (data.hasValidationErrors) {
     const issueCount = countRowsWithIssues(data.rows);
     return `Validation found issues in ${issueCount} row(s). Fix them before applying.`;
@@ -37,7 +38,7 @@ export function useCsvImport({ refreshAll }: { refreshAll?: () => Promise<void> 
   const [importLoading, setImportLoading] = useState(false);
   const [importStatus, setImportStatus] = useState("");
   const [importError, setImportError] = useState("");
-  const [importResult, setImportResult] = useState(null);
+  const [importResult, setImportResult] = useState<CsvImportResult | null>(null);
 
   const handleCsvFileChange = useCallback(async event => {
     const file = event.target.files?.[0];

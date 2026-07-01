@@ -1,13 +1,15 @@
+import type { GraphEdge, GraphInspection, GraphNode } from "./types.js";
+
 export class GraphInspectionFactory {
-  nodeLookup: Map<string, any>;
-  edgeLookup: Map<string, any>;
+  nodeLookup: Map<string, GraphNode>;
+  edgeLookup: Map<string, GraphEdge>;
 
   /**
    * Stores graph lookup maps used to build node and edge inspection payloads.
    */
   constructor({ nodeLookup, edgeLookup }: {
-    nodeLookup: Map<string, any>;
-    edgeLookup: Map<string, any>;
+    nodeLookup: Map<string, GraphNode>;
+    edgeLookup: Map<string, GraphEdge>;
   }) {
     this.nodeLookup = nodeLookup;
     this.edgeLookup = edgeLookup;
@@ -16,7 +18,7 @@ export class GraphInspectionFactory {
   /**
    * Builds inspection data for one graph node.
    */
-  node(id) {
+  node(id: string): GraphInspection {
     const node = this.nodeLookup.get(id);
 
     return {
@@ -32,7 +34,7 @@ export class GraphInspectionFactory {
   /**
    * Builds inspection data for one graph edge.
    */
-  edge(source, target) {
+  edge(source: string, target: string): GraphInspection {
     const edge = this.edgeLookup.get(`${source}->${target}`);
 
     return {

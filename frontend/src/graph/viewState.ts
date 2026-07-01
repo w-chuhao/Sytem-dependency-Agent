@@ -1,7 +1,21 @@
+import type { DependencyGraph, GraphEdge, GraphNode, ProtocolEdgeResult, RootCauseResult } from "./types.js";
+
 /**
  * Counts the result set highlighted by the active graph query mode.
  */
-export function getActiveMatchCount({ queryMode, affected, rootCauses, protocolEdges, typedSystems }) {
+export function getActiveMatchCount({
+  queryMode,
+  affected,
+  rootCauses,
+  protocolEdges,
+  typedSystems
+}: {
+  queryMode: string;
+  affected: string[];
+  rootCauses: RootCauseResult[];
+  protocolEdges: ProtocolEdgeResult[];
+  typedSystems: string[];
+}) {
   if (queryMode === "impact-analysis") {
     return affected.length;
   }
@@ -20,8 +34,18 @@ export function getActiveMatchCount({ queryMode, affected, rootCauses, protocolE
 /**
  * Builds lookup sets used by graph element highlighting.
  */
-export function buildGraphHighlightSets({ affected, rootCauses, protocolEdges, typedSystems }) {
-  const protocolNodeSet = new Set();
+export function buildGraphHighlightSets({
+  affected,
+  rootCauses,
+  protocolEdges,
+  typedSystems
+}: {
+  affected: string[];
+  rootCauses: RootCauseResult[];
+  protocolEdges: ProtocolEdgeResult[];
+  typedSystems: string[];
+}) {
+  const protocolNodeSet = new Set<string>();
   for (const edge of protocolEdges) {
     if (edge.fromSystem) protocolNodeSet.add(edge.fromSystem);
     if (edge.toSystem) protocolNodeSet.add(edge.toSystem);
@@ -38,13 +62,13 @@ export function buildGraphHighlightSets({ affected, rootCauses, protocolEdges, t
 /**
  * Builds node and edge lookup maps used by graph inspection.
  */
-export function buildGraphLookups(graph) {
+export function buildGraphLookups(graph: DependencyGraph) {
   return {
-    nodeLookup: new Map<string, any>(
-      graph.nodes.map(node => [node.id, node] as [string, any])
+    nodeLookup: new Map<string, GraphNode>(
+      graph.nodes.map(node => [node.id, node] as [string, GraphNode])
     ),
-    edgeLookup: new Map<string, any>(
-      graph.edges.map(edge => [`${edge.from}->${edge.to}`, edge] as [string, any])
+    edgeLookup: new Map<string, GraphEdge>(
+      graph.edges.map(edge => [`${edge.from}->${edge.to}`, edge] as [string, GraphEdge])
     )
   };
 }
@@ -52,6 +76,6 @@ export function buildGraphLookups(graph) {
 /**
  * Returns the result heading that matches the active query mode.
  */
-export function getSelectedResultsLabel(queryMode) {
+export function getSelectedResultsLabel(queryMode: string) {
   return queryMode === "root-cause-analysis" ? "Possible root causes" : "Affected systems";
 }

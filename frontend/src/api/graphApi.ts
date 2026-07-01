@@ -1,4 +1,10 @@
 import { API_BASE } from "../constants/graphOptions.js";
+import type {
+  CsvImportResult,
+  DependencyGraph,
+  ProtocolEdgeResult,
+  RootCauseResult
+} from "../graph/types.js";
 import { fetchJson } from "./fetchJson.js";
 
 const API_ROOT = API_BASE.replace(/\/graph$/, "");
@@ -24,50 +30,58 @@ export class GraphApiClient {
   /**
    * Fetches the complete graph for visualization.
    */
-  getFullGraph() {
-    return this.requestJson(`${this.graphBaseUrl}/full`);
+  getFullGraph(): Promise<DependencyGraph> {
+    return this.requestJson<DependencyGraph>(`${this.graphBaseUrl}/full`);
   }
 
   /**
    * Fetches downstream systems affected by the given system ID.
    */
-  getAffectedSystems(systemId) {
-    return this.requestJson(`${this.graphBaseUrl}/affected/${encodeURIComponent(systemId)}`);
+  getAffectedSystems(systemId: string): Promise<{ affected?: string[] }> {
+    return this.requestJson<{ affected?: string[] }>(
+      `${this.graphBaseUrl}/affected/${encodeURIComponent(systemId)}`
+    );
   }
 
   /**
    * Fetches upstream systems that may be root causes for the given system ID.
    */
-  getRootCauses(systemId) {
-    return this.requestJson(`${this.graphBaseUrl}/root-causes/${encodeURIComponent(systemId)}`);
+  getRootCauses(systemId: string): Promise<{ rootCauses?: RootCauseResult[] }> {
+    return this.requestJson<{ rootCauses?: RootCauseResult[] }>(
+      `${this.graphBaseUrl}/root-causes/${encodeURIComponent(systemId)}`
+    );
   }
 
   /**
    * Fetches dependency edges that use the given protocol.
    */
-  getEdgesByProtocol(protocol) {
-    return this.requestJson(`${this.graphBaseUrl}/edges/protocol/${encodeURIComponent(protocol)}`);
+  getEdgesByProtocol(protocol: string): Promise<{ edges?: ProtocolEdgeResult[] }> {
+    return this.requestJson<{ edges?: ProtocolEdgeResult[] }>(
+      `${this.graphBaseUrl}/edges/protocol/${encodeURIComponent(protocol)}`
+    );
   }
 
   /**
    * Fetches system nodes filtered by Internal or External type.
    */
-  getSystemsByType(systemType) {
-    return this.requestJson(`${this.graphBaseUrl}/systems/type/${encodeURIComponent(systemType)}`);
+  getSystemsByType(systemType: string): Promise<{ systems?: string[] }> {
+    return this.requestJson<{ systems?: string[] }>(
+      `${this.graphBaseUrl}/systems/type/${encodeURIComponent(systemType)}`
+    );
   }
 
   /**
    * Sends CSV import data to the backend preview/apply endpoint.
    */
-  importDependenciesCsv(payload) {
+  importDependenciesCsv(payload: unknown): Promise<CsvImportResult> {
     return this.postJson(`${this.apiRoot}/import/csv`, payload);
   }
 
   /**
    * Sends a JSON POST request through the shared request helper.
    */
-  postJson(url, payload) {
-    return this.requestJson(url, {
+  postJson<T = unknown>(url: string, payload: unknown): Promise<T> {
+    return this.requestJson<T>(url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
@@ -89,34 +103,34 @@ export function getFullGraph() {
 /**
  * Public helper for fetching affected systems with the singleton API client.
  */
-export function getAffectedSystems(systemId) {
+export function getAffectedSystems(systemId: string) {
   return graphApiClient.getAffectedSystems(systemId);
 }
 
 /**
  * Public helper for fetching root causes with the singleton API client.
  */
-export function getRootCauses(systemId) {
+export function getRootCauses(systemId: string) {
   return graphApiClient.getRootCauses(systemId);
 }
 
 /**
  * Public helper for fetching protocol-specific edges with the singleton API client.
  */
-export function getEdgesByProtocol(protocol) {
+export function getEdgesByProtocol(protocol: string) {
   return graphApiClient.getEdgesByProtocol(protocol);
 }
 
 /**
  * Public helper for fetching systems by type with the singleton API client.
  */
-export function getSystemsByType(systemType) {
+export function getSystemsByType(systemType: string) {
   return graphApiClient.getSystemsByType(systemType);
 }
 
 /**
  * Public helper for importing dependency CSV data with the singleton API client.
  */
-export function importDependenciesCsv(payload) {
+export function importDependenciesCsv(payload: unknown) {
   return graphApiClient.importDependenciesCsv(payload);
 }
