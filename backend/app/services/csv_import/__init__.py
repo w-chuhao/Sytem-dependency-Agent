@@ -1,5 +1,5 @@
-from .service import CsvImportService
-from .utils import (
+from .csv_import_service import CsvImportService
+from .csv_import_fields import (
     CSV_FIELD_PATTERNS,
     normalize_header,
     normalize_system_type,

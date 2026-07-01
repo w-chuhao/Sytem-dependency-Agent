@@ -3,7 +3,7 @@ from typing import Any
 from ..ai_model import GeminiTextClient, GraphExplanationService
 from ..graph import (
     DestructiveGraphRequestPolicy,
-    GraphAnswerVerifier,
+    GraphChatAnswerVerifier,
     GraphChatPromptBuilder,
     GraphService,
     SystemReferenceResolver,
@@ -24,7 +24,7 @@ class GraphChatService:
         self,
         graph_service: GraphService | None = None,
         model_client: GeminiTextClient | None = None,
-        verifier: GraphAnswerVerifier | None = None,
+        verifier: GraphChatAnswerVerifier | None = None,
         prompt_builder: GraphChatPromptBuilder | None = None,
         explanation_service: GraphExplanationService | None = None,
         agent_runner: LangGraphInvestigationAgentRunner | None = None,
@@ -41,7 +41,7 @@ class GraphChatService:
     ):
         self.graph_service = graph_service or GraphService()
         self.model_client = model_client or GeminiTextClient()
-        self.verifier = verifier or GraphAnswerVerifier()
+        self.verifier = verifier or GraphChatAnswerVerifier()
         self.prompt_builder = prompt_builder or GraphChatPromptBuilder()
         self.explanation_service = explanation_service or GraphExplanationService()
         self.resolver = SystemReferenceResolver(self.graph_service)
@@ -57,10 +57,10 @@ class GraphChatService:
         self.explanation_builder = explanation_builder or GraphToolExplanationBuilder(self.explanation_service)
         self.verification_policy = verification_policy or GraphAnswerVerificationPolicy()
         self.memory_coordinator = memory_coordinator or GraphChatMemoryCoordinator(
-            session_service,
-            preference_service,
-            long_term_memory_service,
-            self.history_normalizer,
+            session_service=session_service,
+            preference_service=preference_service,
+            long_term_memory_service=long_term_memory_service,
+            history_normalizer=self.history_normalizer,
         )
 
     # Answers one graph-chat question with structured data and explanation metadata.

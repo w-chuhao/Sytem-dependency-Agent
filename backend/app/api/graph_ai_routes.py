@@ -6,7 +6,12 @@ from pydantic import BaseModel, Field
 
 from ..services.ai_model import GraphExplanationService
 from ..services.graph_chat import GraphChatService
-from ..services.memory import PostgresSessionService
+from ..services.memory import LongTermMemoryPipelineService, PostgresSessionService
+from ..services.shared.concurrency import (
+    GlobalConcurrencyTimeoutError,
+    GraphChatConcurrencyController,
+    SessionLockTimeoutError,
+)
 
 
 # Validates the graph state payload used to request an AI explanation.
@@ -48,6 +53,18 @@ def get_session_service() -> PostgresSessionService:
     return PostgresSessionService()
 
 
+# Builds the long-term memory pipeline dependency for status routes.
+@lru_cache
+def get_memory_pipeline_service() -> LongTermMemoryPipelineService:
+    return LongTermMemoryPipelineService()
+
+
+# Builds the concurrency controller used to isolate graph-chat sessions.
+@lru_cache
+def get_graph_chat_concurrency_controller() -> GraphChatConcurrencyController:
+    return GraphChatConcurrencyController()
+
+
 router = APIRouter(prefix="/api/ai")
 
 
@@ -68,17 +85,26 @@ def explain_graph_context(
 def query_graph(
     request: GraphChatRequest,
     service: GraphChatService = Depends(get_graph_chat_service),
+    concurrency: GraphChatConcurrencyController = Depends(get_graph_chat_concurrency_controller),
 ) -> dict[str, Any]:
     if not request.question.strip():
         raise HTTPException(status_code=400, detail="question is required.")
 
     try:
-        return service.answer_graph_query(
-            request.question,
-            request.history,
-            user_id=request.userId,
-            session_id=request.sessionId,
+        return concurrency.run(
+            request.userId,
+            request.sessionId,
+            lambda: service.answer_graph_query(
+                request.question,
+                request.history,
+                user_id=request.userId,
+                session_id=request.sessionId,
+            ),
         )
+    except SessionLockTimeoutError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except GlobalConcurrencyTimeoutError as error:
+        raise HTTPException(status_code=429, detail=str(error)) from error
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
@@ -118,3 +144,22 @@ def get_chat_session_history(
         }
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+# Returns the current status for one queued long-term memory pipeline job.
+@router.get("/memory-jobs/{job_id}")
+def get_memory_job(
+    job_id: str,
+    userId: str,
+    service: LongTermMemoryPipelineService = Depends(get_memory_pipeline_service),
+) -> dict[str, Any]:
+    if not str(userId or "").strip():
+        raise HTTPException(status_code=400, detail="userId is required.")
+
+    try:
+        job = service.get_job_for_user(job_id, userId)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    if not job:
+        raise HTTPException(status_code=404, detail="Memory job was not found.")
+    return job

@@ -4,8 +4,8 @@ from typing import Any
 
 from ..ai_model import GeminiTextClient
 from ..shared.constants import CANDIDATE_RERANKING_INSTRUCTIONS
-from .agent_support import extract_json
-from .service import GraphService
+from .graph_chat_support import extract_json
+from .dependency_graph_service import GraphService
 
 
 # Normalizes identifiers for stable comparison and fuzzy matching.

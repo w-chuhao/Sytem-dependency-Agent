@@ -1,3 +1,3 @@
-from .service import GeminiEmbeddingClient, GeminiTextClient, GraphExplanationService
+from .gemini_clients import GeminiEmbeddingClient, GeminiTextClient, GraphExplanationService
 
 __all__ = ["GeminiEmbeddingClient", "GeminiTextClient", "GraphExplanationService"]

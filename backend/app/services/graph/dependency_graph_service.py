@@ -58,7 +58,7 @@ class EdgeRequestMapper:
 
 
 # Provides validation and orchestration around dependency graph repository operations.
-class GraphService:
+class DependencyGraphService:
     def __init__(self, repository: Neo4jGraphRepository | None = None):
         self._repository = repository or Neo4jGraphRepository()
 
@@ -212,3 +212,6 @@ class GraphService:
     # Returns the complete graph projection used by the frontend visualization.
     def get_full_graph(self) -> dict[str, list[dict[str, Any]]]:
         return self._repository.get_full_graph()
+
+
+GraphService = DependencyGraphService

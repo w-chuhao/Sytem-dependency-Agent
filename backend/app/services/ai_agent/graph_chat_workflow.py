@@ -6,16 +6,16 @@ from typing import Any
 from ..ai_model import GeminiTextClient
 from ..graph import GraphService, GraphToolResultSummarizer, SystemReferenceResolver, extract_json
 from .constants import AGENT_MAX_STEPS, INVESTIGATION_AGENT_PROMPT
-from .context import (
+from .run_context import (
     AgentRunContext,
     get_current_run_context,
     record_tool_result,
     reset_current_run_context,
     set_current_run_context,
 )
-from .schemas import AgentFinalAnswer, AgentState
+from .workflow_state import AgentFinalAnswer, AgentState
 from .tool_execution_guard import ToolExecutionGuard, build_tool_error_result
-from .tools.base import ToolProvider
+from .tools.tool_provider_base import ToolProvider
 from .tools.dependency_graph import DependencyGraphToolProvider
 from .tools.long_term_memory import LongTermMemoryToolProvider
 from .tools.short_term_memory import ShortTermMemoryToolProvider

@@ -1,0 +1,321 @@
+from datetime import UTC, datetime
+from uuid import UUID
+
+from backend.app.services.memory.long_term_memory_pipeline import LongTermMemoryPipelineService
+
+
+class FakeSettings:
+    ai_embedding_model = "text-embedding-004"
+    memory_pipeline_job_batch_size = 5
+    memory_pipeline_max_attempts = 3
+    memory_pipeline_max_source_chars = 12000
+    memory_pipeline_chunk_token_target = 6
+    memory_pipeline_chunk_token_overlap = 2
+    memory_pipeline_max_chunks = 3
+    memory_pipeline_min_chunk_tokens = 1
+    memory_pipeline_eval_top_k = 5
+    memory_pipeline_eval_min_similarity = 0.65
+
+
+class FakeEmbeddingClient:
+    def __init__(self):
+        self.requests = []
+
+    def embed_text(self, text, purpose="embedding"):
+        self.requests.append((purpose, text))
+        return [0.1, 0.2, 0.3]
+
+
+class FakeMemoryService:
+    def __init__(self):
+        self.embedding_client = FakeEmbeddingClient()
+        self.saved = []
+
+    def _required_user_id(self, user_id):
+        normalized = str(user_id or "").strip()
+        if not normalized:
+            raise ValueError("userId is required.")
+        return normalized
+
+    def _optional_uuid(self, value):
+        return UUID(str(value)) if value else None
+
+    def save_memory(self, user_id, proposal, source_session_id=None):
+        self.saved.append((user_id, proposal, source_session_id))
+        return {
+            "type": "long_term_memory",
+            "memoryId": "11111111-1111-1111-1111-111111111111",
+            "memoryType": proposal["memoryType"],
+            "title": proposal["title"],
+            "summary": proposal["summary"],
+            "systemIds": proposal.get("systemIds", []),
+            "confidence": proposal.get("confidence", 0),
+            "evidenceReferences": proposal.get("evidenceReferences", []),
+            "createdAt": "2026-06-29T00:00:00+00:00",
+            "updatedAt": "2026-06-29T00:00:00+00:00",
+        }
+
+
+class FakeRagVerifier:
+    def __init__(self, result=None):
+        self.result = result or {
+            "status": "skipped",
+            "model": "fake-verifier",
+            "issues": [],
+            "unsupportedClaims": [],
+            "groundedness": None,
+            "coverage": None,
+            "citationUsefulness": None,
+        }
+        self.inputs = []
+
+    def verify(self, input_data):
+        self.inputs.append(input_data)
+        return self.result
+
+
+class FakePipelineRepository:
+    def __init__(self):
+        self.jobs = []
+        self.stages = []
+        self.sources = []
+        self.chunks = []
+        self.evaluations = []
+        self.completed = []
+        self.failed = []
+
+    def enqueue_job(self, job):
+        row = {
+            **job,
+            "status": "queued",
+            "stage": "ingestion",
+            "memory_id": None,
+            "created_at": datetime(2026, 6, 29, tzinfo=UTC),
+            "updated_at": datetime(2026, 6, 29, tzinfo=UTC),
+        }
+        self.jobs.append(row)
+        return row
+
+    def claim_next_jobs(self, limit):
+        return self.jobs[:limit]
+
+    def update_job_stage(self, job_id, stage):
+        self.stages.append((job_id, stage))
+
+    def insert_source(self, source):
+        self.sources.append(source)
+        return source
+
+    def insert_chunks(self, chunks):
+        self.chunks.extend(chunks)
+        return chunks
+
+    def insert_evaluation(self, evaluation):
+        self.evaluations.append(evaluation)
+        return evaluation
+
+    def search_chunks(self, user_id, query_embedding, memory_type="", system_ids=None, limit=5):
+        return [
+            {
+                "id": UUID("11111111-1111-1111-1111-111111111111"),
+                "similarity": 0.9,
+            }
+        ]
+
+    def complete_job(self, job_id, memory_id, status):
+        self.completed.append((job_id, memory_id, status))
+
+    def fail_job(self, job_id, message):
+        self.failed.append((job_id, message))
+
+
+def build_service(rag_verifier=None):
+    service = LongTermMemoryPipelineService(
+        FakePipelineRepository(),
+        FakeMemoryService(),
+        rag_verifier or FakeRagVerifier(),
+    )
+    service.settings = FakeSettings()
+    return service
+
+
+def test_pipeline_enqueues_validated_proposal_as_job_reference():
+    service = build_service()
+
+    jobs = service.enqueue_many(
+        " local-user ",
+        [
+            {
+                "memoryType": "failure_pattern",
+                "title": "Checkout timeout",
+                "summary": "Checkout failed after payment-api timeouts.",
+                "confidence": 0.9,
+                "systemIds": ["checkout-api"],
+            }
+        ],
+        source_session_id="22222222-2222-2222-2222-222222222222",
+    )
+
+    assert jobs[0]["type"] == "long_term_memory_job"
+    assert jobs[0]["status"] == "queued"
+    assert service.repository.jobs[0]["user_id"] == "local-user"
+    assert service.repository.jobs[0]["config"]["chunkTokenTarget"] == 6
+
+
+def test_pipeline_processes_job_through_chunks_embeddings_and_evaluation():
+    service = build_service()
+    proposal = {
+        "memoryType": "failure_pattern",
+        "title": "Checkout timeout",
+        "summary": "Checkout failed after payment-api timeout spikes.",
+        "confidence": 0.9,
+        "systemIds": ["checkout-api", "payment-api"],
+        "details": {"likelyCause": "payment-api degradation"},
+        "evidenceReferences": [{"type": "tool_trace"}],
+        "sourceText": "Checkout failed repeatedly after payment-api timeout spikes and recovered after worker restart.",
+    }
+    job = service.repository.enqueue_job(
+        {
+            "id": UUID("33333333-3333-3333-3333-333333333333"),
+            "user_id": "local-user",
+            "source_session_id": UUID("22222222-2222-2222-2222-222222222222"),
+            "source_event_ids": [],
+            "max_attempts": 3,
+            "proposal": proposal,
+            "config": {},
+        }
+    )
+
+    result = service.process_claimed_job(job)
+
+    assert result["pipelineStatus"] == "completed"
+    assert [stage for _job_id, stage in service.repository.stages] == [
+        "ingestion",
+        "processing",
+        "enrichment",
+        "chunking",
+        "embedding",
+        "indexing",
+        "evaluation",
+    ]
+    assert len(service.repository.chunks) > 1
+    assert service.memory_service.embedding_client.requests[0][0] == "long-term memory chunk embedding"
+    assert service.memory_service.saved[0][1]["_embedding"] == [0.1, 0.2, 0.3]
+    assert service.repository.evaluations[0]["status"] == "passed"
+    assert service.repository.evaluations[0]["metrics"]["ragVerifier"]["status"] == "skipped"
+
+
+def test_pipeline_evaluation_warns_when_self_retrieval_misses():
+    service = build_service()
+    service.repository.search_chunks = lambda *_args, **_kwargs: []
+    proposal = {
+        "memoryType": "investigation_summary",
+        "title": "AUTH-SVC check",
+        "summary": "AUTH-SVC affected downstream payment services.",
+        "confidence": 0.9,
+        "systemIds": ["AUTH-SVC"],
+        "evidenceReferences": [{"type": "tool_trace"}],
+    }
+    job = service.repository.enqueue_job(
+        {
+            "id": UUID("33333333-3333-3333-3333-333333333333"),
+            "user_id": "local-user",
+            "source_session_id": None,
+            "source_event_ids": [],
+            "max_attempts": 3,
+            "proposal": proposal,
+            "config": {},
+        }
+    )
+
+    result = service.process_claimed_job(job)
+
+    assert result["pipelineStatus"] == "completed_with_warnings"
+    assert "self_retrieval_miss" in service.repository.evaluations[0]["warnings"]
+
+
+def test_pipeline_evaluation_runs_rag_verifier_with_indexed_chunks():
+    verifier = FakeRagVerifier(
+        {
+            "status": "passed",
+            "model": "fake-verifier",
+            "issues": [],
+            "unsupportedClaims": [],
+            "groundedness": 1,
+            "coverage": 1,
+            "citationUsefulness": 0.8,
+        }
+    )
+    service = build_service(verifier)
+    proposal = {
+        "memoryType": "failure_pattern",
+        "title": "Checkout timeout",
+        "summary": "Checkout failed after payment-api timeout spikes.",
+        "confidence": 0.9,
+        "systemIds": ["checkout-api", "payment-api"],
+        "details": {"likelyCause": "payment-api degradation"},
+        "evidenceReferences": [{"type": "tool_trace"}],
+        "sourceText": "Checkout failed repeatedly after payment-api timeout spikes.",
+    }
+    job = service.repository.enqueue_job(
+        {
+            "id": UUID("33333333-3333-3333-3333-333333333333"),
+            "user_id": "local-user",
+            "source_session_id": None,
+            "source_event_ids": [],
+            "max_attempts": 3,
+            "proposal": proposal,
+            "config": {},
+        }
+    )
+
+    result = service.process_claimed_job(job)
+
+    assert result["pipelineStatus"] == "completed"
+    assert verifier.inputs[0]["proposal"]["summary"] == proposal["summary"]
+    assert verifier.inputs[0]["sourceText"] == proposal["sourceText"]
+    assert verifier.inputs[0]["chunks"][0]["text"]
+    assert service.repository.evaluations[0]["metrics"]["ragVerifier"]["groundedness"] == 1
+
+
+def test_pipeline_evaluation_warns_when_rag_verifier_fails():
+    verifier = FakeRagVerifier(
+        {
+            "status": "failed",
+            "model": "fake-verifier",
+            "issues": ["Summary claims a resolution not present in the source."],
+            "unsupportedClaims": ["Recovered after cache flush."],
+            "groundedness": 0.2,
+            "coverage": 0.4,
+            "citationUsefulness": 0.3,
+        }
+    )
+    service = build_service(verifier)
+    proposal = {
+        "memoryType": "failure_pattern",
+        "title": "Checkout timeout",
+        "summary": "Checkout recovered after cache flush.",
+        "confidence": 0.9,
+        "systemIds": ["checkout-api"],
+        "evidenceReferences": [{"type": "tool_trace"}],
+        "sourceText": "Checkout failed repeatedly after payment-api timeout spikes.",
+    }
+    job = service.repository.enqueue_job(
+        {
+            "id": UUID("33333333-3333-3333-3333-333333333333"),
+            "user_id": "local-user",
+            "source_session_id": None,
+            "source_event_ids": [],
+            "max_attempts": 3,
+            "proposal": proposal,
+            "config": {},
+        }
+    )
+
+    result = service.process_claimed_job(job)
+
+    assert result["pipelineStatus"] == "completed_with_warnings"
+    assert "rag_verifier_failed" in service.repository.evaluations[0]["warnings"]
+    assert service.repository.evaluations[0]["metrics"]["ragVerifier"]["unsupportedClaims"] == [
+        "Recovered after cache flush."
+    ]

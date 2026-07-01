@@ -81,7 +81,10 @@ python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 If you are already inside the `backend` folder, run:
 ```
 python -m uvicorn app.main:app --reload
+python -m app.memory_pipeline_worker --loop
 D:\Anaconda\envs\htx\python.exe -m app.telegram_polling
+POSTGRES -> htx abcd1234 127.0.0.1 5433 system
+
 ```
 
 From the project root, you can also start the backend with:

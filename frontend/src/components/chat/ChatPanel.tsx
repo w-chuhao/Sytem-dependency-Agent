@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
-import { ChatAiExplanation } from "./ChatAiExplanation.js";
+import { ChatToolExplanation } from "./ChatToolExplanation.js";
 import { ChatBubble } from "./ChatBubble.js";
 import { ChatFollowUps } from "./ChatFollowUps.js";
 import { ChatResultData } from "./ChatResultData.js";
 import { renderMarkdown } from "./ChatRenderers.js";
-import { ChatVerification } from "./ChatVerification.js";
+import { ChatAnswerVerification } from "./ChatAnswerVerification.js";
 
 /**
  * Renders the graph chatbot thread, input box, and response metadata.
@@ -85,8 +85,8 @@ export function ChatPanel({
                 </section>
               ) : null}
               {turnResult ? <ChatResultData result={turnResult} onUseSuggestion={onUseSuggestion} /> : null}
-              {turnResult ? <ChatVerification verification={turnResult.verification} /> : null}
-              {turnResult ? <ChatAiExplanation explanation={turnResult.aiExplanation} /> : null}
+              {turnResult ? <ChatAnswerVerification verification={turnResult.verification} /> : null}
+              {turnResult ? <ChatToolExplanation explanation={turnResult.aiExplanation} /> : null}
               {turnResult ? (
                 <ChatFollowUps suggestions={turnResult.followUpSuggestions} onUseSuggestion={onUseSuggestion} />
               ) : null}

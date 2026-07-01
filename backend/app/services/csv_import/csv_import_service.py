@@ -2,7 +2,7 @@ import csv
 import io
 from typing import Any
 
-from .utils import (
+from .csv_import_fields import (
     CSV_FIELD_PATTERNS,
     normalize_header,
     normalize_tier,

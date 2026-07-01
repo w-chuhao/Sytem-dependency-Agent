@@ -1,6 +1,6 @@
 from typing import Any, Protocol
 
-from ..context import AgentRunContext, get_current_run_context
+from ..run_context import AgentRunContext, get_current_run_context
 
 
 # Defines the interface for data-source-specific LangChain tool providers.

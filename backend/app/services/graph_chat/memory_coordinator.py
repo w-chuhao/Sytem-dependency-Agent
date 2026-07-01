@@ -1,7 +1,13 @@
 from typing import Any
 
 from ..ai_agent.memory_references import build_user_preference_memory_references
-from ..memory import LongTermMemoryService, LongTermMemoryWriteGuard, PostgresSessionService, UserPreferenceService
+from ..memory import (
+    LongTermMemoryPipelineService,
+    LongTermMemoryService,
+    LongTermMemoryWriteGuard,
+    PostgresSessionService,
+    UserPreferenceService,
+)
 from .memory_write_guard import MemoryWriteGuard
 from .response_builders import GraphChatHistoryNormalizer
 from .short_term_memory import ShortTermMemoryBuilder
@@ -14,6 +20,7 @@ class GraphChatMemoryCoordinator:
         session_service: PostgresSessionService | None = None,
         preference_service: UserPreferenceService | None = None,
         long_term_memory_service: LongTermMemoryService | None = None,
+        long_term_memory_pipeline_service: LongTermMemoryPipelineService | None = None,
         history_normalizer: GraphChatHistoryNormalizer | None = None,
         memory_builder: ShortTermMemoryBuilder | None = None,
         memory_write_guard: MemoryWriteGuard | None = None,
@@ -22,6 +29,9 @@ class GraphChatMemoryCoordinator:
         self.session_service = session_service or PostgresSessionService()
         self.preference_service = preference_service or UserPreferenceService()
         self.long_term_memory_service = long_term_memory_service or LongTermMemoryService()
+        self.long_term_memory_pipeline_service = long_term_memory_pipeline_service or LongTermMemoryPipelineService(
+            memory_service=self.long_term_memory_service
+        )
         self.history_normalizer = history_normalizer or GraphChatHistoryNormalizer()
         self.memory_builder = memory_builder or ShortTermMemoryBuilder()
         self.memory_write_guard = memory_write_guard or MemoryWriteGuard()
@@ -134,19 +144,19 @@ class GraphChatMemoryCoordinator:
             response.get("longTermMemoryProposals") or [],
             response,
         )
-        saved_long_term_memories = self.long_term_memory_service.save_many(
+        queued_long_term_memory_jobs = self.long_term_memory_pipeline_service.enqueue_many(
             memory_context["userId"],
             validated_long_term_proposals,
             source_session_id=session_id,
         )
-        if response.get("longTermMemoryProposals") or saved_long_term_memories:
+        if response.get("longTermMemoryProposals") or queued_long_term_memory_jobs:
             self._log_tool(
-                "saveLongTermMemory",
+                "enqueueLongTermMemoryPipeline",
                 {
                     "sessionId": session_id,
                     "proposalCount": len(response.get("longTermMemoryProposals") or []),
                     "validatedProposalCount": len(validated_long_term_proposals),
-                    "savedCount": len(saved_long_term_memories),
+                    "queuedCount": len(queued_long_term_memory_jobs),
                 },
             )
         memory_update = self.memory_builder.build(
@@ -189,11 +199,11 @@ class GraphChatMemoryCoordinator:
         )
         memory_references = response.get("memoryReferences")
         if memory_references:
-            memory_references = [*memory_references, *saved_long_term_memories]
+            memory_references = [*memory_references, *queued_long_term_memory_jobs]
         else:
             memory_references = [
                 *build_user_preference_memory_references(memory_context.get("profilePreferences") or []),
-                *saved_long_term_memories,
+                *queued_long_term_memory_jobs,
             ]
 
         response_with_memory = {

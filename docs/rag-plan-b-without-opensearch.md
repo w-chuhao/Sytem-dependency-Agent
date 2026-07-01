@@ -358,6 +358,64 @@ validate source
 -> mark job succeeded, failed, or partially_failed
 ```
 
+Potential API and worker shape:
+
+```http
+POST /api/rag/sources
+POST /api/rag/sources/{source_id}/ingest
+GET  /api/rag/ingestion-jobs/{job_id}
+POST /api/evaluation/rag
+GET  /api/evaluation/rag/{job_id}
+```
+
+For uploaded files, the backend may return either a normal upload endpoint or a
+presigned object-store URL. For Loki and Prometheus evidence, the source can be
+a typed query reference instead of an uploaded file. In both cases, the API
+should create an ingestion job first and let a worker process the source
+asynchronously.
+
+Useful ingestion job stages:
+
+```text
+created
+validated
+raw_source_recorded
+extraction_started
+extraction_completed
+system_resolution_completed
+chunking_completed
+embedding_completed
+indexing_completed
+succeeded
+partially_failed
+failed
+cancelled
+```
+
+The worker should record counts for raw records, extracted records, chunks,
+embedded chunks, indexed chunks, skipped chunks, and failed chunks. Each failed
+item should keep enough error detail to retry the item without reprocessing the
+whole source.
+
+Useful worker task decomposition:
+
+```text
+FetchSourceTask
+ExtractTextTask
+ExtractOperationalSignalsTask
+ResolveSystemIdsTask
+ChunkSourceTask
+SummarizeOrCaptionTask
+EmbedChunksTask
+WriteRagRecordsTask
+UpdateIngestionJobTask
+```
+
+For runbooks or PDFs with diagrams, `SummarizeOrCaptionTask` can crop figures,
+collect surrounding text, and ask the model for a structured caption. This is a
+later enhancement; observability evidence should start with text and signal
+summaries.
+
 For Loki and Prometheus, the Gold record should be compressed operational
 knowledge, not the raw firehose:
 
@@ -422,6 +480,17 @@ command names
 `pgvector` should index compact embedding text that includes the chunk summary,
 related systems, source type, symptoms, signals, and resolution notes when
 known. Avoid embedding raw logs, raw metric samples, or full chat transcripts.
+
+Embedding requests should be isolated behind a backend service:
+
+```text
+EmbeddingService.embed(text, purpose, provider, model)
+  -> returns vector, provider, model, dimensions, token_count
+```
+
+The service should batch where possible, apply concurrency limits, record model
+metadata, and make failures retryable. Do not let database triggers or `pgai`
+call the embedding provider.
 
 ## Query Flow
 
@@ -533,6 +602,60 @@ getDependencyScope(systemId, direction, maxDepth)
 saveInvestigationSummary(summary, systemIds, evidenceReferences)
 ```
 
+`searchRagChunks` should return normalized evidence, not raw SQL rows:
+
+```json
+{
+  "type": "postgres_rag_chunk",
+  "sourceType": "incident_summary",
+  "sourceId": "INC-2026-0012",
+  "chunkId": "INC-2026-0012#chunk-03",
+  "systemIds": ["checkout-api", "payment-api"],
+  "summary": "Checkout timeouts correlated with payment-api Redis saturation.",
+  "score": 0.86,
+  "scoreBreakdown": {
+    "fullText": 0.71,
+    "vector": 0.91,
+    "recency": 0.6
+  },
+  "sourceUri": "incident://INC-2026-0012",
+  "sourceWindow": {
+    "startOffset": 1200,
+    "endOffset": 1800
+  }
+}
+```
+
+`fetchRagSource` should fetch a whole source or source window by stable
+identifier. It should enforce visibility filters and return enough metadata for
+citations:
+
+```json
+{
+  "sourceId": "INC-2026-0012",
+  "sourceType": "incident_summary",
+  "title": "Checkout timeout incident",
+  "systemIds": ["checkout-api", "payment-api"],
+  "content": "...",
+  "sourceUri": "incident://INC-2026-0012"
+}
+```
+
+Agent configuration should stay explicit and bounded:
+
+```text
+history_window default: 10 turns
+history_window minimum: 1
+history_window maximum: 50
+max tool steps: bounded by workflow settings
+temperature: low for investigation and summary tasks
+token limit: configured per workflow node
+```
+
+The history window should slice prior messages by turn number before the model
+sees them. Persisted session events remain in Postgres, but only the bounded
+window plus relevant retrieved memory should be placed in the model context.
+
 Keep temporary investigation evidence separate from persistent knowledge:
 
 ```text
@@ -583,6 +706,46 @@ POST /evaluation/rag
 -> calculate coverage, precision/noise, hit rate, and citation usefulness
 -> store results in Postgres
 ```
+
+Possible evaluation tables:
+
+```text
+rag_evaluation_jobs
+  id
+  dataset_name
+  status
+  strategies JSONB
+  started_at
+  finished_at
+  error_summary
+
+rag_evaluation_cases
+  id
+  job_id
+  question
+  expected_answer
+  expected_answer_spans
+  expected_source_ids
+  expected_system_ids
+
+rag_evaluation_results
+  id
+  job_id
+  case_id
+  strategy_name
+  retrieved_source_ids
+  retrieved_chunk_ids
+  coverage
+  precision_noise
+  retrieval_hit
+  citation_usefulness
+  root_cause_rank
+```
+
+Evaluation strategies should vary chunk size, overlap, embedding model,
+full-text-only retrieval, vector-only retrieval, hybrid retrieval, metadata
+filters, reranking, and full-source fallback. The default retrieval strategy
+should be chosen from these results rather than from generic RAG advice.
 
 Synthetic QA pairs can be generated from documents to bootstrap evaluation, but
 important incident and runbook tests should eventually be reviewed by a human so

@@ -32,6 +32,20 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("AI_EMBEDDING_MODEL", "GEMINI_EMBEDDING_MODEL"),
     )
     ai_embedding_dimensions: int = Field(default=768, validation_alias=AliasChoices("AI_EMBEDDING_DIMENSIONS"))
+    vector_hnsw_ef_search: int = Field(default=40, validation_alias=AliasChoices("VECTOR_HNSW_EF_SEARCH"))
+    memory_pipeline_job_batch_size: int = Field(default=5, validation_alias=AliasChoices("MEMORY_PIPELINE_JOB_BATCH_SIZE"))
+    memory_pipeline_max_attempts: int = Field(default=3, validation_alias=AliasChoices("MEMORY_PIPELINE_MAX_ATTEMPTS"))
+    memory_pipeline_max_source_chars: int = Field(default=12000, validation_alias=AliasChoices("MEMORY_PIPELINE_MAX_SOURCE_CHARS"))
+    memory_pipeline_chunk_token_target: int = Field(default=220, validation_alias=AliasChoices("MEMORY_PIPELINE_CHUNK_TOKEN_TARGET"))
+    memory_pipeline_chunk_token_overlap: int = Field(default=40, validation_alias=AliasChoices("MEMORY_PIPELINE_CHUNK_TOKEN_OVERLAP"))
+    memory_pipeline_max_chunks: int = Field(default=12, validation_alias=AliasChoices("MEMORY_PIPELINE_MAX_CHUNKS"))
+    memory_pipeline_min_chunk_tokens: int = Field(default=20, validation_alias=AliasChoices("MEMORY_PIPELINE_MIN_CHUNK_TOKENS"))
+    memory_pipeline_eval_top_k: int = Field(default=5, validation_alias=AliasChoices("MEMORY_PIPELINE_EVAL_TOP_K"))
+    memory_pipeline_eval_min_similarity: float = Field(default=0.65, validation_alias=AliasChoices("MEMORY_PIPELINE_EVAL_MIN_SIMILARITY"))
+    max_concurrent_graph_chat_requests: int = Field(default=5, validation_alias=AliasChoices("MAX_CONCURRENT_GRAPH_CHAT_REQUESTS"))
+    graph_chat_concurrency_timeout_seconds: float = Field(default=60.0, validation_alias=AliasChoices("GRAPH_CHAT_CONCURRENCY_TIMEOUT_SECONDS"))
+    session_lock_timeout_seconds: float = Field(default=90.0, validation_alias=AliasChoices("SESSION_LOCK_TIMEOUT_SECONDS"))
+    max_concurrent_memory_jobs: int = Field(default=2, validation_alias=AliasChoices("MAX_CONCURRENT_MEMORY_JOBS"))
     telegram_bot_token: str = ""
     system_candidate_pool_limit: int = 40
 

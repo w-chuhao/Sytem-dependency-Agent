@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 from ...core.config import get_settings
 from ...repositories.long_term_memory_repository import LongTermMemoryRepository
+from ...repositories.long_term_memory_pipeline_repository import LongTermMemoryPipelineRepository
 from ..ai_model import GeminiEmbeddingClient
 
 
@@ -85,6 +86,10 @@ class LongTermMemoryWriteGuard:
         if not embedding_text or self._contains_secret(embedding_text):
             return self._reject("Long-term memory embedding text is invalid.")
 
+        source_text = self._compact(proposal.get("sourceText"), MAX_EMBEDDING_TEXT_LENGTH * 6)
+        if source_text and self._contains_secret(source_text):
+            return self._reject("Long-term memory source text contains a secret-like value.")
+
         return self._allow(
             {
                 "memoryType": memory_type,
@@ -95,6 +100,7 @@ class LongTermMemoryWriteGuard:
                 "evidenceReferences": evidence_references or self._evidence_from_response(response),
                 "confidence": confidence,
                 "embeddingText": embedding_text,
+                "sourceText": source_text,
                 "expiresAt": proposal.get("expiresAt"),
             }
         )
@@ -169,9 +175,11 @@ class LongTermMemoryService:
         self,
         repository: LongTermMemoryRepository | None = None,
         embedding_client: GeminiEmbeddingClient | None = None,
+        pipeline_repository: LongTermMemoryPipelineRepository | None = None,
     ):
         self.repository = repository or LongTermMemoryRepository()
         self.embedding_client = embedding_client or GeminiEmbeddingClient()
+        self.pipeline_repository = pipeline_repository or LongTermMemoryPipelineRepository()
         self.settings = get_settings()
 
     def save_memory(
@@ -182,7 +190,9 @@ class LongTermMemoryService:
     ) -> dict[str, Any]:
         normalized_user_id = self._required_user_id(user_id)
         embedding_text = str(proposal.get("embeddingText") or "").strip()
-        embedding = self.embedding_client.embed_text(embedding_text, "long-term memory embedding")
+        embedding = proposal.get("_embedding") if isinstance(proposal.get("_embedding"), list) else None
+        if embedding is None:
+            embedding = self.embedding_client.embed_text(embedding_text, "long-term memory embedding")
         row = self.repository.insert_memory(
             {
                 "id": uuid4(),
@@ -241,13 +251,25 @@ class LongTermMemoryService:
             )
         else:
             embedding = self.embedding_client.embed_text(query_text, "long-term memory recall")
-            rows = self.repository.search_memories(
-                normalized_user_id,
-                embedding,
-                normalized_type,
-                normalized_system_ids,
-                normalized_limit,
-            )
+            try:
+                rows = self.pipeline_repository.search_chunks(
+                    normalized_user_id,
+                    embedding,
+                    normalized_type,
+                    normalized_system_ids,
+                    normalized_limit,
+                )
+            except Exception as error:
+                print("[MemoryPipeline] chunk recall fallback:", str(error))
+                rows = []
+            if not rows:
+                rows = self.repository.search_memories(
+                    normalized_user_id,
+                    embedding,
+                    normalized_type,
+                    normalized_system_ids,
+                    normalized_limit,
+                )
         return [self._map_memory(row) for row in rows]
 
     def _map_memory(self, row: dict[str, Any]) -> dict[str, Any]:
@@ -261,6 +283,9 @@ class LongTermMemoryService:
             "confidence": float(row.get("confidence") or 0),
             "evidenceReferences": row.get("evidence_references") or [],
             "similarity": float(row["similarity"]) if row.get("similarity") is not None else None,
+            "chunkId": str(row.get("chunk_id")) if row.get("chunk_id") else None,
+            "chunkIndex": row.get("chunk_index"),
+            "chunkText": row.get("chunk_text"),
             "createdAt": row["created_at"].isoformat() if row.get("created_at") else None,
             "updatedAt": row["updated_at"].isoformat() if row.get("updated_at") else None,
         }

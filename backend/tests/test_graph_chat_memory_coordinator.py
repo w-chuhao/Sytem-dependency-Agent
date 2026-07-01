@@ -71,6 +71,27 @@ class StubLongTermMemoryService:
         ]
 
 
+class StubLongTermMemoryPipelineService:
+    def __init__(self):
+        self.queued = []
+
+    def enqueue_many(self, user_id, proposals, source_session_id=None):
+        self.queued.append((user_id, proposals, source_session_id))
+        return [
+            {
+                "type": "long_term_memory_job",
+                "jobId": "job-1",
+                "status": "queued",
+                "stage": "ingestion",
+                "memoryType": item["memoryType"],
+                "title": item["title"],
+                "summary": item["summary"],
+                "systemIds": item.get("systemIds", []),
+            }
+            for item in proposals
+        ]
+
+
 def test_memory_coordinator_prepares_session_context_without_raw_user_event():
     session_service = StubSessionService()
     preference_service = StubPreferenceService()
@@ -239,10 +260,12 @@ def test_memory_coordinator_persists_validated_long_term_memory_proposal():
     session_service = StubSessionService()
     preference_service = StubPreferenceService()
     long_term_memory_service = StubLongTermMemoryService()
+    pipeline_service = StubLongTermMemoryPipelineService()
     coordinator = GraphChatMemoryCoordinator(
         session_service,
         preference_service,
         long_term_memory_service,
+        pipeline_service,
     )
     context = coordinator.prepare("local-user", "", "What caused the checkout timeout?")
     response = {
@@ -272,8 +295,8 @@ def test_memory_coordinator_persists_validated_long_term_memory_proposal():
 
     result = coordinator.finalize(context, "What caused the checkout timeout?", response)
 
-    saved = long_term_memory_service.saved[0]
-    assert saved[0] == "local-user"
-    assert saved[2] == "11111111-1111-1111-1111-111111111111"
-    assert saved[1][0]["memoryType"] == "failure_pattern"
-    assert result["memoryReferences"][-1]["type"] == "long_term_memory"
+    queued = pipeline_service.queued[0]
+    assert queued[0] == "local-user"
+    assert queued[2] == "11111111-1111-1111-1111-111111111111"
+    assert queued[1][0]["memoryType"] == "failure_pattern"
+    assert result["memoryReferences"][-1]["type"] == "long_term_memory_job"

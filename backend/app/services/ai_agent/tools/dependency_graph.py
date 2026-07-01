@@ -1,7 +1,7 @@
 from typing import Any, override
 
-from ..context import AgentRunContext
-from .base import ToolProvider, make_structured_tool, require_run_context
+from ..run_context import AgentRunContext
+from .tool_provider_base import ToolProvider, make_structured_tool, require_run_context
 from .dependency_graph_schemas import (
     ProtocolArgs,
     QueryDependencyGraphArgs,

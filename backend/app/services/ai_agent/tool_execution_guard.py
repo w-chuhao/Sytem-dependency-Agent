@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Any
 
-from .tools.metadata import GRAPH_TOOL_METADATA, ToolMetadata
+from .tools.tool_metadata import GRAPH_TOOL_METADATA, ToolMetadata
 
 
 # Captures the validation result for one proposed model-selected tool call.

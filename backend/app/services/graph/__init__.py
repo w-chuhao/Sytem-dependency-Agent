@@ -1,17 +1,20 @@
-from .agent_support import (
+from .graph_chat_support import (
     DestructiveGraphRequestPolicy,
     GraphAnswerVerifier,
+    GraphChatAnswerVerifier,
     GraphChatPromptBuilder,
     GraphToolResultSummarizer,
     extract_json,
 )
-from .service import GraphService
+from .dependency_graph_service import DependencyGraphService, GraphService
 from .system_reference_resolver import SystemReferenceResolver, normalize_identifier
 
 __all__ = [
     "DestructiveGraphRequestPolicy",
     "GraphAnswerVerifier",
+    "GraphChatAnswerVerifier",
     "GraphChatPromptBuilder",
+    "DependencyGraphService",
     "GraphService",
     "GraphToolResultSummarizer",
     "SystemReferenceResolver",

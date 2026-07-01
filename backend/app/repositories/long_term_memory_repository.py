@@ -1,6 +1,7 @@
 from typing import Any, Callable
 from uuid import UUID
 
+from ..core.config import get_settings
 from ..core.postgres import postgres_connection
 
 
@@ -8,6 +9,7 @@ from ..core.postgres import postgres_connection
 class LongTermMemoryRepository:
     def __init__(self, connection_factory: Callable[[], Any] = postgres_connection):
         self.connection_factory = connection_factory
+        self.settings = get_settings()
 
     def insert_memory(self, memory: dict[str, Any]) -> dict[str, Any]:
         with self.connection_factory() as connection:
@@ -122,6 +124,7 @@ class LongTermMemoryRepository:
             params["system_ids"] = system_ids
 
         with self.connection_factory() as connection:
+            self._set_hnsw_search_effort(connection)
             rows = connection.execute(
                 f"""
                 SELECT *,
@@ -134,6 +137,10 @@ class LongTermMemoryRepository:
                 params,
             ).fetchall()
         return [dict(row) for row in rows]
+
+    def _set_hnsw_search_effort(self, connection: Any) -> None:
+        ef_search = max(1, int(self.settings.vector_hnsw_ef_search or 40))
+        connection.execute("SELECT set_config('hnsw.ef_search', %s, true)", (str(ef_search),))
 
     def _json(self, value: Any) -> Any:
         try:

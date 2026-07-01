@@ -113,8 +113,8 @@ class GraphChatPromptBuilder:
         )
 
 
-# Verifies model-written graph answers against the structured tool result.
-class GraphAnswerVerifier:
+# Verifies model-written graph-chat answers against structured tool results.
+class GraphChatAnswerVerifier:
     def __init__(self, model_client: GeminiTextClient | None = None, model: str | None = None):
         settings = get_settings()
         self.model = model or settings.ai_verifier_model
@@ -198,3 +198,6 @@ class GraphAnswerVerifier:
             f"changed={verification.get('originalAnswerChanged')} "
             f"confidence={verification.get('confidence')}"
         )
+
+
+GraphAnswerVerifier = GraphChatAnswerVerifier

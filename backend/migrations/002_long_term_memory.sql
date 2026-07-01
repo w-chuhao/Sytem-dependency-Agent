@@ -41,5 +41,5 @@ CREATE INDEX IF NOT EXISTS idx_long_term_memories_created
 ON long_term_memories(user_id, created_at DESC);
 
 CREATE INDEX IF NOT EXISTS idx_long_term_memories_embedding
-ON long_term_memories USING ivfflat (embedding vector_cosine_ops)
-WITH (lists = 100);
+ON long_term_memories USING hnsw (embedding vector_cosine_ops)
+WITH (m = 16, ef_construction = 64);

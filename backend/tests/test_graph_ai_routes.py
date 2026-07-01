@@ -1,11 +1,13 @@
 from fastapi.testclient import TestClient
 
 from backend.app.api.graph_ai_routes import (
+    get_graph_chat_concurrency_controller,
     get_graph_chat_service,
     get_graph_explanation_service,
     get_session_service,
 )
 from backend.app.main import create_app
+from backend.app.services.shared.concurrency import GlobalConcurrencyTimeoutError, SessionLockTimeoutError
 
 
 # Provides a test double used to isolate behavior in this test module.
@@ -42,6 +44,19 @@ class StubChatService:
         }
 
 
+# Provides a route-level concurrency double for graph-chat tests.
+class StubConcurrencyController:
+    def __init__(self, error=None):
+        self.error = error
+        self.request = None
+
+    def run(self, user_id, session_id, action):
+        self.request = (user_id, session_id)
+        if self.error:
+            raise self.error
+        return action()
+
+
 # Provides a durable session service double for chat-session route tests.
 class StubSessionService:
     def __init__(self):
@@ -68,7 +83,7 @@ class StubSessionService:
 
 
 # Builds a FastAPI test client with route dependencies overridden.
-def make_client(explanation_service=None, chat_service=None, session_service=None):
+def make_client(explanation_service=None, chat_service=None, session_service=None, concurrency_controller=None):
     app = create_app()
     if explanation_service:
         app.dependency_overrides[get_graph_explanation_service] = lambda: explanation_service
@@ -76,6 +91,8 @@ def make_client(explanation_service=None, chat_service=None, session_service=Non
         app.dependency_overrides[get_graph_chat_service] = lambda: chat_service
     if session_service:
         app.dependency_overrides[get_session_service] = lambda: session_service
+    if concurrency_controller:
+        app.dependency_overrides[get_graph_chat_concurrency_controller] = lambda: concurrency_controller
     return TestClient(app)
 
 
@@ -104,7 +121,8 @@ def test_explain_route_rejects_missing_query_mode():
 # Verifies that query graph route returns chat result.
 def test_query_graph_route_returns_chat_result():
     service = StubChatService()
-    client = make_client(chat_service=service)
+    concurrency = StubConcurrencyController()
+    client = make_client(chat_service=service, concurrency_controller=concurrency)
 
     response = client.post(
         "/api/ai/query-graph",
@@ -122,6 +140,7 @@ def test_query_graph_route_returns_chat_result():
     assert service.history == [{"role": "user", "message": "Hi"}]
     assert service.user_id == "local-user-1"
     assert service.session_id == "11111111-1111-1111-1111-111111111111"
+    assert concurrency.request == ("local-user-1", "11111111-1111-1111-1111-111111111111")
 
 
 # Verifies that query graph route rejects missing question.
@@ -132,6 +151,38 @@ def test_query_graph_route_rejects_missing_question():
 
     assert response.status_code == 400
     assert response.json() == {"error": "question is required."}
+
+
+# Verifies that the graph-chat route reports a busy session as a conflict.
+def test_query_graph_route_returns_conflict_when_session_is_busy():
+    client = make_client(
+        chat_service=StubChatService(),
+        concurrency_controller=StubConcurrencyController(SessionLockTimeoutError("This chat session is already processing another request.")),
+    )
+
+    response = client.post(
+        "/api/ai/query-graph",
+        json={"userId": "local-user-1", "sessionId": "session-1", "question": "List systems."},
+    )
+
+    assert response.status_code == 409
+    assert response.json() == {"error": "This chat session is already processing another request."}
+
+
+# Verifies that the graph-chat route reports global capacity pressure.
+def test_query_graph_route_returns_rate_limit_when_graph_chat_capacity_is_full():
+    client = make_client(
+        chat_service=StubChatService(),
+        concurrency_controller=StubConcurrencyController(GlobalConcurrencyTimeoutError("Too many graph-chat requests are running. Try again shortly.")),
+    )
+
+    response = client.post(
+        "/api/ai/query-graph",
+        json={"userId": "local-user-1", "sessionId": "session-1", "question": "List systems."},
+    )
+
+    assert response.status_code == 429
+    assert response.json() == {"error": "Too many graph-chat requests are running. Try again shortly."}
 
 
 # Verifies that chat-session list route returns active sessions for one user.
@@ -171,11 +222,14 @@ def test_ai_route_dependencies_are_cached():
     get_graph_explanation_service.cache_clear()
     get_graph_chat_service.cache_clear()
     get_session_service.cache_clear()
+    get_graph_chat_concurrency_controller.cache_clear()
 
     explanation_service = get_graph_explanation_service()
     chat_service = get_graph_chat_service()
     session_service = get_session_service()
+    concurrency_controller = get_graph_chat_concurrency_controller()
 
     assert get_graph_explanation_service() is explanation_service
     assert get_graph_chat_service() is chat_service
     assert get_session_service() is session_service
+    assert get_graph_chat_concurrency_controller() is concurrency_controller

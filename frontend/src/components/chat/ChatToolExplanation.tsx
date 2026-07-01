@@ -3,7 +3,7 @@ import { renderMarkdown } from "./ChatRenderers.js";
 /**
  * Renders the optional AI explanation attached to a graph-chat answer.
  */
-export function ChatAiExplanation({ explanation }) {
+export function ChatToolExplanation({ explanation }) {
   const trimmed = String(explanation || "").trim();
 
   if (!trimmed) {

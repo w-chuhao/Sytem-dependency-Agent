@@ -14,7 +14,7 @@ function getVerificationLabel(status) {
 /**
  * Renders verifier status, confidence, and issue details for a chat answer.
  */
-export function ChatVerification({ verification }) {
+export function ChatAnswerVerification({ verification }) {
   const status = String(verification?.status || "").trim();
   const label = getVerificationLabel(status);
 

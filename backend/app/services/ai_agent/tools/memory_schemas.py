@@ -49,6 +49,7 @@ class ProposeLongTermMemoryArgs(BaseModel):
     systemIds: list[str] = Field(default_factory=list)
     details: dict[str, Any] = Field(default_factory=dict)
     evidenceReferences: list[dict[str, Any]] = Field(default_factory=list)
+    sourceText: str = ""
     embeddingText: str = ""
     expiresAt: str = ""
     reason: str = ""

@@ -1,7 +1,7 @@
 from typing import Any, override
 
-from ..context import AgentRunContext
-from .base import ToolProvider, make_structured_tool, require_run_context
+from ..run_context import AgentRunContext
+from .tool_provider_base import ToolProvider, make_structured_tool, require_run_context
 from .memory_schemas import ProposeLongTermMemoryArgs, RecallLongTermMemoryArgs
 
 
@@ -28,6 +28,7 @@ class LongTermMemoryToolProvider(ToolProvider):
             systemIds: list[str] | None = None,
             details: dict[str, Any] | None = None,
             evidenceReferences: list[dict[str, Any]] | None = None,
+            sourceText: str = "",
             embeddingText: str = "",
             expiresAt: str = "",
             reason: str = "",
@@ -41,6 +42,7 @@ class LongTermMemoryToolProvider(ToolProvider):
                 "systemIds": systemIds or [],
                 "details": details or {},
                 "evidenceReferences": evidenceReferences or [],
+                "sourceText": str(sourceText or "").strip(),
                 "embeddingText": str(embeddingText or "").strip(),
                 "expiresAt": str(expiresAt or "").strip(),
                 "reason": str(reason or "").strip(),
