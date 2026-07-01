@@ -7,13 +7,16 @@ from backend.app.services.memory import DEFAULT_SESSION_STATE, PostgresSessionSe
 
 
 class FakeSessionRepository:
-    def __init__(self):
+    def __init__(self, session_exists=True):
         self.created = None
         self.events = []
         self.state = {"currentGoal": "old goal", "visitedSystemIds": ["AUTH-SVC"]}
+        self.session_exists = session_exists
 
     def get_session(self, session_id, user_id):
         self.requested = (session_id, user_id)
+        if not self.session_exists:
+            return None
         return {"id": session_id, "user_id": user_id}
 
     def create_session(self, session_id, user_id, initial_state):
@@ -159,6 +162,20 @@ def test_session_service_creates_default_state_when_session_id_is_missing():
     session = service.get_or_create_session("local-user")
 
     assert session["user_id"] == "local-user"
+    assert repository.created[1] == "local-user"
+    assert repository.created[2] == DEFAULT_SESSION_STATE
+
+
+def test_session_service_creates_with_requested_session_id_when_not_found():
+    repository = FakeSessionRepository(session_exists=False)
+    service = PostgresSessionService(repository)
+    session_id = "11111111-1111-1111-1111-111111111111"
+
+    session = service.get_or_create_session("local-user", session_id)
+
+    assert session["id"] == UUID(session_id)
+    assert repository.requested == (UUID(session_id), "local-user")
+    assert repository.created[0] == UUID(session_id)
     assert repository.created[1] == "local-user"
     assert repository.created[2] == DEFAULT_SESSION_STATE
 

@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from .api.graph_ai_routes import router as graph_ai_router
 from .api.graph_routes import router as graph_router
 from .api.import_routes import router as import_router
+from .api.telegram_routes import router as telegram_router
 from .core.neo4j import close_driver
 
 
@@ -48,6 +49,7 @@ def create_app() -> FastAPI:
     app.include_router(graph_router)
     app.include_router(graph_ai_router)
     app.include_router(import_router)
+    app.include_router(telegram_router)
     return app
 
 

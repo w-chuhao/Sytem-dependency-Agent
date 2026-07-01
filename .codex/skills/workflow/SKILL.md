@@ -24,6 +24,7 @@ If multiple workflows apply in the default mode, start with the one closest to
 the user request: debug failures first, test planning for validation-focused
 requests, review for review requests, simplification for cleanup-only requests,
 and exploration when the main need is understanding code before implementation.
+Remember to remove unused code, comments, and dead paths when simplifying or refactoring. Avoid making changes that are not directly related to the user request unless they are necessary for safety, clarity, or correctness.
 
 Only when the user explicitly asks for a "complete workflow" or "full workflow", follow this
 sequence as applicable:

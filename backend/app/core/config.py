@@ -32,6 +32,7 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("AI_EMBEDDING_MODEL", "GEMINI_EMBEDDING_MODEL"),
     )
     ai_embedding_dimensions: int = Field(default=768, validation_alias=AliasChoices("AI_EMBEDDING_DIMENSIONS"))
+    telegram_bot_token: str = ""
     system_candidate_pool_limit: int = 40
 
     model_config = SettingsConfigDict(

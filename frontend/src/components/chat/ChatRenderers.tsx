@@ -69,7 +69,7 @@ export function renderValue(value, keyPrefix = "value") {
  */
 function renderInlineMarkdown(text) {
   return String(text || "")
-    .split(/(`[^`]+`|\*\*[^*]+\*\*)/g)
+    .split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/g)
     .filter(Boolean)
     .map((part, index) => {
       if (part.startsWith("**") && part.endsWith("**")) {

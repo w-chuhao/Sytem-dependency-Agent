@@ -7,6 +7,8 @@ description: Use when the user explicitly invokes $update-doc, "Update Doc", or 
 
 Use this skill only for this repository.
 
+DO NOT UPDATE rag-architecture.md.
+
 Purpose: update project documentation from the current conversation context so
 future Codex sessions and the developer can refer back to durable decisions,
 tradeoffs, constraints, and roadmap direction.

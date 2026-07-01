@@ -2,8 +2,10 @@
 
 This document is a roadmap. It describes the long-term product direction beyond
 the current dependency graph app. Current implementation details live in
-`structure.md`, AI/memory details live in `docs/ai-agent-architecture.md`, and
-RAG/OpenSearch evidence details live in `docs/rag-architecture.md`.
+`structure.md`, AI/memory details live in `docs/ai-agent-architecture.md`,
+RAG/OpenSearch evidence details live in `docs/rag-architecture.md`, and the
+fallback Postgres/pgvector RAG design lives in
+`docs/rag-plan-b-without-opensearch.md`.
 
 ## Current vs Future
 
@@ -31,6 +33,10 @@ Roadmap, not yet fully implemented:
   retrieval, indexed filtering, aggregations, log-style search, and high-volume
   evidence retrieval over runbooks, incidents, tickets, logs, and investigation
   artifacts.
+- If OpenSearch is unavailable, a Plan B RAG path can use Postgres full-text
+  search plus `pgvector` over curated runbook, incident, investigation,
+  Loki-finding, and Prometheus-finding summaries while Loki and Prometheus keep
+  the raw observability data.
 - Incident investigation, runbook retrieval, and observability evidence panels.
 
 Explicit non-goals for this architecture:
@@ -75,11 +81,13 @@ Logs, metrics, events, traces
 Postgres and pgvector
   -> Session memory, user preferences, long-term memories, audit records
   -> Semantic retrieval over prior investigations and runbooks
+  -> Plan B hybrid retrieval over curated operational summaries when
+     OpenSearch is unavailable
 
 OpenSearch
   -> Runbook, incident, ticket, log, alert, and investigation-document search
   -> Optional raw log store when the deployment chooses OpenSearch for logs
-  -> Rebuildable search/vector projections of selected long-term memories
+  -> Optional rebuildable search/vector projections of selected long-term memories
   -> Hybrid keyword/vector retrieval, filtering, and aggregations
 ```
 
@@ -112,6 +120,8 @@ The backend should own stable APIs for:
 - AI chat and tool execution
 - memory retrieval, memory writes, and audit records
 - operational document ingestion and retrieval
+- Plan B Postgres/pgvector RAG retrieval over curated evidence summaries when
+  OpenSearch is not available
 - OpenSearch index, pipeline, and mapping management once that backend is added
 
 Near-term changes should continue using the existing FastAPI backend.
@@ -261,6 +271,12 @@ app memory/session truth in Postgres; do not turn OpenSearch into the owner for
 all platform data. Treat OpenSearch as a search database with stable references
 back to source systems and original records.
 
+When OpenSearch is not available, the fallback should store only compact Loki
+findings and Prometheus findings in Postgres for RAG. Raw log lines remain in
+Loki, raw metric samples remain in Prometheus, and Postgres stores summaries,
+source queries, time windows, system IDs, and evidence references for later
+full-text and `pgvector` retrieval.
+
 ## OpenSearch Evidence Layer
 
 OpenSearch should be introduced when the platform needs large-scale text search,
@@ -277,7 +293,8 @@ Recommended responsibilities:
   log platform. Otherwise store compact log findings or summaries with
   references back to the log source.
 - Store rebuildable search/vector projections of selected long-term memory
-  records, keyed back to authoritative Postgres memory IDs.
+  records only if unified evidence-and-memory search becomes useful later; keep
+  the existing Postgres/pgvector memory retrieval path first.
 - Support hybrid retrieval where lexical search and vector similarity both
   matter.
 - Support filters such as `systemId`, source type, time range, severity, owner
@@ -312,6 +329,12 @@ log_events or log_summaries
 investigation_summaries
 memory_chunks
 ```
+
+`memory_chunks` is optional and should be added only after OpenSearch is useful
+for operational evidence. The first OpenSearch rollout should prioritize
+runbooks, incident reports, investigation notes, alerts, logs, or log summaries
+instead of duplicating long-term memory that already works in Postgres with
+`pgvector`.
 
 Each indexed record should include stable identifiers and references:
 
@@ -366,6 +389,13 @@ future worker needs to caption many diagrams or summarize many sections, use a
 bounded semaphore or queue worker settings to limit concurrent model calls,
 avoid provider rate-limit spikes, and keep job progress observable.
 
+The same lifecycle applies to the no-OpenSearch Plan B. The Gold records are
+stored in Postgres as `rag_sources`, `rag_chunks`, long-term memories, or
+investigation summaries, with Postgres full-text indexes and backend-generated
+`pgvector` embeddings. The backend should track ingestion job stages and
+partial failures so failed chunks or summaries can be retried without
+reprocessing the entire source.
+
 The same bounded-concurrency rule should apply to investigation-time evidence
 gathering. Multiple independent evidence queries can run in parallel, but the
 platform should cap concurrency per session, per incident, and per backend so
@@ -403,11 +433,13 @@ pre-failure signals, normal baseline windows, resolutions, and false positives.
 Recommended future detection flow:
 
 ```text
-Selected log backend, Prometheus, Kubernetes API, OpenSearch evidence
+Selected log backend, Prometheus, Kubernetes API, OpenSearch evidence or
+Postgres/pgvector RAG evidence
   -> Detection worker
       -> Extract structured risk signals
       -> Compare against baselines and thresholds
-      -> Look up similar failure patterns in pgvector memory and OpenSearch
+      -> Look up similar failure patterns in pgvector memory and OpenSearch,
+         or in Postgres hybrid RAG when OpenSearch is unavailable
       -> Score at-risk systems
       -> Store incident candidates and supporting evidence
 ```
@@ -429,6 +461,12 @@ Useful future records may include:
   signals, similar memories, and status.
 - `failure_patterns` as long-term memory records that describe what was
   observed before a confirmed incident.
+
+Near-term root-cause learnings should be stored as `failure_pattern` records in
+the existing long-term memory model. A future dedicated `root_cause_cases`
+table may be useful if the product needs structured suspected/confirmed case
+status, prediction evaluation, recurring-cause analytics, or dashboards over
+root-cause outcomes.
 
 Raw log records and raw Prometheus samples should remain in their native stores.
 If OpenSearch is the chosen log backend, raw logs remain in OpenSearch rather
@@ -485,6 +523,12 @@ User request
   -> persistence of messages, traces, evidence, and memory summaries
 ```
 
+For a report such as "system A is down", the first probable-cause workflow
+should resolve the system, narrow the upstream dependency scope in Neo4j, query
+recent logs and metrics for that scope, search OpenSearch and long-term memory
+for similar patterns, then return ranked hypotheses with citations. This is
+risk scoring and evidence ranking, not an ML prediction claim.
+
 Parallel evidence gathering should be dependency-aware. Resolve the relevant
 systems and graph scope first, then run independent lookups such as metrics,
 logs, runbooks, prior incidents, and memory concurrently. Return partial results
@@ -535,6 +579,11 @@ Long-term memory should store:
 - user-confirmed durable preferences
 - evidence references to the selected log backend, Prometheus, Neo4j,
   Kubernetes events, and future trace stores
+
+For now, root-cause outcomes should be represented as compact
+`failure_pattern` memories with affected systems, suspected or confirmed cause,
+signals, dependency path, resolution, confidence, and evidence references. Raw
+logs and raw metric samples should stay in the selected observability stores.
 
 Recommended storage shape:
 

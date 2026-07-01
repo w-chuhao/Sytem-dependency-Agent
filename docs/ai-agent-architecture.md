@@ -5,8 +5,10 @@ system dependency platform. Use it when changing graph chat, LangGraph workflow
 behavior, tool safety, structured evidence, verifier behavior, or memory.
 
 For the current end-to-end request flow, see `structure.md`. For RAG and
-OpenSearch evidence architecture, see `docs/rag-architecture.md`. For durable
-repo rules, see `AGENTS.md`.
+OpenSearch evidence architecture, see `docs/rag-architecture.md`. If
+OpenSearch is unavailable, use `docs/rag-plan-b-without-opensearch.md` for the
+Postgres/pgvector, Loki, and Prometheus fallback design. For durable repo
+rules, see `AGENTS.md`.
 
 ## Current AI Graph Chat
 
@@ -192,6 +194,13 @@ Current long-term/profile memory includes:
 Memory is advisory context. Neo4j graph data and current tool results remain the
 source of truth for dependency questions.
 
+Near-term root-cause learning should use the existing long-term memory path.
+When an investigation produces a reusable suspected or confirmed cause, store a
+compact `failure_pattern` memory with related `systemIds`, symptoms, signals,
+dependency paths, resolution notes when known, and evidence references. Do not
+store raw logs, raw metric samples, or full chat transcripts in the memory row.
+Those should remain in their source systems or searchable evidence indexes.
+
 ## Memory Precedence
 
 Use this precedence when memory and current evidence interact:
@@ -213,6 +222,10 @@ without weakening graph safety.
 Roadmap items:
 
 - Expand richer completed-investigation summaries and lifecycle management.
+- Continue storing root-cause learnings as `failure_pattern` memories in the
+  near term. In the future, the project may add a dedicated
+  `root_cause_cases` table if structured case tracking, confirmed-vs-suspected
+  status, prediction evaluation, or root-cause analytics become important.
 - Continue hardening long-term memory records with type, source metadata,
   confidence, timestamps, stable system links, correction, deletion, and
   supersession flows.
@@ -224,9 +237,18 @@ Roadmap items:
   the product starts ingesting runbooks, incidents, tickets, logs, alert
   records, and investigation documents that need hybrid keyword/vector search
   and filtering.
-- If OpenSearch is used for memory retrieval, index selected long-term memories
-  as a rebuildable `memory_chunks` search projection keyed back to Postgres
-  memory IDs. Do not make OpenSearch the authoritative memory store.
+- If OpenSearch is not available, use the Plan B retrieval path: store compact
+  runbook, incident, investigation, Loki finding, and Prometheus finding
+  summaries in Postgres; index them with Postgres full-text search and
+  `pgvector`; keep raw logs in Loki and raw metrics in Prometheus.
+- Keep the existing Postgres plus `pgvector` long-term memory retrieval path as
+  the near-term memory implementation. OpenSearch should be added first for
+  operational evidence such as runbooks, incident notes, reports, alerts, logs,
+  and log summaries.
+- If unified search across operational evidence and long-term memory becomes
+  useful later, index selected long-term memories as a rebuildable
+  `memory_chunks` search projection keyed back to Postgres memory IDs. Do not
+  make OpenSearch the authoritative memory store.
 - Add a memory retrieval node to the LangGraph workflow before answer generation
   or deeper investigation.
 - Return memory citations for prior sessions, incidents, runbooks, documents,
@@ -243,8 +265,10 @@ embedding service rather than a database-side `pgai` vectorizer.
 Use OpenSearch for high-volume or text-heavy operational evidence such as
 runbook chunks, incident documents, tickets, log events or log summaries, and
 searchable investigation artifacts. OpenSearch may also hold a derived
-search/vector copy of selected long-term memory records. Neo4j remains the
-source of truth for dependency relationships.
+search/vector copy of selected long-term memory records later, but that
+projection should not be part of the first OpenSearch slice while the current
+Postgres/pgvector memory retrieval works well. Neo4j remains the source of
+truth for dependency relationships.
 
 The durable memory split should be:
 
@@ -283,6 +307,7 @@ Future investigation workflows may add:
 - Kubernetes event tools
 - incident tools
 - runbook retrieval tools
+- Postgres/pgvector RAG tools for Plan B operational evidence search
 - OpenSearch hybrid search tools
 - richer memory retrieval tools
 - channel delivery tools for approved alert or suggestion notifications
@@ -323,8 +348,8 @@ resolve systems and graph scope
 ```
 
 Parallelism should be dependency-aware. Resolve system IDs and use the graph to
-narrow the candidate blast radius before launching high-fanout log, metric, or
-OpenSearch queries.
+narrow the candidate blast radius before launching high-fanout log, metric,
+Postgres RAG, or OpenSearch queries.
 
 Use semaphores or equivalent concurrency gates at multiple levels:
 
@@ -340,22 +365,21 @@ timed out.
 
 ## Retrieval And Evaluation Roadmap
 
-OpenSearch-backed retrieval should be introduced through ingestion and
-evaluation, not only through a search API. A useful future ingestion lifecycle
-is:
+RAG-backed retrieval should be introduced through ingestion and evaluation, not
+only through a search API. A useful future ingestion lifecycle is:
 
 ```text
 Bronze/raw source
 -> Silver extracted text and metadata
--> Gold enriched chunks, embeddings, and evidence references
--> OpenSearch indexes for retrieval
+-> Gold enriched chunks, embeddings, summaries, and evidence references
+-> Postgres/pgvector retrieval tables or OpenSearch indexes
 ```
 
 For this project, source types may include runbooks, incident reports, tickets,
-alert summaries, log summaries, deployment notes, and prior investigation
-summaries. Each record should carry stable `systemId` values where possible so
-retrieval results can be connected back to Neo4j graph paths and frontend graph
-highlights.
+alert summaries, log summaries, Prometheus metric summaries, deployment notes,
+and prior investigation summaries. Each record should carry stable `systemId`
+values where possible so retrieval results can be connected back to Neo4j graph
+paths and frontend graph highlights.
 
 Chunking strategy should be measured. Short chunks tend to improve precision by
 reducing unrelated text around an answer, while long chunks tend to improve
@@ -368,4 +392,4 @@ chunking strategies with at least:
 
 Evaluation results should guide default chunk size, overlap, source-specific
 pipelines, and whether a retrieval answer should fetch the full source document
-after finding a relevant chunk.
+or a wider source window after finding a relevant chunk.

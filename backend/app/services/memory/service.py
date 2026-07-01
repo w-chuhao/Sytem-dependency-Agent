@@ -60,7 +60,8 @@ class PostgresSessionService:
             row = self.repository.get_session(normalized_session_id, normalized_user_id)
             if row:
                 return row
-        return self.repository.create_session(uuid4(), normalized_user_id, deepcopy(DEFAULT_SESSION_STATE))
+        new_session_id = normalized_session_id or uuid4()
+        return self.repository.create_session(new_session_id, normalized_user_id, deepcopy(DEFAULT_SESSION_STATE))
 
     # Deletes sessions inactive for the configured prototype retention window.
     def delete_expired_sessions(self, expire_after_hours: int = SESSION_EXPIRY_HOURS) -> int:

@@ -24,6 +24,9 @@ Neo4j for graph data and Postgres for AI chat memory.
 - Future retrieval/search: OpenSearch is planned for large-scale operational
   document search, hybrid keyword/vector retrieval, log-style search, and
   analytics over runbooks, incidents, tickets, logs, and investigation records.
+  If OpenSearch is unavailable, the Plan B path uses Postgres full-text search
+  and `pgvector` over curated operational summaries while Loki and Prometheus
+  keep raw logs and metrics.
 
 ## Project structure
 ```
@@ -78,6 +81,7 @@ python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 If you are already inside the `backend` folder, run:
 ```
 python -m uvicorn app.main:app --reload
+D:\Anaconda\envs\htx\python.exe -m app.telegram_polling
 ```
 
 From the project root, you can also start the backend with:
@@ -167,6 +171,10 @@ Base URL: `http://localhost:8000`
 - `docs/rag-architecture.md` summarizes the future RAG/OpenSearch evidence
   architecture, including ingestion, chunking, metadata, retrieval tools,
   full-source fallback, conversation control, and evaluation.
+- `docs/rag-plan-b-without-opensearch.md` documents the fallback
+  Postgres/pgvector RAG architecture, including ingestion jobs, chunking,
+  hybrid full-text/vector retrieval, Loki/Prometheus summary storage,
+  full-source fallback, and RAG evaluation.
 - The long-term architecture direction is documented in
   `docs/future-architecture.md`. Future changes should keep the dependency graph
   as the center of the product while preparing for Kubernetes discovery,

@@ -37,11 +37,11 @@ The browser and model do not run database queries directly. The frontend calls
 FastAPI, the model chooses from approved tools, and backend services own query
 construction and execution.
 
-Future OpenSearch, log, metric, incident, ticket, runbook, or long-term-memory
-retrieval should preserve this same request shape: frontend requests go through
-FastAPI, LangGraph chooses approved typed tools, backend services validate
-parameters, repositories or clients build the actual queries, and responses
-return structured evidence references for the UI.
+Future OpenSearch, Postgres/pgvector RAG, log, metric, incident, ticket,
+runbook, or long-term-memory retrieval should preserve this same request shape:
+frontend requests go through FastAPI, LangGraph chooses approved typed tools,
+backend services validate parameters, repositories or clients build the actual
+queries, and responses return structured evidence references for the UI.
 
 ## Repository Guidance
 
@@ -99,6 +99,8 @@ docs/database.md                 Neo4j/Postgres responsibilities and table docs
 docs/future-architecture.md      long-term platform roadmap
 docs/graph-schema.md             Neo4j graph model and query semantics
 docs/rag-architecture.md         RAG, OpenSearch evidence, ingestion, and evaluation direction
+docs/rag-plan-b-without-opensearch.md
+                                  fallback Postgres/pgvector RAG direction when OpenSearch is unavailable
 ```
 
 ## Frontend Routing
