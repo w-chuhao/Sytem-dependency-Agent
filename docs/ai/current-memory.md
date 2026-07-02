@@ -1,0 +1,75 @@
+# Current Memory
+
+## Current Memory Implementation
+
+Current memory is implemented with Postgres-backed session and shared
+long-term memory services. It is still not the full RAG/OpenSearch roadmap
+architecture.
+
+Implemented pieces:
+
+```text
+backend/app/services/memory/session_memory.py
+backend/app/services/memory/long_term_memory.py
+backend/app/services/memory/long_term_memory_pipeline.py
+backend/app/services/memory/rag_evidence_verifier.py
+backend/app/repositories/postgres_session_repository.py
+backend/app/repositories/long_term_memory_repository.py
+backend/app/services/graph_chat/memory_coordinator.py
+backend/app/services/graph_chat/memory_write_guard.py
+backend/app/services/graph_chat/short_term_memory.py
+```
+
+Current short-term/session memory includes:
+
+- `agent_sessions` for active chat sessions.
+- `session_events` for user messages, assistant messages, tool calls, and state
+  updates.
+- `session_state` for quick-access state such as current goal, selected systems,
+  resolved systems, visited system IDs, filters, task progress, last tool
+  results, evidence, and references.
+- Frontend replay through `GET /api/ai/chat-sessions/{session_id}/history`.
+
+Current long-term memory includes:
+
+- `long_term_memories` for governed cross-session memories such as
+  investigation summaries, resolution notes, and failure patterns.
+- `scope_id` on long-term memory rows, ingestion jobs, sources, and chunks.
+  The default `default-team` scope makes operational memory visible to every
+  user in the team/workspace.
+- `user_id` and `session_id` remain attribution, audit, session-continuity, and
+  future-auth fields. They are not the recall visibility boundary for
+  long-term operational memory.
+- `proposeLongTermMemory` for advisory long-term memory proposals that must
+  pass backend validation before persistence.
+- `recallLongTermMemory` for retrieving active, unexpired long-term memories by
+  scope, query, memory type, and related `systemId` values.
+- Backend-generated Gemini embeddings stored in Postgres `pgvector` for
+  semantic long-term memory recall.
+- Automatic best-effort long-term memory recall after a system is resolved for
+  outage, incident, troubleshooting, dependency-impact, or system-status
+  prompts.
+
+Memory is advisory context. Neo4j graph data and current tool results remain the
+source of truth for dependency questions.
+
+Near-term root-cause learning should use the existing long-term memory path.
+When an investigation produces a reusable suspected or confirmed cause, store a
+compact `failure_pattern` memory with related `systemIds`, symptoms, signals,
+dependency paths, resolution notes when known, and evidence references. Do not
+store raw logs, raw metric samples, or full chat transcripts in the memory row.
+Those should remain in their source systems or searchable evidence indexes.
+
+
+## Memory Precedence
+
+Use this precedence when memory and current evidence interact:
+
+1. Current explicit user instruction.
+2. Current graph, observability, and backend tool results.
+3. Current session state and recent chat history.
+4. Recalled shared long-term memory.
+5. General model knowledge.
+
+Memory must not silently override current graph/tool evidence. If memory
+influences an answer, return structured memory references where possible.

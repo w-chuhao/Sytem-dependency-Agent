@@ -169,17 +169,10 @@ Base URL: `http://localhost:8000`
   shortlisted before Gemini reranks ambiguous system references.
 - Graph chat uses a bounded LangGraph tool loop and predefined backend tools
   rather than arbitrary model-generated Cypher or SQL.
-- `docs/database.md` explains the current Neo4j/Postgres responsibilities and
-  each Postgres memory table.
-- `docs/rag-architecture.md` summarizes the future RAG/OpenSearch evidence
-  architecture, including ingestion, chunking, metadata, retrieval tools,
-  full-source fallback, conversation control, and evaluation.
-- `docs/rag-plan-b-without-opensearch.md` documents the fallback
-  Postgres/pgvector RAG architecture, including ingestion jobs, chunking,
-  hybrid full-text/vector retrieval, Loki/Prometheus summary storage,
-  full-source fallback, and RAG evaluation.
-- The long-term architecture direction is documented in
-  `docs/future-architecture.md`. Future changes should keep the dependency graph
+- `docs/index.md` routes to the smallest relevant documentation chapter.
+- `docs/database.md` routes to Neo4j, Postgres, memory, and future storage chapters.
+- `docs/rag-plan-b-without-opensearch.md` routes to the fallback Postgres/pgvector RAG chapters for Loki/Prometheus summary storage and retrieval.
+- The long-term architecture direction is routed through `docs/future-architecture.md`. Future changes should keep the dependency graph
   as the center of the product while preparing for Kubernetes discovery,
   observability integrations, incident detection, OpenSearch-backed retrieval,
   typed AI tooling, and chat-ops channels such as a Telegram bot MVP followed

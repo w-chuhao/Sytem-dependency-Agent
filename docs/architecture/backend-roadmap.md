@@ -1,0 +1,22 @@
+# Backend Roadmap
+
+
+The backend should own stable APIs for:
+
+- graph queries
+- system and service metadata
+- health state
+- logs and metrics lookup
+- alerts and incidents
+- chat-ops channel adapters for Telegram first and Teams later
+- AI chat and tool execution
+- memory retrieval, memory writes, and audit records
+- operational document ingestion and retrieval
+- Plan B Postgres/pgvector RAG retrieval over curated evidence summaries when
+  OpenSearch is not available
+- OpenSearch index, pipeline, and mapping management once that backend is added
+
+Near-term changes should continue using the existing FastAPI backend.
+Additional workers or services should be introduced only when they provide a
+clear benefit for Kubernetes integrations, anomaly detection, or typed AI
+orchestration.

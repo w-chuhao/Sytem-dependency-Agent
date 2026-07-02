@@ -8,11 +8,8 @@ agents do not spend tokens on long background docs unless a task needs them.
 
 - Treat the README and current source layout as the near-term source of truth.
 - For long-term product and platform direction, read
-  `docs/future-architecture.md` only when the task touches future architecture,
-  observability, Kubernetes, incidents, logs, metrics, traces, or data model
-  evolution.
-- For graph-chat, tool-use safety, agent workflow, or memory work, read
-  `docs/ai-agent-architecture.md`.
+  `docs/index.md` first, then the relevant `docs/architecture/` chapter when the task touches future architecture, observability, Kubernetes, incidents, logs, metrics, traces, or data model evolution.
+- For graph-chat, tool-use safety, agent workflow, or memory work, read `docs/ai-agent-architecture.md` first, then the relevant `docs/ai/` chapter.
 
 ## Current System
 
@@ -34,8 +31,9 @@ agents do not spend tokens on long background docs unless a task needs them.
 - Frontend graph logic: `frontend/src/graph`
 - Frontend reusable UI: `frontend/src/components`
 - Frontend data hooks: `frontend/src/hooks`
-- Long-term architecture: `docs/future-architecture.md`
-- AI agent/tooling/memory direction: `docs/ai-agent-architecture.md`
+- Documentation router: `docs/index.md`
+- Long-term architecture router: `docs/future-architecture.md` and `docs/architecture/`
+- AI agent/tooling/memory router: `docs/ai-agent-architecture.md` and `docs/ai/`
 
 ## Code Boundaries
 
@@ -82,8 +80,7 @@ agents do not spend tokens on long background docs unless a task needs them.
   validity or lifecycle.
 - Use backend-owned embedding services with `pgvector` for memory embeddings.
   Do not add `pgai` as a project dependency or database-side embedding path.
-- For detailed AI architecture, tool safety, and memory rules, read
-  `docs/ai-agent-architecture.md`.
+- For detailed AI architecture, tool safety, and memory rules, read `docs/ai-agent-architecture.md` and only the relevant `docs/ai/` chapter.
 
 ## Engineering Preferences
 

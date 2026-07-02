@@ -1,0 +1,240 @@
+# Graph Chat Flow
+
+## Graph Chat Request Flow
+
+Frontend files:
+
+```text
+frontend/src/components/chat/ChatPanel.jsx
+frontend/src/hooks/useGraphChat.js
+frontend/src/api/aiApi.js
+```
+
+`useGraphChat()` stores:
+
+```text
+userId      -> localStorage key systemDependencyUserId
+sessionId   -> localStorage key systemDependencyGraphChatSessionId
+history     -> localStorage key systemDependencyGraphChatHistory
+```
+
+When the user submits a question, the frontend sends:
+
+```http
+POST /api/ai/query-graph
+Content-Type: application/json
+```
+
+Example payload:
+
+```json
+{
+  "userId": "local-user-...",
+  "sessionId": "...",
+  "question": "What systems are affected by PAYMENTS-SVC?",
+  "history": []
+}
+```
+
+If `sessionId` is empty, the backend creates or resumes a durable session and
+returns the actual `sessionId`.
+
+
+## AI Routes
+
+Route file:
+
+```text
+backend/app/api/graph_ai_routes.py
+```
+
+Endpoints:
+
+```http
+POST /api/ai/explain
+POST /api/ai/query-graph
+GET  /api/ai/chat-sessions?userId=...&limit=30
+GET  /api/ai/chat-sessions/{session_id}/history?userId=...
+```
+
+`POST /api/ai/explain` explains the graph context currently shown in the UI.
+
+`POST /api/ai/query-graph` validates the chat request and calls
+`GraphChatService.answer_graph_query()`.
+
+The chat-session endpoints use `PostgresSessionService` to list active sessions
+and replay visible stored chat history for the requesting anonymous browser
+user.
+
+
+## GraphChatService
+
+Implementation:
+
+```text
+backend/app/services/graph_chat/chat_service.py
+```
+
+Main responsibilities:
+
+- Normalize question and history.
+- Load Postgres-backed memory context when `userId` is present.
+- Block destructive graph write requests.
+- Route generic, clarification, unsupported, and graph prompts.
+- Run the LangGraph investigation workflow for graph prompts.
+- Fall back to deterministic direct tools for simple inventory questions.
+- Add graph result explanations.
+- Verify higher-risk graph answers.
+- Persist user messages, assistant messages, tool events, and session state.
+
+
+## LangGraph Investigation Agent
+
+Implementation:
+
+```text
+backend/app/services/ai_agent/graph_chat_workflow.py
+```
+
+The compiled LangGraph workflow is:
+
+```text
+prepare_request
+-> agent
+-> tools
+-> agent
+-> normalize_evidence
+-> finalize
+```
+
+Unsafe or unsupported states route to:
+
+```text
+unsupported
+```
+
+The model must return either a tool call:
+
+```json
+{
+  "type": "tool_call",
+  "tool": "listAffectedSystems",
+  "args": { "systemId": "PAYMENTS-SVC" },
+  "reason": "Find downstream systems affected if PAYMENTS-SVC is down."
+}
+```
+
+or a final answer:
+
+```json
+{
+  "type": "final_answer",
+  "status": "ok",
+  "message": "...",
+  "answer": "...",
+  "followUpSuggestions": []
+}
+```
+
+The loop is capped by `AGENT_MAX_STEPS`.
+
+
+## Registered AI Tools
+
+Tool provider files:
+
+```text
+backend/app/services/ai_agent/tool_providers.py
+backend/app/services/ai_agent/user_preference_tool_provider.py
+backend/app/services/ai_agent/session_memory_tool_provider.py
+```
+
+Dependency graph tools:
+
+```text
+resolveSystemReference
+getSystemById
+listSystems
+countSystems
+listSystemTypes
+listProtocols
+getEdgesByProtocol
+getSystemsByType
+groupSystemsByType
+getDownstreamGraph
+listAffectedSystems
+listRootCauses
+getFullGraph
+```
+
+Future tools should prefer flexible typed query schemas over one-off tools for
+every question variant. For example, a future graph query tool may accept
+validated filters such as direction, max depth, protocols, tiers, owner domains,
+and whether only propagating edges should be followed. Future OpenSearch tools
+should similarly accept source types, time ranges, system IDs, severity/status,
+tags, and limits, while backend code owns the OpenSearch DSL.
+
+Memory tools:
+
+```text
+recallUserPreferences
+saveUserPreference
+proposeSessionMemoryUpdate
+```
+
+`saveUserPreference` writes only user-confirmed profile preferences.
+`proposeSessionMemoryUpdate` only proposes same-session memory updates; the
+memory coordinator validates proposals before any session state write.
+
+Graph chat remains read-only for Neo4j dependency data.
+
+
+## Tool Safety
+
+Tool guard file:
+
+```text
+backend/app/services/ai_agent/tool_execution_guard.py
+```
+
+Before a model-selected tool runs, the guard checks:
+
+```text
+tool exists
+metadata exists
+tool is allowed for its domain/mode
+arguments are an object
+required systemId-style arguments are present
+```
+
+Tool calls are recorded in `toolTrace` with arguments, status, error type,
+duration, result summary, and evidence/reference metadata.
+
+
+## Backend Response Shape
+
+A successful graph-chat response usually includes:
+
+```json
+{
+  "status": "ok",
+  "intent": "graphToolAgent",
+  "message": "Answered via read-only investigation agent.",
+  "answer": "...",
+  "data": [],
+  "toolTrace": [],
+  "evidence": [],
+  "references": [],
+  "aiExplanation": "...",
+  "verification": { "status": "approved" },
+  "followUpSuggestions": [],
+  "sessionId": "...",
+  "userId": "...",
+  "sessionState": {},
+  "memoryReferences": [],
+  "memoryProposals": []
+}
+```
+
+Exact fields depend on route, routing outcome, and whether explanation,
+verification, memory, or clarification was needed.

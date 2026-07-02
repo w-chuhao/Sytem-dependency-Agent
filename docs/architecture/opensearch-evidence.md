@@ -1,0 +1,80 @@
+# OpenSearch Evidence Layer
+
+
+OpenSearch should be introduced when the platform needs large-scale text search,
+hybrid keyword/vector retrieval, strong metadata filtering, aggregations, or
+log-style search over operational evidence. It is a search database/service, not
+just a library and not a text-to-SQL engine.
+
+Recommended responsibilities:
+
+- Store searchable chunks and metadata for runbooks, incident reports, tickets,
+  alert summaries, log summaries or selected raw log events, deployment notes,
+  and investigation artifacts.
+- Store raw logs only when the deployment explicitly chooses OpenSearch as the
+  log platform. Otherwise store compact log findings or summaries with
+  references back to the log source.
+- Store rebuildable search/vector projections of selected long-term memory
+  records only if unified evidence-and-memory search becomes useful later; keep
+  the existing Postgres/pgvector memory retrieval path first.
+- Support hybrid retrieval where lexical search and vector similarity both
+  matter.
+- Support filters such as `systemId`, source type, time range, severity, owner
+  domain, environment, status, tags, and incident ID.
+- Support aggregations such as counts by service, severity, source type,
+  failure pattern, or time bucket.
+- Return citeable evidence records that can be displayed in frontend evidence
+  panels and linked to graph nodes or edges.
+
+Recommended boundaries:
+
+- Neo4j remains the source of truth for dependency relationships.
+- Postgres remains the source of truth for sessions, audit records, durable
+  app memory, and user preferences.
+- Prometheus or an equivalent metrics system remains the source of truth for raw
+  metric time series.
+- Loki or OpenSearch can be the source of truth for raw logs, but choose one
+  primary raw log backend unless duplication is deliberate.
+- OpenSearch stores searchable evidence and selected denormalized metadata; it
+  should not silently override current graph, metric, memory, or incident truth.
+  For long-term memory, OpenSearch should be treated as a rebuildable search
+  index over Postgres-owned memory records.
+
+Potential indexes:
+
+```text
+runbook_chunks
+incident_chunks
+ticket_chunks
+alert_summaries
+log_events or log_summaries
+investigation_summaries
+memory_chunks
+```
+
+`memory_chunks` is optional and should be added only after OpenSearch is useful
+for operational evidence. The first OpenSearch rollout should prioritize
+runbooks, incident reports, investigation notes, alerts, logs, or log summaries
+instead of duplicating long-term memory that already works in Postgres with
+`pgvector`.
+
+Each indexed record should include stable identifiers and references:
+
+```text
+sourceType
+sourceId
+chunkId
+title
+chunkText
+systemIds
+environment
+severity/status
+timeRange or timestamp
+tags
+embedding
+sourceUri or evidence reference
+```
+
+Index and pipeline configuration should be managed as code. A future
+OpenSearch manager should load desired mappings and pipelines, read actual
+cluster state, detect drift, plan changes, and apply safe create/update actions.

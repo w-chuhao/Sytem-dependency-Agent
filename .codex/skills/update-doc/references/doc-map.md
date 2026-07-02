@@ -13,34 +13,34 @@ Use for durable repo guidance for future agents, code boundaries, AI/tooling
 rules that affect future edits, and concise future direction that changes
 implementation choices. Keep it short.
 
-## `structure.md`
+## `docs/index.md`
 
-Use for current request flow, current source layout, current backend/frontend
-boundaries, and future flow notes only when they clarify how future features
-should fit. Do not turn it into a long roadmap.
+Use as the first routing file for project documentation. Keep it short and link to focused chapter files.
 
-## `docs/ai-agent-architecture.md`
+## `structure.md` and `docs/app/`
 
-Use for LangGraph workflow, tool safety, memory behavior, RAG/tool-use
-architecture, verifier behavior, PydanticAI vs LangGraph positioning, and
-generated query boundaries.
+Use `structure.md` as a short router. Put current request flow, source layout, backend/frontend boundaries, and current implementation details in the relevant `docs/app/` chapter.
 
-## `docs/future-architecture.md`
+## `docs/ai-agent-architecture.md` and `docs/ai/`
 
-Use for long-term platform roadmap, observability, OpenSearch, Kubernetes,
-incidents, logs, metrics, traces, ingestion pipelines, detection and risk
-scoring, and frontend evidence panels.
+Use `docs/ai-agent-architecture.md` as a short router. Put LangGraph workflow, tool safety, memory behavior, RAG/tool-use architecture, verifier behavior, PydanticAI positioning, and generated query boundaries in focused `docs/ai/` chapters.
+
+## `docs/future-architecture.md` and `docs/architecture/`
+
+Use `docs/future-architecture.md` as a short router. Put long-term platform roadmap, observability, OpenSearch, Kubernetes, incidents, logs, metrics, traces, ingestion pipelines, detection and risk scoring, and frontend evidence panels in focused `docs/architecture/` chapters.
 
 ## `docs/chatbot.md`
 
 Use for user-facing graph chat behavior, agent tool contract, future tool
 families, and safety boundaries.
 
-## `docs/database.md`
+## `docs/database.md` and `docs/database/`
 
-Use for current Neo4j/Postgres responsibilities, future database/search backend
-responsibilities, memory storage boundaries, and OpenSearch index roles when
-relevant.
+Use `docs/database.md` as a short router. Put current Neo4j/Postgres responsibilities, future database/search backend responsibilities, memory storage boundaries, and OpenSearch index roles in focused `docs/database/` chapters.
+
+## `docs/rag-plan-b-without-opensearch.md` and `docs/rag/plan-b/`
+
+Use the root file as a short router. Put fallback Postgres/pgvector RAG, Loki/Prometheus summary storage, continuous monitoring, Gemini review, ingestion, retrieval, evaluation, and OpenSearch migration details in focused `docs/rag/plan-b/` chapters.
 
 ## `docs/graph-schema.md`
 

@@ -3,21 +3,24 @@
 Follow this workflow when updating docs from chat context.
 
 1. Restate the documentation goal in one sentence.
-2. Read the required docs:
+2. Read the routing docs first:
 
 ```text
 AGENTS.md
 README.md
+docs/index.md
 structure.md
-docs/ai-agent-architecture.md
-docs/future-architecture.md
 ```
 
-3. Read optional docs only when relevant:
+3. Read only the relevant chapter files for the task:
 
 ```text
+docs/app/*.md
+docs/ai/*.md
+docs/architecture/*.md
+docs/database/*.md
+docs/rag/plan-b/*.md
 docs/chatbot.md
-docs/database.md
 docs/graph-schema.md
 docs/presentation_script.md
 ```
@@ -42,8 +45,9 @@ open question
 
 - Keep `README.md` short and link deeper details to `docs/`.
 - Keep `AGENTS.md` concise; it is loaded often.
-- Keep `structure.md` grounded in current source layout and request flow.
-- Put detailed future platform direction in `docs/future-architecture.md`.
-- Put detailed AI/tool/memory direction in `docs/ai-agent-architecture.md`.
+- Keep `structure.md` as a short current-flow router.
+- Put detailed current-flow content in `docs/app/`.
+- Put detailed future platform direction in `docs/architecture/` and route through `docs/future-architecture.md`.
+- Put detailed AI/tool/memory direction in `docs/ai/` and route through `docs/ai-agent-architecture.md`.
 - Use ASCII unless the edited file already needs non-ASCII.
 - Do not update generated outputs, dependency folders, caches, or `.env` files.

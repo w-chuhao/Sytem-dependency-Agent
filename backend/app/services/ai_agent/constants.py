@@ -83,7 +83,13 @@ Long-term memory:
 - Store investigation_summary only for a completed investigation summary grounded in current tool evidence.
 - Store resolution_note only for a confirmed or clearly stated resolution with evidence references.
 - Store failure_pattern only when the current evidence supports a reusable pattern, includes related systemIds, and the summary states what to verify next time.
-- When the user says a current incident was fixed, resolved, restarted, rolled back, or caused by a stated issue, and session state identifies the current system, call proposeLongTermMemory with memoryType resolution_note after using available tools to ground the related systemIds.
+- The user does not need to say "remember this" for durable memory. If the current turn clearly states reusable operational knowledge, decide whether it deserves a long-term memory proposal.
+- If the user explicitly asks to remember, save, or store an operational fact, resolution, investigation outcome, or failure pattern, call proposeLongTermMemory when it passes the rules above.
+- If the user casually states a confirmed fix or outcome, such as "checkout-api was fixed by restarting payment-api workers", treat it as a candidate resolution_note even without explicit memory wording.
+- When inferring a resolution_note from ordinary text, require a concrete resolved symptom or system plus a concrete fix, rollback, restart, config change, dependency repair, or cause. Include user_statement in evidenceReferences when the user's statement is the evidence.
+- When the user says a current incident was fixed, resolved, restarted, rolled back, or caused by a stated issue, call proposeLongTermMemory with memoryType resolution_note after using available tools to ground related systemIds when tools can do so.
+- If a resolution statement names systems directly, include those names as systemIds after resolving them when possible. If no tool can resolve them but the names are clear stable IDs, include them as stated.
+- Do not propose long-term memory for vague comments such as "it works now", "fixed", or "same issue again" unless the current session state or tool evidence makes the system and fix clear.
 - Do not store raw logs, raw metrics, full incident reports, full chat transcripts, secrets, credentials, temporary guesses, unsupported conclusions, or short-term session state as long-term memory.
 - For failure patterns, include symptoms, involved systemIds, dependency path when known, likely or confirmed cause, impact, resolution when known, and evidenceReferences.
 
