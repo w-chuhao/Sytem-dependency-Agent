@@ -29,12 +29,12 @@ class FakeLongTermMemoryRepository:
             "updated_at": datetime(2026, 6, 29, tzinfo=UTC),
         }
 
-    def list_memories(self, user_id, memory_type="", system_ids=None, limit=10):
-        self.list_request = (user_id, memory_type, system_ids, limit)
+    def list_memories(self, scope_id, memory_type="", system_ids=None, limit=10):
+        self.list_request = (scope_id, memory_type, system_ids, limit)
         return []
 
-    def search_memories(self, user_id, query_embedding, memory_type="", system_ids=None, limit=5):
-        self.search_request = (user_id, query_embedding, memory_type, system_ids, limit)
+    def search_memories(self, scope_id, query_embedding, memory_type="", system_ids=None, limit=5):
+        self.search_request = (scope_id, query_embedding, memory_type, system_ids, limit)
         return [
             {
                 "id": UUID("11111111-1111-1111-1111-111111111111"),
@@ -49,6 +49,15 @@ class FakeLongTermMemoryRepository:
                 "updated_at": datetime(2026, 6, 29, tzinfo=UTC),
             }
         ]
+
+
+class FakeLongTermMemoryPipelineRepository:
+    def __init__(self):
+        self.search_request = None
+
+    def search_chunks(self, scope_id, query_embedding, memory_type="", system_ids=None, limit=5):
+        self.search_request = (scope_id, query_embedding, memory_type, system_ids, limit)
+        return []
 
 
 def test_long_term_memory_guard_accepts_failure_pattern_with_evidence():
@@ -108,8 +117,9 @@ def test_long_term_memory_guard_rejects_failure_pattern_without_systems():
 
 def test_long_term_memory_service_embeds_and_persists_memory():
     repository = FakeLongTermMemoryRepository()
+    pipeline_repository = FakeLongTermMemoryPipelineRepository()
     embedding_client = FakeEmbeddingClient()
-    service = LongTermMemoryService(repository, embedding_client)
+    service = LongTermMemoryService(repository, embedding_client, pipeline_repository)
 
     saved = service.save_memory(
         " local-user ",
@@ -128,15 +138,19 @@ def test_long_term_memory_service_embeds_and_persists_memory():
 
     assert embedding_client.requests == [("long-term memory embedding", "AUTH-SVC affected PAYMENTS-SVC.")]
     assert repository.inserted[0]["user_id"] == "local-user"
+    assert repository.inserted[0]["scope_id"] == "default-team"
     assert repository.inserted[0]["embedding"] == [0.1, 0.2, 0.3]
+    assert saved["userId"] == "local-user"
+    assert saved["scopeId"] == "default-team"
     assert saved["memoryType"] == "investigation_summary"
     assert saved["systemIds"] == ["AUTH-SVC", "PAYMENTS-SVC"]
 
 
 def test_long_term_memory_service_searches_with_query_embedding():
     repository = FakeLongTermMemoryRepository()
+    pipeline_repository = FakeLongTermMemoryPipelineRepository()
     embedding_client = FakeEmbeddingClient()
-    service = LongTermMemoryService(repository, embedding_client)
+    service = LongTermMemoryService(repository, embedding_client, pipeline_repository)
 
     results = service.recall_memories(
         "local-user",
@@ -147,7 +161,14 @@ def test_long_term_memory_service_searches_with_query_embedding():
     )
 
     assert embedding_client.requests == [("long-term memory recall", "checkout timeout")]
-    assert repository.search_request == ("local-user", [0.1, 0.2, 0.3], "failure_pattern", ["checkout-api"], 3)
+    assert pipeline_repository.search_request == (
+        "default-team",
+        [0.1, 0.2, 0.3],
+        "failure_pattern",
+        ["checkout-api"],
+        3,
+    )
+    assert repository.search_request == ("default-team", [0.1, 0.2, 0.3], "failure_pattern", ["checkout-api"], 3)
     assert results[0]["type"] == "long_term_memory"
     assert results[0]["similarity"] == 0.88
 
@@ -194,6 +215,7 @@ def test_long_term_memory_repository_owns_insert_sql():
         {
             "id": UUID("11111111-1111-1111-1111-111111111111"),
             "user_id": "local-user",
+            "scope_id": "default-team",
             "memory_type": "investigation_summary",
             "title": "Title",
             "summary": "Summary",

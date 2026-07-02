@@ -3,13 +3,6 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 
-# Defines arguments for saving one confirmed user preference.
-class SaveUserPreferenceArgs(BaseModel):
-    key: str
-    value: str
-    confidence: float = 1.0
-
-
 # Defines advisory short-term/session-memory proposals. The tool records
 # candidates only; graph-chat memory services decide whether anything persists.
 class ProposeSessionMemoryUpdateArgs(BaseModel):

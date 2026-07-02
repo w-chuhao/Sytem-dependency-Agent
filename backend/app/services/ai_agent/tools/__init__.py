@@ -3,7 +3,6 @@ __all__ = [
     "GRAPH_TOOL_METADATA",
     "LONG_TERM_MEMORY_TOOL_METADATA",
     "SHORT_TERM_MEMORY_TOOL_METADATA",
-    "USER_PROFILE_MEMORY_TOOL_METADATA",
     "DependencyGraphToolProvider",
     "GraphQueryFilterArgs",
     "LongTermMemoryToolProvider",
@@ -13,7 +12,6 @@ __all__ = [
     "QueryDependencyGraphArgs",
     "RecallLongTermMemoryArgs",
     "ResolveSystemReferenceArgs",
-    "SaveUserPreferenceArgs",
     "SessionMemoryToolProvider",
     "ShortTermMemoryToolProvider",
     "SystemIdsArgs",
@@ -21,8 +19,6 @@ __all__ = [
     "SystemTypeArgs",
     "ToolMetadata",
     "ToolProvider",
-    "UserPreferenceToolProvider",
-    "UserProfileMemoryToolProvider",
     "make_structured_tool",
     "require_run_context",
 ]
@@ -57,7 +53,6 @@ def __getattr__(name: str):
         "ProposeLongTermMemoryArgs",
         "ProposeSessionMemoryUpdateArgs",
         "RecallLongTermMemoryArgs",
-        "SaveUserPreferenceArgs",
     }:
         from . import memory_schemas
 
@@ -67,7 +62,6 @@ def __getattr__(name: str):
         "GRAPH_TOOL_METADATA",
         "LONG_TERM_MEMORY_TOOL_METADATA",
         "SHORT_TERM_MEMORY_TOOL_METADATA",
-        "USER_PROFILE_MEMORY_TOOL_METADATA",
         "ToolMetadata",
     }:
         from . import metadata
@@ -77,8 +71,4 @@ def __getattr__(name: str):
         from . import short_term_memory
 
         return getattr(short_term_memory, name)
-    if name in {"UserPreferenceToolProvider", "UserProfileMemoryToolProvider"}:
-        from . import user_profile_memory
-
-        return getattr(user_profile_memory, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

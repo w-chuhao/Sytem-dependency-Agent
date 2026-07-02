@@ -135,22 +135,16 @@ Dependency graph tools:
 | `listRootCauses` | List upstream root-cause candidates |
 | `getFullGraph` | Read the full graph topology |
 
-Preference-memory tools:
-
-| Tool | Purpose |
-| --- | --- |
-| `recallUserPreferences` | Recall saved preferences for the current `userId` |
-| `saveUserPreference` | Save a user-confirmed preference for future sessions |
-
 Session-memory tool:
 
 | Tool | Purpose |
 | --- | --- |
 | `proposeSessionMemoryUpdate` | Propose a compact same-session memory update for validation by the backend coordinator |
 
-`saveUserPreference` is limited to user profile preferences. Graph data writes
-remain outside graph chat. `proposeSessionMemoryUpdate` does not persist by
-itself; the backend validates proposals before updating `session_state`.
+Graph data writes remain outside graph chat. `proposeSessionMemoryUpdate` does
+not persist by itself; the backend validates proposals before updating
+`session_state`. Durable operational learnings use shared long-term memory
+tools instead of user preference memory.
 
 Neo4j graph tools expose the tier-aware schema. `System` nodes may include
 `displayName`, `systemType`, `tier`, `componentKind`, `ownerDomain`, and

@@ -18,6 +18,7 @@ class LongTermMemoryRepository:
                 INSERT INTO long_term_memories (
                     id,
                     user_id,
+                    scope_id,
                     memory_type,
                     title,
                     summary,
@@ -37,6 +38,7 @@ class LongTermMemoryRepository:
                 VALUES (
                     %(id)s,
                     %(user_id)s,
+                    %(scope_id)s,
                     %(memory_type)s,
                     %(title)s,
                     %(summary)s,
@@ -66,17 +68,17 @@ class LongTermMemoryRepository:
 
     def list_memories(
         self,
-        user_id: str,
+        scope_id: str,
         memory_type: str = "",
         system_ids: list[str] | None = None,
         limit: int = 10,
     ) -> list[dict[str, Any]]:
         filters = [
-            "user_id = %(user_id)s",
+            "scope_id = %(scope_id)s",
             "status = 'active'",
             "(expires_at IS NULL OR expires_at > now())",
         ]
-        params: dict[str, Any] = {"user_id": user_id, "limit": max(1, limit)}
+        params: dict[str, Any] = {"scope_id": scope_id, "limit": max(1, limit)}
         if memory_type:
             filters.append("memory_type = %(memory_type)s")
             params["memory_type"] = memory_type
@@ -99,20 +101,20 @@ class LongTermMemoryRepository:
 
     def search_memories(
         self,
-        user_id: str,
+        scope_id: str,
         query_embedding: list[float],
         memory_type: str = "",
         system_ids: list[str] | None = None,
         limit: int = 5,
     ) -> list[dict[str, Any]]:
         filters = [
-            "user_id = %(user_id)s",
+            "scope_id = %(scope_id)s",
             "status = 'active'",
             "embedding IS NOT NULL",
             "(expires_at IS NULL OR expires_at > now())",
         ]
         params: dict[str, Any] = {
-            "user_id": user_id,
+            "scope_id": scope_id,
             "query_embedding": self._vector(query_embedding),
             "limit": max(1, limit),
         }

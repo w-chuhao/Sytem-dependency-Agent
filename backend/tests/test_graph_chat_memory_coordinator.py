@@ -44,12 +44,6 @@ class StubSessionService:
         return updates
 
 
-class StubPreferenceService:
-    def recall_preferences(self, user_id):
-        self.recalled_user_id = user_id
-        return [{"key": "dietary", "value": "vegetarian", "confidence": 1}]
-
-
 class StubLongTermMemoryService:
     def __init__(self):
         self.saved = []
@@ -94,8 +88,7 @@ class StubLongTermMemoryPipelineService:
 
 def test_memory_coordinator_prepares_session_context_without_raw_user_event():
     session_service = StubSessionService()
-    preference_service = StubPreferenceService()
-    coordinator = GraphChatMemoryCoordinator(session_service, preference_service)
+    coordinator = GraphChatMemoryCoordinator(session_service=session_service)
 
     context = coordinator.prepare(
         " local-user ",
@@ -105,8 +98,7 @@ def test_memory_coordinator_prepares_session_context_without_raw_user_event():
 
     assert context["userId"] == "local-user"
     assert context["sessionId"] == "11111111-1111-1111-1111-111111111111"
-    assert context["profilePreferences"][0]["key"] == "dietary"
-    assert preference_service.recalled_user_id == "local-user"
+    assert "profilePreferences" not in context
     assert session_service.calls[:3] == ["delete_expired_sessions", "get_or_create_session", "update_title_if_empty"]
     assert session_service.title_update == (
         "11111111-1111-1111-1111-111111111111",
@@ -117,8 +109,7 @@ def test_memory_coordinator_prepares_session_context_without_raw_user_event():
 
 def test_memory_coordinator_finalizes_events_and_state_in_order():
     session_service = StubSessionService()
-    preference_service = StubPreferenceService()
-    coordinator = GraphChatMemoryCoordinator(session_service, preference_service)
+    coordinator = GraphChatMemoryCoordinator(session_service=session_service)
     context = coordinator.prepare("local-user", "", "What systems are affected by AUTH-SVC?")
     response = {
         "status": "ok",
@@ -154,20 +145,12 @@ def test_memory_coordinator_finalizes_events_and_state_in_order():
     assert result["sessionState"]["visitedSystemIds"] == ["OLD-SVC", "AUTH-SVC"]
     assert result["sessionState"]["selectedSystems"] == ["AUTH-SVC"]
     assert result["sessionState"]["lastToolResults"][0]["tool"] == "listAffectedSystems"
-    assert result["memoryReferences"] == [
-        {
-            "type": "user_preference",
-            "key": "dietary",
-            "value": "vegetarian",
-            "confidence": 1,
-        }
-    ]
+    assert result["memoryReferences"] == []
 
 
 def test_memory_coordinator_preserves_transcript_without_duplicate_memory_events():
     session_service = StubSessionService()
-    preference_service = StubPreferenceService()
-    coordinator = GraphChatMemoryCoordinator(session_service, preference_service)
+    coordinator = GraphChatMemoryCoordinator(session_service=session_service)
     context = coordinator.prepare("local-user", "", "Keep answers short")
     response = {
         "status": "ok",
@@ -191,8 +174,7 @@ def test_memory_coordinator_preserves_transcript_without_duplicate_memory_events
 
 def test_memory_coordinator_applies_validated_memory_proposal():
     session_service = StubSessionService()
-    preference_service = StubPreferenceService()
-    coordinator = GraphChatMemoryCoordinator(session_service, preference_service)
+    coordinator = GraphChatMemoryCoordinator(session_service=session_service)
     context = coordinator.prepare("local-user", "", "hello")
     response = {
         "status": "ok",
@@ -225,8 +207,7 @@ def test_memory_coordinator_applies_validated_memory_proposal():
 
 def test_memory_coordinator_rejects_low_information_memory_proposal():
     session_service = StubSessionService()
-    preference_service = StubPreferenceService()
-    coordinator = GraphChatMemoryCoordinator(session_service, preference_service)
+    coordinator = GraphChatMemoryCoordinator(session_service=session_service)
     context = coordinator.prepare("local-user", "", "hello")
     response = {
         "status": "ok",
@@ -258,14 +239,12 @@ def test_memory_coordinator_rejects_low_information_memory_proposal():
 
 def test_memory_coordinator_persists_validated_long_term_memory_proposal():
     session_service = StubSessionService()
-    preference_service = StubPreferenceService()
     long_term_memory_service = StubLongTermMemoryService()
     pipeline_service = StubLongTermMemoryPipelineService()
     coordinator = GraphChatMemoryCoordinator(
-        session_service,
-        preference_service,
-        long_term_memory_service,
-        pipeline_service,
+        session_service=session_service,
+        long_term_memory_service=long_term_memory_service,
+        long_term_memory_pipeline_service=pipeline_service,
     )
     context = coordinator.prepare("local-user", "", "What caused the checkout timeout?")
     response = {
@@ -300,3 +279,65 @@ def test_memory_coordinator_persists_validated_long_term_memory_proposal():
     assert queued[2] == "11111111-1111-1111-1111-111111111111"
     assert queued[1][0]["memoryType"] == "failure_pattern"
     assert result["memoryReferences"][-1]["type"] == "long_term_memory_job"
+    assert result["memoryWriteResults"] == [
+        {
+            "type": "long_term_memory",
+            "accepted": True,
+            "reason": "",
+            "memoryType": "failure_pattern",
+            "title": "Checkout timeout after payment-api 504s",
+            "jobId": "job-1",
+            "status": "queued",
+            "stage": "ingestion",
+            "systemIds": ["checkout-api", "payment-api"],
+        }
+    ]
+    assert session_service.events[-1]["payload"]["response"]["memoryWriteResults"] == result["memoryWriteResults"]
+
+
+def test_memory_coordinator_reports_rejected_long_term_memory_proposal():
+    session_service = StubSessionService()
+    pipeline_service = StubLongTermMemoryPipelineService()
+    coordinator = GraphChatMemoryCoordinator(
+        session_service=session_service,
+        long_term_memory_pipeline_service=pipeline_service,
+    )
+    context = coordinator.prepare("local-user", "", "Remember this auth-app resolution.")
+    response = {
+        "status": "ok",
+        "intent": "graphToolAgent",
+        "message": "Answered via read-only graph agent.",
+        "answer": "The resolution note has been proposed.",
+        "toolTrace": [
+            {
+                "tool": "proposeLongTermMemory",
+                "status": "ok",
+                "args": {"memoryType": "resolution_note"},
+                "result": {"status": "proposed"},
+            }
+        ],
+        "longTermMemoryProposals": [
+            {
+                "memoryType": "resolution_note",
+                "title": "Resolution of auth-app incident",
+                "summary": "",
+                "confidence": 0.9,
+                "systemIds": ["auth-app"],
+            }
+        ],
+    }
+
+    result = coordinator.finalize(context, "Remember this auth-app resolution.", response)
+
+    assert pipeline_service.queued == [("local-user", [], "11111111-1111-1111-1111-111111111111")]
+    assert result["memoryReferences"] == []
+    assert result["memoryWriteResults"] == [
+        {
+            "type": "long_term_memory",
+            "accepted": False,
+            "reason": "Long-term memory requires title and summary.",
+            "memoryType": "resolution_note",
+            "title": "Resolution of auth-app incident",
+        }
+    ]
+    assert session_service.events[-1]["payload"]["response"]["memoryWriteResults"] == result["memoryWriteResults"]

@@ -9,6 +9,7 @@ from .telegram_client import TelegramBotClient
 
 MAX_TELEGRAM_MESSAGE_LENGTH = 3900
 TELEGRAM_PARSE_MODE = "HTML"
+SYSTEM_LIST_TOOLS = {"listAffectedSystems", "getSystemsByType", "listSystems"}
 
 
 # Converts Telegram updates into existing graph-chat requests and replies.
@@ -87,9 +88,93 @@ class TelegramBotService:
         answer = str(response.get("answer") or response.get("message") or "").strip()
         if not answer:
             answer = "I could not produce an answer for that request."
+        answer = self._with_full_system_list(answer, response)
+        answer = self._with_memory_write_status(answer, response)
         if len(answer) > MAX_TELEGRAM_MESSAGE_LENGTH:
             answer = answer[: MAX_TELEGRAM_MESSAGE_LENGTH - 3].rstrip() + "..."
         return format_telegram_html(answer)
+
+    def _with_full_system_list(self, answer: str, response: dict[str, Any]) -> str:
+        systems = self._system_list_from_response(response)
+        if not systems:
+            return answer
+
+        normalized_answer = self._remove_incomplete_list_wording(answer)
+        label = self._system_list_label(response)
+        list_lines = [f"{index}. `{system_id}`" for index, system_id in enumerate(systems, start=1)]
+        return f"{normalized_answer}\n\n{label} ({len(systems)}):\n" + "\n".join(list_lines)
+
+    def _system_list_from_response(self, response: dict[str, Any]) -> list[str]:
+        data = response.get("data")
+        if not isinstance(data, list):
+            return []
+        if not self._has_system_list_tool(response):
+            return []
+
+        systems = []
+        for item in data:
+            system_id = str(item or "").strip()
+            if system_id:
+                systems.append(system_id)
+        return list(dict.fromkeys(systems))
+
+    def _has_system_list_tool(self, response: dict[str, Any]) -> bool:
+        tool_trace = response.get("toolTrace")
+        if not isinstance(tool_trace, list):
+            return False
+        return any(isinstance(item, dict) and item.get("tool") in SYSTEM_LIST_TOOLS for item in tool_trace)
+
+    def _system_list_label(self, response: dict[str, Any]) -> str:
+        tool_trace = response.get("toolTrace")
+        if isinstance(tool_trace, list):
+            for item in tool_trace:
+                if isinstance(item, dict) and item.get("tool") == "listAffectedSystems":
+                    return "Affected systems"
+        return "Systems"
+
+    def _remove_incomplete_list_wording(self, answer: str) -> str:
+        return re.sub(
+            r",?\s+and others not fully listed here",
+            "; full list below",
+            answer,
+            flags=re.IGNORECASE,
+        )
+
+    def _with_memory_write_status(self, answer: str, response: dict[str, Any]) -> str:
+        status_line = self._memory_write_status_line(response)
+        if not status_line:
+            return answer
+        return f"{answer}\n\n{status_line}"
+
+    def _memory_write_status_line(self, response: dict[str, Any]) -> str:
+        write_results = response.get("memoryWriteResults")
+        if isinstance(write_results, list):
+            accepted = [item for item in write_results if isinstance(item, dict) and item.get("accepted")]
+            rejected = [item for item in write_results if isinstance(item, dict) and not item.get("accepted")]
+            if accepted:
+                titles = self._memory_titles(accepted)
+                return f"Memory queued for indexing: {', '.join(titles)}."
+            if rejected:
+                reason = str(rejected[0].get("reason") or "backend validation rejected the proposal").strip()
+                return f"Memory was proposed but not stored: {reason}"
+
+        queued_jobs = [
+            item
+            for item in response.get("memoryReferences") or []
+            if isinstance(item, dict) and item.get("type") == "long_term_memory_job"
+        ]
+        if queued_jobs:
+            titles = self._memory_titles(queued_jobs)
+            return f"Memory queued for indexing: {', '.join(titles)}."
+        return ""
+
+    def _memory_titles(self, items: list[dict[str, Any]]) -> list[str]:
+        titles = []
+        for item in items:
+            title = str(item.get("title") or item.get("memoryType") or "long-term memory").strip()
+            if title:
+                titles.append(f"`{title}`")
+        return titles or ["`long-term memory`"]
 
 
 def format_telegram_html(markdown: str) -> str:

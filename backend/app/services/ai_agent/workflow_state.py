@@ -15,7 +15,6 @@ from .tools.memory_schemas import (
     ProposeLongTermMemoryArgs,
     ProposeSessionMemoryUpdateArgs,
     RecallLongTermMemoryArgs,
-    SaveUserPreferenceArgs,
 )
 
 
@@ -35,7 +34,6 @@ class AgentState(TypedDict, total=False):
     sessionId: str
     sessionState: dict[str, Any]
     sessionEvents: list[dict[str, Any]]
-    profilePreferences: list[dict[str, Any]]
     stateUpdates: dict[str, Any]
     intent: str
     plan: list[dict[str, Any]]

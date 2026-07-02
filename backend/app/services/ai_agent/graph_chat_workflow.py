@@ -19,17 +19,8 @@ from .tools.tool_provider_base import ToolProvider
 from .tools.dependency_graph import DependencyGraphToolProvider
 from .tools.long_term_memory import LongTermMemoryToolProvider
 from .tools.short_term_memory import ShortTermMemoryToolProvider
-from .tools.user_profile_memory import UserProfileMemoryToolProvider
-from .memory_references import build_user_preference_memory_references
 
 
-DEFAULT_RESULT_GROUPING_KEY = "default_result_grouping"
-INTERNAL_EXTERNAL_GROUPING_VALUE = "internal_external"
-SYSTEM_RESULT_TOOLS = {
-    "listAffectedSystems",
-    "getSystemsByType",
-    "listSystems",
-}
 GROUPING_TOOLS = {
     "groupSystemsByType",
     "groupSystemsByTier",
@@ -58,7 +49,6 @@ class LangGraphInvestigationAgentRunner:
     ):
         self.tool_providers = tool_providers or [
             DependencyGraphToolProvider(),
-            UserProfileMemoryToolProvider(),
             ShortTermMemoryToolProvider(),
             LongTermMemoryToolProvider(),
         ]
@@ -82,8 +72,6 @@ class LangGraphInvestigationAgentRunner:
         session_id: str = "",
         session_state: dict[str, Any] | None = None,
         session_events: list[dict[str, Any]] | None = None,
-        profile_preferences: list[dict[str, Any]] | None = None,
-        preference_service: Any = None,
         long_term_memory_service: Any = None,
     ) -> dict[str, Any]:
         context = AgentRunContext(
@@ -92,9 +80,7 @@ class LangGraphInvestigationAgentRunner:
             question=question,
             user_id=user_id,
             session_id=session_id,
-            preference_service=preference_service,
             long_term_memory_service=long_term_memory_service,
-            profile_preferences=profile_preferences or [],
             session_state=session_state or {},
         )
         # Reuse the compiled workflow and tool registry; only request data changes.
@@ -108,7 +94,6 @@ class LangGraphInvestigationAgentRunner:
                     "sessionId": session_id,
                     "sessionState": session_state or {},
                     "sessionEvents": session_events or [],
-                    "profilePreferences": profile_preferences or [],
                     "stateUpdates": {},
                     "intent": "graph_query",
                     "plan": [],
@@ -136,7 +121,7 @@ class LangGraphInvestigationAgentRunner:
             "toolTrace": context.tool_trace,
             "evidence": context.evidence,
             "references": context.references,
-            "memoryReferences": build_user_preference_memory_references(context.profile_preferences),
+            "memoryReferences": [],
             "memoryProposals": context.memory_proposals,
             "longTermMemoryProposals": context.long_term_memory_proposals,
             "followUpSuggestions": final_answer.followUpSuggestions,
@@ -381,9 +366,6 @@ class LangGraphInvestigationAgentRunner:
             duration_ms=duration_ms,
             source=source,
         )
-        self._apply_default_result_grouping(context, tool_name, result)
-        if tool_name == "recallUserPreferences" and isinstance(result, list):
-            context.profile_preferences = result
         if tool_name == "recallLongTermMemory" and isinstance(result, list):
             context.long_term_memory_references = result
         if tool_name == "resolveSystemReference" and isinstance(result, dict) and result.get("status") != "resolved":
@@ -432,53 +414,6 @@ class LangGraphInvestigationAgentRunner:
             return None
         return context.last_tool_data
 
-    # Applies the saved default grouping preference to concrete system result sets.
-    def _apply_default_result_grouping(
-        self,
-        context: AgentRunContext,
-        tool_name: str,
-        result: Any,
-    ) -> None:
-        if not self._prefers_internal_external_grouping(context.profile_preferences):
-            return
-        if tool_name not in SYSTEM_RESULT_TOOLS:
-            return
-
-        system_ids = self._extract_system_ids(result)
-        if not system_ids:
-            return
-
-        started_at = time.perf_counter()
-        try:
-            grouped = context.graph_service.group_systems_by_type(system_ids)
-        except Exception as error:
-            print("[MemoryTool] default result grouping failed:", str(error))
-            return
-
-        if not isinstance(grouped, dict) or not grouped.get("groups"):
-            return
-
-        record_tool_result(
-            context,
-            self.summarizer,
-            "groupSystemsByType",
-            {"systemIds": system_ids},
-            grouped,
-            "Applied saved user preference default_result_grouping=internal_external.",
-            status="ok",
-            error_type=None,
-            duration_ms=self._elapsed_ms(started_at),
-            source="user_profile",
-        )
-
-    def _prefers_internal_external_grouping(self, preferences: list[dict[str, Any]]) -> bool:
-        return any(
-            isinstance(preference, dict)
-            and str(preference.get("key") or "").strip().lower() == DEFAULT_RESULT_GROUPING_KEY
-            and str(preference.get("value") or "").strip().lower() == INTERNAL_EXTERNAL_GROUPING_VALUE
-            for preference in preferences
-        )
-
     def _extract_system_ids(self, value: Any) -> list[str]:
         if isinstance(value, list):
             return [str(item).strip() for item in value if isinstance(item, str) and str(item).strip()]
@@ -490,7 +425,7 @@ class LangGraphInvestigationAgentRunner:
         if metadata and metadata.mode == "memory_proposal":
             return "long_term_memory" if metadata.risk == "medium" else "session_memory"
         if metadata and metadata.domain == "memory":
-            return "user_profile"
+            return "memory"
         return "dependency_graph"
 
     # Blocks stale system IDs from prior turns unless the current turn grounds them.
@@ -768,7 +703,6 @@ class LangGraphInvestigationAgentRunner:
                 f"Evidence gathered: {json.dumps(state.get('evidence') or [])}",
                 f"References gathered: {json.dumps(state.get('references') or [])}",
                 f"Session state: {json.dumps(state.get('sessionState') or {})}",
-                f"Profile preferences: {json.dumps(state.get('profilePreferences') or [])}",
                 f"Max remaining tool steps: {max(0, int(state.get('maxSteps') or 0) - int(state.get('stepCount') or 0))}",
                 f"Available tools: {json.dumps(state.get('availableTools') or [])}",
                 f"Executed tool trace: {json.dumps(state.get('toolTrace') or [])}",

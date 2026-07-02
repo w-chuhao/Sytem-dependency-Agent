@@ -1,12 +1,10 @@
 from typing import Any
 
-from ..ai_agent.memory_references import build_user_preference_memory_references
 from ..memory import (
     LongTermMemoryPipelineService,
     LongTermMemoryService,
     LongTermMemoryWriteGuard,
     PostgresSessionService,
-    UserPreferenceService,
 )
 from .memory_write_guard import MemoryWriteGuard
 from .response_builders import GraphChatHistoryNormalizer
@@ -18,7 +16,6 @@ class GraphChatMemoryCoordinator:
     def __init__(
         self,
         session_service: PostgresSessionService | None = None,
-        preference_service: UserPreferenceService | None = None,
         long_term_memory_service: LongTermMemoryService | None = None,
         long_term_memory_pipeline_service: LongTermMemoryPipelineService | None = None,
         history_normalizer: GraphChatHistoryNormalizer | None = None,
@@ -27,7 +24,6 @@ class GraphChatMemoryCoordinator:
         long_term_memory_write_guard: LongTermMemoryWriteGuard | None = None,
     ):
         self.session_service = session_service or PostgresSessionService()
-        self.preference_service = preference_service or UserPreferenceService()
         self.long_term_memory_service = long_term_memory_service or LongTermMemoryService()
         self.long_term_memory_pipeline_service = long_term_memory_pipeline_service or LongTermMemoryPipelineService(
             memory_service=self.long_term_memory_service
@@ -37,7 +33,7 @@ class GraphChatMemoryCoordinator:
         self.memory_write_guard = memory_write_guard or MemoryWriteGuard()
         self.long_term_memory_write_guard = long_term_memory_write_guard or LongTermMemoryWriteGuard()
 
-    # Creates or resumes a durable chat session and loads event/state/profile memory.
+    # Creates or resumes a durable chat session and loads event/state memory.
     def prepare(self, user_id: str, session_id: str, question: str) -> dict[str, Any] | None:
         normalized_user_id = str(user_id or "").strip()
         if not normalized_user_id:
@@ -77,21 +73,12 @@ class GraphChatMemoryCoordinator:
                 "normalizedHistoryCount": len(history),
             },
         )
-        profile_preferences = self.preference_service.recall_preferences(normalized_user_id)
-        self._log_tool(
-            "recallUserPreferences",
-            {
-                "userId": normalized_user_id,
-                "count": len(profile_preferences),
-            },
-        )
         return {
             "userId": normalized_user_id,
             "sessionId": actual_session_id,
             "history": history,
             "sessionState": session_state,
             "sessionEvents": history,
-            "profilePreferences": profile_preferences,
         }
 
     # Persists assistant output, tool events, and latest quick-access state.
@@ -140,15 +127,21 @@ class GraphChatMemoryCoordinator:
                 )
 
         validated_proposals = self.memory_write_guard.validate_many(response.get("memoryProposals") or [])
-        validated_long_term_proposals = self.long_term_memory_write_guard.validate_many(
+        long_term_write_results = self.long_term_memory_write_guard.validate_many_with_results(
             response.get("longTermMemoryProposals") or [],
             response,
         )
+        validated_long_term_proposals = [
+            result["proposal"]
+            for result in long_term_write_results
+            if result.get("accepted") and isinstance(result.get("proposal"), dict)
+        ]
         queued_long_term_memory_jobs = self.long_term_memory_pipeline_service.enqueue_many(
             memory_context["userId"],
             validated_long_term_proposals,
             source_session_id=session_id,
         )
+        self._attach_queued_long_term_jobs(long_term_write_results, queued_long_term_memory_jobs)
         if response.get("longTermMemoryProposals") or queued_long_term_memory_jobs:
             self._log_tool(
                 "enqueueLongTermMemoryPipeline",
@@ -201,10 +194,7 @@ class GraphChatMemoryCoordinator:
         if memory_references:
             memory_references = [*memory_references, *queued_long_term_memory_jobs]
         else:
-            memory_references = [
-                *build_user_preference_memory_references(memory_context.get("profilePreferences") or []),
-                *queued_long_term_memory_jobs,
-            ]
+            memory_references = queued_long_term_memory_jobs
 
         response_with_memory = {
             **response,
@@ -213,6 +203,8 @@ class GraphChatMemoryCoordinator:
             "sessionState": session_state,
             "memoryReferences": memory_references,
         }
+        if long_term_write_results:
+            response_with_memory["memoryWriteResults"] = self._display_memory_write_results(long_term_write_results)
         self.session_service.append_event(
             session_id,
             "assistant_message",
@@ -254,6 +246,39 @@ class GraphChatMemoryCoordinator:
                 "memoryReferences",
                 "memoryProposals",
                 "longTermMemoryProposals",
+                "memoryWriteResults",
             ]
             if key in response
         }
+
+    def _attach_queued_long_term_jobs(
+        self,
+        write_results: list[dict[str, Any]],
+        queued_jobs: list[dict[str, Any]],
+    ) -> None:
+        queued_iter = iter(queued_jobs)
+        for result in write_results:
+            result.pop("proposal", None)
+            if result.get("accepted"):
+                result["job"] = next(queued_iter, None)
+
+    def _display_memory_write_results(self, write_results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        display_results = []
+        for result in write_results:
+            display = {
+                key: result.get(key)
+                for key in ["type", "accepted", "reason", "memoryType", "title"]
+                if key in result
+            }
+            job = result.get("job")
+            if isinstance(job, dict):
+                display.update(
+                    {
+                        "jobId": job.get("jobId"),
+                        "status": job.get("status"),
+                        "stage": job.get("stage"),
+                        "systemIds": job.get("systemIds") or [],
+                    }
+                )
+            display_results.append(display)
+        return display_results

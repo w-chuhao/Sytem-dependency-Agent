@@ -16,6 +16,7 @@ LONG_TERM_MEMORY_TYPES = {
     "resolution_note",
     "failure_pattern",
 }
+DEFAULT_MEMORY_SCOPE_ID = "default-team"
 MIN_LONG_TERM_MEMORY_CONFIDENCE = 0.75
 MAX_TITLE_LENGTH = 120
 MAX_SUMMARY_LENGTH = 1200
@@ -49,6 +50,27 @@ class LongTermMemoryWriteGuard:
             for proposal in proposals
             if (decision := self.validate(proposal, response)).allowed and decision.proposal
         ]
+
+    def validate_many_with_results(
+        self,
+        proposals: list[Any],
+        response: dict[str, Any],
+    ) -> list[dict[str, Any]]:
+        results = []
+        for proposal in proposals:
+            decision = self.validate(proposal, response)
+            proposal_dict = proposal if isinstance(proposal, dict) else {}
+            result = {
+                "type": "long_term_memory",
+                "accepted": decision.allowed,
+                "reason": decision.reason,
+                "memoryType": proposal_dict.get("memoryType"),
+                "title": proposal_dict.get("title"),
+            }
+            if decision.allowed and decision.proposal:
+                result["proposal"] = decision.proposal
+            results.append(result)
+        return results
 
     def validate(self, proposal: Any, response: dict[str, Any] | None = None) -> LongTermMemoryDecision:
         if not isinstance(proposal, dict):
@@ -187,8 +209,10 @@ class LongTermMemoryService:
         user_id: str,
         proposal: dict[str, Any],
         source_session_id: str | None = None,
+        scope_id: str = DEFAULT_MEMORY_SCOPE_ID,
     ) -> dict[str, Any]:
         normalized_user_id = self._required_user_id(user_id)
+        normalized_scope_id = self._normalize_scope_id(scope_id)
         embedding_text = str(proposal.get("embeddingText") or "").strip()
         embedding = proposal.get("_embedding") if isinstance(proposal.get("_embedding"), list) else None
         if embedding is None:
@@ -197,6 +221,7 @@ class LongTermMemoryService:
             {
                 "id": uuid4(),
                 "user_id": normalized_user_id,
+                "scope_id": normalized_scope_id,
                 "memory_type": proposal["memoryType"],
                 "title": proposal["title"],
                 "summary": proposal["summary"],
@@ -220,11 +245,12 @@ class LongTermMemoryService:
         user_id: str,
         proposals: list[dict[str, Any]],
         source_session_id: str | None = None,
+        scope_id: str = DEFAULT_MEMORY_SCOPE_ID,
     ) -> list[dict[str, Any]]:
         saved = []
         for proposal in proposals:
             try:
-                saved.append(self.save_memory(user_id, proposal, source_session_id))
+                saved.append(self.save_memory(user_id, proposal, source_session_id, scope_id))
             except Exception as error:
                 print("[MemoryTool] saveLongTermMemory failed:", str(error))
         return saved
@@ -236,15 +262,17 @@ class LongTermMemoryService:
         memory_type: str = "",
         system_ids: list[str] | None = None,
         limit: int = 5,
+        scope_id: str = DEFAULT_MEMORY_SCOPE_ID,
     ) -> list[dict[str, Any]]:
-        normalized_user_id = self._required_user_id(user_id)
+        self._required_user_id(user_id)
+        normalized_scope_id = self._normalize_scope_id(scope_id)
         normalized_type = str(memory_type or "").strip()
         normalized_system_ids = [str(item).strip() for item in (system_ids or []) if str(item).strip()]
         normalized_limit = max(1, min(10, int(limit or 5)))
         query_text = " ".join(str(query or "").split())
         if not query_text:
             rows = self.repository.list_memories(
-                normalized_user_id,
+                normalized_scope_id,
                 normalized_type,
                 normalized_system_ids,
                 normalized_limit,
@@ -253,7 +281,7 @@ class LongTermMemoryService:
             embedding = self.embedding_client.embed_text(query_text, "long-term memory recall")
             try:
                 rows = self.pipeline_repository.search_chunks(
-                    normalized_user_id,
+                    normalized_scope_id,
                     embedding,
                     normalized_type,
                     normalized_system_ids,
@@ -264,7 +292,7 @@ class LongTermMemoryService:
                 rows = []
             if not rows:
                 rows = self.repository.search_memories(
-                    normalized_user_id,
+                    normalized_scope_id,
                     embedding,
                     normalized_type,
                     normalized_system_ids,
@@ -276,6 +304,8 @@ class LongTermMemoryService:
         return {
             "type": "long_term_memory",
             "memoryId": str(row.get("id")),
+            "scopeId": row.get("scope_id") or DEFAULT_MEMORY_SCOPE_ID,
+            "userId": row.get("user_id"),
             "memoryType": row.get("memory_type"),
             "title": row.get("title"),
             "summary": row.get("summary"),
@@ -295,6 +325,10 @@ class LongTermMemoryService:
         if not normalized:
             raise ValueError("userId is required for long-term memory.")
         return normalized
+
+    def _normalize_scope_id(self, scope_id: str) -> str:
+        normalized = str(scope_id or "").strip()
+        return normalized or DEFAULT_MEMORY_SCOPE_ID
 
     def _optional_uuid(self, value: str | None) -> UUID | None:
         if not value:

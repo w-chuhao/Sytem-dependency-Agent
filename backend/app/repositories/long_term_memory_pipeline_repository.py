@@ -18,6 +18,7 @@ class LongTermMemoryPipelineRepository:
                 INSERT INTO long_term_memory_ingestion_jobs (
                     id,
                     user_id,
+                    scope_id,
                     source_session_id,
                     source_event_ids,
                     max_attempts,
@@ -27,6 +28,7 @@ class LongTermMemoryPipelineRepository:
                 VALUES (
                     %(id)s,
                     %(user_id)s,
+                    %(scope_id)s,
                     %(source_session_id)s,
                     %(source_event_ids)s,
                     %(max_attempts)s,
@@ -127,6 +129,7 @@ class LongTermMemoryPipelineRepository:
                     id,
                     job_id,
                     user_id,
+                    scope_id,
                     source_type,
                     source_text,
                     raw_payload,
@@ -137,6 +140,7 @@ class LongTermMemoryPipelineRepository:
                     %(id)s,
                     %(job_id)s,
                     %(user_id)s,
+                    %(scope_id)s,
                     %(source_type)s,
                     %(source_text)s,
                     %(raw_payload)s,
@@ -164,6 +168,7 @@ class LongTermMemoryPipelineRepository:
                         source_id,
                         memory_id,
                         user_id,
+                        scope_id,
                         chunk_index,
                         chunk_text,
                         token_count,
@@ -179,6 +184,7 @@ class LongTermMemoryPipelineRepository:
                         %(source_id)s,
                         %(memory_id)s,
                         %(user_id)s,
+                        %(scope_id)s,
                         %(chunk_index)s,
                         %(chunk_text)s,
                         %(token_count)s,
@@ -231,20 +237,20 @@ class LongTermMemoryPipelineRepository:
 
     def search_chunks(
         self,
-        user_id: str,
+        scope_id: str,
         query_embedding: list[float],
         memory_type: str = "",
         system_ids: list[str] | None = None,
         limit: int = 5,
     ) -> list[dict[str, Any]]:
         filters = [
-            "chunk.user_id = %(user_id)s",
+            "memory.scope_id = %(scope_id)s",
             "chunk.embedding IS NOT NULL",
             "memory.status = 'active'",
             "(memory.expires_at IS NULL OR memory.expires_at > now())",
         ]
         params: dict[str, Any] = {
-            "user_id": user_id,
+            "scope_id": scope_id,
             "query_embedding": self._vector(query_embedding),
             "limit": max(1, int(limit)),
         }

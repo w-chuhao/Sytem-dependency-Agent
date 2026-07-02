@@ -1,6 +1,6 @@
 from .long_term_memory import LongTermMemoryService, LongTermMemoryWriteGuard
 from .long_term_memory_pipeline import LongTermMemoryPipelineService
-from .session_memory import DEFAULT_SESSION_STATE, SESSION_EXPIRY_HOURS, PostgresSessionService, UserPreferenceService
+from .session_memory import DEFAULT_SESSION_STATE, SESSION_EXPIRY_HOURS, PostgresSessionService
 
 __all__ = [
     "DEFAULT_SESSION_STATE",
@@ -9,5 +9,4 @@ __all__ = [
     "LongTermMemoryPipelineService",
     "LongTermMemoryWriteGuard",
     "PostgresSessionService",
-    "UserPreferenceService",
 ]

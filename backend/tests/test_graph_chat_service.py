@@ -1,4 +1,5 @@
 from backend.app.services.graph_chat import GraphChatService
+from backend.app.services.graph_chat.memory_coordinator import GraphChatMemoryCoordinator
 from backend.app.services.ai_agent import (
     DEPENDENCY_GRAPH_TOOL_METADATA,
     DependencyGraphToolProvider,
@@ -8,11 +9,8 @@ from backend.app.services.ai_agent import (
     LONG_TERM_MEMORY_TOOL_METADATA,
     LangGraphInvestigationAgentRunner,
     SHORT_TERM_MEMORY_TOOL_METADATA,
-    USER_PROFILE_MEMORY_TOOL_METADATA,
     SessionMemoryToolProvider,
     ShortTermMemoryToolProvider,
-    UserPreferenceToolProvider,
-    UserProfileMemoryToolProvider,
 )
 
 
@@ -28,8 +26,8 @@ class StubGraphService:
 
     # Returns likely system IDs for deterministic resolver tests.
     def list_system_candidates(self, raw_system_id, _limit=40):
-        if str(raw_system_id).lower() == "canvas":
-            return ["CANVAS"]
+        if str(raw_system_id).lower() == "payment gateway":
+            return ["payment-gateway"]
         return self.list_systems()
 
     # Returns deterministic system types for direct tool tests.
@@ -50,7 +48,7 @@ class StubGraphService:
     def list_affected_systems(self, system_id):
         return {
             "AUTH-SVC": ["PAYMENTS-SVC"],
-            "CANVAS": ["AUTH-SVC", "ORDERS-SVC"],
+            "payment-gateway": ["order-app", "order-web", "payment-app", "payment-web"],
         }.get(system_id, [])
 
     # Groups a previous result set by stored system type for follow-up tests.
@@ -130,6 +128,49 @@ class StubAgentRunner:
         }
 
 
+class ResolutionUpdateAgentRunner:
+    def __init__(self):
+        self.question = None
+        self.history = None
+        self.kwargs = None
+
+    def run(self, question, history, _graph_service, _resolver, **kwargs):
+        self.question = question
+        self.history = history
+        self.kwargs = kwargs
+        return {
+            "status": "ok",
+            "intent": "graphToolAgent",
+            "message": "Captured incident resolution through the graph workflow.",
+            "answer": "payment-app resolution noted: restarted the app and database after runtime errors.",
+            "data": {"systemId": "payment-app", "resolution": "restart app and database"},
+            "toolTrace": [
+                {
+                    "step": 1,
+                    "tool": "getSystemById",
+                    "args": {"systemId": "payment-app"},
+                    "reason": "Ground the current session system before storing resolution context.",
+                    "result": {"systemId": "payment-app"},
+                }
+            ],
+            "longTermMemoryProposals": [
+                {
+                    "memoryType": "resolution_note",
+                    "title": "payment-app runtime error recovery",
+                    "summary": "payment-app was recovered by restarting the app and database after runtime errors.",
+                    "details": {
+                        "resolution": "Restart app and database.",
+                        "observedSignals": "Runtime errors.",
+                    },
+                    "systemIds": ["payment-app"],
+                    "confidence": 0.9,
+                    "evidenceReferences": [{"type": "tool_call", "tool": "getSystemById"}],
+                }
+            ],
+            "followUpSuggestions": [],
+        }
+
+
 # Provides an in-memory test double for durable session behavior.
 class StubSessionService:
     def __init__(self):
@@ -179,20 +220,6 @@ class StubSessionService:
         return updates
 
 
-# Provides an in-memory test double for cross-session profile preferences.
-class StubPreferenceService:
-    def recall_preferences(self, user_id):
-        self.recalled_user_id = user_id
-        return [{"key": "dietary", "value": "vegetarian", "confidence": 1}]
-
-
-# Provides the saved preference that should deterministically shape future graph results.
-class DefaultGroupingPreferenceService:
-    def recall_preferences(self, user_id):
-        self.recalled_user_id = user_id
-        return [{"key": "default_result_grouping", "value": "internal_external", "confidence": 1}]
-
-
 # Provides deterministic long-term memory recall without calling an embedding provider.
 class StubLongTermMemoryService:
     def __init__(self, memories=None):
@@ -216,6 +243,24 @@ class StubLongTermMemoryService:
     def recall_memories(self, user_id, query, memory_type="", system_ids=None, limit=5):
         self.requests.append((user_id, query, memory_type, system_ids or [], limit))
         return self.memories
+
+
+class StubLongTermMemoryPipelineService:
+    def __init__(self):
+        self.requests = []
+
+    def enqueue_many(self, user_id, proposals, source_session_id=None, source_event_ids=None, scope_id="default-team"):
+        self.requests.append((user_id, proposals, source_session_id, source_event_ids or [], scope_id))
+        return [
+            {
+                "type": "long_term_memory_ingestion_job",
+                "jobId": f"job-{index}",
+                "memoryType": proposal["memoryType"],
+                "title": proposal["title"],
+                "scopeId": scope_id,
+            }
+            for index, proposal in enumerate(proposals, start=1)
+        ]
 
 
 # Provides a deterministic one-tool lookup response for verifier policy tests.
@@ -370,14 +415,13 @@ def test_graph_chat_service_runs_tool_loop_and_verifier():
 def test_graph_chat_service_uses_durable_session_memory():
     agent_runner = StubAgentRunner()
     session_service = StubSessionService()
-    preference_service = StubPreferenceService()
     service = GraphChatService(
         graph_service=StubGraphService(),
         verifier=StubVerifier(),
         explanation_service=StubExplanationService(),
         agent_runner=agent_runner,
         session_service=session_service,
-        preference_service=preference_service,
+        long_term_memory_service=StubLongTermMemoryService([]),
     )
 
     result = service.answer_graph_query(
@@ -389,7 +433,7 @@ def test_graph_chat_service_uses_durable_session_memory():
 
     assert result["sessionId"] == "11111111-1111-1111-1111-111111111111"
     assert result["userId"] == "local-user-1"
-    assert result["memoryReferences"][0]["key"] == "dietary"
+    assert result["memoryReferences"] == []
     assert agent_runner.history == [
         {
             "role": "user",
@@ -408,59 +452,41 @@ def test_graph_chat_service_uses_durable_session_memory():
     assert session_service.events[-1]["payload"]["response"]["answer"] == "AUTH-SVC affects PAYMENTS-SVC."
     assert session_service.state["currentGoal"] is None
 
-
-def test_graph_chat_service_applies_default_result_grouping_preference():
+def test_graph_chat_service_does_not_apply_default_grouping_without_explicit_tool_call():
     model_client = SequenceModelClient(
         [
             (
                 '{"type":"tool_call","tool":"listAffectedSystems",'
-                '"args":{"systemId":"CANVAS"},"reason":"Find affected systems."}'
+                '"args":{"systemId":"payment-gateway"},"reason":"Find affected systems."}'
             ),
             (
                 '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.",'
-                '"answer":"CANVAS affects AUTH-SVC and ORDERS-SVC.",'
+                '"answer":"payment-gateway affects order-app, order-web, payment-app, and payment-web.",'
                 '"followUpSuggestions":[],"intent":"graphToolAgent"}'
             ),
         ]
     )
     agent_runner = LangGraphInvestigationAgentRunner(model_client=model_client)
     session_service = StubSessionService()
-    preference_service = DefaultGroupingPreferenceService()
     service = GraphChatService(
         graph_service=StubGraphService(),
         verifier=StubVerifier(),
         explanation_service=StubExplanationService(),
         agent_runner=agent_runner,
         session_service=session_service,
-        preference_service=preference_service,
+        long_term_memory_service=StubLongTermMemoryService([]),
     )
 
     result = service.answer_graph_query(
-        "what will happen if CANVAS is down",
+        "what will happen if payment gateway is down",
         [],
         user_id="local-user-1",
         session_id="11111111-1111-1111-1111-111111111111",
     )
 
-    assert result["data"] == {
-        "groups": [
-            {"systemType": "Internal", "systems": ["AUTH-SVC", "ORDERS-SVC"], "count": 2},
-        ],
-        "count": 2,
-        "missingSystemIds": [],
-    }
-    assert [item["tool"] for item in result["toolTrace"]] == ["listAffectedSystems", "groupSystemsByType"]
-    assert result["toolTrace"][1]["args"] == {"systemIds": ["AUTH-SVC", "ORDERS-SVC"]}
-    assert result["evidence"][1]["source"] == "user_profile"
-    assert result["memoryReferences"] == [
-        {
-            "type": "user_preference",
-            "key": "default_result_grouping",
-            "value": "internal_external",
-            "confidence": 1,
-        }
-    ]
-    assert preference_service.recalled_user_id == "local-user-1"
+    assert result["data"] == ["order-app", "order-web", "payment-app", "payment-web"]
+    assert [item["tool"] for item in result["toolTrace"]] == ["listAffectedSystems"]
+    assert result["memoryReferences"] == []
 
 
 # Verifies that simple exact lookup answers avoid the extra verifier model call.
@@ -509,7 +535,6 @@ def test_graph_chat_service_handles_greeting_without_graph_lookup():
         explanation_service=StubExplanationService(),
         agent_runner=agent_runner,
         session_service=session_service,
-        preference_service=StubPreferenceService(),
     )
 
     result = service.answer_graph_query("hi", [], user_id="local-user-1")
@@ -521,8 +546,17 @@ def test_graph_chat_service_handles_greeting_without_graph_lookup():
     assert "sessionId" not in result
     assert "sessionState" not in result
     assert agent_runner.question is None
-    assert model_client.prompts[0][0] == "product fallback"
-    assert session_service.calls == []
+    assert [item[0] for item in model_client.prompts] == [
+        "graph intent classification",
+        "product fallback",
+    ]
+    assert session_service.calls == [
+        "delete_expired_sessions",
+        "get_or_create_session",
+        "update_title_if_empty",
+        "get_state",
+        "load_recent_history",
+    ]
     assert session_service.events == []
 
 
@@ -536,7 +570,6 @@ def test_graph_chat_service_skips_memory_for_blocked_write_request():
         explanation_service=StubExplanationService(),
         agent_runner=agent_runner,
         session_service=session_service,
-        preference_service=StubPreferenceService(),
         long_term_memory_service=StubLongTermMemoryService([]),
     )
 
@@ -570,7 +603,7 @@ def test_graph_chat_service_uses_direct_tool_only_after_agent_failure():
     assert result["toolTrace"][0]["tool"] == "countSystems"
     assert "verification" not in result
     assert agent_runner.question == "how many systems do i have in total"
-    assert model_client.prompts == []
+    assert [item[0] for item in model_client.prompts] == ["graph intent classification"]
 
 
 # Verifies that exact type prompts use fallback direct tools only when the agent fails.
@@ -596,7 +629,7 @@ def test_graph_chat_service_lists_system_types_after_agent_failure():
     assert result["toolTrace"][0]["tool"] == "listSystemTypes"
     assert "verification" not in result
     assert agent_runner.question == "what types of systems do I have"
-    assert model_client.prompts == []
+    assert [item[0] for item in model_client.prompts] == ["graph intent classification"]
 
 
 # Verifies that impact wording routes to graph tools even when the system name is natural language.
@@ -616,7 +649,7 @@ def test_graph_chat_service_routes_human_named_system_impact_question_to_graph_t
     assert result["intent"] == "graphToolAgent"
     assert result["data"] == ["PAYMENTS-SVC"]
     assert agent_runner.question == "what will happen if exam soft is down"
-    assert model_client.prompts == []
+    assert [item[0] for item in model_client.prompts] == ["graph intent classification"]
 
 
 # Verifies stale prior-turn system IDs are blocked unless grounded in the current turn.
@@ -629,15 +662,15 @@ def test_graph_chat_service_blocks_stale_system_id_and_recovers_with_current_res
             ),
             (
                 '{"type":"tool_call","tool":"resolveSystemReference",'
-                '"args":{"rawSystemId":"canvas"},"reason":"Resolve the system from the current question."}'
+                '"args":{"rawSystemId":"payment gateway"},"reason":"Resolve the system from the current question."}'
             ),
             (
                 '{"type":"tool_call","tool":"listAffectedSystems",'
-                '"args":{"systemId":"CANVAS"},"reason":"Find affected systems for the current resolved system."}'
+                '"args":{"systemId":"payment-gateway"},"reason":"Find affected systems for the current resolved system."}'
             ),
             (
                 '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.",'
-                '"answer":"CANVAS affects AUTH-SVC and ORDERS-SVC.",'
+                '"answer":"payment-gateway affects order-app, order-web, payment-app, and payment-web.",'
                 '"followUpSuggestions":[],"intent":"graphToolAgent"}'
             ),
         ]
@@ -660,18 +693,18 @@ def test_graph_chat_service_blocks_stale_system_id_and_recovers_with_current_res
         explanation_service=StubExplanationService(),
         agent_runner=agent_runner,
         session_service=session_service,
-        preference_service=StubPreferenceService(),
+        long_term_memory_service=StubLongTermMemoryService([]),
     )
 
     result = service.answer_graph_query(
-        "what will happen if canvas is down",
+        "what will happen if payment gateway is down",
         [],
         user_id="local-user-1",
         session_id="11111111-1111-1111-1111-111111111111",
     )
 
     assert result["status"] == "ok"
-    assert result["data"] == ["AUTH-SVC", "ORDERS-SVC"]
+    assert result["data"] == ["order-app", "order-web", "payment-app", "payment-web"]
     assert [item["tool"] for item in result["toolTrace"]] == [
         "listAffectedSystems",
         "resolveSystemReference",
@@ -681,12 +714,12 @@ def test_graph_chat_service_blocks_stale_system_id_and_recovers_with_current_res
     assert result["toolTrace"][0]["status"] == "error"
     assert result["toolTrace"][0]["errorType"] == "stale_or_ungrounded_system_id"
     assert result["toolTrace"][2]["args"] == {
-        "query": "what will happen if canvas is down",
-        "systemIds": ["CANVAS"],
+        "query": "what will happen if payment gateway is down",
+        "systemIds": ["payment-gateway"],
         "limit": 5,
     }
-    assert result["toolTrace"][-1]["args"] == {"systemId": "CANVAS"}
-    assert "CANVAS" in result["answer"]
+    assert result["toolTrace"][-1]["args"] == {"systemId": "payment-gateway"}
+    assert "payment-gateway" in result["answer"]
 
 
 # Verifies that ambiguous phrasing can be routed into graph tools by the LLM classifier.
@@ -725,7 +758,6 @@ def test_graph_chat_service_uses_llm_classifier_for_ambiguous_generic_prompt():
         explanation_service=StubExplanationService(),
         agent_runner=agent_runner,
         session_service=session_service,
-        preference_service=StubPreferenceService(),
     )
 
     result = service.answer_graph_query("tell me about the app", [], user_id="local-user-1")
@@ -741,8 +773,83 @@ def test_graph_chat_service_uses_llm_classifier_for_ambiguous_generic_prompt():
         "graph intent classification",
         "product fallback",
     ]
-    assert session_service.calls == []
+    assert session_service.calls == [
+        "delete_expired_sessions",
+        "get_or_create_session",
+        "update_title_if_empty",
+        "get_state",
+        "load_recent_history",
+    ]
     assert session_service.events == []
+
+
+def test_graph_chat_service_classifier_receives_session_state():
+    agent_runner = StubAgentRunner()
+    model_client = ClassifierThenFallbackModelClient(
+        '{"route":"generic_chat","confidence":0.88,"reason":"Not asking about graph data.","possibleGraphIntent":"unknown"}'
+    )
+    session_service = StubSessionService()
+    session_service.state = {
+        "selectedSystems": ["payment-app"],
+        "lastResultSet": {"systemIds": ["payment-app"]},
+    }
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        model_client=model_client,
+        verifier=StubVerifier(),
+        explanation_service=StubExplanationService(),
+        agent_runner=agent_runner,
+        session_service=session_service,
+    )
+
+    service.answer_graph_query("tell me about this", [], user_id="local-user-1")
+
+    classifier_prompt = model_client.prompts[0][1]
+    assert "Session state:" in classifier_prompt
+    assert "payment-app" in classifier_prompt
+
+
+def test_graph_chat_service_routes_resolution_followup_to_memory_workflow():
+    agent_runner = ResolutionUpdateAgentRunner()
+    model_client = ClassifierThenFallbackModelClient(
+        '{"route":"generic_chat","confidence":0.86,"reason":"Looks like a status update.","possibleGraphIntent":"unknown"}'
+    )
+    session_service = StubSessionService()
+    session_service.state = {
+        "selectedSystems": ["payment-app"],
+        "lastResultSet": {"systemIds": ["payment-app"]},
+    }
+    pipeline_service = StubLongTermMemoryPipelineService()
+    memory_coordinator = GraphChatMemoryCoordinator(
+        session_service=session_service,
+        long_term_memory_service=StubLongTermMemoryService([]),
+        long_term_memory_pipeline_service=pipeline_service,
+    )
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        model_client=model_client,
+        verifier=StubVerifier(),
+        explanation_service=StubExplanationService(),
+        agent_runner=agent_runner,
+        memory_coordinator=memory_coordinator,
+    )
+
+    result = service.answer_graph_query(
+        "i fixed it by restarting the app and the database, it was down because of runtime errors",
+        [],
+        user_id="local-user-1",
+        session_id="11111111-1111-1111-1111-111111111111",
+    )
+
+    assert result["intent"] == "graphToolAgent"
+    assert result["routeDecision"]["route"] == "graph_query"
+    assert result["routeDecision"]["possibleGraphIntent"] == "resolution_update"
+    assert agent_runner.question.startswith("i fixed it")
+    assert agent_runner.kwargs["session_state"]["selectedSystems"] == ["payment-app"]
+    assert pipeline_service.requests[0][0] == "local-user-1"
+    assert pipeline_service.requests[0][1][0]["memoryType"] == "resolution_note"
+    assert pipeline_service.requests[0][1][0]["systemIds"] == ["payment-app"]
+    assert result["memoryReferences"][0]["memoryType"] == "resolution_note"
 
 
 # Verifies graph-related clarification still persists because it can inform the next turn.
@@ -759,7 +866,6 @@ def test_graph_chat_service_persists_graph_related_clarification():
         explanation_service=StubExplanationService(),
         agent_runner=agent_runner,
         session_service=session_service,
-        preference_service=StubPreferenceService(),
     )
 
     result = service.answer_graph_query("what about that one?", [], user_id="local-user-1")
@@ -790,7 +896,6 @@ def test_graph_chat_service_skips_memory_for_unsupported_non_graph_prompt():
         explanation_service=StubExplanationService(),
         agent_runner=agent_runner,
         session_service=session_service,
-        preference_service=StubPreferenceService(),
     )
 
     result = service.answer_graph_query("write a poem about lunch", [], user_id="local-user-1")
@@ -800,7 +905,13 @@ def test_graph_chat_service_skips_memory_for_unsupported_non_graph_prompt():
     assert "sessionId" not in result
     assert "sessionState" not in result
     assert agent_runner.question is None
-    assert session_service.calls == []
+    assert session_service.calls == [
+        "delete_expired_sessions",
+        "get_or_create_session",
+        "update_title_if_empty",
+        "get_state",
+        "load_recent_history",
+    ]
     assert session_service.events == []
 
 
@@ -818,8 +929,8 @@ def test_graph_tool_provider_registers_graph_tools():
     assert "listAffectedSystems" in tool_names
     assert "getFullGraph" in tool_names
     assert "queryDependencyGraph" in tool_names
-    assert "recallUserPreferences" in tool_names
-    assert "saveUserPreference" in tool_names
+    assert "recallUserPreferences" not in tool_names
+    assert "saveUserPreference" not in tool_names
     assert "recallLongTermMemory" in tool_names
     assert "proposeLongTermMemory" in tool_names
 
@@ -840,19 +951,17 @@ def test_graph_tool_metadata_registers_current_tools():
     assert GRAPH_TOOL_METADATA["queryDependencyGraph"].mode == "read_only"
     assert GRAPH_TOOL_METADATA["queryDependencyGraph"].requires_resolved_system is True
     assert GRAPH_TOOL_METADATA["countSystems"].requires_resolved_system is False
-    assert GRAPH_TOOL_METADATA["recallUserPreferences"].domain == "memory"
-    assert GRAPH_TOOL_METADATA["saveUserPreference"].mode == "write_profile"
+    assert "recallUserPreferences" not in GRAPH_TOOL_METADATA
+    assert "saveUserPreference" not in GRAPH_TOOL_METADATA
     assert GRAPH_TOOL_METADATA["recallLongTermMemory"].mode == "read_only"
     assert GRAPH_TOOL_METADATA["proposeLongTermMemory"].mode == "memory_proposal"
     assert DEPENDENCY_GRAPH_TOOL_METADATA["listAffectedSystems"] == GRAPH_TOOL_METADATA["listAffectedSystems"]
     assert SHORT_TERM_MEMORY_TOOL_METADATA["proposeSessionMemoryUpdate"] == GRAPH_TOOL_METADATA["proposeSessionMemoryUpdate"]
-    assert USER_PROFILE_MEMORY_TOOL_METADATA["saveUserPreference"] == GRAPH_TOOL_METADATA["saveUserPreference"]
     assert LONG_TERM_MEMORY_TOOL_METADATA["proposeLongTermMemory"] == GRAPH_TOOL_METADATA["proposeLongTermMemory"]
 
 
 def test_memory_tool_provider_aliases_keep_old_import_names():
     assert SessionMemoryToolProvider is ShortTermMemoryToolProvider
-    assert UserPreferenceToolProvider is UserProfileMemoryToolProvider
 
 
 # Verifies the dependency graph provider exposes the previous-result grouping tool.
@@ -1170,7 +1279,7 @@ def test_investigation_agent_prompt_uses_memory_tool_only_for_useful_memory():
     assert "call it only when the current turn contains useful same-session memory" in INVESTIGATION_AGENT_PROMPT
     assert "For small_talk or unsupported messages, do not call proposeSessionMemoryUpdate" in INVESTIGATION_AGENT_PROMPT
     assert "backend persists only validated proposals plus factual tool execution state" in INVESTIGATION_AGENT_PROMPT
-    assert "default_result_grouping=internal_external" in INVESTIGATION_AGENT_PROMPT
+    assert "default_result_grouping=internal_external" not in INVESTIGATION_AGENT_PROMPT
     assert "proposeLongTermMemory is advisory only" in INVESTIGATION_AGENT_PROMPT
     assert "Do not store raw logs, raw metrics" in INVESTIGATION_AGENT_PROMPT
     assert "Memory-aware investigation flow:" in INVESTIGATION_AGENT_PROMPT

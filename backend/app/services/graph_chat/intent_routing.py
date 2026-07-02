@@ -1,3 +1,4 @@
+import json
 import re
 from typing import Any
 
@@ -103,11 +104,16 @@ class GraphIntentClassifier:
         self.model_client = model_client or GeminiTextClient()
 
     # Returns a structured routing decision, falling back to generic chat when classification fails.
-    def classify(self, question: str, history: list[dict[str, Any]]) -> dict[str, Any]:
+    def classify(
+        self,
+        question: str,
+        history: list[dict[str, Any]],
+        session_state: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         try:
             parsed = extract_json(
                 self.model_client.generate_text(
-                    self._build_prompt(question, history),
+                    self._build_prompt(question, history, session_state or {}),
                     "graph intent classification",
                 )
             )
@@ -144,12 +150,18 @@ class GraphIntentClassifier:
         }
 
     # Builds a bounded JSON-only classifier prompt.
-    def _build_prompt(self, question: str, history: list[dict[str, Any]]) -> str:
+    def _build_prompt(
+        self,
+        question: str,
+        history: list[dict[str, Any]],
+        session_state: dict[str, Any] | None = None,
+    ) -> str:
         return "\n".join(
             [
                 *GRAPH_INTENT_CLASSIFIER_INSTRUCTIONS,
                 "",
                 f"Recent conversation: {self._serialize_history(history)}",
+                f"Session state: {self._serialize_session_state(session_state or {})}",
                 f"Current user message: {question}",
             ]
         )
@@ -157,3 +169,6 @@ class GraphIntentClassifier:
     # Serializes recent history compactly for route classification.
     def _serialize_history(self, history: list[dict[str, Any]]) -> str:
         return GraphChatPromptBuilder().serialize_history(history)
+
+    def _serialize_session_state(self, session_state: dict[str, Any]) -> str:
+        return json.dumps(session_state, ensure_ascii=True, sort_keys=True, default=str)

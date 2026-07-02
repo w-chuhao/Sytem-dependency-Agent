@@ -14,9 +14,7 @@ class AgentRunContext:
     question: str
     user_id: str = ""
     session_id: str = ""
-    preference_service: Any = None
     long_term_memory_service: Any = None
-    profile_preferences: list[dict[str, Any]] = field(default_factory=list)
     session_state: dict[str, Any] = field(default_factory=dict)
     tool_trace: list[dict[str, Any]] = field(default_factory=list)
     evidence: list[dict[str, Any]] = field(default_factory=list)

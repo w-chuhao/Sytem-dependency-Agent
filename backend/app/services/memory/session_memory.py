@@ -3,7 +3,6 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from ...repositories.postgres_session_repository import PostgresSessionRepository
-from ...repositories.user_preference_repository import UserPreferenceRepository
 
 
 DEFAULT_SESSION_STATE: dict[str, Any] = {
@@ -43,7 +42,7 @@ DEFAULT_SESSION_STATE: dict[str, Any] = {
     "evidence": [],
 }
 
-SESSION_EXPIRY_HOURS = 48
+SESSION_EXPIRY_HOURS = 12
 SESSION_TITLE_MAX_LENGTH = 80
 
 
@@ -212,55 +211,4 @@ class PostgresSessionService:
         return {
             "role": "user",
             "message": row.get("content") or payload.get("message") or "",
-        }
-
-
-# Coordinates preference validation and mapping while repositories own SQL.
-class UserPreferenceService:
-    def __init__(self, repository: UserPreferenceRepository | None = None):
-        self.repository = repository or UserPreferenceRepository()
-
-    # Returns all preferences saved for one anonymous browser user.
-    def recall_preferences(self, user_id: str) -> list[dict[str, Any]]:
-        normalized_user_id = str(user_id or "").strip()
-        if not normalized_user_id:
-            return []
-        return [self._map_preference(row) for row in self.repository.recall_preferences(normalized_user_id)]
-
-    # Inserts or updates one structured preference for the current user.
-    def save_preference(
-        self,
-        user_id: str,
-        key: str,
-        value: str,
-        source_session_id: str | None = None,
-        confidence: float = 1.0,
-    ) -> dict[str, Any]:
-        normalized_user_id = str(user_id or "").strip()
-        normalized_key = str(key or "").strip().lower()
-        normalized_value = str(value or "").strip()
-        if not normalized_user_id:
-            raise ValueError("userId is required.")
-        if not normalized_key:
-            raise ValueError("preference key is required.")
-        if not normalized_value:
-            raise ValueError("preference value is required.")
-
-        normalized_session_id = UUID(str(source_session_id)) if source_session_id else None
-        bounded_confidence = min(1.0, max(0.0, float(confidence)))
-        row = self.repository.upsert_preference(
-            normalized_user_id,
-            normalized_key,
-            normalized_value,
-            normalized_session_id,
-            bounded_confidence,
-        )
-        return {"status": "ok", **self._map_preference(row)}
-
-    def _map_preference(self, row: dict[str, Any]) -> dict[str, Any]:
-        return {
-            "key": row["preference_key"],
-            "value": row["preference_value"],
-            "confidence": float(row["confidence"]),
-            "updatedAt": row["updated_at"].isoformat() if row.get("updated_at") else None,
         }

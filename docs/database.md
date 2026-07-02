@@ -7,15 +7,7 @@ This project currently uses two main data stores:
 - Postgres stores durable AI chat memory, session state, session event history,
   and user preference memory.
 
-Future architecture may add OpenSearch as a separate search and analytics
-backend for operational evidence such as runbooks, incidents, tickets, alerts,
-raw logs when OpenSearch is the chosen log store, log summaries, long-term
-memory search projections, and investigation artifacts. Long-term memory
-search projections are optional later work; the current memory retrieval path
-uses Postgres with `pgvector`. OpenSearch is not currently part of the active
-database setup documented here.
-
-If OpenSearch is unavailable, the fallback RAG architecture uses Postgres
+The RAG architecture uses Postgres
 full-text search and `pgvector` over curated operational summaries and chunks.
 That Plan B keeps Postgres authoritative for app-owned source metadata,
 ingestion jobs, memory records, lifecycle, and audit, while Loki remains the
@@ -59,7 +51,38 @@ The current Postgres memory schema is created by:
 ```text
 backend/migrations/001_agent_memory.sql
 backend/migrations/002_long_term_memory.sql
+backend/migrations/003_long_term_memory_hnsw_index.sql
+backend/migrations/004_long_term_memory_pipeline.sql
+backend/migrations/005_shared_long_term_memory_scope.sql
 ```
+
+SQL-side table inventory:
+
+```text
+agent_sessions
+session_events
+session_state
+user_preferences
+long_term_memories
+long_term_memory_ingestion_jobs
+long_term_memory_sources
+long_term_memory_chunks
+long_term_memory_pipeline_evaluations
+```
+
+At a high level:
+
+| Table | Stores |
+| --- | --- |
+| `agent_sessions` | Durable chat-session ownership, title, status, and lifecycle timestamps. |
+| `session_events` | Append-only user, assistant, tool-call, state-update, and error events for a session. |
+| `session_state` | Latest quick-access working memory JSON for one session. |
+| `user_preferences` | User-confirmed profile preferences keyed by `user_id` and preference key. |
+| `long_term_memories` | Authoritative governed long-term operational memories, embeddings, lifecycle, and audit fields. |
+| `long_term_memory_ingestion_jobs` | Async pipeline jobs that process accepted long-term memory proposals. |
+| `long_term_memory_sources` | Redacted source text and raw proposal payload captured for a memory pipeline job. |
+| `long_term_memory_chunks` | Chunked memory text, metadata, and pgvector embeddings for chunk-level recall/evaluation. |
+| `long_term_memory_pipeline_evaluations` | Pipeline quality checks, retrieval metrics, and warnings for indexed memories. |
 
 ### `agent_sessions`
 
@@ -76,10 +99,9 @@ Main purpose:
 Important behavior:
 
 - `status` is currently limited to `active` or `ended`.
-- Sessions inactive beyond the configured retention window can be deleted.
+- Sessions inactive for more than 12 hours are deleted during memory
+  preparation and chat-session listing.
 - Deleting a session cascades to its `session_events` and `session_state`.
-- `user_preferences.source_session_id` is set to `NULL` if the source session
-  is deleted.
 
 Columns:
 
@@ -179,44 +201,35 @@ Columns:
 
 ### `user_preferences`
 
-Stores long-term user preference memory keyed by anonymous browser `user_id`.
+Stores user-confirmed durable profile preferences.
 
 Main purpose:
 
-- Remember user-confirmed preferences across chat sessions.
-- Let graph chat recall preferences through the controlled
-  `recallUserPreferences` tool.
-- Let graph chat save confirmed preferences through the controlled
-  `saveUserPreference` tool.
-
-Important fields:
-
-- `user_id` identifies the browser user.
-- `preference_key` is the normalized preference name.
-- `preference_value` stores the preference text.
-- `source_session_id` optionally points to the chat session where the
-  preference came from.
-- `confidence` stores a bounded confidence score from `0.00` to `1.00`.
-- `created_at` and `updated_at` track lifecycle timestamps.
+- Persist preferences that are explicitly safe to reuse for the same user.
+- Keep profile-style memory separate from session working memory.
+- Attribute each preference to the session that produced it when available.
+- Support future preference recall without scanning chat transcripts.
 
 Important behavior:
 
-- The primary key is `(user_id, preference_key)`.
-- Saving the same key for the same user updates the existing value.
-- Preferences are advisory context only. Current user instructions and current
-  graph/tool results take precedence.
+- The primary key is `(user_id, preference_key)`, so each user has at most one
+  current value for a preference key.
+- `source_session_id` is nullable and uses `ON DELETE SET NULL` so session
+  cleanup does not delete the preference itself.
+- This table is for confirmed profile preferences, not operational graph facts,
+  incident summaries, or cross-team failure patterns. Those belong in
+  `long_term_memories`.
 
 Columns:
 
 | Column | Type | Meaning |
 | --- | --- | --- |
-| `user_id` | `TEXT` | Anonymous browser user identifier. Preferences are scoped to this user. |
-| `preference_key` | `TEXT` | Normalized preference name, such as an answer style or display preference. Combined with `user_id` as the primary key. |
-| `preference_value` | `TEXT` | Saved preference value. The backend only stores values after validation through the preference service/tool path. |
-| `source_session_id` | `UUID` | Optional foreign key to the chat session where the preference was captured. Set to `NULL` if that session is deleted. |
-| `confidence` | `NUMERIC(3,2)` | Confidence score from `0.00` to `1.00`, bounded by the service before saving. |
-| `created_at` | `TIMESTAMPTZ` | Timestamp when the preference was first created. |
-| `updated_at` | `TIMESTAMPTZ` | Timestamp when the preference was last changed. Updated on upsert. |
+| `user_id` | `TEXT` | User identifier that owns the preference. |
+| `preference_key` | `TEXT` | Stable preference key. Together with `user_id`, this is the primary key. |
+| `preference_value` | `TEXT` | Stored preference value. |
+| `source_session_id` | `UUID` | Optional session that produced or confirmed the preference. |
+| `confidence` | `NUMERIC(3,2)` | Confidence assigned to the stored preference. Defaults to `1.00`. |
+| `created_at` / `updated_at` | `TIMESTAMPTZ` | Preference lifecycle timestamps. |
 
 ### `long_term_memories`
 
@@ -226,10 +239,11 @@ is the richer long-term memory table used by `recallLongTermMemory` and
 
 Main purpose:
 
-- Persist compact investigation summaries, resolution notes, durable
-  preferences, and reusable failure patterns.
-- Link memories to anonymous browser `user_id` values and stable graph
-  `systemId` values.
+- Persist compact investigation summaries, resolution notes, team-wide durable
+  operational preferences, and reusable failure patterns.
+- Share memories by `scope_id`, currently defaulting to `default-team`.
+- Keep `user_id` and `source_session_id` as attribution and audit fields.
+- Link memories to stable graph `systemId` values.
 - Store evidence references and source session metadata for audit.
 - Store backend-generated pgvector embeddings for semantic recall.
 
@@ -237,6 +251,8 @@ Important behavior:
 
 - `status` controls lifecycle and recall visibility. Active, unexpired rows are
   eligible for recall.
+- `scope_id` controls team/workspace visibility. Recall uses scope, not
+  individual `user_id`.
 - `system_ids` lets recall filter memories to systems resolved in the current
   graph-chat turn.
 - `embedding_text`, `embedding_provider`, `embedding_model`, and `embedding`
@@ -262,7 +278,8 @@ Columns:
 | Column | Type | Meaning |
 | --- | --- | --- |
 | `id` | `UUID` | Stable memory ID. |
-| `user_id` | `TEXT` | Anonymous browser user identifier. |
+| `user_id` | `TEXT` | User attribution for who/source created the memory. It is not the recall visibility boundary. |
+| `scope_id` | `TEXT` | Team/workspace memory scope. Defaults to `default-team` for shared operational memory. |
 | `memory_type` | `TEXT` | One of `durable_preference`, `investigation_summary`, `resolution_note`, or `failure_pattern`. |
 | `title` | `TEXT` | Short readable memory title. |
 | `summary` | `TEXT` | Compact memory summary used in answers and citations. |
@@ -281,18 +298,211 @@ Columns:
 | `created_at` / `updated_at` | `TIMESTAMPTZ` | Memory lifecycle timestamps. |
 | `expires_at` | `TIMESTAMPTZ` | Optional expiry timestamp. |
 
+### `long_term_memory_ingestion_jobs`
+
+Tracks asynchronous ingestion work for accepted long-term memory proposals.
+
+Main purpose:
+
+- Decouple proposal acceptance from heavier processing steps such as
+  enrichment, chunking, embedding, indexing, and evaluation.
+- Preserve the raw validated proposal and pipeline configuration used for a
+  memory write.
+- Track retries, stage progress, failures, and completion status.
+- Link the final indexed memory back to the job that produced it.
+
+Important behavior:
+
+- `status` tracks job lifecycle: `queued`, `processing`, `completed`,
+  `completed_with_warnings`, or `failed`.
+- `stage` tracks the current pipeline step: `ingestion`, `processing`,
+  `enrichment`, `chunking`, `embedding`, `indexing`, or `evaluation`.
+- `scope_id` defaults to `default-team`, matching shared long-term memory
+  visibility.
+- `proposal` is JSONB so the system can audit what the model proposed and what
+  the backend accepted for pipeline processing.
+- Pipeline failures do not corrupt chat sessions; they remain inspectable jobs
+  that can be retried or debugged.
+
+Columns:
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `id` | `UUID` | Stable job ID returned in memory references while processing is pending. |
+| `user_id` | `TEXT` | User attribution for who triggered the proposal. |
+| `scope_id` | `TEXT` | Team/workspace scope for the memory being processed. Defaults to `default-team`. |
+| `source_session_id` | `UUID` | Optional chat session that produced the proposal. |
+| `source_event_ids` | `UUID[]` | Optional event IDs that contributed to the proposal. |
+| `memory_id` | `UUID` | Final `long_term_memories.id` after indexing, when available. |
+| `status` | `TEXT` | Job lifecycle status. |
+| `stage` | `TEXT` | Current pipeline stage. |
+| `attempts` / `max_attempts` | `INTEGER` | Retry accounting for failed or claimed jobs. |
+| `proposal` | `JSONB` | Validated long-term memory proposal. |
+| `config` | `JSONB` | Pipeline configuration snapshot, such as chunking and evaluation settings. |
+| `error_message` | `TEXT` | Last failure message, if the job failed. |
+| `created_at` / `updated_at` | `TIMESTAMPTZ` | Job lifecycle timestamps. |
+| `started_at` / `completed_at` | `TIMESTAMPTZ` | Processing start and completion timestamps. |
+
+### `long_term_memory_sources`
+
+Stores the source material captured for one long-term memory pipeline job.
+
+Main purpose:
+
+- Keep the redacted source text used to build memory chunks.
+- Preserve the raw proposal payload for audit and later debugging.
+- Link source text back to the session and events that produced it when known.
+- Provide the parent source record for generated chunks.
+
+Important behavior:
+
+- `source_text` is compacted and redacted by the backend pipeline before
+  storage.
+- `source_type` currently identifies chat-originated long-term memory proposals.
+- A source row belongs to exactly one ingestion job and cascades when the job is
+  deleted.
+- `scope_id` lets future inspection and maintenance jobs filter by workspace.
+
+Columns:
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `id` | `UUID` | Stable source ID. |
+| `job_id` | `UUID` | Parent `long_term_memory_ingestion_jobs.id`. |
+| `user_id` | `TEXT` | User attribution copied from the job. |
+| `scope_id` | `TEXT` | Team/workspace scope copied from the job. |
+| `source_type` | `TEXT` | Source category, currently chat long-term memory proposal text. |
+| `source_text` | `TEXT` | Redacted compact source text used by the pipeline. |
+| `raw_payload` | `JSONB` | Raw proposal payload retained for audit. |
+| `source_session_id` | `UUID` | Optional source chat session. |
+| `source_event_ids` | `UUID[]` | Optional source event IDs. |
+| `created_at` | `TIMESTAMPTZ` | Timestamp when the source record was inserted. |
+
+### `long_term_memory_chunks`
+
+Stores chunk-level text and embeddings derived from long-term memory sources.
+
+Main purpose:
+
+- Support chunk-level semantic retrieval with `pgvector`.
+- Evaluate whether newly indexed memories can retrieve themselves.
+- Keep chunk metadata such as token window, memory type, related systems, and
+  source type.
+- Provide a future bridge to OpenSearch `memory_chunks` if unified evidence
+  search is added later.
+
+Important behavior:
+
+- Chunks are derived from accepted memory proposals, not raw logs, raw metrics,
+  or full chat transcripts.
+- `memory_id` links chunks to the authoritative `long_term_memories` row and
+  uses cascade delete when the memory is deleted.
+- `UNIQUE (memory_id, chunk_index)` prevents duplicate chunk positions for one
+  memory.
+- `embedding` uses `vector(768)` and has an HNSW cosine index for semantic
+  chunk recall.
+- `scope_id` makes chunk retrieval align with shared team/workspace memory
+  visibility rather than individual `user_id` visibility.
+
+Columns:
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `id` | `UUID` | Stable chunk ID. |
+| `job_id` | `UUID` | Ingestion job that produced the chunk. |
+| `source_id` | `UUID` | Source row used to produce the chunk. |
+| `memory_id` | `UUID` | Authoritative long-term memory row represented by the chunk. |
+| `user_id` | `TEXT` | User attribution copied from the job/source. |
+| `scope_id` | `TEXT` | Team/workspace scope for retrieval. |
+| `chunk_index` | `INTEGER` | Zero-based chunk position for the memory. |
+| `chunk_text` | `TEXT` | Text embedded and retrieved at chunk granularity. |
+| `token_count` | `INTEGER` | Approximate token count used by the pipeline. |
+| `metadata` | `JSONB` | Chunk metadata such as memory type, system IDs, and token window. |
+| `embedding_provider` | `TEXT` | Provider used to create the chunk embedding. |
+| `embedding_model` | `TEXT` | Embedding model used for the chunk. |
+| `embedding` | `vector(768)` | pgvector embedding for semantic chunk search. |
+| `embedding_updated_at` | `TIMESTAMPTZ` | Timestamp of the last chunk embedding write. |
+| `created_at` | `TIMESTAMPTZ` | Timestamp when the chunk was inserted. |
+
+### `long_term_memory_pipeline_evaluations`
+
+Stores quality and retrieval checks for processed memory pipeline jobs.
+
+Main purpose:
+
+- Record whether pipeline evaluation passed, warned, or failed.
+- Store metrics such as chunk count, embedded chunk count, self-retrieval hit,
+  best similarity, and RAG verifier output.
+- Store warnings such as missing evidence, low retrieval similarity, or verifier
+  uncertainty.
+- Make memory indexing quality auditable without re-running the pipeline.
+
+Important behavior:
+
+- Evaluation rows belong to an ingestion job and cascade when the job is
+  deleted.
+- `memory_id` links the evaluation to the resulting long-term memory when
+  indexing succeeded.
+- A warning status does not necessarily mean the memory is unusable; it means
+  the pipeline found quality concerns worth surfacing.
+
+Columns:
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `id` | `UUID` | Stable evaluation ID. |
+| `job_id` | `UUID` | Parent ingestion job. |
+| `memory_id` | `UUID` | Evaluated long-term memory row, when available. |
+| `status` | `TEXT` | Evaluation result: `passed`, `warning`, or `failed`. |
+| `metrics` | `JSONB` | Structured evaluation metrics. |
+| `warnings` | `JSONB` | Structured warnings collected during processing and evaluation. |
+| `created_at` | `TIMESTAMPTZ` | Timestamp when evaluation was recorded. |
+
+## Memory Architecture Implications
+
+The current memory architecture separates session continuity from durable
+operational learning:
+
+- `agent_sessions`, `session_events`, and `session_state` keep one chat
+  conversation resumable and auditable.
+- `user_preferences` stores user-scoped profile preferences.
+- `long_term_memories` stores governed shared operational memory.
+- `long_term_memory_ingestion_jobs`, `long_term_memory_sources`,
+  `long_term_memory_chunks`, and `long_term_memory_pipeline_evaluations`
+  provide the asynchronous processing and quality layer for long-term memory.
+
+The `scope_id` columns added by `005_shared_long_term_memory_scope.sql` are
+important. Long-term operational memory is recalled by team/workspace scope,
+not by individual `user_id`. `user_id` remains useful for attribution, audit,
+and future authorization, but it is not the current visibility boundary for
+failure patterns, investigation summaries, and resolution notes.
+
+This means a Telegram user, a browser user, or another future channel can all
+benefit from the same `default-team` operational memories once they are routed
+through the backend memory tools. Current graph/tool evidence still takes
+precedence over recalled memory; memory is advisory context, not a replacement
+for Neo4j dependency truth or live observability evidence.
+
 ## Relationship Summary
 
 ```text
 agent_sessions
   ├── session_events
-  └── session_state
-
-user_preferences
-  └── optional source_session_id -> agent_sessions.id
+  ├── session_state
+  ├── user_preferences.source_session_id
+  ├── long_term_memories.source_session_id
+  ├── long_term_memory_ingestion_jobs.source_session_id
+  └── long_term_memory_sources.source_session_id
 
 long_term_memories
+  ├── long_term_memory_chunks
+  ├── long_term_memory_pipeline_evaluations
   └── optional source_session_id -> agent_sessions.id
+
+long_term_memory_ingestion_jobs
+  ├── long_term_memory_sources
+  ├── long_term_memory_chunks
+  └── long_term_memory_pipeline_evaluations
 ```
 
 ## Future Plan B Postgres RAG Role
@@ -488,6 +698,20 @@ ORDER BY created_at DESC
 LIMIT 100;
 ```
 
+Preview memory proposal validation results:
+
+```sql
+SELECT created_at,
+       payload->'response'->'longTermMemoryProposals' AS proposals,
+       payload->'response'->'memoryWriteResults' AS write_results,
+       payload->'response'->'memoryReferences' AS memory_refs,
+       payload->'response'->'toolTrace' AS tool_trace
+FROM session_events
+WHERE event_type = 'assistant_message'
+ORDER BY created_at DESC
+LIMIT 10;
+```
+
 Preview session state:
 
 ```sql
@@ -508,10 +732,37 @@ ORDER BY user_id, preference_key;
 Preview active long-term memories:
 
 ```sql
-SELECT id, user_id, memory_type, title, summary, system_ids, confidence, updated_at
+SELECT id, scope_id, user_id, memory_type, title, summary, system_ids, confidence, updated_at
 FROM long_term_memories
 WHERE status = 'active'
   AND (expires_at IS NULL OR expires_at > now())
 ORDER BY updated_at DESC
+LIMIT 50;
+```
+
+Preview long-term memory pipeline jobs:
+
+```sql
+SELECT id, scope_id, user_id, status, stage, attempts, memory_id, error_message, updated_at
+FROM long_term_memory_ingestion_jobs
+ORDER BY updated_at DESC
+LIMIT 50;
+```
+
+Preview indexed long-term memory chunks:
+
+```sql
+SELECT id, scope_id, memory_id, chunk_index, token_count, metadata, created_at
+FROM long_term_memory_chunks
+ORDER BY created_at DESC
+LIMIT 50;
+```
+
+Preview long-term memory pipeline evaluations:
+
+```sql
+SELECT job_id, memory_id, status, metrics, warnings, created_at
+FROM long_term_memory_pipeline_evaluations
+ORDER BY created_at DESC
 LIMIT 50;
 ```

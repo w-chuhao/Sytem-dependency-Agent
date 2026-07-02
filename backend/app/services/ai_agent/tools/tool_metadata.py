@@ -34,11 +34,6 @@ SHORT_TERM_MEMORY_TOOL_METADATA: dict[str, ToolMetadata] = {
     "proposeSessionMemoryUpdate": ToolMetadata(domain="memory", mode="memory_proposal", risk="low"),
 }
 
-USER_PROFILE_MEMORY_TOOL_METADATA: dict[str, ToolMetadata] = {
-    "recallUserPreferences": ToolMetadata(domain="memory", mode="read_only", risk="low"),
-    "saveUserPreference": ToolMetadata(domain="memory", mode="write_profile", risk="medium"),
-}
-
 LONG_TERM_MEMORY_TOOL_METADATA: dict[str, ToolMetadata] = {
     "recallLongTermMemory": ToolMetadata(domain="memory", mode="read_only", risk="medium"),
     "proposeLongTermMemory": ToolMetadata(domain="memory", mode="memory_proposal", risk="medium"),
@@ -47,6 +42,5 @@ LONG_TERM_MEMORY_TOOL_METADATA: dict[str, ToolMetadata] = {
 GRAPH_TOOL_METADATA: dict[str, ToolMetadata] = {
     **DEPENDENCY_GRAPH_TOOL_METADATA,
     **SHORT_TERM_MEMORY_TOOL_METADATA,
-    **USER_PROFILE_MEMORY_TOOL_METADATA,
     **LONG_TERM_MEMORY_TOOL_METADATA,
 }

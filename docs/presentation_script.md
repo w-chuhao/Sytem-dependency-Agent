@@ -115,9 +115,9 @@ The second is `session_events`. This is the append-only event history for replay
 
 The third is `session_state`. This is the latest JSONB working memory used for fast follow-ups. It can store things like the current goal, selected systems, resolved IDs, filters, task progress, the last result set, evidence, and references.
 
-The fourth is `user_preferences`. This holds longer-term user-confirmed preferences, scoped to the anonymous user and optionally linked back to the source session.
+The fourth is `long_term_memories`. This holds shared team operational memory such as investigation summaries, resolution notes, and reusable failure patterns. Each row has a `scope_id` for team/workspace sharing plus `user_id` and session links for attribution and audit.
 
-The small diagram on the right shows the relationship between those tables. `agent_sessions` is the parent chat session, `session_events` keeps the transcript and tool trace, `session_state` keeps the working memory snapshot, and `user_preferences` stores confirmed preferences that can outlive one chat.
+The small diagram on the right shows the relationship between those tables. `agent_sessions` is the parent chat session, `session_events` keeps the transcript and tool trace, `session_state` keeps the working memory snapshot, and `long_term_memories` stores shared operational learnings that can outlive one chat.
 
 The key rule is the sentence at the bottom of the slide: Postgres memory is advisory context. Current user instructions and current graph or tool results from Neo4j still take precedence."
 

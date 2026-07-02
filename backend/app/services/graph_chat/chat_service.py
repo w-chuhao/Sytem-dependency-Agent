@@ -1,3 +1,4 @@
+import re
 from typing import Any
 
 from ..ai_model import GeminiTextClient, GraphExplanationService
@@ -9,7 +10,7 @@ from ..graph import (
     SystemReferenceResolver,
 )
 from ..ai_agent import LangGraphInvestigationAgentRunner
-from ..memory import LongTermMemoryService, PostgresSessionService, UserPreferenceService
+from ..memory import LongTermMemoryService, PostgresSessionService
 from .constants import DEFAULT_FOLLOW_UPS
 from .intent_routing import GraphIntentClassifier, GraphToolRoutingPolicy
 from .memory_coordinator import GraphChatMemoryCoordinator
@@ -35,7 +36,6 @@ class GraphChatService:
         explanation_builder: GraphToolExplanationBuilder | None = None,
         verification_policy: GraphAnswerVerificationPolicy | None = None,
         session_service: PostgresSessionService | None = None,
-        preference_service: UserPreferenceService | None = None,
         long_term_memory_service: LongTermMemoryService | None = None,
         memory_coordinator: GraphChatMemoryCoordinator | None = None,
     ):
@@ -58,7 +58,6 @@ class GraphChatService:
         self.verification_policy = verification_policy or GraphAnswerVerificationPolicy()
         self.memory_coordinator = memory_coordinator or GraphChatMemoryCoordinator(
             session_service=session_service,
-            preference_service=preference_service,
             long_term_memory_service=long_term_memory_service,
             history_normalizer=self.history_normalizer,
         )
@@ -80,28 +79,29 @@ class GraphChatService:
         if disabled_write_request:
             return self._build_disabled_write_response(normalized_question, normalized_history, disabled_write_request)
 
-        route_decision = self._classify_route(normalized_question, normalized_history)
+        memory_context = self.memory_coordinator.prepare(user_id, session_id, normalized_question)
+        if memory_context:
+            normalized_history = memory_context["history"]
+        session_state = memory_context.get("sessionState", {}) if memory_context else {}
+
+        route_decision = self._classify_route(normalized_question, normalized_history, session_state)
         if route_decision["route"] != "graph_query":
             if route_decision["route"] == "needs_clarification":
-                memory_context = self.memory_coordinator.prepare(user_id, session_id, normalized_question)
-                response_history = memory_context["history"] if memory_context else normalized_history
-                response = self._build_non_graph_response(normalized_question, response_history, route_decision)
+                response = self._build_non_graph_response(normalized_question, normalized_history, route_decision)
                 return self.memory_coordinator.finalize(memory_context, normalized_question, response)
             response = self._build_non_graph_response(normalized_question, normalized_history, route_decision)
             return response
 
-        memory_context = self.memory_coordinator.prepare(user_id, session_id, normalized_question)
-        if memory_context:
-            normalized_history = memory_context["history"]
-
         agent_result = self._run_graph_tool_agent(normalized_question, normalized_history, memory_context)
         if agent_result:
             response = self._verify_graph_agent_result(normalized_question, agent_result)
+            response["routeDecision"] = route_decision
             return self.memory_coordinator.finalize(memory_context, normalized_question, response)
 
         direct_tool_response = self._run_direct_graph_tool(normalized_question, force=True)
         if direct_tool_response:
             response = self._verify_graph_agent_result(normalized_question, direct_tool_response)
+            response["routeDecision"] = route_decision
             return self.memory_coordinator.finalize(memory_context, normalized_question, response)
 
         response = {
@@ -115,6 +115,7 @@ class GraphChatService:
                 "The primary read-only graph agent could not produce a safe answer for this request.",
             ),
             "followUpSuggestions": DEFAULT_FOLLOW_UPS,
+            "routeDecision": route_decision,
         }
         return self.memory_coordinator.finalize(memory_context, normalized_question, response)
 
@@ -135,8 +136,6 @@ class GraphChatService:
                 session_id=memory_context.get("sessionId", "") if memory_context else "",
                 session_state=memory_context.get("sessionState", {}) if memory_context else {},
                 session_events=memory_context.get("sessionEvents", []) if memory_context else [],
-                profile_preferences=memory_context.get("profilePreferences", []) if memory_context else [],
-                preference_service=self.memory_coordinator.preference_service if memory_context else None,
                 long_term_memory_service=(
                     self.memory_coordinator.long_term_memory_service if memory_context else None
                 ),
@@ -230,22 +229,97 @@ class GraphChatService:
         return data
 
     # Classifies whether the request should enter the graph-agent tool loop.
-    def _classify_route(self, question: str, history: list[dict[str, Any]]) -> dict[str, Any]:
-        if self.routing_policy.has_generic_intent(question):
-            return {
-                "route": "generic_chat",
-                "confidence": 1,
-                "reason": "Matched deterministic generic chat pattern.",
-                "possibleGraphIntent": "unknown",
-            }
+    def _classify_route(
+        self,
+        question: str,
+        history: list[dict[str, Any]],
+        session_state: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        route_decision = self.intent_classifier.classify(question, history, session_state or {})
+        return self._apply_route_safety_overrides(question, route_decision, session_state or {})
+
+    # Keeps backend-owned routing safety after Gemini's first-pass classification.
+    def _apply_route_safety_overrides(
+        self,
+        question: str,
+        route_decision: dict[str, Any],
+        session_state: dict[str, Any],
+    ) -> dict[str, Any]:
         if self.routing_policy.has_graph_intent(question):
             return {
+                **route_decision,
                 "route": "graph_query",
-                "confidence": 1,
-                "reason": "Matched deterministic graph intent pattern.",
-                "possibleGraphIntent": "unknown",
+                "confidence": max(self._route_confidence(route_decision), 1),
+                "reason": self._append_route_reason(
+                    route_decision,
+                    "Backend override: matched deterministic graph intent pattern.",
+                ),
             }
-        return self.intent_classifier.classify(question, history)
+
+        if (
+            route_decision.get("route") == "generic_chat"
+            and self._looks_like_resolution_update(question)
+            and self._current_session_system_ids(session_state)
+        ):
+            return {
+                **route_decision,
+                "route": "graph_query",
+                "confidence": max(self._route_confidence(route_decision), 0.95),
+                "reason": self._append_route_reason(
+                    route_decision,
+                    "Backend override: resolution/root-cause follow-up for the current session system.",
+                ),
+                "possibleGraphIntent": "resolution_update",
+            }
+
+        if self.routing_policy.has_generic_intent(question):
+            return {
+                **route_decision,
+                "route": "generic_chat",
+                "confidence": max(self._route_confidence(route_decision), 1),
+                "reason": self._append_route_reason(
+                    route_decision,
+                    "Backend override: matched deterministic generic chat pattern.",
+                ),
+                "possibleGraphIntent": route_decision.get("possibleGraphIntent") or "unknown",
+            }
+
+        return route_decision
+
+    def _looks_like_resolution_update(self, question: str) -> bool:
+        normalized = str(question or "").lower()
+        return bool(
+            re.search(
+                r"\b(fixed|resolved|recovered|restored|restarted|restart|rolled back|rollback|"
+                r"mitigated|root cause|because of|caused by|was down because|runtime errors?)\b",
+                normalized,
+            )
+        )
+
+    def _current_session_system_ids(self, session_state: dict[str, Any]) -> list[str]:
+        for key in ("selectedSystems", "resolvedSystems", "visitedSystemIds"):
+            values = session_state.get(key)
+            if isinstance(values, list):
+                system_ids = [str(value).strip() for value in values if str(value).strip()]
+                if system_ids:
+                    return system_ids
+
+        last_result_set = session_state.get("lastResultSet")
+        if isinstance(last_result_set, dict):
+            values = last_result_set.get("systemIds")
+            if isinstance(values, list):
+                return [str(value).strip() for value in values if str(value).strip()]
+        return []
+
+    def _append_route_reason(self, route_decision: dict[str, Any], reason: str) -> str:
+        existing_reason = str(route_decision.get("reason") or "").strip()
+        return f"{existing_reason} {reason}".strip() if existing_reason else reason
+
+    def _route_confidence(self, route_decision: dict[str, Any]) -> float:
+        try:
+            return max(0, min(1, float(route_decision.get("confidence") or 0)))
+        except (TypeError, ValueError):
+            return 0
 
     # Sends non-graph questions to GenAI without exposing graph tools.
     def _build_non_graph_response(

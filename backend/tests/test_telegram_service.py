@@ -4,10 +4,11 @@ from backend.app.services.telegram.telegram_service import TelegramBotService, f
 
 # Provides a deterministic graph-chat double for Telegram service tests.
 class StubChatService:
-    def __init__(self, events=None, answer="AUTH-SVC affects PAYMENTS-SVC."):
+    def __init__(self, events=None, answer="AUTH-SVC affects PAYMENTS-SVC.", response=None):
         self.calls = []
         self.events = events if events is not None else []
         self.answer = answer
+        self.response = response
 
     def answer_graph_query(self, question, history=None, user_id="", session_id=""):
         self.events.append("answer_graph_query")
@@ -19,6 +20,8 @@ class StubChatService:
                 "session_id": session_id,
             }
         )
+        if self.response is not None:
+            return self.response
         return {"answer": self.answer}
 
 
@@ -112,6 +115,103 @@ def test_telegram_service_formats_markdown_for_telegram_html():
         "The <code>payment-app</code> may affect <b>order-app</b>.\n\n"
         "Check &lt;logs&gt; and &amp; metrics.\n"
         "* <b>payment-web</b>"
+    )
+
+
+def test_telegram_service_adds_full_affected_system_list():
+    chat_service = StubChatService(
+        response={
+            "answer": (
+                "If `auth-db` goes down, 8 systems are identified as potentially affected: "
+                "`auth-app`, `auth-web`, `customer-app`, `customer-web`, `order-app`, "
+                "and others not fully listed here."
+            ),
+            "data": [
+                "auth-app",
+                "auth-web",
+                "customer-app",
+                "customer-web",
+                "order-app",
+                "order-worker",
+                "payment-app",
+                "payment-web",
+            ],
+            "toolTrace": [{"tool": "listAffectedSystems", "args": {"systemId": "auth-db"}}],
+        }
+    )
+    telegram_client = StubTelegramClient()
+    service = TelegramBotService(chat_service=chat_service, telegram_client=telegram_client)
+
+    service.handle_update({"message": {"text": "auth-db down", "chat": {"id": 12345}}})
+
+    assert telegram_client.messages[0]["text"] == (
+        "If <code>auth-db</code> goes down, 8 systems are identified as potentially affected: "
+        "<code>auth-app</code>, <code>auth-web</code>, <code>customer-app</code>, "
+        "<code>customer-web</code>, <code>order-app</code>; full list below.\n\n"
+        "Affected systems (8):\n"
+        "1. <code>auth-app</code>\n"
+        "2. <code>auth-web</code>\n"
+        "3. <code>customer-app</code>\n"
+        "4. <code>customer-web</code>\n"
+        "5. <code>order-app</code>\n"
+        "6. <code>order-worker</code>\n"
+        "7. <code>payment-app</code>\n"
+        "8. <code>payment-web</code>"
+    )
+
+
+def test_telegram_service_reports_queued_long_term_memory():
+    chat_service = StubChatService(
+        response={
+            "answer": "The auth-app resolution note was captured.",
+            "memoryWriteResults": [
+                {
+                    "type": "long_term_memory",
+                    "accepted": True,
+                    "memoryType": "resolution_note",
+                    "title": "Resolution of auth-app incident",
+                    "jobId": "job-1",
+                    "status": "queued",
+                    "stage": "ingestion",
+                    "systemIds": ["auth-app"],
+                }
+            ],
+        }
+    )
+    telegram_client = StubTelegramClient()
+    service = TelegramBotService(chat_service=chat_service, telegram_client=telegram_client)
+
+    service.handle_update({"message": {"text": "remember auth-app resolution", "chat": {"id": 12345}}})
+
+    assert telegram_client.messages[0]["text"] == (
+        "The auth-app resolution note was captured.\n\n"
+        "Memory queued for indexing: <code>Resolution of auth-app incident</code>."
+    )
+
+
+def test_telegram_service_reports_rejected_long_term_memory():
+    chat_service = StubChatService(
+        response={
+            "answer": "The auth-app resolution note was captured.",
+            "memoryWriteResults": [
+                {
+                    "type": "long_term_memory",
+                    "accepted": False,
+                    "memoryType": "resolution_note",
+                    "title": "Resolution of auth-app incident",
+                    "reason": "Long-term memory requires title and summary.",
+                }
+            ],
+        }
+    )
+    telegram_client = StubTelegramClient()
+    service = TelegramBotService(chat_service=chat_service, telegram_client=telegram_client)
+
+    service.handle_update({"message": {"text": "remember auth-app resolution", "chat": {"id": 12345}}})
+
+    assert telegram_client.messages[0]["text"] == (
+        "The auth-app resolution note was captured.\n\n"
+        "Memory was proposed but not stored: Long-term memory requires title and summary."
     )
 
 

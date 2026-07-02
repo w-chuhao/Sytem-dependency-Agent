@@ -14,7 +14,7 @@ rules, see `AGENTS.md`.
 
 The current graph chat is a bounded investigation workflow backed by Gemini,
 LangGraph, LangChain `StructuredTool` wrappers, Neo4j graph services, Postgres
-session/preference memory, answer verification, and frontend-ready structured
+session and shared long-term memory, answer verification, and frontend-ready structured
 references.
 
 Current implementation:
@@ -23,7 +23,6 @@ Current implementation:
 backend/app/services/graph_chat/chat_service.py
 -> backend/app/services/ai_agent/graph_chat_workflow.py
 -> backend/app/services/ai_agent/tool_providers.py
--> backend/app/services/ai_agent/user_preference_tool_provider.py
 -> backend/app/services/ai_agent/session_memory_tool_provider.py
 ```
 
@@ -91,17 +90,6 @@ and `ownerDomain`. Directed `AFFECTS` relationships may include `protocol`,
 `interactionType`, `impact`, `propagate`, and `reason`; the relationship
 direction is failure-impact direction.
 
-`UserPreferenceToolProvider` exposes controlled profile-memory tools:
-
-```text
-recallUserPreferences
-saveUserPreference
-```
-
-`saveUserPreference` is a write tool only for user-confirmed preferences tied
-to the current `userId`. Graph chat itself remains read-only for Neo4j graph
-data.
-
 `SessionMemoryToolProvider` exposes an advisory same-session memory proposal
 tool:
 
@@ -145,8 +133,8 @@ to chat sessions and stable system IDs where available.
 
 ## Current Memory Implementation
 
-Current memory is implemented with Postgres-backed session, user preference,
-and long-term memory services. It is still not the full RAG/OpenSearch roadmap
+Current memory is implemented with Postgres-backed session and shared
+long-term memory services. It is still not the full RAG/OpenSearch roadmap
 architecture.
 
 Implemented pieces:
@@ -157,7 +145,6 @@ backend/app/services/memory/long_term_memory.py
 backend/app/services/memory/long_term_memory_pipeline.py
 backend/app/services/memory/rag_evidence_verifier.py
 backend/app/repositories/postgres_session_repository.py
-backend/app/repositories/user_preference_repository.py
 backend/app/repositories/long_term_memory_repository.py
 backend/app/services/graph_chat/memory_coordinator.py
 backend/app/services/graph_chat/memory_write_guard.py
@@ -174,19 +161,20 @@ Current short-term/session memory includes:
   results, evidence, and references.
 - Frontend replay through `GET /api/ai/chat-sessions/{session_id}/history`.
 
-Current long-term/profile memory includes:
+Current long-term memory includes:
 
-- `user_preferences` keyed by anonymous browser `userId`.
-- `recallUserPreferences` for retrieving saved preferences.
-- `saveUserPreference` for user-confirmed preference writes.
-- `memoryReferences` in graph-chat responses when preferences influence the
-  answer.
 - `long_term_memories` for governed cross-session memories such as
   investigation summaries, resolution notes, and failure patterns.
+- `scope_id` on long-term memory rows, ingestion jobs, sources, and chunks.
+  The default `default-team` scope makes operational memory visible to every
+  user in the team/workspace.
+- `user_id` and `session_id` remain attribution, audit, session-continuity, and
+  future-auth fields. They are not the recall visibility boundary for
+  long-term operational memory.
 - `proposeLongTermMemory` for advisory long-term memory proposals that must
   pass backend validation before persistence.
 - `recallLongTermMemory` for retrieving active, unexpired long-term memories by
-  user, query, memory type, and related `systemId` values.
+  scope, query, memory type, and related `systemId` values.
 - Backend-generated Gemini embeddings stored in Postgres `pgvector` for
   semantic long-term memory recall.
 - Automatic best-effort long-term memory recall after a system is resolved for
@@ -210,7 +198,7 @@ Use this precedence when memory and current evidence interact:
 1. Current explicit user instruction.
 2. Current graph, observability, and backend tool results.
 3. Current session state and recent chat history.
-4. Recalled user preferences and other long-term memory.
+4. Recalled shared long-term memory.
 5. General model knowledge.
 
 Memory must not silently override current graph/tool evidence. If memory
@@ -260,7 +248,7 @@ RAG is the retrieval pattern, not the memory source of truth. Raw session events
 tool traces, durable memory records, and OpenSearch evidence records should
 remain auditable and citeable.
 
-Use Postgres and `pgvector` for durable memory summaries, user-scoped memory,
+Use Postgres and `pgvector` for durable memory summaries, team-scoped memory,
 investigation summaries, and metadata-rich records that belong to the app.
 The backend should generate and update memory embeddings through an explicit
 embedding service rather than a database-side `pgai` vectorizer.
@@ -276,7 +264,7 @@ The durable memory split should be:
 
 ```text
 Postgres owns memory:
-  identity, user/tenant scope, confidence, source session/tool run, status,
+  identity, team/workspace scope, user attribution, confidence, source session/tool run, status,
   expiry, deletion, supersession, and audit metadata
 
 OpenSearch finds memory:

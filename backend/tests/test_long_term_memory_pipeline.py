@@ -40,8 +40,11 @@ class FakeMemoryService:
     def _optional_uuid(self, value):
         return UUID(str(value)) if value else None
 
-    def save_memory(self, user_id, proposal, source_session_id=None):
-        self.saved.append((user_id, proposal, source_session_id))
+    def _normalize_scope_id(self, scope_id):
+        return str(scope_id or "").strip() or "default-team"
+
+    def save_memory(self, user_id, proposal, source_session_id=None, scope_id="default-team"):
+        self.saved.append((user_id, proposal, source_session_id, scope_id))
         return {
             "type": "long_term_memory",
             "memoryId": "11111111-1111-1111-1111-111111111111",
@@ -114,7 +117,8 @@ class FakePipelineRepository:
         self.evaluations.append(evaluation)
         return evaluation
 
-    def search_chunks(self, user_id, query_embedding, memory_type="", system_ids=None, limit=5):
+    def search_chunks(self, scope_id, query_embedding, memory_type="", system_ids=None, limit=5):
+        self.search_request = (scope_id, query_embedding, memory_type, system_ids, limit)
         return [
             {
                 "id": UUID("11111111-1111-1111-1111-111111111111"),
@@ -159,6 +163,7 @@ def test_pipeline_enqueues_validated_proposal_as_job_reference():
     assert jobs[0]["type"] == "long_term_memory_job"
     assert jobs[0]["status"] == "queued"
     assert service.repository.jobs[0]["user_id"] == "local-user"
+    assert service.repository.jobs[0]["scope_id"] == "default-team"
     assert service.repository.jobs[0]["config"]["chunkTokenTarget"] == 6
 
 
@@ -178,6 +183,7 @@ def test_pipeline_processes_job_through_chunks_embeddings_and_evaluation():
         {
             "id": UUID("33333333-3333-3333-3333-333333333333"),
             "user_id": "local-user",
+            "scope_id": "default-team",
             "source_session_id": UUID("22222222-2222-2222-2222-222222222222"),
             "source_event_ids": [],
             "max_attempts": 3,
@@ -199,8 +205,11 @@ def test_pipeline_processes_job_through_chunks_embeddings_and_evaluation():
         "evaluation",
     ]
     assert len(service.repository.chunks) > 1
+    assert service.repository.sources[0]["scope_id"] == "default-team"
+    assert service.repository.chunks[0]["scope_id"] == "default-team"
     assert service.memory_service.embedding_client.requests[0][0] == "long-term memory chunk embedding"
     assert service.memory_service.saved[0][1]["_embedding"] == [0.1, 0.2, 0.3]
+    assert service.memory_service.saved[0][3] == "default-team"
     assert service.repository.evaluations[0]["status"] == "passed"
     assert service.repository.evaluations[0]["metrics"]["ragVerifier"]["status"] == "skipped"
 
@@ -220,6 +229,7 @@ def test_pipeline_evaluation_warns_when_self_retrieval_misses():
         {
             "id": UUID("33333333-3333-3333-3333-333333333333"),
             "user_id": "local-user",
+            "scope_id": "default-team",
             "source_session_id": None,
             "source_event_ids": [],
             "max_attempts": 3,
@@ -261,6 +271,7 @@ def test_pipeline_evaluation_runs_rag_verifier_with_indexed_chunks():
         {
             "id": UUID("33333333-3333-3333-3333-333333333333"),
             "user_id": "local-user",
+            "scope_id": "default-team",
             "source_session_id": None,
             "source_event_ids": [],
             "max_attempts": 3,
@@ -304,6 +315,7 @@ def test_pipeline_evaluation_warns_when_rag_verifier_fails():
         {
             "id": UUID("33333333-3333-3333-3333-333333333333"),
             "user_id": "local-user",
+            "scope_id": "default-team",
             "source_session_id": None,
             "source_event_ids": [],
             "max_attempts": 3,

@@ -7,7 +7,12 @@ from uuid import UUID, uuid4
 
 from ...core.config import get_settings
 from ...repositories.long_term_memory_pipeline_repository import LongTermMemoryPipelineRepository
-from .long_term_memory import LongTermMemoryService, MAX_EMBEDDING_TEXT_LENGTH, MIN_LONG_TERM_MEMORY_CONFIDENCE
+from .long_term_memory import (
+    DEFAULT_MEMORY_SCOPE_ID,
+    LongTermMemoryService,
+    MAX_EMBEDDING_TEXT_LENGTH,
+    MIN_LONG_TERM_MEMORY_CONFIDENCE,
+)
 from .rag_evidence_verifier import RagEvidenceVerifier
 
 
@@ -53,9 +58,10 @@ class LongTermMemoryPipelineService:
         proposals: list[dict[str, Any]],
         source_session_id: str | None = None,
         source_event_ids: list[str] | None = None,
+        scope_id: str = DEFAULT_MEMORY_SCOPE_ID,
     ) -> list[dict[str, Any]]:
         return [
-            self.enqueue_proposal(user_id, proposal, source_session_id, source_event_ids or [])
+            self.enqueue_proposal(user_id, proposal, source_session_id, source_event_ids or [], scope_id)
             for proposal in proposals
         ]
 
@@ -65,12 +71,15 @@ class LongTermMemoryPipelineService:
         proposal: dict[str, Any],
         source_session_id: str | None = None,
         source_event_ids: list[str] | None = None,
+        scope_id: str = DEFAULT_MEMORY_SCOPE_ID,
     ) -> dict[str, Any]:
         normalized_user_id = self.memory_service._required_user_id(user_id)
+        normalized_scope_id = self.memory_service._normalize_scope_id(scope_id)
         job = self.repository.enqueue_job(
             {
                 "id": uuid4(),
                 "user_id": normalized_user_id,
+                "scope_id": normalized_scope_id,
                 "source_session_id": self.memory_service._optional_uuid(source_session_id),
                 "source_event_ids": self._uuid_list(source_event_ids or []),
                 "max_attempts": max(1, int(self.settings.memory_pipeline_max_attempts or 3)),
@@ -108,6 +117,7 @@ class LongTermMemoryPipelineService:
                 "id": uuid4(),
                 "job_id": job["id"],
                 "user_id": job["user_id"],
+                "scope_id": job.get("scope_id") or DEFAULT_MEMORY_SCOPE_ID,
                 "source_type": "chat_long_term_memory_proposal",
                 "source_text": source_text,
                 "raw_payload": proposal,
@@ -146,6 +156,7 @@ class LongTermMemoryPipelineService:
                 "_embedding": embedded_chunks[0][1],
             },
             str(job["source_session_id"]) if job.get("source_session_id") else None,
+            job.get("scope_id") or DEFAULT_MEMORY_SCOPE_ID,
         )
         memory_id = UUID(memory["memoryId"])
         self.repository.insert_chunks(
@@ -156,6 +167,7 @@ class LongTermMemoryPipelineService:
                     "source_id": source["id"],
                     "memory_id": memory_id,
                     "user_id": job["user_id"],
+                    "scope_id": job.get("scope_id") or DEFAULT_MEMORY_SCOPE_ID,
                     "chunk_index": index,
                     "chunk_text": chunk.text,
                     "token_count": chunk.token_count,
@@ -294,7 +306,7 @@ class LongTermMemoryPipelineService:
         query_embedding = embedded_chunks[0][1] if embedded_chunks else []
         top_k = max(1, int(self.settings.memory_pipeline_eval_top_k or 5))
         retrieval_results = self.repository.search_chunks(
-            job["user_id"],
+            job.get("scope_id") or DEFAULT_MEMORY_SCOPE_ID,
             query_embedding,
             memory_type=enriched["proposal"]["memoryType"],
             system_ids=enriched["proposal"].get("systemIds") or [],

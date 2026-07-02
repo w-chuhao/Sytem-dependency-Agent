@@ -2,8 +2,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from backend.app.repositories.postgres_session_repository import PostgresSessionRepository
-from backend.app.repositories.user_preference_repository import UserPreferenceRepository
-from backend.app.services.memory import DEFAULT_SESSION_STATE, PostgresSessionService, UserPreferenceService
+from backend.app.services.memory import DEFAULT_SESSION_STATE, PostgresSessionService
 
 
 class FakeSessionRepository:
@@ -97,31 +96,6 @@ class FakeSessionRepository:
         self.state = state
 
 
-class FakePreferenceRepository:
-    def __init__(self):
-        self.saved = None
-
-    def recall_preferences(self, user_id):
-        self.recalled_user_id = user_id
-        return [
-            {
-                "preference_key": "dietary",
-                "preference_value": "vegetarian",
-                "confidence": 1,
-                "updated_at": datetime(2026, 6, 12, tzinfo=UTC),
-            }
-        ]
-
-    def upsert_preference(self, user_id, key, value, source_session_id, confidence):
-        self.saved = (user_id, key, value, source_session_id, confidence)
-        return {
-            "preference_key": key,
-            "preference_value": value,
-            "confidence": confidence,
-            "updated_at": datetime(2026, 6, 12, tzinfo=UTC),
-        }
-
-
 def test_session_service_delegates_to_repository_and_maps_history():
     repository = FakeSessionRepository()
     service = PostgresSessionService(repository)
@@ -180,14 +154,14 @@ def test_session_service_creates_with_requested_session_id_when_not_found():
     assert repository.created[2] == DEFAULT_SESSION_STATE
 
 
-def test_session_service_deletes_expired_sessions_with_48_hour_default():
+def test_session_service_deletes_expired_sessions_with_12_hour_default():
     repository = FakeSessionRepository()
     service = PostgresSessionService(repository)
 
     deleted_count = service.delete_expired_sessions()
 
     assert deleted_count == 2
-    assert repository.deleted_expiry_hours == 48
+    assert repository.deleted_expiry_hours == 12
 
 
 def test_session_service_lists_sessions_and_maps_frontend_shape():
@@ -218,28 +192,6 @@ def test_session_service_updates_empty_title_with_normalized_first_question():
         UUID(session_id),
         "What systems are affected by AUTH-SVC?",
     )
-
-
-def test_preference_service_delegates_to_repository_and_normalizes_values():
-    repository = FakePreferenceRepository()
-    service = UserPreferenceService(repository)
-    session_id = "11111111-1111-1111-1111-111111111111"
-
-    recalled = service.recall_preferences(" local-user ")
-    saved = service.save_preference(" local-user ", " Dietary ", " Vegetarian ", session_id, confidence=2)
-
-    assert repository.recalled_user_id == "local-user"
-    assert recalled == [
-        {
-            "key": "dietary",
-            "value": "vegetarian",
-            "confidence": 1.0,
-            "updatedAt": "2026-06-12T00:00:00+00:00",
-        }
-    ]
-    assert repository.saved == ("local-user", "dietary", "Vegetarian", UUID(session_id), 1.0)
-    assert saved["status"] == "ok"
-    assert saved["key"] == "dietary"
 
 
 class FakeCursor:
@@ -327,14 +279,3 @@ def test_postgres_session_repository_loads_display_history_oldest_first_sql():
     assert rows[0]["content"] == "question"
     assert "ORDER BY created_at ASC" in connection.executed[0][0]
     assert connection.executed[0][1] == (session_id, 50)
-
-
-def test_user_preference_repository_owns_preference_sql():
-    connection = FakeConnection([{"preference_key": "dietary", "preference_value": "vegetarian"}])
-    repository = UserPreferenceRepository(lambda: connection)
-
-    rows = repository.recall_preferences("local-user")
-
-    assert rows[0]["preference_key"] == "dietary"
-    assert "FROM user_preferences" in connection.executed[0][0]
-    assert connection.executed[0][1] == ("local-user",)
