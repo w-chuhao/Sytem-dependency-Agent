@@ -154,6 +154,7 @@ class LongTermMemoryPipelineService:
                 **enriched["proposal"],
                 "embeddingText": self._truncate(enriched["embeddingText"], MAX_EMBEDDING_TEXT_LENGTH),
                 "_embedding": embedded_chunks[0][1],
+                "status": "pending_evaluation",
             },
             str(job["source_session_id"]) if job.get("source_session_id") else None,
             job.get("scope_id") or DEFAULT_MEMORY_SCOPE_ID,
@@ -181,7 +182,7 @@ class LongTermMemoryPipelineService:
         )
 
         self.repository.update_job_stage(job["id"], "evaluation")
-        evaluation = self._evaluate(job, memory_id, enriched, embedded_chunks, warnings)
+        evaluation = self._evaluate_with_retries(job, memory_id, enriched, embedded_chunks, warnings)
         self.repository.insert_evaluation(
             {
                 "id": uuid4(),
@@ -192,9 +193,18 @@ class LongTermMemoryPipelineService:
                 "warnings": evaluation["warnings"],
             }
         )
-        final_status = "completed_with_warnings" if evaluation["warnings"] else "completed"
+        memory_status = self._memory_status_for_evaluation(evaluation)
+        self.memory_service.update_status(memory_id, memory_status)
+        final_status = "completed" if memory_status == "active" else "completed_with_warnings"
         self.repository.complete_job(job["id"], memory_id, final_status)
-        return {**memory, "jobId": str(job["id"]), "pipelineStatus": final_status, "evaluation": evaluation}
+        return {
+            **memory,
+            "jobId": str(job["id"]),
+            "pipelineStatus": final_status,
+            "memoryStatus": memory_status,
+            "rejectionReason": self._rejection_reason(evaluation) if memory_status == "rejected" else None,
+            "evaluation": evaluation,
+        }
 
     def _build_source_text(self, proposal: dict[str, Any]) -> tuple[str, list[str]]:
         source_text = str(proposal.get("sourceText") or proposal.get("embeddingText") or "").strip()
@@ -295,6 +305,22 @@ class LongTermMemoryPipelineService:
             start = max(start + 1, end - overlap)
         return chunks
 
+    def _evaluate_with_retries(
+        self,
+        job: dict[str, Any],
+        memory_id: UUID,
+        enriched: dict[str, Any],
+        embedded_chunks: list[tuple[PipelineChunk, list[float]]],
+        warnings: list[str],
+    ) -> dict[str, Any]:
+        max_attempts = max(1, int(job.get("max_attempts") or self.settings.memory_pipeline_max_attempts or 3))
+        evaluation = {}
+        for attempt in range(1, max_attempts + 1):
+            evaluation = self._evaluate(job, memory_id, enriched, embedded_chunks, list(warnings), attempt)
+            if evaluation["status"] != "failed":
+                break
+        return evaluation
+
     def _evaluate(
         self,
         job: dict[str, Any],
@@ -302,6 +328,7 @@ class LongTermMemoryPipelineService:
         enriched: dict[str, Any],
         embedded_chunks: list[tuple[PipelineChunk, list[float]]],
         warnings: list[str],
+        attempt: int = 1,
     ) -> dict[str, Any]:
         query_embedding = embedded_chunks[0][1] if embedded_chunks else []
         top_k = max(1, int(self.settings.memory_pipeline_eval_top_k or 5))
@@ -311,6 +338,7 @@ class LongTermMemoryPipelineService:
             memory_type=enriched["proposal"]["memoryType"],
             system_ids=enriched["proposal"].get("systemIds") or [],
             limit=top_k,
+            memory_statuses=["active", "pending_evaluation"],
         )
         retrieval_metrics = self._evaluate_self_retrieval(memory_id, retrieval_results, top_k)
         warnings.extend(self._retrieval_warnings(retrieval_metrics))
@@ -318,10 +346,11 @@ class LongTermMemoryPipelineService:
         verifier_result = self._verify_rag_evidence(enriched, embedded_chunks, retrieval_results)
         warnings.extend(self._verifier_warnings(verifier_result))
 
-        status = "warning" if warnings else "passed"
+        status = self._evaluation_status(warnings, verifier_result)
         return {
             "status": status,
             "metrics": {
+                "evaluationAttempt": attempt,
                 "chunkCount": len(embedded_chunks),
                 "embeddedChunkCount": self._embedded_chunk_count(embedded_chunks),
                 **retrieval_metrics,
@@ -352,7 +381,29 @@ class LongTermMemoryPipelineService:
 
     def _verifier_warnings(self, verifier_result: dict[str, Any]) -> list[str]:
         status = verifier_result.get("status")
-        return [f"rag_verifier_{status}"] if status in {"failed", "unverified"} else []
+        return [f"rag_verifier_{status}"] if status in {"failed", "skipped", "unverified"} else []
+
+    def _evaluation_status(self, warnings: list[str], verifier_result: dict[str, Any]) -> str:
+        if verifier_result.get("status") in {"failed", "unverified"}:
+            return "failed"
+        return "warning" if warnings else "passed"
+
+    def _memory_status_for_evaluation(self, evaluation: dict[str, Any]) -> str:
+        if evaluation.get("status") == "passed":
+            return "active"
+        if evaluation.get("status") == "warning":
+            return "pending_review"
+        return "rejected"
+
+    def _rejection_reason(self, evaluation: dict[str, Any]) -> str:
+        verifier = (evaluation.get("metrics") or {}).get("ragVerifier") or {}
+        details = []
+        details.extend(verifier.get("issues") or [])
+        details.extend(verifier.get("unsupportedClaims") or [])
+        details.extend(evaluation.get("warnings") or [])
+        return " ".join(str(item).strip() for item in details if str(item).strip()) or (
+            "Memory rejected because RAG evaluation failed."
+        )
 
     def _embedded_chunk_count(self, embedded_chunks: list[tuple[PipelineChunk, list[float]]]) -> int:
         return sum(1 for _chunk, embedding in embedded_chunks if embedding)

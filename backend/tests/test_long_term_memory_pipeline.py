@@ -30,6 +30,7 @@ class FakeMemoryService:
     def __init__(self):
         self.embedding_client = FakeEmbeddingClient()
         self.saved = []
+        self.status_updates = []
 
     def _required_user_id(self, user_id):
         normalized = str(user_id or "").strip()
@@ -57,6 +58,10 @@ class FakeMemoryService:
             "createdAt": "2026-06-29T00:00:00+00:00",
             "updatedAt": "2026-06-29T00:00:00+00:00",
         }
+
+    def update_status(self, memory_id, status):
+        self.status_updates.append((str(memory_id), status))
+        return None
 
 
 class FakeRagVerifier:
@@ -117,8 +122,16 @@ class FakePipelineRepository:
         self.evaluations.append(evaluation)
         return evaluation
 
-    def search_chunks(self, scope_id, query_embedding, memory_type="", system_ids=None, limit=5):
-        self.search_request = (scope_id, query_embedding, memory_type, system_ids, limit)
+    def search_chunks(
+        self,
+        scope_id,
+        query_embedding,
+        memory_type="",
+        system_ids=None,
+        limit=5,
+        memory_statuses=None,
+    ):
+        self.search_request = (scope_id, query_embedding, memory_type, system_ids, limit, memory_statuses)
         return [
             {
                 "id": UUID("11111111-1111-1111-1111-111111111111"),
@@ -194,7 +207,7 @@ def test_pipeline_processes_job_through_chunks_embeddings_and_evaluation():
 
     result = service.process_claimed_job(job)
 
-    assert result["pipelineStatus"] == "completed"
+    assert result["pipelineStatus"] == "completed_with_warnings"
     assert [stage for _job_id, stage in service.repository.stages] == [
         "ingestion",
         "processing",
@@ -209,8 +222,14 @@ def test_pipeline_processes_job_through_chunks_embeddings_and_evaluation():
     assert service.repository.chunks[0]["scope_id"] == "default-team"
     assert service.memory_service.embedding_client.requests[0][0] == "long-term memory chunk embedding"
     assert service.memory_service.saved[0][1]["_embedding"] == [0.1, 0.2, 0.3]
+    assert service.memory_service.saved[0][1]["status"] == "pending_evaluation"
     assert service.memory_service.saved[0][3] == "default-team"
-    assert service.repository.evaluations[0]["status"] == "passed"
+    assert service.memory_service.status_updates == [
+        ("11111111-1111-1111-1111-111111111111", "pending_review")
+    ]
+    assert result["memoryStatus"] == "pending_review"
+    assert service.repository.evaluations[0]["status"] == "warning"
+    assert "rag_verifier_skipped" in service.repository.evaluations[0]["warnings"]
     assert service.repository.evaluations[0]["metrics"]["ragVerifier"]["status"] == "skipped"
 
 
@@ -241,6 +260,7 @@ def test_pipeline_evaluation_warns_when_self_retrieval_misses():
     result = service.process_claimed_job(job)
 
     assert result["pipelineStatus"] == "completed_with_warnings"
+    assert result["memoryStatus"] == "pending_review"
     assert "self_retrieval_miss" in service.repository.evaluations[0]["warnings"]
 
 
@@ -283,6 +303,7 @@ def test_pipeline_evaluation_runs_rag_verifier_with_indexed_chunks():
     result = service.process_claimed_job(job)
 
     assert result["pipelineStatus"] == "completed"
+    assert result["memoryStatus"] == "active"
     assert verifier.inputs[0]["proposal"]["summary"] == proposal["summary"]
     assert verifier.inputs[0]["sourceText"] == proposal["sourceText"]
     assert verifier.inputs[0]["chunks"][0]["text"]
@@ -327,6 +348,10 @@ def test_pipeline_evaluation_warns_when_rag_verifier_fails():
     result = service.process_claimed_job(job)
 
     assert result["pipelineStatus"] == "completed_with_warnings"
+    assert result["memoryStatus"] == "rejected"
+    assert result["rejectionReason"]
+    assert len(verifier.inputs) == 3
+    assert service.repository.evaluations[0]["status"] == "failed"
     assert "rag_verifier_failed" in service.repository.evaluations[0]["warnings"]
     assert service.repository.evaluations[0]["metrics"]["ragVerifier"]["unsupportedClaims"] == [
         "Recovered after cache flush."

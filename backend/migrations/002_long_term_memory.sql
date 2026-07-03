@@ -20,7 +20,18 @@ CREATE TABLE IF NOT EXISTS long_term_memories (
     evidence_references JSONB NOT NULL DEFAULT '[]'::jsonb,
     confidence NUMERIC(3,2) NOT NULL DEFAULT 0.80,
     status TEXT NOT NULL DEFAULT 'active'
-        CHECK (status IN ('active', 'inactive', 'deleted', 'expired', 'superseded')),
+        CHECK (
+            status IN (
+                'active',
+                'pending_evaluation',
+                'pending_review',
+                'rejected',
+                'inactive',
+                'deleted',
+                'expired',
+                'superseded'
+            )
+        ),
     embedding_text TEXT NOT NULL,
     embedding_provider TEXT NOT NULL DEFAULT 'gemini',
     embedding_model TEXT NOT NULL DEFAULT 'text-embedding-004',

@@ -242,17 +242,20 @@ class LongTermMemoryPipelineRepository:
         memory_type: str = "",
         system_ids: list[str] | None = None,
         limit: int = 5,
+        memory_statuses: list[str] | None = None,
     ) -> list[dict[str, Any]]:
+        statuses = memory_statuses or ["active"]
         filters = [
             "memory.scope_id = %(scope_id)s",
             "chunk.embedding IS NOT NULL",
-            "memory.status = 'active'",
+            "memory.status = ANY(%(memory_statuses)s::text[])",
             "(memory.expires_at IS NULL OR memory.expires_at > now())",
         ]
         params: dict[str, Any] = {
             "scope_id": scope_id,
             "query_embedding": self._vector(query_embedding),
             "limit": max(1, int(limit)),
+            "memory_statuses": statuses,
         }
         if memory_type:
             filters.append("memory.memory_type = %(memory_type)s")

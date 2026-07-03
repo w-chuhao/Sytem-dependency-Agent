@@ -33,6 +33,7 @@ class LongTermMemoryRepository:
                     embedding_model,
                     embedding,
                     embedding_updated_at,
+                    status,
                     expires_at
                 )
                 VALUES (
@@ -53,6 +54,7 @@ class LongTermMemoryRepository:
                     %(embedding_model)s,
                     %(embedding)s::vector,
                     CASE WHEN %(embedding)s IS NULL THEN NULL ELSE now() END,
+                    %(status)s,
                     %(expires_at)s
                 )
                 RETURNING *
@@ -65,6 +67,20 @@ class LongTermMemoryRepository:
                 },
             ).fetchone()
         return dict(row)
+
+    def update_status(self, memory_id: UUID, status: str) -> dict[str, Any] | None:
+        with self.connection_factory() as connection:
+            row = connection.execute(
+                """
+                UPDATE long_term_memories
+                SET status = %s,
+                    updated_at = now()
+                WHERE id = %s
+                RETURNING *
+                """,
+                (status, memory_id),
+            ).fetchone()
+        return dict(row) if row else None
 
     def list_memories(
         self,

@@ -229,6 +229,7 @@ def test_long_term_memory_repository_owns_insert_sql():
             "embedding_provider": "gemini",
             "embedding_model": "text-embedding-004",
             "embedding": [0.1, 0.2],
+            "status": "active",
             "expires_at": None,
         }
     )

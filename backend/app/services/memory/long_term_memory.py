@@ -235,10 +235,15 @@ class LongTermMemoryService:
                 "embedding_provider": "gemini",
                 "embedding_model": self.settings.ai_embedding_model,
                 "embedding": embedding,
+                "status": proposal.get("status") or "active",
                 "expires_at": self._optional_datetime(proposal.get("expiresAt")),
             }
         )
         return self._map_memory(row)
+
+    def update_status(self, memory_id: str | UUID, status: str) -> dict[str, Any] | None:
+        row = self.repository.update_status(UUID(str(memory_id)), status)
+        return self._map_memory(row) if row else None
 
     def save_many(
         self,
@@ -309,6 +314,7 @@ class LongTermMemoryService:
             "memoryType": row.get("memory_type"),
             "title": row.get("title"),
             "summary": row.get("summary"),
+            "status": row.get("status"),
             "systemIds": list(row.get("system_ids") or []),
             "confidence": float(row.get("confidence") or 0),
             "evidenceReferences": row.get("evidence_references") or [],
