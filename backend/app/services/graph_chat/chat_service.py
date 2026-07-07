@@ -344,19 +344,53 @@ class GraphChatService:
     def _verify_graph_agent_result(self, question: str, agent_result: dict[str, Any]) -> dict[str, Any]:
         if not agent_result.get("answer") or not isinstance(agent_result.get("toolTrace"), list):
             return agent_result
+        if self._uses_only_memory_or_resolution_tools(agent_result):
+            return agent_result
         if not self._should_verify_graph_answer(question, agent_result):
             return agent_result
 
+        verification_tool_trace = self._authoritative_verification_tool_trace(agent_result)
+        if not verification_tool_trace:
+            return agent_result
         verification = self.verifier.verify(
             {
                 "question": question,
                 "answer": agent_result.get("answer"),
                 "graphData": agent_result.get("data"),
-                "toolTrace": agent_result.get("toolTrace"),
+                "toolTrace": verification_tool_trace,
                 "aiExplanation": agent_result.get("aiExplanation"),
             }
         )
         return self.verifier.apply_to_result(agent_result, verification)
+
+    def _uses_only_memory_or_resolution_tools(self, agent_result: dict[str, Any]) -> bool:
+        tool_trace = agent_result.get("toolTrace") or []
+        tool_names = [
+            str(item.get("tool") or "").strip()
+            for item in tool_trace
+            if isinstance(item, dict) and str(item.get("tool") or "").strip()
+        ]
+        if "recallLongTermMemory" not in tool_names:
+            return False
+        non_authoritative_tools = {
+            "recallLongTermMemory",
+            "resolveSystemReference",
+            "proposeLongTermMemory",
+            "proposeSessionMemoryUpdate",
+        }
+        return all(tool_name in non_authoritative_tools for tool_name in tool_names)
+
+    def _authoritative_verification_tool_trace(self, agent_result: dict[str, Any]) -> list[dict[str, Any]]:
+        non_authoritative_tools = {
+            "recallLongTermMemory",
+            "proposeLongTermMemory",
+            "proposeSessionMemoryUpdate",
+        }
+        return [
+            item
+            for item in (agent_result.get("toolTrace") or [])
+            if isinstance(item, dict) and str(item.get("tool") or "").strip() not in non_authoritative_tools
+        ]
 
     # Decides whether the answer needs the extra verifier model call.
     def _should_verify_graph_answer(self, question: str, agent_result: dict[str, Any]) -> bool:

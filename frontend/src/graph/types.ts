@@ -78,6 +78,20 @@ export type ChatSessionSummary = {
   updatedAt?: string;
 };
 
+export type LongTermMemory = {
+  type?: "long_term_memory";
+  memoryId?: string;
+  memoryType?: string;
+  title?: string;
+  summary?: string;
+  status?: string;
+  systemIds?: string[];
+  confidence?: number;
+  evidenceReferences?: unknown[];
+  createdAt?: string;
+  updatedAt?: string;
+};
+
 export type CsvImportResult = {
   rows: {
     rowNumber?: number;

@@ -4,6 +4,7 @@ from backend.app.api.graph_ai_routes import (
     get_graph_chat_concurrency_controller,
     get_graph_chat_service,
     get_graph_explanation_service,
+    get_long_term_memory_service,
     get_session_service,
 )
 from backend.app.main import create_app
@@ -82,8 +83,65 @@ class StubSessionService:
         return [{"role": "user", "message": "List systems"}]
 
 
+# Provides a long-term memory service double for review route tests.
+class StubLongTermMemoryService:
+    def __init__(self, error=None):
+        self.error = error
+        self.request = None
+
+    def list_pending_review_memories(self, user_id, memory_type="", limit=30):
+        self.request = ("list", user_id, memory_type, limit)
+        if self.error:
+            raise self.error
+        return [
+            {
+                "type": "long_term_memory",
+                "memoryId": "11111111-1111-1111-1111-111111111111",
+                "memoryType": "failure_pattern",
+                "title": "Checkout timeout",
+                "status": "pending_review",
+            }
+        ]
+
+    def get_memory_for_review(self, user_id, memory_id):
+        self.request = ("get", user_id, memory_id)
+        if self.error:
+            raise self.error
+        return {
+            "type": "long_term_memory",
+            "memoryId": memory_id,
+            "status": "pending_review",
+        }
+
+    def approve_pending_memory(self, user_id, memory_id):
+        self.request = ("approve", user_id, memory_id)
+        if self.error:
+            raise self.error
+        return {
+            "type": "long_term_memory",
+            "memoryId": memory_id,
+            "status": "active",
+        }
+
+    def reject_pending_memory(self, user_id, memory_id):
+        self.request = ("reject", user_id, memory_id)
+        if self.error:
+            raise self.error
+        return {
+            "type": "long_term_memory",
+            "memoryId": memory_id,
+            "status": "rejected",
+        }
+
+
 # Builds a FastAPI test client with route dependencies overridden.
-def make_client(explanation_service=None, chat_service=None, session_service=None, concurrency_controller=None):
+def make_client(
+    explanation_service=None,
+    chat_service=None,
+    session_service=None,
+    concurrency_controller=None,
+    long_term_memory_service=None,
+):
     app = create_app()
     if explanation_service:
         app.dependency_overrides[get_graph_explanation_service] = lambda: explanation_service
@@ -93,6 +151,8 @@ def make_client(explanation_service=None, chat_service=None, session_service=Non
         app.dependency_overrides[get_session_service] = lambda: session_service
     if concurrency_controller:
         app.dependency_overrides[get_graph_chat_concurrency_controller] = lambda: concurrency_controller
+    if long_term_memory_service:
+        app.dependency_overrides[get_long_term_memory_service] = lambda: long_term_memory_service
     return TestClient(app)
 
 
@@ -217,19 +277,67 @@ def test_chat_session_history_route_returns_history():
     assert service.history_request == ("local-user-1", "11111111-1111-1111-1111-111111111111")
 
 
+# Verifies that the memory review queue route returns pending memories.
+def test_pending_review_memories_route_lists_queue():
+    service = StubLongTermMemoryService()
+    client = make_client(long_term_memory_service=service)
+
+    response = client.get(
+        "/api/ai/memories/pending-review",
+        params={"userId": "local-user-1", "memoryType": "failure_pattern", "limit": 5},
+    )
+
+    assert response.status_code == 200
+    assert response.json()[0]["status"] == "pending_review"
+    assert service.request == ("list", "local-user-1", "failure_pattern", 5)
+
+
+# Verifies that users can approve a pending-review memory through the API.
+def test_approve_pending_memory_route_activates_memory():
+    service = StubLongTermMemoryService()
+    client = make_client(long_term_memory_service=service)
+
+    response = client.post(
+        "/api/ai/memories/11111111-1111-1111-1111-111111111111/approve",
+        json={"userId": "local-user-1"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "active"
+    assert service.request == ("approve", "local-user-1", "11111111-1111-1111-1111-111111111111")
+
+
+# Verifies that users can reject a pending-review memory through the API.
+def test_reject_pending_memory_route_rejects_memory():
+    service = StubLongTermMemoryService()
+    client = make_client(long_term_memory_service=service)
+
+    response = client.post(
+        "/api/ai/memories/11111111-1111-1111-1111-111111111111/reject",
+        json={"userId": "local-user-1"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "rejected"
+    assert service.request == ("reject", "local-user-1", "11111111-1111-1111-1111-111111111111")
+
+
 # Verifies that production dependencies reuse service instances between requests.
 def test_ai_route_dependencies_are_cached():
     get_graph_explanation_service.cache_clear()
     get_graph_chat_service.cache_clear()
+    get_long_term_memory_service.cache_clear()
     get_session_service.cache_clear()
     get_graph_chat_concurrency_controller.cache_clear()
 
     explanation_service = get_graph_explanation_service()
     chat_service = get_graph_chat_service()
+    long_term_memory_service = get_long_term_memory_service()
     session_service = get_session_service()
     concurrency_controller = get_graph_chat_concurrency_controller()
 
     assert get_graph_explanation_service() is explanation_service
     assert get_graph_chat_service() is chat_service
+    assert get_long_term_memory_service() is long_term_memory_service
     assert get_session_service() is session_service
     assert get_graph_chat_concurrency_controller() is concurrency_controller

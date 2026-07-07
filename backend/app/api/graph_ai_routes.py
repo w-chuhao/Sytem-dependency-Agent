@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from ..services.ai_model import GraphExplanationService
 from ..services.graph_chat import GraphChatService
-from ..services.memory import LongTermMemoryPipelineService, PostgresSessionService
+from ..services.memory import LongTermMemoryPipelineService, LongTermMemoryService, PostgresSessionService
 from ..services.shared.concurrency import (
     GlobalConcurrencyTimeoutError,
     GraphChatConcurrencyController,
@@ -35,6 +35,11 @@ class GraphChatRequest(BaseModel):
     history: list[dict[str, Any]] = Field(default_factory=list)
 
 
+# Validates user attribution for a memory review action.
+class MemoryReviewRequest(BaseModel):
+    userId: str = ""
+
+
 # Builds the explanation service dependency for AI routes.
 @lru_cache
 def get_graph_explanation_service() -> GraphExplanationService:
@@ -57,6 +62,12 @@ def get_session_service() -> PostgresSessionService:
 @lru_cache
 def get_memory_pipeline_service() -> LongTermMemoryPipelineService:
     return LongTermMemoryPipelineService()
+
+
+# Builds the long-term memory service dependency for review routes.
+@lru_cache
+def get_long_term_memory_service() -> LongTermMemoryService:
+    return LongTermMemoryService()
 
 
 # Builds the concurrency controller used to isolate graph-chat sessions.
@@ -163,3 +174,71 @@ def get_memory_job(
     if not job:
         raise HTTPException(status_code=404, detail="Memory job was not found.")
     return job
+
+
+# Lists memories that need a user decision before they become reusable context.
+@router.get("/memories/pending-review")
+def list_pending_review_memories(
+    userId: str,
+    memoryType: str = "",
+    limit: int = 30,
+    service: LongTermMemoryService = Depends(get_long_term_memory_service),
+) -> list[dict[str, Any]]:
+    if not str(userId or "").strip():
+        raise HTTPException(status_code=400, detail="userId is required.")
+
+    try:
+        return service.list_pending_review_memories(userId, memoryType, limit)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+# Returns one memory review item with evidence and warning context when present.
+@router.get("/memories/{memory_id}")
+def get_memory_for_review(
+    memory_id: str,
+    userId: str,
+    service: LongTermMemoryService = Depends(get_long_term_memory_service),
+) -> dict[str, Any]:
+    if not str(userId or "").strip():
+        raise HTTPException(status_code=400, detail="userId is required.")
+
+    try:
+        memory = service.get_memory_for_review(userId, memory_id)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    if not memory:
+        raise HTTPException(status_code=404, detail="Memory was not found.")
+    return memory
+
+
+# Approves a pending-review memory after final backend validation.
+@router.post("/memories/{memory_id}/approve")
+def approve_pending_memory(
+    memory_id: str,
+    request: MemoryReviewRequest,
+    service: LongTermMemoryService = Depends(get_long_term_memory_service),
+) -> dict[str, Any]:
+    if not request.userId.strip():
+        raise HTTPException(status_code=400, detail="userId is required.")
+
+    try:
+        return service.approve_pending_memory(request.userId, memory_id)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+# Rejects a pending-review memory so it is not recalled as trusted context.
+@router.post("/memories/{memory_id}/reject")
+def reject_pending_memory(
+    memory_id: str,
+    request: MemoryReviewRequest,
+    service: LongTermMemoryService = Depends(get_long_term_memory_service),
+) -> dict[str, Any]:
+    if not request.userId.strip():
+        raise HTTPException(status_code=400, detail="userId is required.")
+
+    try:
+        return service.reject_pending_memory(request.userId, memory_id)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error

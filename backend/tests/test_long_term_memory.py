@@ -1,7 +1,10 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
+import pytest
+
 from backend.app.repositories.long_term_memory_repository import LongTermMemoryRepository
+from backend.app.services.ai_agent.tools.memory_schemas import ProposeLongTermMemoryArgs
 from backend.app.services.memory.long_term_memory import LongTermMemoryService, LongTermMemoryWriteGuard
 
 
@@ -17,6 +20,8 @@ class FakeEmbeddingClient:
 class FakeLongTermMemoryRepository:
     def __init__(self):
         self.inserted = []
+        self.rows = {}
+        self.status_updates = []
 
     def insert_memory(self, memory):
         self.inserted.append(memory)
@@ -32,6 +37,31 @@ class FakeLongTermMemoryRepository:
     def list_memories(self, scope_id, memory_type="", system_ids=None, limit=10):
         self.list_request = (scope_id, memory_type, system_ids, limit)
         return []
+
+    def list_memories_by_status(self, scope_id, status, memory_type="", limit=30):
+        self.list_status_request = (scope_id, status, memory_type, limit)
+        return [
+            row
+            for row in self.rows.values()
+            if row.get("scope_id") == scope_id
+            and row.get("status") == status
+            and (not memory_type or row.get("memory_type") == memory_type)
+        ][:limit]
+
+    def get_memory(self, memory_id, scope_id):
+        row = self.rows.get(str(memory_id))
+        if row and row.get("scope_id") == scope_id and row.get("status") != "deleted":
+            return row
+        return None
+
+    def update_review_status(self, memory_id, scope_id, status):
+        self.status_updates.append((str(memory_id), scope_id, status))
+        row = self.rows.get(str(memory_id))
+        if not row or row.get("scope_id") != scope_id or row.get("status") != "pending_review":
+            return None
+        row = {**row, "status": status, "updated_at": datetime(2026, 6, 30, tzinfo=UTC)}
+        self.rows[str(memory_id)] = row
+        return row
 
     def search_memories(self, scope_id, query_embedding, memory_type="", system_ids=None, limit=5):
         self.search_request = (scope_id, query_embedding, memory_type, system_ids, limit)
@@ -54,10 +84,11 @@ class FakeLongTermMemoryRepository:
 class FakeLongTermMemoryPipelineRepository:
     def __init__(self):
         self.search_request = None
+        self.rows = []
 
     def search_chunks(self, scope_id, query_embedding, memory_type="", system_ids=None, limit=5):
         self.search_request = (scope_id, query_embedding, memory_type, system_ids, limit)
-        return []
+        return self.rows
 
 
 def test_long_term_memory_guard_accepts_failure_pattern_with_evidence():
@@ -113,6 +144,45 @@ def test_long_term_memory_guard_rejects_failure_pattern_without_systems():
     )
 
     assert decision.allowed is False
+
+
+def test_long_term_memory_tool_schema_requires_confidence():
+    with pytest.raises(ValueError):
+        ProposeLongTermMemoryArgs(
+            memoryType="failure_pattern",
+            title="auth-app outage impact",
+            summary="auth-app outages block customer-app login.",
+            systemIds=["auth-app", "customer-app"],
+        )
+
+
+@pytest.mark.parametrize("confidence", [-0.1, 1.1])
+def test_long_term_memory_tool_schema_rejects_invalid_confidence_range(confidence):
+    with pytest.raises(ValueError):
+        ProposeLongTermMemoryArgs(
+            memoryType="failure_pattern",
+            title="auth-app outage impact",
+            summary="auth-app outages block customer-app login.",
+            confidence=confidence,
+            systemIds=["auth-app", "customer-app"],
+        )
+
+
+def test_long_term_memory_schema_allows_low_confidence_for_backend_rejection():
+    args = ProposeLongTermMemoryArgs(
+        memoryType="failure_pattern",
+        title="auth-app outage impact",
+        summary="auth-app outages block customer-app login.",
+        confidence=0.5,
+        systemIds=["auth-app", "customer-app"],
+    )
+    guard = LongTermMemoryWriteGuard()
+
+    decision = guard.validate(args.model_dump(), {"toolTrace": [{"tool": "getSystemById", "status": "ok"}]})
+
+    assert args.confidence == 0.5
+    assert decision.allowed is False
+    assert "confidence is too low" in decision.reason.lower()
 
 
 def test_long_term_memory_service_embeds_and_persists_memory():
@@ -171,6 +241,129 @@ def test_long_term_memory_service_searches_with_query_embedding():
     assert repository.search_request == ("default-team", [0.1, 0.2, 0.3], "failure_pattern", ["checkout-api"], 3)
     assert results[0]["type"] == "long_term_memory"
     assert results[0]["similarity"] == 0.88
+
+
+def test_long_term_memory_service_filters_weak_unrelated_recall():
+    class EmptyFallbackRepository(FakeLongTermMemoryRepository):
+        def search_memories(self, scope_id, query_embedding, memory_type="", system_ids=None, limit=5):
+            self.search_request = (scope_id, query_embedding, memory_type, system_ids, limit)
+            return []
+
+    repository = EmptyFallbackRepository()
+    pipeline_repository = FakeLongTermMemoryPipelineRepository()
+    pipeline_repository.rows = [
+        {
+            "id": UUID("11111111-1111-1111-1111-111111111111"),
+            "memory_type": "failure_pattern",
+            "title": "Failure Pattern: Validation Inconsistency in Dependency Imports",
+            "summary": "CSV import preview and apply validation can diverge.",
+            "system_ids": ["auth-app"],
+            "confidence": 0.9,
+            "evidence_references": [],
+            "similarity": 0.6723,
+            "created_at": datetime(2026, 6, 29, tzinfo=UTC),
+            "updated_at": datetime(2026, 6, 29, tzinfo=UTC),
+        },
+        {
+            "id": UUID("22222222-2222-2222-2222-222222222222"),
+            "memory_type": "failure_pattern",
+            "title": "auth-app outage blocks customer-app login",
+            "summary": "When auth-app is unavailable, customer-app login and session checks fail.",
+            "system_ids": ["auth-app", "customer-app"],
+            "confidence": 0.92,
+            "evidence_references": [],
+            "similarity": 0.91,
+            "created_at": datetime(2026, 6, 29, tzinfo=UTC),
+            "updated_at": datetime(2026, 6, 29, tzinfo=UTC),
+        },
+    ]
+    service = LongTermMemoryService(repository, FakeEmbeddingClient(), pipeline_repository)
+
+    results = service.recall_memories(
+        "local-user",
+        "auth-app was down and customer-app login session checks failed",
+        system_ids=["auth-app"],
+    )
+
+    assert [result["memoryId"] for result in results] == ["22222222-2222-2222-2222-222222222222"]
+
+
+def pending_review_memory(**overrides):
+    row = {
+        "id": UUID("11111111-1111-1111-1111-111111111111"),
+        "user_id": "local-user",
+        "scope_id": "default-team",
+        "memory_type": "failure_pattern",
+        "title": "Checkout timeout after payment-api 504s",
+        "summary": "Checkout timeout incidents can follow payment-api 504 spikes.",
+        "details": {"likelyCause": "payment-api degradation"},
+        "system_ids": ["checkout-api", "payment-api"],
+        "confidence": 0.9,
+        "evidence_references": [{"type": "tool_trace", "tool": "listAffectedSystems"}],
+        "embedding_text": "Checkout timeout payment-api 504 failure pattern.",
+        "status": "pending_review",
+        "created_at": datetime(2026, 6, 29, tzinfo=UTC),
+        "updated_at": datetime(2026, 6, 29, tzinfo=UTC),
+    }
+    return {**row, **overrides}
+
+
+def test_long_term_memory_service_lists_pending_review_queue():
+    repository = FakeLongTermMemoryRepository()
+    repository.rows = {
+        "11111111-1111-1111-1111-111111111111": pending_review_memory(),
+        "22222222-2222-2222-2222-222222222222": pending_review_memory(
+            id=UUID("22222222-2222-2222-2222-222222222222"),
+            status="active",
+        ),
+    }
+    service = LongTermMemoryService(repository, FakeEmbeddingClient(), FakeLongTermMemoryPipelineRepository())
+
+    memories = service.list_pending_review_memories("local-user", memory_type="failure_pattern", limit=10)
+
+    assert [memory["memoryId"] for memory in memories] == ["11111111-1111-1111-1111-111111111111"]
+    assert repository.list_status_request == ("default-team", "pending_review", "failure_pattern", 10)
+
+
+def test_long_term_memory_service_approves_valid_pending_review_memory():
+    repository = FakeLongTermMemoryRepository()
+    repository.rows = {"11111111-1111-1111-1111-111111111111": pending_review_memory()}
+    service = LongTermMemoryService(repository, FakeEmbeddingClient(), FakeLongTermMemoryPipelineRepository())
+
+    memory = service.approve_pending_memory("local-user", "11111111-1111-1111-1111-111111111111")
+
+    assert memory["status"] == "active"
+    assert repository.status_updates == [
+        ("11111111-1111-1111-1111-111111111111", "default-team", "active")
+    ]
+
+
+def test_long_term_memory_service_rejects_pending_review_memory():
+    repository = FakeLongTermMemoryRepository()
+    repository.rows = {"11111111-1111-1111-1111-111111111111": pending_review_memory()}
+    service = LongTermMemoryService(repository, FakeEmbeddingClient(), FakeLongTermMemoryPipelineRepository())
+
+    memory = service.reject_pending_memory("local-user", "11111111-1111-1111-1111-111111111111")
+
+    assert memory["status"] == "rejected"
+    assert repository.status_updates == [
+        ("11111111-1111-1111-1111-111111111111", "default-team", "rejected")
+    ]
+
+
+def test_long_term_memory_service_blocks_approval_when_final_guard_fails():
+    repository = FakeLongTermMemoryRepository()
+    repository.rows = {
+        "11111111-1111-1111-1111-111111111111": pending_review_memory(
+            evidence_references=[],
+        )
+    }
+    service = LongTermMemoryService(repository, FakeEmbeddingClient(), FakeLongTermMemoryPipelineRepository())
+
+    with pytest.raises(ValueError, match="cannot be approved"):
+        service.approve_pending_memory("local-user", "11111111-1111-1111-1111-111111111111")
+
+    assert repository.status_updates == []
 
 
 class FakeCursor:

@@ -1,6 +1,11 @@
 import { fetchJson } from "./fetchJson.js";
 import { API_ROOT } from "../constants/graphOptions.js";
-import type { ChatHistoryItem, ChatSessionSummary, GraphChatResult } from "../graph/types.js";
+import type {
+  ChatHistoryItem,
+  ChatSessionSummary,
+  GraphChatResult,
+  LongTermMemory
+} from "../graph/types.js";
 
 const AI_API_BASE = import.meta.env.VITE_AI_API_BASE || `${API_ROOT}/ai`;
 
@@ -54,4 +59,40 @@ export function getChatSessionHistory(
     method: "GET"
     }
   );
+}
+
+/**
+ * Lists long-term memories waiting for an explicit review decision.
+ */
+export function listPendingReviewMemories(userId: string): Promise<LongTermMemory[]> {
+  const params = new URLSearchParams({ userId });
+  return fetchJson<LongTermMemory[]>(`${AI_API_BASE}/memories/pending-review?${params.toString()}`, {
+    method: "GET"
+  });
+}
+
+/**
+ * Approves a reviewed long-term memory for future recall.
+ */
+export function approvePendingMemory(userId: string, memoryId: string): Promise<LongTermMemory> {
+  return fetchJson<LongTermMemory>(`${AI_API_BASE}/memories/${memoryId}/approve`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ userId })
+  });
+}
+
+/**
+ * Rejects a reviewed long-term memory so it is not recalled.
+ */
+export function rejectPendingMemory(userId: string, memoryId: string): Promise<LongTermMemory> {
+  return fetchJson<LongTermMemory>(`${AI_API_BASE}/memories/${memoryId}/reject`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ userId })
+  });
 }

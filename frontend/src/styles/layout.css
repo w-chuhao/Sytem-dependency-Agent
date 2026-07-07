@@ -135,9 +135,93 @@
 
 /* Route workspaces. */
 .graph-workspace,
-.import-workspace {
+.import-workspace,
+.memory-review-workspace {
   display: grid;
   gap: 14px;
+}
+
+.memory-review-list {
+  display: grid;
+  gap: 12px;
+}
+
+.memory-review-item {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.memory-review-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.memory-review-header h2 {
+  margin: 4px 0 0;
+  color: var(--text-strong);
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+.memory-review-kicker {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.memory-review-status {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  background: var(--surface-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.memory-review-summary {
+  margin: 0;
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.memory-review-meta,
+.memory-review-systems,
+.memory-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.memory-review-meta span,
+.memory-review-systems span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-muted);
+  background: var(--surface-soft);
+  font-size: 12px;
+}
+
+.memory-review-meta strong {
+  color: var(--text-strong);
+}
+
+.memory-review-actions {
+  justify-content: flex-end;
 }
 
 .graph-workspace-with-sessions {

@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     memory_pipeline_min_chunk_tokens: int = Field(default=20, validation_alias=AliasChoices("MEMORY_PIPELINE_MIN_CHUNK_TOKENS"))
     memory_pipeline_eval_top_k: int = Field(default=5, validation_alias=AliasChoices("MEMORY_PIPELINE_EVAL_TOP_K"))
     memory_pipeline_eval_min_similarity: float = Field(default=0.65, validation_alias=AliasChoices("MEMORY_PIPELINE_EVAL_MIN_SIMILARITY"))
+    long_term_memory_recall_min_similarity: float = Field(default=0.75, validation_alias=AliasChoices("LONG_TERM_MEMORY_RECALL_MIN_SIMILARITY"))
+    long_term_memory_recall_min_overlap_terms: int = Field(default=2, validation_alias=AliasChoices("LONG_TERM_MEMORY_RECALL_MIN_OVERLAP_TERMS"))
     max_concurrent_graph_chat_requests: int = Field(default=5, validation_alias=AliasChoices("MAX_CONCURRENT_GRAPH_CHAT_REQUESTS"))
     graph_chat_concurrency_timeout_seconds: float = Field(default=60.0, validation_alias=AliasChoices("GRAPH_CHAT_CONCURRENCY_TIMEOUT_SECONDS"))
     session_lock_timeout_seconds: float = Field(default=90.0, validation_alias=AliasChoices("SESSION_LOCK_TIMEOUT_SECONDS"))

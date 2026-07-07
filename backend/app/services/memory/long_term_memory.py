@@ -21,6 +21,39 @@ MIN_LONG_TERM_MEMORY_CONFIDENCE = 0.75
 MAX_TITLE_LENGTH = 120
 MAX_SUMMARY_LENGTH = 1200
 MAX_EMBEDDING_TEXT_LENGTH = 2000
+RECALL_STOPWORDS = {
+    "about",
+    "after",
+    "also",
+    "and",
+    "are",
+    "because",
+    "before",
+    "between",
+    "check",
+    "during",
+    "first",
+    "for",
+    "from",
+    "has",
+    "have",
+    "impact",
+    "into",
+    "likely",
+    "next",
+    "not",
+    "outage",
+    "related",
+    "system",
+    "systems",
+    "that",
+    "the",
+    "this",
+    "time",
+    "was",
+    "when",
+    "with",
+}
 
 
 @dataclass(frozen=True)
@@ -203,6 +236,7 @@ class LongTermMemoryService:
         self.embedding_client = embedding_client or GeminiEmbeddingClient()
         self.pipeline_repository = pipeline_repository or LongTermMemoryPipelineRepository()
         self.settings = get_settings()
+        self.write_guard = LongTermMemoryWriteGuard()
 
     def save_memory(
         self,
@@ -245,6 +279,78 @@ class LongTermMemoryService:
         row = self.repository.update_status(UUID(str(memory_id)), status)
         return self._map_memory(row) if row else None
 
+    def list_pending_review_memories(
+        self,
+        user_id: str,
+        memory_type: str = "",
+        limit: int = 30,
+        scope_id: str = DEFAULT_MEMORY_SCOPE_ID,
+    ) -> list[dict[str, Any]]:
+        self._required_user_id(user_id)
+        normalized_scope_id = self._normalize_scope_id(scope_id)
+        normalized_type = str(memory_type or "").strip()
+        if normalized_type and normalized_type not in LONG_TERM_MEMORY_TYPES:
+            raise ValueError("Unsupported long-term memory type.")
+        rows = self.repository.list_memories_by_status(
+            normalized_scope_id,
+            "pending_review",
+            normalized_type,
+            max(1, min(100, int(limit or 30))),
+        )
+        return [self._map_memory(row) for row in rows]
+
+    def get_memory_for_review(
+        self,
+        user_id: str,
+        memory_id: str | UUID,
+        scope_id: str = DEFAULT_MEMORY_SCOPE_ID,
+    ) -> dict[str, Any] | None:
+        self._required_user_id(user_id)
+        row = self.repository.get_memory(UUID(str(memory_id)), self._normalize_scope_id(scope_id))
+        return self._map_memory(row) if row else None
+
+    def approve_pending_memory(
+        self,
+        user_id: str,
+        memory_id: str | UUID,
+        scope_id: str = DEFAULT_MEMORY_SCOPE_ID,
+    ) -> dict[str, Any]:
+        self._required_user_id(user_id)
+        normalized_scope_id = self._normalize_scope_id(scope_id)
+        row = self.repository.get_memory(UUID(str(memory_id)), normalized_scope_id)
+        if not row:
+            raise ValueError("Long-term memory was not found.")
+        if row.get("status") != "pending_review":
+            raise ValueError("Only pending_review memories can be approved.")
+
+        decision = self.write_guard.validate(self._proposal_from_row(row), {})
+        if not decision.allowed:
+            raise ValueError(f"Long-term memory cannot be approved: {decision.reason}")
+
+        updated = self.repository.update_review_status(UUID(str(memory_id)), normalized_scope_id, "active")
+        if not updated:
+            raise ValueError("Long-term memory review status changed before approval.")
+        return self._map_memory(updated)
+
+    def reject_pending_memory(
+        self,
+        user_id: str,
+        memory_id: str | UUID,
+        scope_id: str = DEFAULT_MEMORY_SCOPE_ID,
+    ) -> dict[str, Any]:
+        self._required_user_id(user_id)
+        normalized_scope_id = self._normalize_scope_id(scope_id)
+        row = self.repository.get_memory(UUID(str(memory_id)), normalized_scope_id)
+        if not row:
+            raise ValueError("Long-term memory was not found.")
+        if row.get("status") != "pending_review":
+            raise ValueError("Only pending_review memories can be rejected.")
+
+        updated = self.repository.update_review_status(UUID(str(memory_id)), normalized_scope_id, "rejected")
+        if not updated:
+            raise ValueError("Long-term memory review status changed before rejection.")
+        return self._map_memory(updated)
+
     def save_many(
         self,
         user_id: str,
@@ -285,25 +391,77 @@ class LongTermMemoryService:
         else:
             embedding = self.embedding_client.embed_text(query_text, "long-term memory recall")
             try:
-                rows = self.pipeline_repository.search_chunks(
-                    normalized_scope_id,
-                    embedding,
-                    normalized_type,
-                    normalized_system_ids,
-                    normalized_limit,
+                rows = self._filter_recalled_rows(
+                    self.pipeline_repository.search_chunks(
+                        normalized_scope_id,
+                        embedding,
+                        normalized_type,
+                        normalized_system_ids,
+                        normalized_limit,
+                    ),
+                    query_text,
                 )
             except Exception as error:
                 print("[MemoryPipeline] chunk recall fallback:", str(error))
                 rows = []
             if not rows:
-                rows = self.repository.search_memories(
-                    normalized_scope_id,
-                    embedding,
-                    normalized_type,
-                    normalized_system_ids,
-                    normalized_limit,
+                rows = self._filter_recalled_rows(
+                    self.repository.search_memories(
+                        normalized_scope_id,
+                        embedding,
+                        normalized_type,
+                        normalized_system_ids,
+                        normalized_limit,
+                    ),
+                    query_text,
                 )
         return [self._map_memory(row) for row in rows]
+
+    # Keeps weak or semantically unrelated vector hits out of agent evidence.
+    def _filter_recalled_rows(self, rows: list[dict[str, Any]], query_text: str) -> list[dict[str, Any]]:
+        if not query_text:
+            return rows
+        return [row for row in rows if self._passes_similarity(row) and self._passes_text_overlap(row, query_text)]
+
+    def _passes_similarity(self, row: dict[str, Any]) -> bool:
+        if row.get("similarity") is None:
+            return True
+        try:
+            similarity = float(row.get("similarity") or 0)
+        except (TypeError, ValueError):
+            return False
+        threshold = float(getattr(self.settings, "long_term_memory_recall_min_similarity", 0.75) or 0.75)
+        return similarity >= threshold
+
+    def _passes_text_overlap(self, row: dict[str, Any], query_text: str) -> bool:
+        query_tokens = self._recall_tokens(query_text)
+        if not query_tokens:
+            return True
+        memory_tokens = self._recall_tokens(self._recall_match_text(row))
+        overlap = query_tokens.intersection(memory_tokens)
+        required = max(1, int(getattr(self.settings, "long_term_memory_recall_min_overlap_terms", 2) or 2))
+        return len(overlap) >= required
+
+    def _recall_match_text(self, row: dict[str, Any]) -> str:
+        details = row.get("details") if isinstance(row.get("details"), dict) else {}
+        detail_text = " ".join(str(value or "") for value in details.values())
+        return " ".join(
+            str(part or "")
+            for part in [
+                row.get("title"),
+                row.get("summary"),
+                detail_text,
+                row.get("chunk_text"),
+                row.get("embedding_text"),
+            ]
+        )
+
+    def _recall_tokens(self, text: str) -> set[str]:
+        return {
+            token
+            for token in re.findall(r"[a-z0-9]+", str(text or "").lower())
+            if len(token) >= 3 and token not in RECALL_STOPWORDS
+        }
 
     def _map_memory(self, row: dict[str, Any]) -> dict[str, Any]:
         return {
@@ -324,6 +482,19 @@ class LongTermMemoryService:
             "chunkText": row.get("chunk_text"),
             "createdAt": row["created_at"].isoformat() if row.get("created_at") else None,
             "updatedAt": row["updated_at"].isoformat() if row.get("updated_at") else None,
+        }
+
+    def _proposal_from_row(self, row: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "memoryType": row.get("memory_type"),
+            "title": row.get("title"),
+            "summary": row.get("summary"),
+            "details": row.get("details") if isinstance(row.get("details"), dict) else {},
+            "systemIds": list(row.get("system_ids") or []),
+            "evidenceReferences": row.get("evidence_references") or [],
+            "confidence": row.get("confidence"),
+            "embeddingText": row.get("embedding_text") or "",
+            "expiresAt": row.get("expires_at"),
         }
 
     def _required_user_id(self, user_id: str) -> str:

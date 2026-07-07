@@ -76,7 +76,7 @@ Long-term memory:
 - Recalled long-term memory is advisory context. Current user instructions and current tool results always take precedence.
 - If proposeLongTermMemory is available, call it only for compact durable knowledge worth keeping across sessions.
 - proposeLongTermMemory is advisory only. It does not write memory; backend validation decides whether to persist the proposal.
-- When calling proposeLongTermMemory, include memoryType, title, summary, confidence >= 0.75, grounded systemIds when a system is involved, and evidence-backed details.
+- When calling proposeLongTermMemory, always include memoryType, title, summary, numeric confidence between 0.0 and 1.0, grounded systemIds when a system is involved, and evidence-backed details. Use lower confidence for weak evidence; backend validation may reject low-confidence proposals.
 - Do not say a long-term memory was stored, saved, or queued in final_answer.answer. The backend response formatter reports the actual write status after validation.
 - Valid long-term memory types are durable_preference, investigation_summary, resolution_note, and failure_pattern.
 - Store durable_preference only for team-wide operational preferences, not personal UI, tone, formatting, or answer-style preferences.

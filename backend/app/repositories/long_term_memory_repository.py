@@ -82,6 +82,75 @@ class LongTermMemoryRepository:
             ).fetchone()
         return dict(row) if row else None
 
+    def get_memory(self, memory_id: UUID, scope_id: str) -> dict[str, Any] | None:
+        with self.connection_factory() as connection:
+            row = connection.execute(
+                """
+                SELECT *
+                FROM long_term_memories
+                WHERE id = %s
+                  AND scope_id = %s
+                  AND status <> 'deleted'
+                """,
+                (memory_id, scope_id),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def list_memories_by_status(
+        self,
+        scope_id: str,
+        status: str,
+        memory_type: str = "",
+        limit: int = 30,
+    ) -> list[dict[str, Any]]:
+        filters = [
+            "scope_id = %(scope_id)s",
+            "status = %(status)s",
+            "(expires_at IS NULL OR expires_at > now())",
+        ]
+        params: dict[str, Any] = {
+            "scope_id": scope_id,
+            "status": status,
+            "limit": max(1, min(100, limit)),
+        }
+        if memory_type:
+            filters.append("memory_type = %(memory_type)s")
+            params["memory_type"] = memory_type
+
+        with self.connection_factory() as connection:
+            rows = connection.execute(
+                f"""
+                SELECT *
+                FROM long_term_memories
+                WHERE {' AND '.join(filters)}
+                ORDER BY updated_at DESC
+                LIMIT %(limit)s
+                """,
+                params,
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def update_review_status(
+        self,
+        memory_id: UUID,
+        scope_id: str,
+        status: str,
+    ) -> dict[str, Any] | None:
+        with self.connection_factory() as connection:
+            row = connection.execute(
+                """
+                UPDATE long_term_memories
+                SET status = %s,
+                    updated_at = now()
+                WHERE id = %s
+                  AND scope_id = %s
+                  AND status = 'pending_review'
+                RETURNING *
+                """,
+                (status, memory_id, scope_id),
+            ).fetchone()
+        return dict(row) if row else None
+
     def list_memories(
         self,
         scope_id: str,

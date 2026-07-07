@@ -143,8 +143,16 @@ class TelegramBotService:
     def _with_memory_write_status(self, answer: str, response: dict[str, Any]) -> str:
         status_line = self._memory_write_status_line(response)
         if not status_line:
-            return answer
+            return self._remove_unconfirmed_memory_write_claims(answer)
         return f"{answer}\n\n{status_line}"
+
+    def _remove_unconfirmed_memory_write_claims(self, answer: str) -> str:
+        return re.sub(
+            r"\n*\s*This information has been saved to the shared team memory to assist with future troubleshooting\.?",
+            "",
+            str(answer or ""),
+            flags=re.IGNORECASE,
+        ).rstrip()
 
     def _memory_write_status_line(self, response: dict[str, Any]) -> str:
         write_results = response.get("memoryWriteResults")

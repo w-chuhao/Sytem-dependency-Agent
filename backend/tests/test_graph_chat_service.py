@@ -307,6 +307,39 @@ class RiskyWordingAgentRunner:
         }
 
 
+class RecallOnlyAgentRunner:
+    def run(self, _question, _history, _graph_service, _resolver, **_kwargs):
+        return {
+            "status": "ok",
+            "intent": "graphToolAgent",
+            "message": "Answered via recalled memory.",
+            "answer": "Prior memory says auth-app had a validation import issue.",
+            "data": [
+                {
+                    "type": "long_term_memory",
+                    "title": "Validation Inconsistency in Dependency Imports",
+                    "similarity": 0.67,
+                }
+            ],
+            "toolTrace": [
+                {
+                    "step": 1,
+                    "tool": "resolveSystemReference",
+                    "args": {"rawSystemId": "auth-app"},
+                    "result": {"status": "resolved", "resolvedSystemId": "auth-app"},
+                },
+                {
+                    "step": 2,
+                    "tool": "recallLongTermMemory",
+                    "args": {"systemIds": ["auth-app"]},
+                    "result": {"kind": "array", "count": 1},
+                },
+            ],
+            "memoryReferences": [],
+            "followUpSuggestions": [],
+        }
+
+
 # Provides an agent runner that fails so fallback direct tools can be tested.
 class FailingAgentRunner:
     def __init__(self):
@@ -521,6 +554,21 @@ def test_graph_chat_service_verifies_risky_wording():
 
     assert result["verification"]["status"] == "approved"
     assert verifier.input["answer"] == "AUTH-SVC likely has impact because PAYMENTS-SVC is downstream."
+
+
+def test_graph_chat_service_skips_verifier_for_memory_only_evidence():
+    verifier = StubVerifier()
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        verifier=verifier,
+        explanation_service=StubExplanationService(),
+        agent_runner=RecallOnlyAgentRunner(),
+    )
+
+    result = service.answer_graph_query("auth-app was down", [])
+
+    assert "verification" not in result
+    assert verifier.input is None
 
 
 # Verifies that greetings do not trigger graph tool calls or result data.
@@ -1281,6 +1329,8 @@ def test_investigation_agent_prompt_uses_memory_tool_only_for_useful_memory():
     assert "backend persists only validated proposals plus factual tool execution state" in INVESTIGATION_AGENT_PROMPT
     assert "default_result_grouping=internal_external" not in INVESTIGATION_AGENT_PROMPT
     assert "proposeLongTermMemory is advisory only" in INVESTIGATION_AGENT_PROMPT
+    assert "always include memoryType, title, summary, numeric confidence between 0.0 and 1.0" in INVESTIGATION_AGENT_PROMPT
+    assert "backend validation may reject low-confidence proposals" in INVESTIGATION_AGENT_PROMPT
     assert "Do not store raw logs, raw metrics" in INVESTIGATION_AGENT_PROMPT
     assert "Memory-aware investigation flow:" in INVESTIGATION_AGENT_PROMPT
     assert "After resolving mentioned systems, call recallLongTermMemory" in INVESTIGATION_AGENT_PROMPT

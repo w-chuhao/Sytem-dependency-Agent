@@ -215,6 +215,24 @@ def test_telegram_service_reports_rejected_long_term_memory():
     )
 
 
+def test_telegram_service_removes_unconfirmed_memory_saved_claim():
+    chat_service = StubChatService(
+        response={
+            "answer": (
+                "I have documented the auth-app outage.\n\n"
+                "This information has been saved to the shared team memory to assist with future troubleshooting."
+            ),
+            "toolTrace": [{"tool": "recallLongTermMemory"}],
+        }
+    )
+    telegram_client = StubTelegramClient()
+    service = TelegramBotService(chat_service=chat_service, telegram_client=telegram_client)
+
+    service.handle_update({"message": {"text": "auth-app was down", "chat": {"id": 12345}}})
+
+    assert telegram_client.messages[0]["text"] == "I have documented the auth-app outage."
+
+
 def test_format_telegram_html_handles_mixed_inline_tokens_and_escaping():
     assert format_telegram_html("`payment-app` -> **order-app** & <web>") == (
         "<code>payment-app</code> -&gt; <b>order-app</b> &amp; &lt;web&gt;"

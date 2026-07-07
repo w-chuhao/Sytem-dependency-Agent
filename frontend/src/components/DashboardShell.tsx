@@ -6,10 +6,13 @@ import { NavLink, useLocation } from "react-router-dom";
 export function DashboardShell({ graph, activeMatchCount, selected, children }) {
   const location = useLocation();
   const onImportPage = location.pathname.startsWith("/import");
-  const title = onImportPage ? "CSV import" : "Dependency graph";
-  const description = onImportPage
-    ? "Preview dependency rows, fix validation issues, then apply imports to Neo4j."
-    : "Explore service topology, inspect relationships, and ask graph-grounded questions.";
+  const onMemoryPage = location.pathname.startsWith("/memory-review");
+  const title = onMemoryPage ? "Memory review" : onImportPage ? "CSV import" : "Dependency graph";
+  const description = onMemoryPage
+    ? "Review pending operational memories before they become shared recall context."
+    : onImportPage
+      ? "Preview dependency rows, fix validation issues, then apply imports to Neo4j."
+      : "Explore service topology, inspect relationships, and ask graph-grounded questions.";
 
   return (
     <div className="dashboard-shell">
@@ -21,6 +24,7 @@ export function DashboardShell({ graph, activeMatchCount, selected, children }) 
         <nav className="nav-links">
           <NavLink to="/graph">Graph</NavLink>
           <NavLink to="/import">Import</NavLink>
+          <NavLink to="/memory-review">Memory</NavLink>
         </nav>
       </aside>
 
