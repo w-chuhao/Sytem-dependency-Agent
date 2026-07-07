@@ -16,6 +16,7 @@ class GraphToolExplanationBuilder:
         history: list[dict[str, Any]],
         tool_trace: list[dict[str, Any]],
         graph_data: Any,
+        memory_references: list[dict[str, Any]] | None = None,
     ) -> str:
         if not any(item.get("tool") in EXPLAINABLE_GRAPH_TOOLS for item in tool_trace):
             return ""
@@ -27,6 +28,7 @@ class GraphToolExplanationBuilder:
                 "history": history,
                 "toolTrace": tool_trace,
                 "graphData": graph_data,
+                "memoryReferences": self._compact_memory_references(memory_references or []),
             }
         )
         try:
@@ -94,3 +96,19 @@ class GraphToolExplanationBuilder:
             "systemTypeQuery": "",
             "typedSystems": [],
         }
+
+    def _compact_memory_references(self, memory_references: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        compact = []
+        for item in memory_references[:5]:
+            if not isinstance(item, dict):
+                continue
+            compact.append(
+                {
+                    "memoryType": item.get("memoryType"),
+                    "title": item.get("title"),
+                    "summary": item.get("summary"),
+                    "systemIds": item.get("systemIds") or [],
+                    "confidence": item.get("confidence"),
+                }
+            )
+        return compact

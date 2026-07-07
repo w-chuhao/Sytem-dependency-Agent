@@ -242,7 +242,7 @@ class LongTermMemoryPipelineService:
         }
         warnings = []
         if not normalized["systemIds"]:
-            warnings.append("missing_system_ids")
+            raise ValueError("Long-term memory requires at least one subject system ID.")
         if not normalized["evidenceReferences"]:
             warnings.append("missing_evidence_references")
         if normalized["confidence"] < MIN_LONG_TERM_MEMORY_CONFIDENCE:

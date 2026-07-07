@@ -127,12 +127,12 @@ class LongTermMemoryWriteGuard:
         details = proposal.get("details") if isinstance(proposal.get("details"), dict) else {}
         evidence_references = self._normalize_evidence_references(proposal.get("evidenceReferences"))
         system_ids = self._normalize_system_ids(proposal.get("systemIds"))
+        if not system_ids:
+            return self._reject("Long-term memory requires at least one subject system ID.")
 
         if memory_type in {"investigation_summary", "resolution_note", "failure_pattern"}:
             if not evidence_references and not self._has_current_evidence(response):
                 return self._reject("Investigation memories require evidence references.")
-        if memory_type == "failure_pattern" and not system_ids:
-            return self._reject("Failure patterns require related system IDs.")
 
         embedding_text = self._compact(
             proposal.get("embeddingText") or self._build_embedding_text(memory_type, title, summary, details),

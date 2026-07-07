@@ -13,6 +13,7 @@ from ..ai_agent import LangGraphInvestigationAgentRunner
 from ..memory import LongTermMemoryService, PostgresSessionService
 from .constants import DEFAULT_FOLLOW_UPS
 from .intent_routing import GraphIntentClassifier, GraphToolRoutingPolicy
+from .memory_curation import MemoryCurationService
 from .memory_coordinator import GraphChatMemoryCoordinator
 from .response_builders import GraphChatHistoryNormalizer, GraphChatResponseFactory
 from .tool_explanations import GraphToolExplanationBuilder
@@ -38,6 +39,7 @@ class GraphChatService:
         session_service: PostgresSessionService | None = None,
         long_term_memory_service: LongTermMemoryService | None = None,
         memory_coordinator: GraphChatMemoryCoordinator | None = None,
+        memory_curation_service: MemoryCurationService | None = None,
     ):
         self.graph_service = graph_service or GraphService()
         self.model_client = model_client or GeminiTextClient()
@@ -61,6 +63,7 @@ class GraphChatService:
             long_term_memory_service=long_term_memory_service,
             history_normalizer=self.history_normalizer,
         )
+        self.memory_curation_service = memory_curation_service or MemoryCurationService(self.model_client, self.resolver)
 
     # Answers one graph-chat question with structured data and explanation metadata.
     def answer_graph_query(
@@ -85,6 +88,22 @@ class GraphChatService:
         session_state = memory_context.get("sessionState", {}) if memory_context else {}
 
         route_decision = self._classify_route(normalized_question, normalized_history, session_state)
+        if route_decision["route"] == "memory_curation":
+            if not memory_context:
+                return {
+                    "status": "unsupported",
+                    "intent": "memoryCuration",
+                    "message": "Long-term memory curation requires a userId.",
+                    "answer": "I can curate this as long-term memory only when the request includes a userId, because memory proposals need durable session attribution before they can enter the pipeline.",
+                    "data": None,
+                    "toolTrace": [],
+                    "longTermMemoryProposals": [],
+                    "routeDecision": route_decision,
+                }
+            response = self.memory_curation_service.curate(normalized_question, normalized_history, self.resolver)
+            response["routeDecision"] = route_decision
+            return self.memory_coordinator.finalize(memory_context, normalized_question, response)
+
         if route_decision["route"] != "graph_query":
             if route_decision["route"] == "needs_clarification":
                 response = self._build_non_graph_response(normalized_question, normalized_history, route_decision)
@@ -145,6 +164,7 @@ class GraphChatService:
                 history,
                 agent_result.get("toolTrace") or [],
                 agent_result.get("data"),
+                agent_result.get("memoryReferences") or [],
             )
             if not agent_result.get("followUpSuggestions"):
                 agent_result["followUpSuggestions"] = DEFAULT_FOLLOW_UPS
@@ -245,6 +265,30 @@ class GraphChatService:
         route_decision: dict[str, Any],
         session_state: dict[str, Any],
     ) -> dict[str, Any]:
+        if self.routing_policy.has_memory_retrieval_intent(question):
+            return {
+                **route_decision,
+                "route": "graph_query",
+                "confidence": max(self._route_confidence(route_decision), 1),
+                "reason": self._append_route_reason(
+                    route_decision,
+                    "Backend override: matched deterministic long-term memory retrieval pattern.",
+                ),
+                "possibleGraphIntent": "memory_retrieval",
+            }
+
+        if self.routing_policy.has_memory_curation_intent(question):
+            return {
+                **route_decision,
+                "route": "memory_curation",
+                "confidence": max(self._route_confidence(route_decision), 1),
+                "reason": self._append_route_reason(
+                    route_decision,
+                    "Backend override: matched deterministic long-term memory curation pattern.",
+                ),
+                "possibleGraphIntent": route_decision.get("possibleGraphIntent") or "memory_curation",
+            }
+
         if self.routing_policy.has_graph_intent(question):
             return {
                 **route_decision,
@@ -337,8 +381,9 @@ class GraphChatService:
         history: list[dict[str, Any]],
         tool_trace: list[dict[str, Any]],
         graph_data: Any,
+        memory_references: list[dict[str, Any]] | None = None,
     ) -> str:
-        return self.explanation_builder.synthesize(question, history, tool_trace, graph_data)
+        return self.explanation_builder.synthesize(question, history, tool_trace, graph_data, memory_references or [])
 
     # Runs answer verification only for graph answers with higher hallucination risk.
     def _verify_graph_agent_result(self, question: str, agent_result: dict[str, Any]) -> dict[str, Any]:

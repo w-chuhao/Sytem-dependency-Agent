@@ -6,6 +6,7 @@ from .constants import (
 )
 from .chat_service import GraphChatService
 from .intent_routing import GraphIntentClassifier, GraphToolRoutingPolicy
+from .memory_curation import MemoryCurationService
 from .verification_policy import GraphAnswerVerificationPolicy
 
 __all__ = [
@@ -17,4 +18,5 @@ __all__ = [
     "GraphChatService",
     "GraphIntentClassifier",
     "GraphToolRoutingPolicy",
+    "MemoryCurationService",
 ]

@@ -129,14 +129,14 @@ def test_long_term_memory_guard_rejects_secret_like_memory():
     assert decision.allowed is False
 
 
-def test_long_term_memory_guard_rejects_failure_pattern_without_systems():
+def test_long_term_memory_guard_rejects_memory_without_subject_system():
     guard = LongTermMemoryWriteGuard()
 
     decision = guard.validate(
         {
-            "memoryType": "failure_pattern",
-            "title": "Timeout pattern",
-            "summary": "Timeouts happened after upstream errors.",
+            "memoryType": "resolution_note",
+            "title": "Checkout recovery",
+            "summary": "Checkout recovered after payment-api stabilized.",
             "confidence": 0.9,
             "evidenceReferences": [{"type": "tool_trace"}],
         },
@@ -144,6 +144,7 @@ def test_long_term_memory_guard_rejects_failure_pattern_without_systems():
     )
 
     assert decision.allowed is False
+    assert "system id" in decision.reason.lower()
 
 
 def test_long_term_memory_tool_schema_requires_confidence():
@@ -153,6 +154,17 @@ def test_long_term_memory_tool_schema_requires_confidence():
             title="auth-app outage impact",
             summary="auth-app outages block customer-app login.",
             systemIds=["auth-app", "customer-app"],
+        )
+
+
+def test_long_term_memory_tool_schema_requires_system_ids():
+    with pytest.raises(ValueError):
+        ProposeLongTermMemoryArgs(
+            memoryType="resolution_note",
+            title="Checkout recovery",
+            summary="Checkout recovered after payment-api stabilized.",
+            confidence=0.9,
+            evidenceReferences=[{"type": "tool_trace"}],
         )
 
 

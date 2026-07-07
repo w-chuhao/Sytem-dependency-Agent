@@ -264,6 +264,35 @@ def test_pipeline_evaluation_warns_when_self_retrieval_misses():
     assert "self_retrieval_miss" in service.repository.evaluations[0]["warnings"]
 
 
+def test_pipeline_rejects_proposal_without_subject_systems():
+    service = build_service()
+    proposal = {
+        "memoryType": "resolution_note",
+        "title": "Checkout recovery",
+        "summary": "Checkout recovered after payment-api stabilized.",
+        "confidence": 0.9,
+        "evidenceReferences": [{"type": "tool_trace"}],
+    }
+    job = service.repository.enqueue_job(
+        {
+            "id": UUID("33333333-3333-3333-3333-333333333333"),
+            "user_id": "local-user",
+            "scope_id": "default-team",
+            "source_session_id": None,
+            "source_event_ids": [],
+            "max_attempts": 3,
+            "proposal": proposal,
+            "config": {},
+        }
+    )
+
+    result = service.process_claimed_job(job)
+
+    assert result["status"] == "failed"
+    assert "subject system ID" in result["error"]
+    assert service.memory_service.saved == []
+
+
 def test_pipeline_evaluation_runs_rag_verifier_with_indexed_chunks():
     verifier = FakeRagVerifier(
         {

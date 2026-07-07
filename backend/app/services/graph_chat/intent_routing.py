@@ -9,6 +9,80 @@ from .constants import GRAPH_INTENT_CLASSIFIER_INSTRUCTIONS
 
 # Decides whether a prompt should use graph tools before model-only fallback.
 class GraphToolRoutingPolicy:
+    QUESTION_STARTERS = (
+        "am",
+        "are",
+        "can",
+        "could",
+        "did",
+        "do",
+        "does",
+        "has",
+        "have",
+        "how",
+        "is",
+        "should",
+        "was",
+        "were",
+        "what",
+        "when",
+        "where",
+        "which",
+        "who",
+        "why",
+        "would",
+    )
+
+    MEMORY_READ_TERMS = (
+        "find",
+        "get",
+        "lookup",
+        "look up",
+        "recall",
+        "retrieve",
+        "search",
+        "show",
+        "check",
+        "tell me",
+    )
+    MEMORY_SUBJECT_TERMS = (
+        "memory",
+        "memories",
+        "stored memory",
+        "long-term memory",
+        "prior",
+        "previous",
+        "past",
+        "seen",
+        "remember",
+    )
+    MEMORY_WRITE_VERBS = (
+        "add",
+        "capture",
+        "remember",
+        "record",
+        "save",
+        "store",
+    )
+    MEMORY_SUBMISSION_MARKERS = (
+        "this",
+        "incident",
+        "outage",
+        "postmortem",
+        "post-mortem",
+        "report",
+        "historical",
+        "historic",
+        "root cause",
+        "resolution",
+        "failure pattern",
+        "fixed",
+        "resolved",
+        "recovered",
+        "caused by",
+        "because",
+    )
+
     GRAPH_TERMS = (
         "system",
         "systems",
@@ -63,6 +137,46 @@ class GraphToolRoutingPolicy:
             return True
         return any(term in normalized for term in self.GRAPH_TERMS)
 
+    # Returns True when the user is submitting operational knowledge to curate
+    # into long-term memory rather than asking a live graph question.
+    def has_memory_curation_intent(self, question: str) -> bool:
+        normalized = str(question or "").lower().strip()
+        if not normalized:
+            return False
+        if self.has_memory_retrieval_intent(normalized):
+            return False
+        return self._has_any_term(normalized, self.MEMORY_WRITE_VERBS) and self._has_any_term(
+            normalized,
+            self.MEMORY_SUBMISSION_MARKERS,
+        )
+
+    # Returns True when the user is asking to read existing long-term memory,
+    # not submitting new operational knowledge for curation.
+    def has_memory_retrieval_intent(self, question: str) -> bool:
+        normalized = str(question or "").lower().strip()
+        if not normalized:
+            return False
+        if self._is_question(normalized) and self._has_any_term(normalized, self.MEMORY_SUBJECT_TERMS):
+            return True
+        return self._has_any_term(normalized, self.MEMORY_READ_TERMS) and self._has_any_term(
+            normalized,
+            self.MEMORY_SUBJECT_TERMS,
+        )
+
+    def _is_question(self, text: str) -> bool:
+        if text.endswith("?"):
+            return True
+        first_word = text.split(maxsplit=1)[0] if text else ""
+        return first_word in self.QUESTION_STARTERS
+
+    def _has_any_term(self, text: str, terms: tuple[str, ...]) -> bool:
+        return any(self._has_term(text, term) for term in terms)
+
+    def _has_term(self, text: str, term: str) -> bool:
+        escaped = re.escape(term)
+        pattern = escaped.replace(r"\ ", r"\s+")
+        return bool(re.search(rf"\b{pattern}\b", text))
+
     # Returns True for high-confidence generic chat that should not spend model calls on routing.
     def has_generic_intent(self, question: str) -> bool:
         normalized = str(question or "").lower().strip()
@@ -98,7 +212,7 @@ class GraphToolRoutingPolicy:
 
 # Uses the configured text model to classify prompts that deterministic rules cannot route.
 class GraphIntentClassifier:
-    ROUTES = {"graph_query", "generic_chat", "needs_clarification", "unsupported"}
+    ROUTES = {"graph_query", "generic_chat", "memory_curation", "needs_clarification", "unsupported"}
 
     def __init__(self, model_client: GeminiTextClient | None = None):
         self.model_client = model_client or GeminiTextClient()

@@ -51,6 +51,12 @@ class StubGraphService:
             "payment-gateway": ["order-app", "order-web", "payment-app", "payment-web"],
         }.get(system_id, [])
 
+    def list_root_causes(self, system_id):
+        return {
+            "payment-app": [{"systemId": "payment-gateway", "depth": 1}],
+            "AUTH-SVC": [{"systemId": "PAYMENTS-SVC", "depth": 1}],
+        }.get(system_id, [])
+
     # Groups a previous result set by stored system type for follow-up tests.
     def group_systems_by_type(self, system_ids):
         groups = {"External": [], "Internal": []}
@@ -371,6 +377,19 @@ class ClassifierThenFallbackModelClient:
         if purpose == "graph intent classification":
             return self.classifier_response
         return "This is a general product answer."
+
+
+class PurposeModelClient:
+    def __init__(self, responses_by_purpose):
+        self.responses_by_purpose = dict(responses_by_purpose)
+        self.prompts = []
+
+    def generate_text(self, prompt, purpose="generation"):
+        self.prompts.append((purpose, prompt))
+        response = self.responses_by_purpose.get(purpose)
+        if response is None:
+            raise AssertionError(f"No response configured for purpose {purpose}.")
+        return response
 
 
 # Provides deterministic graph-agent model decisions for LangGraph loop tests.
@@ -900,6 +919,167 @@ def test_graph_chat_service_routes_resolution_followup_to_memory_workflow():
     assert result["memoryReferences"][0]["memoryType"] == "resolution_note"
 
 
+def test_graph_chat_service_routes_historic_incident_report_to_memory_curation():
+    model_client = PurposeModelClient(
+        {
+            "graph intent classification": (
+                '{"route":"generic_chat","confidence":0.81,"reason":"Manual report submission.",'
+                '"possibleGraphIntent":"unknown"}'
+            ),
+            "memory curation extraction": (
+                '{"shouldStore":true,"reason":"Historic incident report with reusable resolution.",'
+                '"proposal":{"memoryType":"resolution_note",'
+                '"title":"payment-app Redis pool exhaustion recovery",'
+                '"summary":"payment-app recovered after Redis pool exhaustion by rolling back concurrency and flushing stale clients.",'
+                '"confidence":0.86,'
+                '"systemIds":["payment-app","redis-cache"],'
+                '"details":{"likelyCause":"Redis pool exhaustion","impact":"payment checkout errors",'
+                '"resolution":"Rolled back concurrency and flushed stale Redis clients.",'
+                '"observedSignals":"Checkout errors and Redis pool exhaustion."}}}'
+            ),
+        }
+    )
+    session_service = StubSessionService()
+    pipeline_service = StubLongTermMemoryPipelineService()
+    memory_coordinator = GraphChatMemoryCoordinator(
+        session_service=session_service,
+        long_term_memory_service=StubLongTermMemoryService([]),
+        long_term_memory_pipeline_service=pipeline_service,
+    )
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        model_client=model_client,
+        verifier=StubVerifier(),
+        explanation_service=StubExplanationService(),
+        agent_runner=StubAgentRunner(),
+        memory_coordinator=memory_coordinator,
+    )
+
+    result = service.answer_graph_query(
+        "store this incident report: payment-app had checkout errors because Redis pools were exhausted. "
+        "It recovered after rolling back concurrency and flushing stale Redis clients.",
+        [],
+        user_id="local-user-1",
+        session_id="11111111-1111-1111-1111-111111111111",
+    )
+
+    queued_proposal = pipeline_service.requests[0][1][0]
+    assert result["intent"] == "memoryCuration"
+    assert result["routeDecision"]["route"] == "memory_curation"
+    assert queued_proposal["memoryType"] == "resolution_note"
+    assert queued_proposal["systemIds"] == ["payment-app", "redis-cache"]
+    assert queued_proposal["evidenceReferences"][0]["type"] == "manual_incident_report"
+    assert "store this incident report" in queued_proposal["sourceText"]
+    assert result["memoryWriteResults"][0]["accepted"] is True
+    assert [item[0] for item in model_client.prompts] == [
+        "graph intent classification",
+        "memory curation extraction",
+    ]
+
+
+def test_graph_chat_service_accepts_classifier_memory_curation_route():
+    model_client = PurposeModelClient(
+        {
+            "graph intent classification": (
+                '{"route":"memory_curation","confidence":0.9,"reason":"Historic report.",'
+                '"possibleGraphIntent":"memory_curation"}'
+            ),
+            "memory curation extraction": (
+                '{"shouldStore":true,"reason":"Reusable failure pattern.",'
+                '"proposal":{"memoryType":"failure_pattern",'
+                '"title":"checkout-api timeout after payment-api 504s",'
+                '"summary":"checkout-api timeout incidents can follow payment-api 504 spikes; verify payment-api before debugging checkout.",'
+                '"confidence":0.88,'
+                '"systemIds":["checkout-api","payment-api"],'
+                '"details":{"likelyCause":"payment-api 504 spike","impact":"checkout-api timeouts",'
+                '"dependencyPath":"payment-api -> checkout-api","observedSignals":"payment-api 504s and checkout-api timeouts"}}}'
+            ),
+        }
+    )
+    pipeline_service = StubLongTermMemoryPipelineService()
+    memory_coordinator = GraphChatMemoryCoordinator(
+        session_service=StubSessionService(),
+        long_term_memory_service=StubLongTermMemoryService([]),
+        long_term_memory_pipeline_service=pipeline_service,
+    )
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        model_client=model_client,
+        verifier=StubVerifier(),
+        explanation_service=StubExplanationService(),
+        agent_runner=StubAgentRunner(),
+        memory_coordinator=memory_coordinator,
+    )
+
+    result = service.answer_graph_query(
+        "Please capture this historical outage: checkout-api timed out after payment-api returned 504s.",
+        [],
+        user_id="local-user-1",
+    )
+
+    assert result["routeDecision"]["route"] == "memory_curation"
+    assert pipeline_service.requests[0][1][0]["memoryType"] == "failure_pattern"
+    assert pipeline_service.requests[0][1][0]["systemIds"] == ["checkout-api", "payment-api"]
+
+
+def test_graph_chat_service_routes_memory_lookup_to_graph_agent_not_curation():
+    agent_runner = StubAgentRunner()
+    model_client = ClassifierThenFallbackModelClient(
+        '{"route":"memory_curation","confidence":0.82,"reason":"Mentions stored memory.",'
+        '"possibleGraphIntent":"memory_curation"}'
+    )
+    pipeline_service = StubLongTermMemoryPipelineService()
+    memory_coordinator = GraphChatMemoryCoordinator(
+        session_service=StubSessionService(),
+        long_term_memory_service=StubLongTermMemoryService([]),
+        long_term_memory_pipeline_service=pipeline_service,
+    )
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        model_client=model_client,
+        verifier=StubVerifier(),
+        explanation_service=StubExplanationService(),
+        agent_runner=agent_runner,
+        memory_coordinator=memory_coordinator,
+    )
+
+    result = service.answer_graph_query(
+        "Look up stored memory about pricing app.",
+        [],
+        user_id="local-user-1",
+        session_id="11111111-1111-1111-1111-111111111111",
+    )
+
+    assert result["intent"] == "graphToolAgent"
+    assert result["routeDecision"]["route"] == "graph_query"
+    assert result["routeDecision"]["possibleGraphIntent"] == "memory_retrieval"
+    assert agent_runner.question == "Look up stored memory about pricing app."
+    assert all(not request[1] for request in pipeline_service.requests)
+    assert [item[0] for item in model_client.prompts] == ["graph intent classification"]
+
+
+def test_graph_chat_service_routes_do_we_remember_question_to_graph_agent():
+    agent_runner = StubAgentRunner()
+    model_client = ClassifierThenFallbackModelClient(
+        '{"route":"memory_curation","confidence":0.8,"reason":"Contains remember.",'
+        '"possibleGraphIntent":"memory_curation"}'
+    )
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        model_client=model_client,
+        verifier=StubVerifier(),
+        explanation_service=StubExplanationService(),
+        agent_runner=agent_runner,
+    )
+
+    result = service.answer_graph_query("Do we remember any prior issue involving pricing app?", [])
+
+    assert result["intent"] == "graphToolAgent"
+    assert result["routeDecision"]["route"] == "graph_query"
+    assert result["routeDecision"]["possibleGraphIntent"] == "memory_retrieval"
+    assert agent_runner.question == "Do we remember any prior issue involving pricing app?"
+
+
 # Verifies graph-related clarification still persists because it can inform the next turn.
 def test_graph_chat_service_persists_graph_related_clarification():
     agent_runner = StubAgentRunner()
@@ -1086,6 +1266,128 @@ def test_langgraph_agent_auto_recalls_long_term_memory_after_system_resolution()
     assert result["data"] == ["PAYMENTS-SVC"]
 
 
+def test_langgraph_agent_requires_current_graph_check_before_memory_only_incident_answer():
+    model_client = SequenceModelClient(
+        [
+            (
+                '{"type":"tool_call","tool":"resolveSystemReference",'
+                '"args":{"rawSystemId":"payment gateway"},"reason":"Resolve the current system."}'
+            ),
+            (
+                '{"type":"final_answer","status":"ok","message":"Answered from memory.",'
+                '"answer":"Prior memory says payment-gateway has timeout-induced transaction failures.",'
+                '"followUpSuggestions":[],"intent":"graphToolAgent"}'
+            ),
+            (
+                '{"type":"final_answer","status":"ok","message":"Answered with graph and memory.",'
+                '"answer":"Current graph data shows payment-gateway affects order-app, order-web, payment-app, and payment-web. Prior memory adds a known timeout failure pattern.",'
+                '"followUpSuggestions":[],"intent":"graphToolAgent"}'
+            ),
+        ]
+    )
+    long_term_memory_service = StubLongTermMemoryService(
+        [
+            {
+                "type": "long_term_memory",
+                "memoryType": "failure_pattern",
+                "title": "Payment gateway timeout induced transaction failure",
+                "summary": "payment-app transactions may fail when payment-gateway times out.",
+                "systemIds": ["payment-gateway", "payment-app"],
+                "confidence": 0.9,
+            }
+        ]
+    )
+    runner = LangGraphInvestigationAgentRunner(model_client=model_client)
+
+    result = runner.run(
+        "payment gateway is down",
+        [],
+        StubGraphService(),
+        payment_gateway_resolver_stub(),
+        user_id="local-user-1",
+        long_term_memory_service=long_term_memory_service,
+    )
+
+    assert [item["tool"] for item in result["toolTrace"]] == [
+        "resolveSystemReference",
+        "recallLongTermMemory",
+        "listAffectedSystems",
+    ]
+    assert result["toolTrace"][-1]["args"] == {"systemId": "payment-gateway"}
+    assert result["data"] == ["order-app", "order-web", "payment-app", "payment-web"]
+    assert result["memoryReferences"][0]["title"] == "Payment gateway timeout induced transaction failure"
+    assert "Current graph data" in result["answer"]
+
+
+def test_langgraph_agent_requires_root_cause_check_for_memory_only_cause_answer():
+    model_client = SequenceModelClient(
+        [
+            (
+                '{"type":"tool_call","tool":"resolveSystemReference",'
+                '"args":{"rawSystemId":"payment app"},"reason":"Resolve the current system."}'
+            ),
+            (
+                '{"type":"final_answer","status":"ok","message":"Answered from memory.",'
+                '"answer":"Prior memory says payment gateway can affect payment app.",'
+                '"followUpSuggestions":[],"intent":"graphToolAgent"}'
+            ),
+            (
+                '{"type":"final_answer","status":"ok","message":"Answered with graph and memory.",'
+                '"answer":"Current graph data lists payment-gateway as an upstream root-cause candidate for payment-app. Prior memory is advisory context.",'
+                '"followUpSuggestions":[],"intent":"graphToolAgent"}'
+            ),
+        ]
+    )
+    runner = LangGraphInvestigationAgentRunner(model_client=model_client)
+
+    result = runner.run(
+        "why is payment app failing",
+        [],
+        StubGraphService(),
+        payment_app_resolver_stub(),
+        user_id="local-user-1",
+        long_term_memory_service=StubLongTermMemoryService([]),
+    )
+
+    assert [item["tool"] for item in result["toolTrace"]] == [
+        "resolveSystemReference",
+        "recallLongTermMemory",
+        "listRootCauses",
+    ]
+    assert result["toolTrace"][-1]["args"] == {"systemId": "payment-app"}
+    assert result["data"] == [{"systemId": "payment-gateway", "depth": 1}]
+
+
+def test_langgraph_agent_allows_memory_lookup_without_forced_dependency_check():
+    model_client = SequenceModelClient(
+        [
+            (
+                '{"type":"tool_call","tool":"recallLongTermMemory",'
+                '"args":{"query":"Look up stored memory about pricing app.","systemIds":["pricing-app"]},'
+                '"reason":"Search existing long-term memory."}'
+            ),
+            (
+                '{"type":"final_answer","status":"ok","message":"Answered from memory.",'
+                '"answer":"Stored memory says pricing app can show stale prices during pricing db replication lag.",'
+                '"followUpSuggestions":[],"intent":"graphToolAgent"}'
+            ),
+        ]
+    )
+    runner = LangGraphInvestigationAgentRunner(model_client=model_client)
+
+    result = runner.run(
+        "Look up stored memory about pricing app.",
+        [],
+        StubGraphService(),
+        resolver_stub(),
+        user_id="local-user-1",
+        long_term_memory_service=StubLongTermMemoryService(),
+    )
+
+    assert [item["tool"] for item in result["toolTrace"]] == ["recallLongTermMemory"]
+    assert result["data"][0]["type"] == "long_term_memory"
+
+
 # Verifies result data preserves the main graph result when later tools fetch details.
 def test_langgraph_agent_keeps_primary_graph_result_data():
     model_client = SequenceModelClient(
@@ -1198,6 +1500,11 @@ def test_langgraph_agent_blocks_stale_grouping_for_new_outage_prompt():
                 '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.",'
                 '"answer":"payment-gateway is now grounded for investigation.","followUpSuggestions":[],"intent":"graphToolAgent"}'
             ),
+            (
+                '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.",'
+                '"answer":"payment-gateway affects order-app, order-web, payment-app, and payment-web.",'
+                '"followUpSuggestions":[],"intent":"graphToolAgent"}'
+            ),
         ]
     )
     runner = LangGraphInvestigationAgentRunner(model_client=model_client)
@@ -1220,10 +1527,12 @@ def test_langgraph_agent_blocks_stale_grouping_for_new_outage_prompt():
     assert [item["tool"] for item in result["toolTrace"]] == [
         "groupSystemsByOwnerDomain",
         "resolveSystemReference",
+        "listAffectedSystems",
     ]
     assert result["toolTrace"][0]["status"] == "error"
     assert result["toolTrace"][0]["errorType"] == "stale_or_ungrounded_system_id"
     assert result["toolTrace"][1]["result"]["resolvedSystemId"] == "payment-gateway"
+    assert result["data"] == ["order-app", "order-web", "payment-app", "payment-web"]
 
 
 def test_langgraph_agent_exposes_session_memory_proposal_tool():
@@ -1480,5 +1789,13 @@ def payment_gateway_resolver_stub():
     class ResolverStub:
         def resolve(self, _question, _raw_system_id):
             return {"status": "resolved", "resolvedSystemId": "payment-gateway", "candidates": []}
+
+    return ResolverStub()
+
+
+def payment_app_resolver_stub():
+    class ResolverStub:
+        def resolve(self, _question, _raw_system_id):
+            return {"status": "resolved", "resolvedSystemId": "payment-app", "candidates": []}
 
     return ResolverStub()

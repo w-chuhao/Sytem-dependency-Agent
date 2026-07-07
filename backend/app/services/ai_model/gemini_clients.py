@@ -250,6 +250,7 @@ class GraphExplanationService:
                 f"Affected systems: {context.get('affected') or []}",
                 f"Root causes: {context.get('rootCauses') or []}",
                 f"Protocol edges: {context.get('protocolEdges') or []}",
+                f"Recalled long-term memory: {json.dumps(context.get('memoryReferences') or [])}",
                 f"Tool trace: {json.dumps(context.get('toolTrace') or [])}",
                 f"Graph data: {json.dumps(context.get('graphData'))}",
             ]
@@ -263,15 +264,27 @@ class GraphExplanationService:
         if query_mode == "impact-analysis":
             affected = context.get("affected") or []
             if not affected:
-                return f"No downstream affected systems are currently shown for {selected}."
-            return f"{selected} has {len(affected)} downstream affected system(s): {', '.join(affected)}."
+                return self._append_memory_context(
+                    f"No downstream affected systems are currently shown for {selected}.",
+                    context,
+                )
+            return self._append_memory_context(
+                f"{selected} has {len(affected)} downstream affected system(s): {', '.join(affected)}.",
+                context,
+            )
 
         if query_mode == "root-cause-analysis":
             root_causes = context.get("rootCauses") or []
             if not root_causes:
-                return f"No upstream root-cause candidates are currently shown for {selected}."
+                return self._append_memory_context(
+                    f"No upstream root-cause candidates are currently shown for {selected}.",
+                    context,
+                )
             names = ", ".join(item.get("systemId", "") for item in root_causes if item.get("systemId"))
-            return f"{selected} has {len(root_causes)} possible root-cause candidate(s): {names}."
+            return self._append_memory_context(
+                f"{selected} has {len(root_causes)} possible root-cause candidate(s): {names}.",
+                context,
+            )
 
         if query_mode == "edges-by-protocol":
             edges = context.get("protocolEdges") or []
@@ -284,3 +297,14 @@ class GraphExplanationService:
             return f"{len(systems)} system(s) match {system_type}."
 
         return "The graph result is available, but there is not enough context to explain a specific query mode."
+
+    def _append_memory_context(self, text: str, context: dict[str, Any]) -> str:
+        memories = context.get("memoryReferences") or []
+        titles = [
+            str(item.get("title") or "").strip()
+            for item in memories
+            if isinstance(item, dict) and str(item.get("title") or "").strip()
+        ]
+        if not titles:
+            return text
+        return f"{text} Recalled long-term memory adds advisory context: {', '.join(titles[:3])}."

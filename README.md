@@ -84,6 +84,7 @@ python -m uvicorn app.main:app --reload
 python -m app.memory_pipeline_worker --loop
 D:\Anaconda\envs\htx\python.exe -m app.telegram_polling
 POSTGRES -> htx abcd1234 127.0.0.1 5433 system
+Get-Content backend\scripts\clear_postgres_tables.sql | docker exec -i htx-pgvector-5433 psql -U htx -d system
 
 ```
 

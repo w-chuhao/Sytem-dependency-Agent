@@ -39,7 +39,7 @@ class ProposeLongTermMemoryArgs(BaseModel):
     title: str
     summary: str
     confidence: float = Field(..., ge=0.0, le=1.0)
-    systemIds: list[str] = Field(default_factory=list)
+    systemIds: list[str] = Field(..., min_length=1)
     details: dict[str, Any] = Field(default_factory=dict)
     evidenceReferences: list[dict[str, Any]] = Field(default_factory=list)
     sourceText: str = ""

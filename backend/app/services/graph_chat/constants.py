@@ -18,10 +18,12 @@ GRAPH_INTENT_CLASSIFIER_INSTRUCTIONS = [
     "Classify whether the user's message should use the dependency graph tools.",
     "The product is a system dependency graph viewer with read-only graph tools for systems, services, nodes, dependencies, affected/downstream impact, upstream root causes, protocols, edges, system types, and graph summaries.",
     "Classify natural phrasing as graph_query when it asks what breaks, who is hit, what is impacted, what depends on something, why something failed, or asks about graph inventory.",
+    "Classify requests to look up, search, recall, retrieve, or check existing stored memory as graph_query with possibleGraphIntent memory_retrieval.",
+    "Classify explicit requests to remember, save, store, or add historic incident reports, postmortems, root causes, resolutions, impact notes, or failure patterns as memory_curation.",
     "Classify greetings, thanks, general product help, or unrelated questions as generic_chat.",
     "Classify unclear graph references without enough detail as needs_clarification.",
     "Never approve writes, deletes, updates, or database mutation. Those are handled by a separate safety layer.",
-    'Return JSON only in this shape: { "route": "graph_query|generic_chat|needs_clarification|unsupported", "confidence": 0.0, "reason": "...", "possibleGraphIntent": "impact_analysis|root_cause|inventory|protocol_filter|system_lookup|graph_summary|unknown" }',
+    'Return JSON only in this shape: { "route": "graph_query|generic_chat|memory_curation|needs_clarification|unsupported", "confidence": 0.0, "reason": "...", "possibleGraphIntent": "impact_analysis|root_cause|inventory|protocol_filter|system_lookup|graph_summary|memory_retrieval|memory_curation|unknown" }',
 ]
 
 NEEDS_CLARIFICATION_CONTEXT = {

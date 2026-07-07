@@ -73,7 +73,8 @@ class LongTermMemoryToolProvider(ToolProvider):
                 name="proposeLongTermMemory",
                 description=(
                     "Propose a durable cross-session memory. Advisory only: it does not write "
-                    "to Postgres until backend validation approves it."
+                    "to Postgres until backend validation approves it. Requires at least one "
+                    "subject systemId in systemIds."
                 ),
                 args_schema=ProposeLongTermMemoryArgs,
             ),

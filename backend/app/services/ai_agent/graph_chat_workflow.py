@@ -30,11 +30,16 @@ GROUPING_TOOLS = {
 SYSTEM_STATUS_MEMORY_SIGNALS = re.compile(
     r"\b("
     r"affected|affects|blast radius|broken|degraded|dependency|dependencies|down|"
-    r"failed|failure|impact|incident|outage|root cause|root-cause|status|"
+    r"failed|failing|failure|impact|incident|outage|root cause|root-cause|status|"
     r"troubleshoot|troubleshooting|unavailable"
     r")\b",
     re.IGNORECASE,
 )
+ROOT_CAUSE_QUESTION_SIGNALS = re.compile(
+    r"\b(root cause|root-cause|root causes|caused by|cause of|why|upstream)\b",
+    re.IGNORECASE,
+)
+CURRENT_GRAPH_CHECK_TOOLS = {"listAffectedSystems", "listRootCauses", "getDownstreamGraph", "queryDependencyGraph"}
 
 
 # Runs the read-only LangGraph workflow that selects backend tools and returns a frontend-ready answer.
@@ -202,6 +207,9 @@ class LangGraphInvestigationAgentRunner:
         if parsed.get("type") == "tool_call":
             return {**state, "stepCount": step, "nextAction": parsed, "status": "tool_call"}
         if parsed.get("type") == "final_answer":
+            required_action = self._required_current_graph_check_action()
+            if required_action:
+                return {**state, "stepCount": step, "nextAction": required_action, "status": "tool_call"}
             return {**state, "stepCount": step, "finalAnswer": parsed, "answerDraft": parsed, "status": "final_answer"}
         return {
             **state,
@@ -557,6 +565,87 @@ class LangGraphInvestigationAgentRunner:
             if system_id in recalled_system_ids:
                 return True
         return False
+
+    # Ensures memory can enrich current incident answers but cannot replace the
+    # graph traversal that establishes present dependency impact or root-cause candidates.
+    def _required_current_graph_check_action(self) -> dict[str, Any] | None:
+        context = get_current_run_context()
+        if context is None or not self._requires_current_graph_check(context.question):
+            return None
+
+        system_id = self._current_turn_system_id_for_graph_check(context)
+        if not system_id:
+            return None
+
+        tool_name = self._required_current_graph_tool(context.question)
+        if self._already_checked_current_graph(context, system_id, tool_name):
+            return None
+
+        return {
+            "type": "tool_call",
+            "tool": tool_name,
+            "args": {"systemId": system_id},
+            "reason": (
+                "Backend-required current graph check before finalizing a current "
+                "incident/status answer; long-term memory is advisory context only."
+            ),
+        }
+
+    def _requires_current_graph_check(self, question: str) -> bool:
+        return self._looks_like_memory_relevant_system_question(question)
+
+    def _required_current_graph_tool(self, question: str) -> str:
+        if ROOT_CAUSE_QUESTION_SIGNALS.search(str(question or "")):
+            return "listRootCauses"
+        return "listAffectedSystems"
+
+    def _already_checked_current_graph(
+        self,
+        context: AgentRunContext,
+        system_id: str,
+        required_tool: str,
+    ) -> bool:
+        acceptable_tools = {required_tool}
+        if required_tool == "listAffectedSystems":
+            acceptable_tools.update({"getDownstreamGraph", "queryDependencyGraph"})
+
+        for trace_item in context.tool_trace:
+            if not isinstance(trace_item, dict) or trace_item.get("status") != "ok":
+                continue
+            if trace_item.get("tool") not in acceptable_tools:
+                continue
+            args = trace_item.get("args") if isinstance(trace_item.get("args"), dict) else {}
+            checked_system_id = str(args.get("systemId") or args.get("startSystemId") or "").strip()
+            if checked_system_id == system_id:
+                return True
+        return False
+
+    def _current_turn_system_id_for_graph_check(self, context: AgentRunContext) -> str:
+        resolved_ids = self._current_turn_resolved_system_ids(context.tool_trace)
+        if resolved_ids:
+            return sorted(resolved_ids)[0]
+
+        for trace_item in reversed(context.tool_trace):
+            if not isinstance(trace_item, dict):
+                continue
+            args = trace_item.get("args") if isinstance(trace_item.get("args"), dict) else {}
+            candidate_ids = []
+            if trace_item.get("tool") == "recallLongTermMemory":
+                candidate_ids = [str(item).strip() for item in args.get("systemIds", []) if str(item).strip()]
+            elif trace_item.get("tool") in CURRENT_GRAPH_CHECK_TOOLS:
+                candidate_ids = [str(args.get("systemId") or args.get("startSystemId") or "").strip()]
+
+            for candidate_id in candidate_ids:
+                if candidate_id and self._system_id_is_grounded_in_question(context, candidate_id):
+                    return candidate_id
+        return ""
+
+    def _system_id_is_grounded_in_question(self, context: AgentRunContext, system_id: str) -> bool:
+        if system_id in self._current_turn_resolved_system_ids(context.tool_trace):
+            return True
+        normalized_question = self._normalize_identifier(context.question)
+        normalized_system_id = self._normalize_identifier(system_id)
+        return bool(normalized_system_id and normalized_system_id in normalized_question)
 
     def _looks_like_memory_relevant_system_question(self, question: str) -> bool:
         return bool(SYSTEM_STATUS_MEMORY_SIGNALS.search(str(question or "")))
