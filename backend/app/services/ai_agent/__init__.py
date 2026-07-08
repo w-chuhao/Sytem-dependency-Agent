@@ -8,7 +8,7 @@ from .run_context import (
     reset_current_run_context,
     set_current_run_context,
 )
-from .graph_chat_workflow import LangGraphInvestigationAgentRunner
+from .langgraph_workflow import LangGraphInvestigationAgentRunner
 from .workflow_state import (
     AgentFinalAnswer,
     AgentState,
