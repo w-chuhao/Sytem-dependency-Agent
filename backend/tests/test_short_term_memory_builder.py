@@ -1,6 +1,6 @@
 """Tests for short term memory builder behavior."""
 
-from backend.app.services.graph_chat.short_term_memory import ShortTermMemoryBuilder
+from backend.app.services.graph_chat.memory import ShortTermMemoryBuilder
 from backend.app.services.memory import DEFAULT_SESSION_STATE
 
 

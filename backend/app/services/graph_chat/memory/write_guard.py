@@ -1,4 +1,4 @@
-"""Service-layer logic for memory write guard."""
+"""Service-layer logic for graph chat short-term memory write validation."""
 
 import re
 from dataclasses import dataclass, field
@@ -21,6 +21,7 @@ ALLOWED_CONVERSATION_TYPES = {
 @dataclass(frozen=True)
 class MemoryWriteDecision:
     """Encapsulates memory write decision behavior."""
+
     allowed: bool
     proposal: dict[str, Any] | None = None
     reason: str = ""
@@ -29,6 +30,7 @@ class MemoryWriteDecision:
 @dataclass
 class MemoryWriteGuard:
     """Encapsulates memory write guard behavior."""
+
     _SECRET_PATTERNS: list[re.Pattern[str]] = field(
         default_factory=lambda: [
             re.compile(r"(?i)\b(api[_ -]?key|token|password|secret|credential)\s*[:=]\s*\S+"),

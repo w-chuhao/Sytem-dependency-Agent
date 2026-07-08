@@ -43,3 +43,7 @@ sequence as applicable:
 4. Respect this repository's `AGENTS.md` boundaries.
 5. Keep summaries concise unless the user asks for a broader architecture view.
 6. If the user asks to implement or fix, investigate first, then make the smallest safe change once the relevant pattern or root cause is clear.
+7. Prefer readability-oriented structure when editing:
+   - When a file mixes multiple responsibilities or grows into a catch-all module, prefer splitting it into focused files or a small package with a clear entrypoint.
+   - Keep external behavior and public imports stable unless the user explicitly asks to change them.
+   - Prefer a main coordinator file that calls smaller domain-specific helpers when that makes the code easier to read and maintain.

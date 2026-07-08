@@ -41,6 +41,10 @@ Look for:
 - Confirmed dead code.
 - Inconsistent local formatting.
 - Small local structure improvements.
+- A large file acting as both coordinator and utility bucket.
+- Helper functions that naturally group into routing, formatting, verification, parsing, persistence, or API-specific concerns.
+- Private methods that can move into nearby focused modules without changing external behavior.
+- Repeated internal sections that suggest a package entrypoint plus helper modules.
 
 Remove dead code only when usage search and tests or context make it clear that it is unused.
 
@@ -70,13 +74,17 @@ Do not change:
 When implementation is requested:
 
 1. Make the smallest useful cleanup.
-2. Prefer local simplification over broad refactoring.
-3. Keep existing style and naming patterns unless they are clearly confusing.
-4. Extract helpers only when they improve clarity or remove meaningful duplication.
-5. Remove duplication only when the shared logic is truly the same.
-6. Avoid clever code.
-7. Avoid introducing new dependencies.
-8. Keep changes easy to review.
+2. Prefer local simplification over broad refactoring, but allow contained structural refactors when they clearly improve readability.
+3. When a file mixes orchestration with multiple helper concerns, prefer splitting it into a focused package or module group.
+4. Keep one obvious entrypoint file when splitting:
+   - For example, keep `chat_service.py` as the coordinator and move grouped helper logic into nearby files with clear names.
+5. Preserve public imports and call sites where practical so the refactor is easy to adopt.
+6. Keep existing style and naming patterns unless they are clearly confusing.
+7. Extract helpers only when they improve clarity, reduce meaningful duplication, or separate distinct responsibilities.
+8. Remove duplication only when the shared logic is truly the same.
+9. Avoid clever code.
+10. Avoid introducing new dependencies.
+11. Keep changes easy to review.
 
 ## Coding Style And Design Preferences
 
@@ -113,6 +121,13 @@ Use these preferences during simplification:
   - Use the project’s standard documentation style, such as docstrings for Python and JSDoc/TSDoc for TypeScript, when documenting public APIs or complex behavior.
   - Remove stale, misleading, redundant, or unrelated comments when touching nearby code.
 - Keep file and function names intuitive.
+
+Preferred readability refactor pattern for large service files:
+
+- Keep one public/coordinator file as the stable entrypoint.
+- Move related private logic into nearby focused files.
+- Group files by responsibility, such as routing, verification, formatting, memory handling, or direct tool execution.
+- Re-export the main service from the package entrypoint when needed to preserve imports.
 
 ## Project-Specific Notes
 

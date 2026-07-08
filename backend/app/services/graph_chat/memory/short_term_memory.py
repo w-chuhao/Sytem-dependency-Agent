@@ -1,11 +1,11 @@
-"""Service-layer logic for short term memory."""
+"""Service-layer logic for graph chat short-term memory building."""
 
 import re
 from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..memory import DEFAULT_SESSION_STATE
+from ...memory import DEFAULT_SESSION_STATE
 
 
 RECENT_CONTEXT_LIMIT = 6
@@ -18,13 +18,14 @@ LAST_RESULT_SET_LIMIT = 200
 @dataclass
 class ShortTermMemoryUpdate:
     """Encapsulates short term memory update behavior."""
+
     state: dict[str, Any]
     useful_context: list[str] = field(default_factory=list)
 
 
-# Builds deterministic session-scoped working memory from structured backend facts.
 class ShortTermMemoryBuilder:
-    """Encapsulates short term memory builder behavior."""
+    """Build deterministic session-scoped working memory from structured backend facts."""
+
     _SMALL_TALK = {
         "can you hear me",
         "good afternoon",
@@ -89,9 +90,8 @@ class ShortTermMemoryBuilder:
 
         return ShortTermMemoryUpdate(state=state, useful_context=useful_context)
 
-    # Converts structured memory notes into compact prompt history rows.
     def history_from_state(self, state: dict[str, Any]) -> list[dict[str, Any]]:
-        """Perform history from state."""
+        """Convert structured memory notes into compact prompt history rows."""
         context = state.get("recentContext") if isinstance(state, dict) else []
         if not isinstance(context, list):
             return []

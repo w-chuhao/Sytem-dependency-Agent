@@ -1,21 +1,21 @@
-"""Service-layer logic for memory coordinator."""
+"""Service-layer logic for graph chat memory coordination."""
 
 from typing import Any
 
-from ..memory import (
+from ...memory import (
     LongTermMemoryPipelineService,
     LongTermMemoryService,
     LongTermMemoryWriteGuard,
     PostgresSessionService,
 )
-from .memory_write_guard import MemoryWriteGuard
-from .response_builders import GraphChatHistoryNormalizer
+from ..response_builders import GraphChatHistoryNormalizer
 from .short_term_memory import ShortTermMemoryBuilder
+from .write_guard import MemoryWriteGuard
 
 
-# Owns durable chat-session loading, event writes, and quick-access state updates.
 class GraphChatMemoryCoordinator:
     """Encapsulates graph chat memory coordinator behavior."""
+
     def __init__(
         self,
         session_service: PostgresSessionService | None = None,
@@ -37,9 +37,8 @@ class GraphChatMemoryCoordinator:
         self.memory_write_guard = memory_write_guard or MemoryWriteGuard()
         self.long_term_memory_write_guard = long_term_memory_write_guard or LongTermMemoryWriteGuard()
 
-    # Creates or resumes a durable chat session and loads event/state memory.
     def prepare(self, user_id: str, session_id: str, question: str) -> dict[str, Any] | None:
-        """Perform prepare."""
+        """Create or resume a durable chat session and load event/state memory."""
         normalized_user_id = str(user_id or "").strip()
         if not normalized_user_id:
             self._log_tool("skipMemory", {"reason": "missing userId"})
@@ -86,14 +85,13 @@ class GraphChatMemoryCoordinator:
             "sessionEvents": history,
         }
 
-    # Persists assistant output, tool events, and latest quick-access state.
     def finalize(
         self,
         memory_context: dict[str, Any] | None,
         question: str,
         response: dict[str, Any],
     ) -> dict[str, Any]:
-        """Perform finalize."""
+        """Persist assistant output, tool events, and latest quick-access state."""
         if not memory_context:
             return response
 

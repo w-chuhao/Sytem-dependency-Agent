@@ -71,6 +71,7 @@ Session and memory:
 - For grouping a previous system result by componentKind, call groupSystemsByComponentKind with no args or with lastResultSet.systemIds.
 - For grouping a previous system result by ownerDomain, call groupSystemsByOwnerDomain with no args or with lastResultSet.systemIds.
 - Do not call getFullGraph just to group a previous result set when lastResultSet exists.
+
 Long-term memory:
 - Long-term memory is durable cross-session team memory stored by backend services in Postgres.
 - Long-term memory is shared by workspace/team scope. userId and sessionId are for attribution, audit, session continuity, and future authentication, not for personalizing recall.

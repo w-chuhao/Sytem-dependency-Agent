@@ -1,12 +1,11 @@
-"""Service-layer logic for memory curation."""
+"""Service-layer logic for graph chat memory curation."""
 
 import json
 from typing import Any
 
-from ..ai_model import GeminiTextClient
-from ..graph import SystemReferenceResolver, extract_json
-from ..memory.long_term_memory import LONG_TERM_MEMORY_TYPES
-from .constants import DEFAULT_FOLLOW_UPS
+from ...ai_model import GeminiTextClient
+from ...graph import SystemReferenceResolver, extract_json
+from ...memory.long_term_memory import LONG_TERM_MEMORY_TYPES
 
 
 MEMORY_CURATION_INSTRUCTIONS = [
@@ -26,9 +25,9 @@ MEMORY_CURATION_INSTRUCTIONS = [
 ]
 
 
-# Extracts manually supplied incident/postmortem text into long-term memory proposals.
 class MemoryCurationService:
     """Encapsulates memory curation service behavior."""
+
     def __init__(
         self,
         model_client: GeminiTextClient | None = None,
@@ -44,7 +43,7 @@ class MemoryCurationService:
         history: list[dict[str, Any]],
         resolver: SystemReferenceResolver,
     ) -> dict[str, Any]:
-        """Perform curate."""
+        """Extract manually supplied incident/postmortem text into long-term memory proposals."""
         active_resolver = self.resolver or resolver
         proposal_result = self._extract_proposal(question, history)
         if not proposal_result.get("shouldStore"):
@@ -79,7 +78,6 @@ class MemoryCurationService:
                 }
             ],
             "longTermMemoryProposals": [proposal],
-            "followUpSuggestions": DEFAULT_FOLLOW_UPS,
         }
 
     def _extract_proposal(self, question: str, history: list[dict[str, Any]]) -> dict[str, Any]:
@@ -211,5 +209,4 @@ class MemoryCurationService:
             "data": None,
             "toolTrace": [],
             "longTermMemoryProposals": [],
-            "followUpSuggestions": DEFAULT_FOLLOW_UPS,
         }

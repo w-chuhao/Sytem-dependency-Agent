@@ -2,13 +2,6 @@
 
 import re
 
-
-DEFAULT_FOLLOW_UPS = [
-    "List systems.",
-    "What systems are affected by AUTH-SVC?",
-    "What are the root causes of PAYMENTS-SVC?",
-]
-
 EXPLAINABLE_GRAPH_TOOLS = {"getDownstreamGraph", "listAffectedSystems", "listRootCauses"}
 LOW_RISK_GRAPH_TOOLS = {"listSystems", "countSystems", "listProtocols", "listSystemTypes", "getSystemById"}
 VERIFICATION_KEYWORD_PATTERN = re.compile(

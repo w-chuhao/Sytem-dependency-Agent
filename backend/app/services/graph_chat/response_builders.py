@@ -5,7 +5,6 @@ from typing import Any
 from ..ai_model import GeminiTextClient
 from ..graph import GraphChatPromptBuilder
 from .constants import (
-    DEFAULT_FOLLOW_UPS,
     GENERIC_CHAT_CONTEXT,
     NEEDS_CLARIFICATION_CONTEXT,
     SAFE_QUERY_FAILURE_CONTEXT,
@@ -71,7 +70,6 @@ class GraphChatResponseFactory:
             "toolTrace": [],
             "aiExplanation": "",
             "routeDecision": route_decision,
-            "followUpSuggestions": DEFAULT_FOLLOW_UPS,
         }
 
     # Returns a safe response for write or destructive graph requests.
@@ -100,11 +98,6 @@ class GraphChatResponseFactory:
             "reason": context["reason"],
             "alternatives": ["listSystems", "getSystemById", "explainImportCsv"],
             "answer": answer,
-            "followUpSuggestions": [
-                "List systems.",
-                "How do I import a CSV?",
-                "What systems are affected by AUTH-SVC?",
-            ],
         }
 
     # Builds a helpful response when graph query execution cannot proceed.

@@ -1,6 +1,6 @@
 """Tests for graph chat memory coordinator behavior."""
 
-from backend.app.services.graph_chat.memory_coordinator import GraphChatMemoryCoordinator
+from backend.app.services.graph_chat.memory import GraphChatMemoryCoordinator
 
 
 class StubSessionService:

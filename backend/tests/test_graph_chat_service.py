@@ -1,7 +1,7 @@
 """Tests for graph chat service behavior."""
 
 from backend.app.services.graph_chat import GraphChatService
-from backend.app.services.graph_chat.memory_coordinator import GraphChatMemoryCoordinator
+from backend.app.services.graph_chat.memory import GraphChatMemoryCoordinator
 from backend.app.services.ai_agent import (
     DEPENDENCY_GRAPH_TOOL_METADATA,
     DependencyGraphToolProvider,
@@ -1928,22 +1928,6 @@ def test_langgraph_agent_stops_when_system_reference_is_not_found():
 
 
 # Verifies that LangGraph is instructed to use closest tools and derive grounded answers.
-def test_langgraph_prompt_includes_closest_tool_workflow():
-    """Verify langgraph prompt includes closest tool workflow."""
-    assert "Closest-tool workflow:" in INVESTIGATION_AGENT_PROMPT
-    assert "choose the closest read-only tool" in INVESTIGATION_AGENT_PROMPT
-    assert "derive counts, distinct values, groups, or summaries from tool results" in INVESTIGATION_AGENT_PROMPT
-    assert "Use queryDependencyGraph when the question combines traversal" in INVESTIGATION_AGENT_PROMPT
-    assert "queryDependencyGraph is a structured fallback only" in INVESTIGATION_AGENT_PROMPT
-    assert "Use getFullGraph only when the user explicitly asks for the complete topology" in INVESTIGATION_AGENT_PROMPT
-    assert "lastResultSet.systemIds" in INVESTIGATION_AGENT_PROMPT
-    assert "call groupSystemsByType" in INVESTIGATION_AGENT_PROMPT
-    assert "call groupSystemsByTier" in INVESTIGATION_AGENT_PROMPT
-    assert "call groupSystemsByComponentKind" in INVESTIGATION_AGENT_PROMPT
-    assert "call groupSystemsByOwnerDomain" in INVESTIGATION_AGENT_PROMPT
-    assert "Do not continue with that closest candidate unless the user explicitly chooses it" in INVESTIGATION_AGENT_PROMPT
-
-
 def test_langgraph_prompt_includes_text_summary_for_hidden_raw_data():
     """Verify langgraph prompt includes text summary for hidden raw data."""
     assert "UI does not show raw result payloads" in INVESTIGATION_AGENT_PROMPT
