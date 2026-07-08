@@ -1,3 +1,5 @@
+"""Service-layer logic for intent routing."""
+
 import json
 import re
 from typing import Any
@@ -9,6 +11,7 @@ from .constants import GRAPH_INTENT_CLASSIFIER_INSTRUCTIONS
 
 # Decides whether a prompt should use graph tools before model-only fallback.
 class GraphToolRoutingPolicy:
+    """Encapsulates graph tool routing policy behavior."""
     QUESTION_STARTERS = (
         "am",
         "are",
@@ -130,6 +133,7 @@ class GraphToolRoutingPolicy:
 
     # Returns True for high-confidence graph questions and False when routing is inconclusive.
     def has_graph_intent(self, question: str) -> bool:
+        """Perform has graph intent."""
         normalized = str(question or "").lower().strip()
         if not normalized:
             return False
@@ -140,6 +144,7 @@ class GraphToolRoutingPolicy:
     # Returns True when the user is submitting operational knowledge to curate
     # into long-term memory rather than asking a live graph question.
     def has_memory_curation_intent(self, question: str) -> bool:
+        """Perform has memory curation intent."""
         normalized = str(question or "").lower().strip()
         if not normalized:
             return False
@@ -153,6 +158,7 @@ class GraphToolRoutingPolicy:
     # Returns True when the user is asking to read existing long-term memory,
     # not submitting new operational knowledge for curation.
     def has_memory_retrieval_intent(self, question: str) -> bool:
+        """Perform has memory retrieval intent."""
         normalized = str(question or "").lower().strip()
         if not normalized:
             return False
@@ -164,21 +170,25 @@ class GraphToolRoutingPolicy:
         )
 
     def _is_question(self, text: str) -> bool:
+        """Internal helper for is question."""
         if text.endswith("?"):
             return True
         first_word = text.split(maxsplit=1)[0] if text else ""
         return first_word in self.QUESTION_STARTERS
 
     def _has_any_term(self, text: str, terms: tuple[str, ...]) -> bool:
+        """Internal helper for has any term."""
         return any(self._has_term(text, term) for term in terms)
 
     def _has_term(self, text: str, term: str) -> bool:
+        """Internal helper for has term."""
         escaped = re.escape(term)
         pattern = escaped.replace(r"\ ", r"\s+")
         return bool(re.search(rf"\b{pattern}\b", text))
 
     # Returns True for high-confidence generic chat that should not spend model calls on routing.
     def has_generic_intent(self, question: str) -> bool:
+        """Perform has generic intent."""
         normalized = str(question or "").lower().strip()
         if not normalized:
             return False
@@ -186,6 +196,7 @@ class GraphToolRoutingPolicy:
 
     # Returns a deterministic direct tool operation for simple graph inventory prompts.
     def select_direct_tool(self, question: str) -> str | None:
+        """Perform select direct tool."""
         normalized = str(question or "").lower().strip()
         if re.search(r"\b(list|show|which|what|what are|get)\b", normalized) and re.search(
             r"\b(system types|service types|types)\b",
@@ -212,9 +223,11 @@ class GraphToolRoutingPolicy:
 
 # Uses the configured text model to classify prompts that deterministic rules cannot route.
 class GraphIntentClassifier:
+    """Encapsulates graph intent classifier behavior."""
     ROUTES = {"graph_query", "generic_chat", "memory_curation", "needs_clarification", "unsupported"}
 
     def __init__(self, model_client: GeminiTextClient | None = None):
+        """Internal helper for initialize the instance."""
         self.model_client = model_client or GeminiTextClient()
 
     # Returns a structured routing decision, falling back to generic chat when classification fails.
@@ -224,6 +237,7 @@ class GraphIntentClassifier:
         history: list[dict[str, Any]],
         session_state: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
+        """Perform classify."""
         try:
             parsed = extract_json(
                 self.model_client.generate_text(
@@ -270,6 +284,7 @@ class GraphIntentClassifier:
         history: list[dict[str, Any]],
         session_state: dict[str, Any] | None = None,
     ) -> str:
+        """Internal helper for build prompt."""
         return "\n".join(
             [
                 *GRAPH_INTENT_CLASSIFIER_INSTRUCTIONS,
@@ -282,7 +297,9 @@ class GraphIntentClassifier:
 
     # Serializes recent history compactly for route classification.
     def _serialize_history(self, history: list[dict[str, Any]]) -> str:
+        """Internal helper for serialize history."""
         return GraphChatPromptBuilder().serialize_history(history)
 
     def _serialize_session_state(self, session_state: dict[str, Any]) -> str:
+        """Internal helper for serialize session state."""
         return json.dumps(session_state, ensure_ascii=True, sort_keys=True, default=str)

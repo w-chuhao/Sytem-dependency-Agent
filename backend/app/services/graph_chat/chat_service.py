@@ -1,3 +1,5 @@
+"""Service-layer logic for chat service."""
+
 import re
 from typing import Any
 
@@ -22,6 +24,7 @@ from .verification_policy import GraphAnswerVerificationPolicy
 
 # Coordinates destructive-request checks, tool execution, model answers, and verification.
 class GraphChatService:
+    """Encapsulates graph chat service behavior."""
     def __init__(
         self,
         graph_service: GraphService | None = None,
@@ -41,6 +44,7 @@ class GraphChatService:
         memory_coordinator: GraphChatMemoryCoordinator | None = None,
         memory_curation_service: MemoryCurationService | None = None,
     ):
+        """Internal helper for initialize the instance."""
         self.graph_service = graph_service or GraphService()
         self.model_client = model_client or GeminiTextClient()
         self.verifier = verifier or GraphChatAnswerVerifier()
@@ -73,6 +77,7 @@ class GraphChatService:
         user_id: str = "",
         session_id: str = "",
     ) -> dict[str, Any]:
+        """Perform answer graph query."""
         normalized_question = str(question or "").strip()
         normalized_history = self._normalize_history(history)
         if not normalized_question:
@@ -155,6 +160,7 @@ class GraphChatService:
         history: list[dict[str, Any]],
         memory_context: dict[str, Any] | None = None,
     ) -> dict[str, Any] | None:
+        """Internal helper for run graph tool agent."""
         try:
             agent_result = self.agent_runner.run(
                 question,
@@ -185,6 +191,7 @@ class GraphChatService:
 
     # Executes simple read-only graph tools without waiting for an LLM tool-selection loop.
     def _run_direct_graph_tool(self, question: str, force: bool = False) -> dict[str, Any] | None:
+        """Internal helper for run direct graph tool."""
         tool_name = self.routing_policy.select_direct_tool(question)
         if not tool_name:
             return None
@@ -245,6 +252,7 @@ class GraphChatService:
 
     # Formats a direct list-tool answer without inventing missing data.
     def _format_list_answer(self, label: str, values: list[Any]) -> str:
+        """Internal helper for format list answer."""
         if not values:
             return f"No {label} are currently registered in the graph."
         return (
@@ -254,6 +262,7 @@ class GraphChatService:
 
     # Builds compact direct-tool trace metadata for frontend and verifier use.
     def _summarize_direct_tool_result(self, data: Any) -> Any:
+        """Internal helper for summarize direct tool result."""
         if isinstance(data, list):
             return {"kind": "array", "count": len(data), "sample": data[:5]}
         return data
@@ -265,6 +274,7 @@ class GraphChatService:
         history: list[dict[str, Any]],
         session_state: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
+        """Internal helper for classify route."""
         route_decision = self.intent_classifier.classify(question, history, session_state or {})
         return self._apply_route_safety_overrides(question, route_decision, session_state or {})
 
@@ -275,6 +285,7 @@ class GraphChatService:
         route_decision: dict[str, Any],
         session_state: dict[str, Any],
     ) -> dict[str, Any]:
+        """Internal helper for apply route safety overrides."""
         if self.routing_policy.has_memory_retrieval_intent(question):
             return {
                 **route_decision,
@@ -341,6 +352,7 @@ class GraphChatService:
         return route_decision
 
     def _looks_like_resolution_update(self, question: str) -> bool:
+        """Internal helper for looks like resolution update."""
         normalized = str(question or "").lower()
         return bool(
             re.search(
@@ -351,6 +363,7 @@ class GraphChatService:
         )
 
     def _current_session_system_ids(self, session_state: dict[str, Any]) -> list[str]:
+        """Internal helper for current session system ids."""
         for key in ("selectedSystems", "resolvedSystems", "visitedSystemIds"):
             values = session_state.get(key)
             if isinstance(values, list):
@@ -366,10 +379,12 @@ class GraphChatService:
         return []
 
     def _append_route_reason(self, route_decision: dict[str, Any], reason: str) -> str:
+        """Internal helper for append route reason."""
         existing_reason = str(route_decision.get("reason") or "").strip()
         return f"{existing_reason} {reason}".strip() if existing_reason else reason
 
     def _route_confidence(self, route_decision: dict[str, Any]) -> float:
+        """Internal helper for route confidence."""
         try:
             return max(0, min(1, float(route_decision.get("confidence") or 0)))
         except (TypeError, ValueError):
@@ -382,6 +397,7 @@ class GraphChatService:
         history: list[dict[str, Any]],
         route_decision: dict[str, Any],
     ) -> dict[str, Any]:
+        """Internal helper for build non graph response."""
         return self.response_factory.build_non_graph_response(question, history, route_decision)
 
     # Asks the explanation service to describe the graph result behind an answer.
@@ -393,10 +409,12 @@ class GraphChatService:
         graph_data: Any,
         memory_references: list[dict[str, Any]] | None = None,
     ) -> str:
+        """Internal helper for synthesize graph tool explanation."""
         return self.explanation_builder.synthesize(question, history, tool_trace, graph_data, memory_references or [])
 
     # Runs answer verification only for graph answers with higher hallucination risk.
     def _verify_graph_agent_result(self, question: str, agent_result: dict[str, Any]) -> dict[str, Any]:
+        """Internal helper for verify graph agent result."""
         if not agent_result.get("answer") or not isinstance(agent_result.get("toolTrace"), list):
             return agent_result
         if self._uses_only_memory_or_resolution_tools(agent_result):
@@ -419,6 +437,7 @@ class GraphChatService:
         return self.verifier.apply_to_result(agent_result, verification)
 
     def _uses_only_memory_or_resolution_tools(self, agent_result: dict[str, Any]) -> bool:
+        """Internal helper for uses only memory or resolution tools."""
         tool_trace = agent_result.get("toolTrace") or []
         tool_names = [
             str(item.get("tool") or "").strip()
@@ -436,6 +455,7 @@ class GraphChatService:
         return all(tool_name in non_authoritative_tools for tool_name in tool_names)
 
     def _authoritative_verification_tool_trace(self, agent_result: dict[str, Any]) -> list[dict[str, Any]]:
+        """Internal helper for authoritative verification tool trace."""
         non_authoritative_tools = {
             "recallLongTermMemory",
             "proposeLongTermMemory",
@@ -449,6 +469,7 @@ class GraphChatService:
 
     # Decides whether the answer needs the extra verifier model call.
     def _should_verify_graph_answer(self, question: str, agent_result: dict[str, Any]) -> bool:
+        """Internal helper for should verify graph answer."""
         return self.verification_policy.should_verify(question, agent_result)
 
     # Builds a helpful response when graph query execution cannot proceed.
@@ -458,6 +479,7 @@ class GraphChatService:
         history: list[dict[str, Any]],
         failure_reason: str,
     ) -> str:
+        """Internal helper for synthesize safe query failure answer."""
         return self.response_factory.synthesize_safe_query_failure_answer(question, history, failure_reason)
 
     # Returns a safe response for write or destructive graph requests.
@@ -467,8 +489,10 @@ class GraphChatService:
         history: list[dict[str, Any]],
         disabled_request: dict[str, Any],
     ) -> dict[str, Any]:
+        """Internal helper for build disabled write response."""
         return self.response_factory.build_disabled_write_response(question, history, disabled_request)
 
     # Normalizes chat history into a compact list of recent turns.
     def _normalize_history(self, history: Any) -> list[dict[str, Any]]:
+        """Internal helper for normalize history."""
         return self.history_normalizer.normalize(history)

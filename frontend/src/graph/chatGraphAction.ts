@@ -1,3 +1,6 @@
+/**
+ * Defines graph visualization helpers for chat graph action.
+ */
 import type { GraphChatResult, ProtocolEdgeResult, RootCauseResult } from "./types.js";
 
 /**

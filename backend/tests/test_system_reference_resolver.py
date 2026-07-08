@@ -1,11 +1,16 @@
+"""Tests for system reference resolver behavior."""
+
 from backend.app.services.graph import SystemReferenceResolver
 
 
 class StubCandidateGraphService:
+    """Test double for stub candidate graph service scenarios."""
     def __init__(self, systems):
+        """Internal helper for initialize the instance."""
         self.systems = systems
 
     def list_system_candidates(self, raw_system_id, limit=40):
+        """Return system candidates."""
         query = raw_system_id.lower().replace(" ", "").replace("-", "").replace("_", "")
         matches = []
         for system_id in self.systems:
@@ -15,15 +20,19 @@ class StubCandidateGraphService:
         return matches[:limit]
 
     def list_systems(self):
+        """Return systems."""
         return self.systems
 
 
 class NoopModelClient:
+    """Test double for noop model client scenarios."""
     def generate_text(self, _prompt, _purpose="generation"):
+        """Perform generate text."""
         return '{"ranked":[]}'
 
 
 def make_resolver(systems):
+    """Perform make resolver."""
     return SystemReferenceResolver(
         graph_service=StubCandidateGraphService(systems),
         model_client=NoopModelClient(),
@@ -31,6 +40,7 @@ def make_resolver(systems):
 
 
 def test_resolver_accepts_exact_match_ignoring_case():
+    """Verify resolver accepts exact match ignoring case."""
     resolver = make_resolver(["AUTH-SVC", "PAYMENTS-SVC"])
 
     result = resolver.resolve("is auth-svc in the graph?", "auth-svc")
@@ -40,6 +50,7 @@ def test_resolver_accepts_exact_match_ignoring_case():
 
 
 def test_resolver_accepts_separator_only_difference():
+    """Verify resolver accepts separator only difference."""
     resolver = make_resolver(["AUTH-SVC", "PAYMENTS-SVC"])
 
     result = resolver.resolve("is auth svc in the graph?", "auth svc")
@@ -49,6 +60,7 @@ def test_resolver_accepts_separator_only_difference():
 
 
 def test_resolver_accepts_small_typo_only():
+    """Verify resolver accepts small typo only."""
     resolver = make_resolver(["AUTH-SVC", "PAYMENTS-SVC"])
 
     result = resolver.resolve("what is affected by auth sc?", "auth sc")
@@ -59,6 +71,7 @@ def test_resolver_accepts_small_typo_only():
 
 
 def test_resolver_does_not_auto_resolve_partial_match_to_different_system():
+    """Verify resolver does not auto resolve partial match to different system."""
     resolver = make_resolver(["HELIOS_AUTH", "PAYMENTS-SVC"])
 
     result = resolver.resolve("is auth svc in this database?", "auth svc")

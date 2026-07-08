@@ -24,10 +24,10 @@ Separate LangGraph workflows should be added only when a capability becomes
 genuinely distinct, such as full incident investigation or Kubernetes health
 analysis.
 
-Channel tools should be used sparingly and behind explicit backend policy.
-Telegram should be the first external channel MVP for alerts, suggestions, and
-queries. A later Microsoft Teams bot is feasible as a separate adapter, but the
-agent workflow should still use the same typed backend tools and audit trail.
-The model should not send arbitrary outbound messages directly; backend code
-should decide which alert or suggestion is allowed, who can receive it, and what
+Channel tools should be used sparingly and behind explicit backend policy. The
+current Telegram adapter can be extended for alerts, suggestions, and queries.
+A later Microsoft Teams bot is feasible as a separate adapter, but the agent
+workflow should still use the same typed backend tools and audit trail. The
+model should not send arbitrary outbound messages directly; backend code should
+decide which alert or suggestion is allowed, who can receive it, and what
 evidence references are included.

@@ -5,9 +5,9 @@
 Frontend files:
 
 ```text
-frontend/src/components/chat/ChatPanel.jsx
-frontend/src/hooks/useGraphChat.js
-frontend/src/api/aiApi.js
+frontend/src/components/chat/ChatPanel.tsx
+frontend/src/hooks/useGraphChat.ts
+frontend/src/api/aiApi.ts
 ```
 
 `useGraphChat()` stores:
@@ -55,6 +55,11 @@ POST /api/ai/explain
 POST /api/ai/query-graph
 GET  /api/ai/chat-sessions?userId=...&limit=30
 GET  /api/ai/chat-sessions/{session_id}/history?userId=...
+GET  /api/ai/memory-jobs/{job_id}?userId=...
+GET  /api/ai/memories/pending-review?userId=...&memoryType=...&limit=30
+GET  /api/ai/memories/{memory_id}?userId=...
+POST /api/ai/memories/{memory_id}/approve
+POST /api/ai/memories/{memory_id}/reject
 ```
 
 `POST /api/ai/explain` explains the graph context currently shown in the UI.
@@ -65,6 +70,10 @@ GET  /api/ai/chat-sessions/{session_id}/history?userId=...
 The chat-session endpoints use `PostgresSessionService` to list active sessions
 and replay visible stored chat history for the requesting anonymous browser
 user.
+
+The memory endpoints use `LongTermMemoryService` and
+`LongTermMemoryPipelineService` to expose review decisions and job status for
+accepted long-term memory proposals.
 
 
 ## GraphChatService
@@ -86,6 +95,8 @@ Main responsibilities:
 - Add graph result explanations.
 - Verify higher-risk graph answers.
 - Persist user messages, assistant messages, tool events, and session state.
+- Return memory references, memory proposals, and pipeline job references when
+  long-term memory is involved.
 
 
 ## LangGraph Investigation Agent
@@ -145,8 +156,8 @@ Tool provider files:
 
 ```text
 backend/app/services/ai_agent/tool_providers.py
-backend/app/services/ai_agent/user_preference_tool_provider.py
 backend/app/services/ai_agent/session_memory_tool_provider.py
+backend/app/services/ai_agent/long_term_memory_tool_provider.py
 ```
 
 Dependency graph tools:
@@ -177,14 +188,17 @@ tags, and limits, while backend code owns the OpenSearch DSL.
 Memory tools:
 
 ```text
-recallUserPreferences
-saveUserPreference
 proposeSessionMemoryUpdate
+recallLongTermMemory
+proposeLongTermMemory
 ```
 
-`saveUserPreference` writes only user-confirmed profile preferences.
 `proposeSessionMemoryUpdate` only proposes same-session memory updates; the
 memory coordinator validates proposals before any session state write.
+`recallLongTermMemory` retrieves active shared memories from Postgres/pgvector.
+`proposeLongTermMemory` creates governed memory proposals that must pass backend
+validation and review/pipeline processing before becoming trusted recall
+context.
 
 Graph chat remains read-only for Neo4j dependency data.
 

@@ -1,3 +1,6 @@
+/**
+ * Defines frontend constants for graph options.
+ */
 // Shared frontend constants for API calls, select options, and query mode copy.
 export const API_ROOT = import.meta.env.VITE_API_ROOT || "http://localhost:8000/api";
 export const API_BASE = import.meta.env.VITE_GRAPH_API_BASE || `${API_ROOT}/graph`;

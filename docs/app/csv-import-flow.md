@@ -4,17 +4,17 @@
 Frontend files:
 
 ```text
-frontend/src/components/ImportWorkspace.jsx
-frontend/src/hooks/useCsvImport.js
-frontend/src/api/graphApi.js
+frontend/src/components/ImportWorkspace.tsx
+frontend/src/hooks/useCsvImport.ts
+frontend/src/api/graphApi.ts
 ```
 
 Backend files:
 
 ```text
 backend/app/api/import_routes.py
-backend/app/services/csv_import/service.py
-backend/app/services/csv_import/utils.py
+backend/app/services/csv_import/csv_import_service.py
+backend/app/services/csv_import/csv_import_fields.py
 ```
 
 The import route is:

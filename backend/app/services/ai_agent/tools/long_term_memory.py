@@ -1,3 +1,5 @@
+"""Service-layer logic for long term memory."""
+
 from typing import Any, override
 
 from ..run_context import AgentRunContext
@@ -7,12 +9,16 @@ from .memory_schemas import ProposeLongTermMemoryArgs, RecallLongTermMemoryArgs
 
 # Exposes long-term memory recall and advisory proposal tools.
 class LongTermMemoryToolProvider(ToolProvider):
+    """Encapsulates long term memory tool provider behavior."""
     @override
     def build_tools(self, context: AgentRunContext | None = None) -> list[Any]:
+        """Build tools."""
         def make_tool(function: Any, name: str, description: str, args_schema: Any = None) -> Any:
+            """Perform make tool."""
             return make_structured_tool(function, name, description, args_schema)
 
         def get_context() -> AgentRunContext:
+            """Return context."""
             current = require_run_context(context)
             if not current.long_term_memory_service:
                 raise RuntimeError("Long-term memory service is not available.")
@@ -33,6 +39,7 @@ class LongTermMemoryToolProvider(ToolProvider):
             expiresAt: str = "",
             reason: str = "",
         ) -> dict[str, Any]:
+            """Perform propose long term memory."""
             current = get_context()
             proposal = {
                 "memoryType": str(memoryType or "").strip(),
@@ -56,6 +63,7 @@ class LongTermMemoryToolProvider(ToolProvider):
             systemIds: list[str] | None = None,
             limit: int = 5,
         ) -> list[dict[str, Any]]:
+            """Perform recall long term memory."""
             current = get_context()
             memories = current.long_term_memory_service.recall_memories(
                 current.user_id,

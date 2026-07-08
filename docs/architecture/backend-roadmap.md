@@ -8,7 +8,7 @@ The backend should own stable APIs for:
 - health state
 - logs and metrics lookup
 - alerts and incidents
-- chat-ops channel adapters for Telegram first and Teams later
+- the current Telegram chat-ops adapter and future Teams adapter
 - AI chat and tool execution
 - memory retrieval, memory writes, and audit records
 - operational document ingestion and retrieval

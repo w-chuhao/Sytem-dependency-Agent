@@ -5,12 +5,12 @@
 Entry file:
 
 ```text
-frontend/src/App.jsx
+frontend/src/App.tsx
 ```
 
 `App()` creates the page-level hooks:
 
-```js
+```ts
 useGraphWorkspace()
 useGraphChat({ onGraphAction: applyChatGraphAction })
 useCsvImport({ refreshAll })
@@ -22,6 +22,7 @@ Routes:
 /       -> redirects to /graph
 /graph  -> GraphWorkspace
 /import -> ImportWorkspace
+/memory-review -> MemoryReviewWorkspace
 *       -> redirects to /graph
 ```
 
@@ -33,10 +34,10 @@ Routes:
 Main files:
 
 ```text
-frontend/src/components/GraphWorkspace.jsx
-frontend/src/hooks/useGraphWorkspace.js
-frontend/src/hooks/useGraphData.js
-frontend/src/api/graphApi.js
+frontend/src/components/GraphWorkspace.tsx
+frontend/src/hooks/useGraphWorkspace.ts
+frontend/src/hooks/useGraphData.ts
+frontend/src/api/graphApi.ts
 ```
 
 `useGraphWorkspace()` owns graph UI state such as selected system, query mode,
@@ -70,7 +71,7 @@ After `queryGraph()` returns, `useGraphChat()`:
 uses:
 
 ```text
-frontend/src/graph/chatGraphAction.js
+frontend/src/graph/chatGraphAction.ts
 ```
 
 The graph action mapper converts successful tools into UI actions:
@@ -86,3 +87,18 @@ getEdgesByProtocol  -> edges-by-protocol
 
 The graph then reloads or highlights matching nodes/edges through normal graph
 state hooks.
+
+
+## Memory Review Flow
+
+Main files:
+
+```text
+frontend/src/components/MemoryReviewWorkspace.tsx
+frontend/src/api/aiApi.ts
+```
+
+The memory review workspace lists pending long-term memories for the current
+anonymous browser user and calls backend approve/reject actions. Approved
+memories become eligible for future long-term recall; rejected memories remain
+out of trusted recall.

@@ -1,3 +1,5 @@
+"""Service-layer logic for run context."""
+
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any
@@ -9,6 +11,7 @@ from .tools.result_policy import is_primary_graph_result
 # Per-run state shared by registered tool functions without storing request data globally.
 @dataclass
 class AgentRunContext:
+    """Encapsulates agent run context behavior."""
     graph_service: GraphService
     resolver: SystemReferenceResolver
     question: str
@@ -34,16 +37,19 @@ _CURRENT_RUN_CONTEXT: ContextVar[AgentRunContext | None] = ContextVar(
 
 # Gets the request-local context used by LangChain tool functions.
 def get_current_run_context() -> AgentRunContext | None:
+    """Return current run context."""
     return _CURRENT_RUN_CONTEXT.get()
 
 
 # Sets the request-local context before a LangGraph run starts.
 def set_current_run_context(context: AgentRunContext):
+    """Perform set current run context."""
     return _CURRENT_RUN_CONTEXT.set(context)
 
 
 # Restores the previous request-local context after a LangGraph run ends.
 def reset_current_run_context(token: Any) -> None:
+    """Perform reset current run context."""
     _CURRENT_RUN_CONTEXT.reset(token)
 
 
@@ -61,6 +67,7 @@ def record_tool_result(
     source: str = "dependency_graph",
 ) -> Any:
     # Preserve the existing frontend contract while LangGraph controls selection.
+    """Perform record tool result."""
     step = len(context.tool_trace) + 1
     summarized = summarizer.summarize(result)
     context.last_tool_data = result

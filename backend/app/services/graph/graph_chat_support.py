@@ -1,3 +1,5 @@
+"""Service-layer logic for graph chat support."""
+
 import json
 import re
 from typing import Any
@@ -9,6 +11,7 @@ from ..shared.constants import GRAPH_ANSWER_VERIFIER_INSTRUCTIONS, PRODUCT_FALLB
 
 # Extracts the first JSON object from model output text.
 def extract_json(text: str) -> Any:
+    """Perform extract json."""
     trimmed = str(text or "").strip()
     fenced = re.search(r"```json\s*([\s\S]*?)```", trimmed, re.IGNORECASE)
     candidate = fenced.group(1) if fenced else trimmed
@@ -18,7 +21,9 @@ def extract_json(text: str) -> Any:
 # Detects graph-chat questions that appear to request writes or destructive actions.
 class DestructiveGraphRequestPolicy:
     # Returns the first destructive-operation warning found in a question.
+    """Encapsulates destructive graph request policy behavior."""
     def detect(self, question: str) -> dict[str, Any] | None:
+        """Perform detect."""
         normalized = str(question or "").lower()
         asks_for_delete = re.search(r"\b(delete|remove|drop|detach|erase)\b", normalized)
         graph_target = re.search(
@@ -42,7 +47,9 @@ class DestructiveGraphRequestPolicy:
 # Creates compact summaries of graph tool results for prompts and responses.
 class GraphToolResultSummarizer:
     # Summarizes a tool result according to intent-specific response needs.
+    """Encapsulates graph tool result summarizer behavior."""
     def summarize(self, result: Any) -> Any:
+        """Perform summarize."""
         if result is None:
             return None
         if isinstance(result, list):
@@ -75,7 +82,9 @@ class GraphToolResultSummarizer:
 # Builds bounded prompts for product fallback answers.
 class GraphChatPromptBuilder:
     # Converts recent conversation turns into compact prompt context.
+    """Encapsulates graph chat prompt builder behavior."""
     def serialize_history(self, history: list[dict[str, Any]]) -> str:
+        """Perform serialize history."""
         if not history:
             return "[]"
         return json.dumps(
@@ -98,6 +107,7 @@ class GraphChatPromptBuilder:
         history: list[dict[str, Any]],
         context: dict[str, Any],
     ) -> str:
+        """Build product fallback prompt."""
         return "\n".join(
             [
                 *PRODUCT_FALLBACK_INSTRUCTIONS,
@@ -115,13 +125,16 @@ class GraphChatPromptBuilder:
 
 # Verifies model-written graph-chat answers against structured tool results.
 class GraphChatAnswerVerifier:
+    """Encapsulates graph chat answer verifier behavior."""
     def __init__(self, model_client: GeminiTextClient | None = None, model: str | None = None):
+        """Internal helper for initialize the instance."""
         settings = get_settings()
         self.model = model or settings.ai_verifier_model
         self.model_client = model_client or GeminiTextClient(model=self.model)
 
     # Asks the verifier model to approve, revise, or mark an answer unverified.
     def verify(self, input_data: dict[str, Any]) -> dict[str, Any]:
+        """Perform verify."""
         try:
             text = self.model_client.generate_text(
                 self._build_prompt(input_data),
@@ -144,12 +157,14 @@ class GraphChatAnswerVerifier:
 
     # Applies verifier feedback to the graph-chat result payload.
     def apply_to_result(self, agent_result: dict[str, Any], verification: dict[str, Any]) -> dict[str, Any]:
+        """Perform apply to result."""
         if verification.get("status") == "revised" and verification.get("correctedAnswer"):
             return {**agent_result, "answer": verification["correctedAnswer"], "verification": verification}
         return {**agent_result, "verification": verification}
 
     # Builds the verifier prompt from question, answer, and tool result data.
     def _build_prompt(self, input_data: dict[str, Any]) -> str:
+        """Internal helper for build prompt."""
         return "\n".join(
             [
                 *GRAPH_ANSWER_VERIFIER_INSTRUCTIONS,
@@ -164,6 +179,7 @@ class GraphChatAnswerVerifier:
 
     # Normalizes verifier model output into a stable verification object.
     def _normalize_verification(self, parsed: Any, fallback_answer: str) -> dict[str, Any]:
+        """Internal helper for normalize verification."""
         status = parsed.get("status") if isinstance(parsed, dict) else None
         if status not in {"approved", "revised", "unverified"}:
             status = "unverified"
@@ -190,6 +206,7 @@ class GraphChatAnswerVerifier:
 
     # Logs verifier status for operational visibility.
     def _log_outcome(self, verification: dict[str, Any]) -> None:
+        """Internal helper for log outcome."""
         print(
             "[Verifier] "
             f"status={verification.get('status')} "

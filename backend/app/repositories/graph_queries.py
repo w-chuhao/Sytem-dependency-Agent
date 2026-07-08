@@ -1,3 +1,5 @@
+"""Repository logic for graph queries."""
+
 MERGE_SYSTEM_QUERY = """
   MERGE (source:System {systemId: $systemId})
   SET source.systemType = $systemType

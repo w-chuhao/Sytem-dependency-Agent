@@ -1,3 +1,6 @@
+/**
+ * Defines frontend API helpers for ai api.
+ */
 import { fetchJson } from "./fetchJson.js";
 import { API_ROOT } from "../constants/graphOptions.js";
 import type {

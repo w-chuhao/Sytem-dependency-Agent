@@ -1,3 +1,5 @@
+"""Service-layer logic for short term memory."""
+
 import re
 from copy import deepcopy
 from dataclasses import dataclass, field
@@ -15,12 +17,14 @@ LAST_RESULT_SET_LIMIT = 200
 
 @dataclass
 class ShortTermMemoryUpdate:
+    """Encapsulates short term memory update behavior."""
     state: dict[str, Any]
     useful_context: list[str] = field(default_factory=list)
 
 
 # Builds deterministic session-scoped working memory from structured backend facts.
 class ShortTermMemoryBuilder:
+    """Encapsulates short term memory builder behavior."""
     _SMALL_TALK = {
         "can you hear me",
         "good afternoon",
@@ -63,6 +67,7 @@ class ShortTermMemoryBuilder:
         response: dict[str, Any],
         memory_proposals: list[dict[str, Any]] | None = None,
     ) -> ShortTermMemoryUpdate:
+        """Perform build."""
         sanitized_question = self._sanitize_text(question)
         state = self._merge_state(current_state)
         useful_context: list[str] = []
@@ -86,6 +91,7 @@ class ShortTermMemoryBuilder:
 
     # Converts structured memory notes into compact prompt history rows.
     def history_from_state(self, state: dict[str, Any]) -> list[dict[str, Any]]:
+        """Perform history from state."""
         context = state.get("recentContext") if isinstance(state, dict) else []
         if not isinstance(context, list):
             return []
@@ -102,6 +108,7 @@ class ShortTermMemoryBuilder:
         ][-RECENT_CONTEXT_LIMIT:]
 
     def _merge_state(self, state: dict[str, Any]) -> dict[str, Any]:
+        """Internal helper for merge state."""
         merged = deepcopy(DEFAULT_SESSION_STATE)
         if not isinstance(state, dict):
             return merged
@@ -118,6 +125,7 @@ class ShortTermMemoryBuilder:
         response: dict[str, Any],
         useful_context: list[str],
     ) -> None:
+        """Internal helper for update from response."""
         state["pendingClarification"] = response.get("answer") if response.get("status") == "needs_clarification" else None
         state["references"] = response.get("references") or state.get("references") or []
         state["evidence"] = response.get("evidence") or state.get("evidence") or []
@@ -172,6 +180,7 @@ class ShortTermMemoryBuilder:
         proposals: list[dict[str, Any]],
         useful_context: list[str],
     ) -> None:
+        """Internal helper for apply memory proposals."""
         filters = dict(state.get("temporaryFilters") or {})
         preferences = dict(state.get("sessionPreferences") or {})
 
@@ -202,6 +211,7 @@ class ShortTermMemoryBuilder:
         response: dict[str, Any],
         useful_context: list[str],
     ) -> None:
+        """Internal helper for update last result set."""
         source_tool = self._last_primary_tool(response.get("toolTrace") or [])
         system_ids = self._extract_system_ids(response.get("data"))
         if not system_ids:
@@ -230,6 +240,7 @@ class ShortTermMemoryBuilder:
         )
 
     def _last_primary_tool(self, tool_trace: list[Any]) -> str | None:
+        """Internal helper for last primary tool."""
         for trace_item in reversed(tool_trace):
             if not isinstance(trace_item, dict):
                 continue
@@ -239,6 +250,7 @@ class ShortTermMemoryBuilder:
         return None
 
     def _extract_system_ids(self, value: Any) -> list[str]:
+        """Internal helper for extract system ids."""
         if isinstance(value, list):
             if all(isinstance(item, str) for item in value):
                 return [item.strip() for item in value if item.strip()]
@@ -274,6 +286,7 @@ class ShortTermMemoryBuilder:
         return []
 
     def _has_non_memory_tool_trace(self, response: dict[str, Any]) -> bool:
+        """Internal helper for has non memory tool trace."""
         for trace_item in response.get("toolTrace") or []:
             if not isinstance(trace_item, dict):
                 continue
@@ -282,17 +295,20 @@ class ShortTermMemoryBuilder:
         return False
 
     def _append_capped(self, existing: list[Any], additions: list[str], limit: int) -> list[str]:
+        """Internal helper for append capped."""
         values = [str(item).strip() for item in existing if str(item).strip()]
         values.extend(str(item).strip() for item in additions if str(item).strip())
         return list(dict.fromkeys(values))[-limit:]
 
     def _sanitize_text(self, text: str) -> str:
+        """Internal helper for sanitize text."""
         sanitized = str(text or "").strip()
         for pattern in self._SECRET_PATTERNS:
             sanitized = pattern.sub(lambda match: f"{match.group(1) if match.groups() else 'secret'}=<redacted>", sanitized)
         return sanitized
 
     def _is_small_talk(self, text: str) -> bool:
+        """Internal helper for is small talk."""
         normalized = re.sub(r"[^a-z0-9 ]+", "", text.lower()).strip()
         normalized = " ".join(normalized.split())
         if self._has_memory_signal(normalized):
@@ -302,6 +318,7 @@ class ShortTermMemoryBuilder:
         return normalized in self._SMALL_TALK
 
     def _has_memory_signal(self, normalized: str) -> bool:
+        """Internal helper for has memory signal."""
         return any(
             term in normalized
             for term in [

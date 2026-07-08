@@ -1,5 +1,11 @@
+/**
+ * Defines graph visualization helpers for inspection.
+ */
 import type { GraphEdge, GraphInspection, GraphNode } from "./types.js";
 
+/**
+ * Encapsulates graph inspection factory behavior.
+ */
 export class GraphInspectionFactory {
   nodeLookup: Map<string, GraphNode>;
   edgeLookup: Map<string, GraphEdge>;

@@ -1,3 +1,5 @@
+"""Service-layer logic for dependency graph."""
+
 from typing import Any, override
 
 from ..run_context import AgentRunContext
@@ -15,58 +17,71 @@ from .dependency_graph_schemas import (
 # Exposes read-only dependency graph operations as LangChain StructuredTool objects.
 class DependencyGraphToolProvider(ToolProvider):
     # Builds the tool list while keeping the public tool names stable for prompts and traces.
+    """Encapsulates dependency graph tool provider behavior."""
     @override
     def build_tools(self, context: AgentRunContext | None = None) -> list[Any]:
+        """Build tools."""
         def make_tool(function: Any, name: str, description: str, args_schema: Any = None) -> Any:
+            """Perform make tool."""
             return make_structured_tool(function, name, description, args_schema)
 
         # Gets the active run context for nested tool functions.
         def get_context() -> AgentRunContext:
+            """Return context."""
             return require_run_context(context)
 
         # Resolves a natural-language or approximate system reference to a stored systemId.
         def resolve_system_reference(rawSystemId: str) -> dict[str, Any]:
+            """Perform resolve system reference."""
             context = get_context()
             return context.resolver.resolve(context.question, rawSystemId.strip())
 
         # Fetches one system by exact resolved systemId.
         def get_system_by_id(systemId: str) -> dict[str, Any] | None:
+            """Return system by id."""
             context = get_context()
             return context.graph_service.get_system_by_id(systemId.strip())
 
         # Lists every stored systemId.
         def list_systems() -> list[str]:
+            """Return systems."""
             context = get_context()
             return context.graph_service.list_systems()
 
         # Counts systems without exposing graph internals to the model.
         def count_systems() -> dict[str, Any]:
+            """Perform count systems."""
             context = get_context()
             systems = context.graph_service.list_systems()
             return {"count": len(systems), "label": "systems"}
 
         # Lists distinct system types available in graph node properties.
         def list_system_types() -> list[str]:
+            """Return system types."""
             context = get_context()
             return context.graph_service.list_system_types()
 
         # Lists distinct dependency protocols available on AFFECTS edges.
         def list_protocols() -> list[str]:
+            """Return protocols."""
             context = get_context()
             return context.graph_service.list_protocols()
 
         # Lists direct dependency edges matching one protocol.
         def get_edges_by_protocol(protocol: str) -> list[dict[str, Any]]:
+            """Return edges by protocol."""
             context = get_context()
             return context.graph_service.list_edges_by_protocol(protocol.strip())
 
         # Lists systems that match one stored system type.
         def get_systems_by_type(systemType: str) -> list[str]:
+            """Return systems by type."""
             context = get_context()
             return context.graph_service.list_systems_by_type(systemType.strip())
 
         # Returns explicit system IDs or falls back to the previous system result set.
         def requested_or_previous_system_ids(context: AgentRunContext, systemIds: list[str] | None = None) -> list[str]:
+            """Perform requested or previous system ids."""
             requested_system_ids = [str(system_id).strip() for system_id in (systemIds or []) if str(system_id).strip()]
             if not requested_system_ids:
                 last_result_set = context.session_state.get("lastResultSet") if isinstance(context.session_state, dict) else {}
@@ -83,6 +98,7 @@ class DependencyGraphToolProvider(ToolProvider):
             systemIds: list[str] | None,
             grouping_method: Any,
         ) -> dict[str, Any]:
+            """Perform group systems."""
             context = get_context()
             requested_system_ids = requested_or_previous_system_ids(context, systemIds)
             if not requested_system_ids:
@@ -96,41 +112,49 @@ class DependencyGraphToolProvider(ToolProvider):
 
         # Groups explicit or previous-result systems by their stored systemType.
         def group_systems_by_type(systemIds: list[str] | None = None) -> dict[str, Any]:
+            """Perform group systems by type."""
             context = get_context()
             return group_systems(systemIds, context.graph_service.group_systems_by_type)
 
         # Groups explicit or previous-result systems by their stored tier.
         def group_systems_by_tier(systemIds: list[str] | None = None) -> dict[str, Any]:
+            """Perform group systems by tier."""
             context = get_context()
             return group_systems(systemIds, context.graph_service.group_systems_by_tier)
 
         # Groups explicit or previous-result systems by their stored componentKind.
         def group_systems_by_component_kind(systemIds: list[str] | None = None) -> dict[str, Any]:
+            """Perform group systems by component kind."""
             context = get_context()
             return group_systems(systemIds, context.graph_service.group_systems_by_component_kind)
 
         # Groups explicit or previous-result systems by their stored ownerDomain.
         def group_systems_by_owner_domain(systemIds: list[str] | None = None) -> dict[str, Any]:
+            """Perform group systems by owner domain."""
             context = get_context()
             return group_systems(systemIds, context.graph_service.group_systems_by_owner_domain)
 
         # Fetches the direct downstream graph for one system.
         def get_downstream_graph(systemId: str) -> dict[str, Any]:
+            """Return downstream graph."""
             context = get_context()
             return context.graph_service.get_downstream_graph(systemId.strip())
 
         # Lists systems affected by one down or degraded system.
         def list_affected_systems(systemId: str) -> list[str]:
+            """Return affected systems."""
             context = get_context()
             return context.graph_service.list_affected_systems(systemId.strip())
 
         # Lists upstream systems that may be root-cause candidates.
         def list_root_causes(systemId: str) -> list[dict[str, Any]]:
+            """Return root causes."""
             context = get_context()
             return context.graph_service.list_root_causes(systemId.strip())
 
         # Returns full topology for broad grounded summaries when no narrow tool exists.
         def get_full_graph() -> dict[str, list[dict[str, Any]]]:
+            """Return full graph."""
             context = get_context()
             return context.graph_service.get_full_graph()
 
@@ -145,6 +169,7 @@ class DependencyGraphToolProvider(ToolProvider):
             groupBy: str = "",
             limit: int = 100,
         ) -> dict[str, Any]:
+            """Perform query dependency graph."""
             context = get_context()
             return context.graph_service.query_dependency_graph(
                 {

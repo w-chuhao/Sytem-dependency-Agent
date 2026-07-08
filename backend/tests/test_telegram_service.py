@@ -1,16 +1,21 @@
+"""Tests for telegram service behavior."""
+
 from backend.app.services.telegram import TelegramBotClient
 from backend.app.services.telegram.telegram_service import TelegramBotService, format_telegram_html
 
 
 # Provides a deterministic graph-chat double for Telegram service tests.
 class StubChatService:
+    """Test double for stub chat service scenarios."""
     def __init__(self, events=None, answer="AUTH-SVC affects PAYMENTS-SVC.", response=None):
+        """Internal helper for initialize the instance."""
         self.calls = []
         self.events = events if events is not None else []
         self.answer = answer
         self.response = response
 
     def answer_graph_query(self, question, history=None, user_id="", session_id=""):
+        """Perform answer graph query."""
         self.events.append("answer_graph_query")
         self.calls.append(
             {
@@ -27,17 +32,21 @@ class StubChatService:
 
 # Captures outbound Telegram messages without calling Telegram.
 class StubTelegramClient:
+    """Test double for stub telegram client scenarios."""
     def __init__(self, events=None):
+        """Internal helper for initialize the instance."""
         self.messages = []
         self.actions = []
         self.events = events if events is not None else []
 
     def send_message(self, chat_id, text, parse_mode=None):
+        """Perform send message."""
         self.events.append("send_message")
         self.messages.append({"chat_id": chat_id, "text": text, "parse_mode": parse_mode})
         return {"ok": True}
 
     def send_chat_action(self, chat_id, action="typing"):
+        """Perform send chat action."""
         self.events.append("send_chat_action")
         self.actions.append({"chat_id": chat_id, "action": action})
         return {"ok": True}
@@ -45,6 +54,7 @@ class StubTelegramClient:
 
 # Verifies that Telegram text messages are routed through graph chat.
 def test_telegram_service_routes_text_message_to_graph_chat():
+    """Verify telegram service routes text message to graph chat."""
     events = []
     chat_service = StubChatService(events)
     telegram_client = StubTelegramClient(events)
@@ -75,6 +85,7 @@ def test_telegram_service_routes_text_message_to_graph_chat():
 
 # Verifies that Telegram command handling stays in the channel adapter.
 def test_telegram_service_handles_start_command_without_graph_chat():
+    """Verify telegram service handles start command without graph chat."""
     chat_service = StubChatService()
     telegram_client = StubTelegramClient()
     service = TelegramBotService(chat_service=chat_service, telegram_client=telegram_client)
@@ -90,6 +101,7 @@ def test_telegram_service_handles_start_command_without_graph_chat():
 
 # Verifies that Telegram greetings do not create graph-chat sessions.
 def test_telegram_service_handles_greeting_without_graph_chat():
+    """Verify telegram service handles greeting without graph chat."""
     chat_service = StubChatService()
     telegram_client = StubTelegramClient()
     service = TelegramBotService(chat_service=chat_service, telegram_client=telegram_client)
@@ -110,6 +122,7 @@ def test_telegram_service_handles_greeting_without_graph_chat():
 
 # Verifies that non-text updates are ignored cleanly.
 def test_telegram_service_ignores_update_without_text_message():
+    """Verify telegram service ignores update without text message."""
     service = TelegramBotService(chat_service=StubChatService(), telegram_client=StubTelegramClient())
 
     result = service.handle_update({"callback_query": {"id": "abc"}})
@@ -118,6 +131,7 @@ def test_telegram_service_ignores_update_without_text_message():
 
 
 def test_telegram_service_formats_markdown_for_telegram_html():
+    """Verify telegram service formats markdown for telegram html."""
     chat_service = StubChatService(
         answer=(
             "The `payment-app` may affect **order-app**.\n\n"
@@ -140,6 +154,7 @@ def test_telegram_service_formats_markdown_for_telegram_html():
 
 
 def test_telegram_service_adds_full_affected_system_list():
+    """Verify telegram service adds full affected system list."""
     chat_service = StubChatService(
         response={
             "answer": (
@@ -184,6 +199,7 @@ def test_telegram_service_adds_full_affected_system_list():
 
 
 def test_telegram_service_reports_queued_long_term_memory():
+    """Verify telegram service reports queued long term memory."""
     chat_service = StubChatService(
         response={
             "answer": "The auth-app resolution note was captured.",
@@ -214,6 +230,7 @@ def test_telegram_service_reports_queued_long_term_memory():
 
 
 def test_telegram_service_reports_rejected_long_term_memory():
+    """Verify telegram service reports rejected long term memory."""
     chat_service = StubChatService(
         response={
             "answer": "The auth-app resolution note was captured.",
@@ -241,6 +258,7 @@ def test_telegram_service_reports_rejected_long_term_memory():
 
 
 def test_telegram_service_removes_unconfirmed_memory_saved_claim():
+    """Verify telegram service removes unconfirmed memory saved claim."""
     chat_service = StubChatService(
         response={
             "answer": (
@@ -259,6 +277,7 @@ def test_telegram_service_removes_unconfirmed_memory_saved_claim():
 
 
 def test_telegram_service_formats_web_style_sections_for_graph_answer():
+    """Verify telegram service formats web style sections for graph answer."""
     chat_service = StubChatService(
         response={
             "answer": (
@@ -295,12 +314,14 @@ def test_telegram_service_formats_web_style_sections_for_graph_answer():
 
 
 def test_format_telegram_html_handles_mixed_inline_tokens_and_escaping():
+    """Verify format telegram html handles mixed inline tokens and escaping."""
     assert format_telegram_html("`payment-app` -> **order-app** & <web>") == (
         "<code>payment-app</code> -&gt; <b>order-app</b> &amp; &lt;web&gt;"
     )
 
 
 def test_format_telegram_html_converts_markdown_headings():
+    """Verify format telegram html converts markdown headings."""
     assert format_telegram_html("### Operational Context\nCheck `payment-app` & gateway.") == (
         "<b>Operational Context</b>\n"
         "Check <code>payment-app</code> &amp; gateway."
@@ -308,16 +329,21 @@ def test_format_telegram_html_converts_markdown_headings():
 
 
 def test_telegram_client_sends_parse_mode_payload(monkeypatch):
+    """Verify telegram client sends parse mode payload."""
     calls = []
 
     class StubResponse:
+        """Test double for stub response scenarios."""
         def raise_for_status(self):
+            """Perform raise for status."""
             return None
 
         def json(self):
+            """Perform json."""
             return {"ok": True}
 
     def fake_post(url, json=None, timeout=None):
+        """Perform fake post."""
         calls.append({"url": url, "json": json, "timeout": timeout})
         return StubResponse()
 
@@ -342,16 +368,21 @@ def test_telegram_client_sends_parse_mode_payload(monkeypatch):
 
 
 def test_telegram_client_sends_typing_action_payload(monkeypatch):
+    """Verify telegram client sends typing action payload."""
     calls = []
 
     class StubResponse:
+        """Test double for stub response scenarios."""
         def raise_for_status(self):
+            """Perform raise for status."""
             return None
 
         def json(self):
+            """Perform json."""
             return {"ok": True}
 
     def fake_post(url, json=None, timeout=None):
+        """Perform fake post."""
         calls.append({"url": url, "json": json, "timeout": timeout})
         return StubResponse()
 

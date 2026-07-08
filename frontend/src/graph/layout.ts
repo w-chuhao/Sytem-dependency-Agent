@@ -1,3 +1,6 @@
+/**
+ * Defines graph visualization helpers for layout.
+ */
 function getConcentricScore(node) {
   const degree = Number(node.data("degree")) || node.connectedEdges().length || 0;
   const tier = node.data("nodeTier");

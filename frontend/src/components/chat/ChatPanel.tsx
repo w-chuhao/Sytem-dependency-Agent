@@ -1,3 +1,6 @@
+/**
+ * Defines React UI components for chat panel.
+ */
 import { useEffect, useRef } from "react";
 import { ChatToolExplanation } from "./ChatToolExplanation.js";
 import { ChatBubble } from "./ChatBubble.js";
@@ -22,6 +25,9 @@ export function ChatPanel({
 }) {
   const threadRef = useRef(null);
 
+  /**
+   * Handles submit.
+   */
   function handleSubmit(event) {
     event.preventDefault();
     if (loading || !question.trim()) {
@@ -30,6 +36,9 @@ export function ChatPanel({
     onSubmit();
   }
 
+  /**
+   * Handles key down.
+   */
   function handleKeyDown(event) {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
@@ -45,6 +54,9 @@ export function ChatPanel({
     thread.scrollTop = thread.scrollHeight;
   }, [history, loading, result, error]);
 
+  /**
+   * Provides return.
+   */
   return (
     <section className="chat-panel">
       <div className="chat-panel-head">

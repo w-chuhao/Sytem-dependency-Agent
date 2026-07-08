@@ -1,3 +1,5 @@
+"""Service-layer logic for memory coordinator."""
+
 from typing import Any
 
 from ..memory import (
@@ -13,6 +15,7 @@ from .short_term_memory import ShortTermMemoryBuilder
 
 # Owns durable chat-session loading, event writes, and quick-access state updates.
 class GraphChatMemoryCoordinator:
+    """Encapsulates graph chat memory coordinator behavior."""
     def __init__(
         self,
         session_service: PostgresSessionService | None = None,
@@ -23,6 +26,7 @@ class GraphChatMemoryCoordinator:
         memory_write_guard: MemoryWriteGuard | None = None,
         long_term_memory_write_guard: LongTermMemoryWriteGuard | None = None,
     ):
+        """Internal helper for initialize the instance."""
         self.session_service = session_service or PostgresSessionService()
         self.long_term_memory_service = long_term_memory_service or LongTermMemoryService()
         self.long_term_memory_pipeline_service = long_term_memory_pipeline_service or LongTermMemoryPipelineService(
@@ -35,6 +39,7 @@ class GraphChatMemoryCoordinator:
 
     # Creates or resumes a durable chat session and loads event/state memory.
     def prepare(self, user_id: str, session_id: str, question: str) -> dict[str, Any] | None:
+        """Perform prepare."""
         normalized_user_id = str(user_id or "").strip()
         if not normalized_user_id:
             self._log_tool("skipMemory", {"reason": "missing userId"})
@@ -88,6 +93,7 @@ class GraphChatMemoryCoordinator:
         question: str,
         response: dict[str, Any],
     ) -> dict[str, Any]:
+        """Perform finalize."""
         if not memory_context:
             return response
 
@@ -223,9 +229,11 @@ class GraphChatMemoryCoordinator:
         return response_with_memory
 
     def _log_tool(self, tool_name: str, payload: dict[str, Any]) -> None:
+        """Internal helper for log tool."""
         print("[MemoryTool]", {"tool": tool_name, **payload})
 
     def _build_display_response(self, response: dict[str, Any]) -> dict[str, Any]:
+        """Internal helper for build display response."""
         return {
             key: response.get(key)
             for key in [
@@ -256,6 +264,7 @@ class GraphChatMemoryCoordinator:
         write_results: list[dict[str, Any]],
         queued_jobs: list[dict[str, Any]],
     ) -> None:
+        """Internal helper for attach queued long term jobs."""
         queued_iter = iter(queued_jobs)
         for result in write_results:
             result.pop("proposal", None)
@@ -263,6 +272,7 @@ class GraphChatMemoryCoordinator:
                 result["job"] = next(queued_iter, None)
 
     def _display_memory_write_results(self, write_results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Internal helper for display memory write results."""
         display_results = []
         for result in write_results:
             display = {

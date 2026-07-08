@@ -1,9 +1,10 @@
 # System Dependency Platform
 
 Full-stack app for exploring system dependency propagation, importing
-dependency data, creating systems, and asking read-only AI graph questions. The
-frontend is a Vite + React app. The backend is a FastAPI service backed by
-Neo4j for graph data and Postgres for AI chat memory.
+dependency data, creating systems, reviewing long-term memory proposals, and
+asking read-only AI graph questions. The frontend is a Vite + React TypeScript
+app. The backend is a FastAPI service backed by Neo4j for graph data and
+Postgres for AI chat sessions, memory, and memory pipeline state.
 
 ## Features
 - Searchable system selector fed from Neo4j
@@ -15,9 +16,12 @@ Neo4j for graph data and Postgres for AI chat memory.
 - CSV dependency import with preview before apply
 - AI graph chat with durable chat sessions, session state, tool traces, and
   user preference memory
+- Shared long-term memory proposals, review actions, pgvector recall, and
+  asynchronous memory pipeline status
+- Telegram webhook/polling adapter over the same graph-chat backend services
 
 ## Tech stack
-- Frontend: Vite, React, Cytoscape
+- Frontend: Vite, React, TypeScript, Cytoscape
 - Backend: FastAPI, Neo4j Python Driver, psycopg
 - AI workflow: LangGraph, LangChain tools, Gemini
 - Databases: Neo4j for dependencies, Postgres for chat/session memory
@@ -69,6 +73,11 @@ Apply the Postgres memory schema when using durable chat memory:
 
 ```
 psql "$POSTGRES_DSN" -f backend/migrations/001_agent_memory.sql
+psql "$POSTGRES_DSN" -f backend/migrations/002_long_term_memory.sql
+psql "$POSTGRES_DSN" -f backend/migrations/003_long_term_memory_hnsw_index.sql
+psql "$POSTGRES_DSN" -f backend/migrations/004_long_term_memory_pipeline.sql
+psql "$POSTGRES_DSN" -f backend/migrations/005_shared_long_term_memory_scope.sql
+psql "$POSTGRES_DSN" -f backend/migrations/006_long_term_memory_evaluation_statuses.sql
 ```
 
 Install and start:
@@ -82,10 +91,7 @@ If you are already inside the `backend` folder, run:
 ```
 python -m uvicorn app.main:app --reload
 python -m app.memory_pipeline_worker --loop
-D:\Anaconda\envs\htx\python.exe -m app.telegram_polling
-POSTGRES -> htx abcd1234 127.0.0.1 5433 system
-Get-Content backend\scripts\clear_postgres_tables.sql | docker exec -i htx-pgvector-5433 psql -U htx -d system
-
+python -m app.telegram_polling
 ```
 
 From the project root, you can also start the backend with:
@@ -148,6 +154,21 @@ Base URL: `http://localhost:8000`
 - `GET /api/ai/chat-sessions/{session_id}/history?userId=...`
   Returns stored visible chat history for a session owned by that user.
 
+- `GET /api/ai/memory-jobs/{job_id}?userId=...`
+  Returns status for a queued or processed long-term memory pipeline job.
+
+- `GET /api/ai/memories/pending-review?userId=...&memoryType=...&limit=30`
+  Lists long-term memories waiting for an explicit user review decision.
+
+- `GET /api/ai/memories/{memory_id}?userId=...`
+  Returns one pending memory review item with evidence and warning context.
+
+- `POST /api/ai/memories/{memory_id}/approve`
+  Approves a pending-review memory for future recall.
+
+- `POST /api/ai/memories/{memory_id}/reject`
+  Rejects a pending-review memory so it is not recalled as trusted context.
+
 - `POST /api/import/csv`
   Imports dependency rows from CSV text. Send JSON like:
   `{ "csvText": "...", "filename": "systems.csv", "apply": false }`
@@ -161,11 +182,19 @@ Base URL: `http://localhost:8000`
   same CSV. Edge rows require `protocol`, `interaction_type`, `impact`, and
   `propagate`.
 
+- `POST /api/telegram/webhook`
+  Receives Telegram webhook updates and delegates supported messages to the
+  graph-chat backend through the Telegram service adapter.
+
 ## Notes
 - Frontend requests default to `http://localhost:8000/api`.
 - Override the frontend backend with `VITE_API_ROOT`, `VITE_GRAPH_API_BASE`, or `VITE_AI_API_BASE`.
 - Add `AI_MODEL_API_KEY` to `backend/.env` to enable graph chat, candidate reranking, answer verification, and graph explanations.
-- Add `POSTGRES_DSN` to enable durable chat sessions and preferences.
+- Add `POSTGRES_DSN` to enable durable chat sessions, preferences, long-term
+  memory, review actions, and memory pipeline state.
+- Add `TELEGRAM_BOT_TOKEN` to enable Telegram webhook or polling integration.
+- Optional: run `python -m app.memory_pipeline_worker --loop` from `backend`
+  to process accepted long-term memory jobs outside request handling.
 - Optional: `SYSTEM_CANDIDATE_POOL_LIMIT` controls how many Neo4j node IDs are
   shortlisted before Gemini reranks ambiguous system references.
 - Graph chat uses a bounded LangGraph tool loop and predefined backend tools
@@ -176,8 +205,8 @@ Base URL: `http://localhost:8000`
 - The long-term architecture direction is routed through `docs/future-architecture.md`. Future changes should keep the dependency graph
   as the center of the product while preparing for Kubernetes discovery,
   observability integrations, incident detection, OpenSearch-backed retrieval,
-  typed AI tooling, and chat-ops channels such as a Telegram bot MVP followed
-  by a possible Microsoft Teams bot.
+  typed AI tooling, the current Telegram adapter, and a possible Microsoft
+  Teams bot later.
 - The AI architecture intentionally uses approved typed tools instead of
   model-generated Cypher, SQL, OpenSearch DSL, Loki queries, or PromQL in the
   normal user workflow. Future generic tools should expose flexible validated

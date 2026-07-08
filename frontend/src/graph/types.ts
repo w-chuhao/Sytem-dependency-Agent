@@ -1,3 +1,6 @@
+/**
+ * Defines graph visualization helpers for types.
+ */
 export type GraphProperties = Record<string, unknown>;
 
 export type GraphNode = {

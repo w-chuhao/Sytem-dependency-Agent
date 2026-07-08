@@ -1,3 +1,5 @@
+"""Service-layer logic for memory curation."""
+
 import json
 from typing import Any
 
@@ -26,11 +28,13 @@ MEMORY_CURATION_INSTRUCTIONS = [
 
 # Extracts manually supplied incident/postmortem text into long-term memory proposals.
 class MemoryCurationService:
+    """Encapsulates memory curation service behavior."""
     def __init__(
         self,
         model_client: GeminiTextClient | None = None,
         resolver: SystemReferenceResolver | None = None,
     ):
+        """Internal helper for initialize the instance."""
         self.model_client = model_client or GeminiTextClient()
         self.resolver = resolver
 
@@ -40,6 +44,7 @@ class MemoryCurationService:
         history: list[dict[str, Any]],
         resolver: SystemReferenceResolver,
     ) -> dict[str, Any]:
+        """Perform curate."""
         active_resolver = self.resolver or resolver
         proposal_result = self._extract_proposal(question, history)
         if not proposal_result.get("shouldStore"):
@@ -78,6 +83,7 @@ class MemoryCurationService:
         }
 
     def _extract_proposal(self, question: str, history: list[dict[str, Any]]) -> dict[str, Any]:
+        """Internal helper for extract proposal."""
         try:
             parsed = extract_json(
                 self.model_client.generate_text(
@@ -93,6 +99,7 @@ class MemoryCurationService:
         return parsed
 
     def _build_prompt(self, question: str, history: list[dict[str, Any]]) -> str:
+        """Internal helper for build prompt."""
         return "\n".join(
             [
                 *MEMORY_CURATION_INSTRUCTIONS,
@@ -114,6 +121,7 @@ class MemoryCurationService:
         proposal: dict[str, Any],
         resolver: SystemReferenceResolver,
     ) -> dict[str, Any]:
+        """Internal helper for normalize proposal."""
         memory_type = str(proposal.get("memoryType") or "").strip()
         if memory_type not in LONG_TERM_MEMORY_TYPES:
             return {}
@@ -151,6 +159,7 @@ class MemoryCurationService:
         value: Any,
         resolver: SystemReferenceResolver,
     ) -> list[str]:
+        """Internal helper for resolve system ids."""
         if not isinstance(value, list):
             return []
 
@@ -169,6 +178,7 @@ class MemoryCurationService:
         return list(dict.fromkeys(system_ids))
 
     def _build_embedding_text(self, memory_type: str, title: str, summary: str, details: Any) -> str:
+        """Internal helper for build embedding text."""
         parts = [f"type: {memory_type}", f"title: {title}", f"summary: {summary}"]
         if isinstance(details, dict):
             for key in ("likelyCause", "impact", "resolution", "dependencyPath", "observedSignals"):
@@ -178,18 +188,21 @@ class MemoryCurationService:
         return "\n".join(parts)
 
     def _display_proposal(self, proposal: dict[str, Any]) -> dict[str, Any]:
+        """Internal helper for display proposal."""
         return {
             key: proposal.get(key)
             for key in ["memoryType", "title", "summary", "confidence", "systemIds", "evidenceReferences"]
         }
 
     def _bounded_confidence(self, value: Any) -> float:
+        """Internal helper for bounded confidence."""
         try:
             return max(0.0, min(1.0, float(value)))
         except (TypeError, ValueError):
             return 0.0
 
     def _unsupported_response(self, reason: str) -> dict[str, Any]:
+        """Internal helper for unsupported response."""
         return {
             "status": "unsupported",
             "intent": "memoryCuration",

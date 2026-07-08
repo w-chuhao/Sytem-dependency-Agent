@@ -1,3 +1,5 @@
+"""Service-layer logic for csv import service."""
+
 import csv
 import io
 from typing import Any
@@ -37,7 +39,9 @@ ALLOWED_IMPACTS = {"critical", "degraded", "non_blocking", "informational"}
 # text chunks for vector search.
 class CsvTextParser:
     # Reads CSV text and returns normalized headers plus non-empty rows.
+    """Encapsulates csv text parser behavior."""
     def parse(self, csv_text: str) -> dict[str, Any]:
+        """Perform parse."""
         normalized_text = str(csv_text or "").lstrip("\ufeff")
         reader = csv.reader(io.StringIO(normalized_text))
         rows = [row for row in reader if any(str(cell).strip() for cell in row)]
@@ -62,11 +66,14 @@ class CsvTextParser:
 # names can be accepted without requiring one exact CSV format.
 class CsvImportRowMapper:
     # Builds and sanitizes a dependency import record from one raw row.
+    """Encapsulates csv import row mapper behavior."""
     def map(self, raw_row: dict[str, Any]) -> dict[str, Any]:
+        """Perform map."""
         return self.sanitize(self.build_heuristic_record(raw_row))
 
     # Infers dependency fields from known CSV header patterns.
     def build_heuristic_record(self, row: dict[str, Any]) -> dict[str, Any]:
+        """Build heuristic record."""
         record = {
             "sourceSystemId": read_first_value(row, CSV_FIELD_PATTERNS["sourceSystemId"]),
             "sourceDisplayName": read_first_value(row, CSV_FIELD_PATTERNS["sourceDisplayName"]),
@@ -107,6 +114,7 @@ class CsvImportRowMapper:
 
     # Normalizes a mapped import record into the expected backend shape.
     def sanitize(self, record: dict[str, Any]) -> dict[str, Any]:
+        """Perform sanitize."""
         confidence = record.get("confidence")
         try:
             confidence_value = float(confidence)
@@ -140,7 +148,9 @@ class CsvImportRowMapper:
 # Validates raw and mapped CSV import rows before persistence.
 class CsvImportRecordValidator:
     # Reports missing or malformed fields in the original CSV row.
+    """Encapsulates csv import record validator behavior."""
     def validate_raw_row(self, raw_row: dict[str, Any]) -> list[str]:
+        """Perform validate raw row."""
         issues = []
         source_system_id = read_first_value(raw_row, CSV_FIELD_PATTERNS["sourceSystemId"])
         protocol = read_first_value(raw_row, CSV_FIELD_PATTERNS["protocol"])
@@ -166,6 +176,7 @@ class CsvImportRecordValidator:
 
     # Reports issues remaining after a row has been mapped and canonicalized.
     def validate_mapped_record(self, record: dict[str, Any]) -> list[str]:
+        """Perform validate mapped record."""
         issues = list(dict.fromkeys(record.get("issues", [])))
         if record.get("action") == "skip":
             return issues
@@ -191,11 +202,14 @@ class CsvImportRecordValidator:
 
 # Builds a corrected CSV document from editable preview rows.
 class EditableCsvBuilder:
+    """Encapsulates editable csv builder behavior."""
     def __init__(self):
+        """Internal helper for initialize the instance."""
         self.headers = IMPORT_HEADERS
 
     # Builds the final serialized representation from accumulated rows.
     def build(self, rows: list[dict[str, Any]]) -> str:
+        """Perform build."""
         output = io.StringIO()
         writer = csv.writer(output, lineterminator="\n")
         writer.writerow(self.headers)
@@ -227,7 +241,9 @@ class EditableCsvBuilder:
 # Canonicalization keeps imported relationships attached to stable System
 # identifiers, which is more useful for graph traversal than storing aliases.
 class SystemReferenceCanonicalizer:
+    """Encapsulates system reference canonicalizer behavior."""
     def __init__(self, resolver: SystemReferenceResolver | None = None):
+        """Internal helper for initialize the instance."""
         self.resolver = resolver or SystemReferenceResolver()
 
     # Canonicalizes source and target IDs while preserving validation issues.
@@ -237,6 +253,7 @@ class SystemReferenceCanonicalizer:
         mapped_record: dict[str, Any],
         filename: str,
     ) -> dict[str, Any]:
+        """Perform canonicalize."""
         resolved_record = dict(mapped_record)
         issues = list(mapped_record.get("issues", []))
         row_context = f"CSV import row from {filename or 'unknown.csv'}.\nRow data: {raw_row}"
@@ -255,6 +272,7 @@ class SystemReferenceCanonicalizer:
         field: str,
         label: str,
     ) -> None:
+        """Internal helper for canonicalize field."""
         if not resolved_record.get(field):
             return
 
@@ -279,6 +297,7 @@ class SystemReferenceCanonicalizer:
 # Coordinates CSV parsing, mapping, validation, duplicate detection, and
 # persistence. This is the current ingestion pipeline for dependency data.
 class CsvImportService:
+    """Encapsulates csv import service behavior."""
     def __init__(
         self,
         graph_service: GraphService | None = None,
@@ -288,6 +307,7 @@ class CsvImportService:
         canonicalizer: SystemReferenceCanonicalizer | None = None,
         editable_csv_builder: EditableCsvBuilder | None = None,
     ):
+        """Internal helper for initialize the instance."""
         self.graph_service = graph_service or GraphService()
         self.parser = parser or CsvTextParser()
         self.row_mapper = row_mapper or CsvImportRowMapper()
@@ -299,6 +319,7 @@ class CsvImportService:
 
     # Previews or applies CSV dependency rows and returns row-level outcomes.
     def import_dependencies(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Perform import dependencies."""
         csv_text = str(payload.get("csvText") or "")
         apply_import = bool(payload.get("apply"))
         filename = str(payload.get("filename") or "").strip()
@@ -327,6 +348,7 @@ class CsvImportService:
 
     # Collects source IDs that this same CSV batch can create before edges run.
     def collect_planned_source_ids(self, rows: list[dict[str, Any]]) -> set[str]:
+        """Perform collect planned source ids."""
         return {
             normalize_identifier(row.get("mapped", {}).get("sourceSystemId"))
             for row in rows
@@ -336,6 +358,7 @@ class CsvImportService:
 
     # Converts one parsed CSV row into preview data with mapped fields and issues.
     def map_import_row(self, raw_row: dict[str, Any], index: int, filename: str) -> dict[str, Any]:
+        """Perform map import row."""
         raw_issues = self.validator.validate_raw_row(raw_row)
         heuristic_record = self.row_mapper.map(raw_row)
         initial_mapped = {
@@ -354,6 +377,7 @@ class CsvImportService:
 
     # Flags duplicate dependency rows within one CSV import batch.
     def mark_duplicate_rows(self, rows: list[dict[str, Any]]) -> None:
+        """Perform mark duplicate rows."""
         first_row_by_key: dict[tuple[str, ...], int] = {}
 
         for row in rows:
@@ -376,6 +400,7 @@ class CsvImportService:
 
     # Builds a normalized key used to detect duplicate dependency rows.
     def build_duplicate_key(self, mapped: dict[str, Any]) -> tuple[str, ...] | None:
+        """Build duplicate key."""
         source_system_id = str(mapped.get("sourceSystemId") or "").strip().lower()
         target_system_id = str(mapped.get("targetSystemId") or "").strip().lower()
         protocol = str(mapped.get("protocol") or "").strip().lower()
@@ -392,6 +417,7 @@ class CsvImportService:
 
     # Flags edge rows whose target is neither in Neo4j nor planned in this CSV.
     def mark_missing_targets(self, rows: list[dict[str, Any]], planned_source_ids: set[str]) -> None:
+        """Perform mark missing targets."""
         existing_target_cache: dict[str, bool] = {}
 
         for row in rows:
@@ -416,6 +442,7 @@ class CsvImportService:
 
     # Adds a validation issue only if it is not already present.
     def add_unique_issue(self, target: dict[str, Any], issue: str) -> None:
+        """Perform add unique issue."""
         issues = target.setdefault("issues", [])
         if issue not in issues:
             issues.append(issue)
@@ -429,6 +456,7 @@ class CsvImportService:
     ) -> dict[str, int]:
         # The import is all-or-nothing for validation errors: one bad row keeps
         # the batch in preview/edit mode instead of partially updating Neo4j.
+        """Perform persist valid rows."""
         if not apply_import or has_validation_errors:
             return {"importedCount": 0, "skippedCount": len(rows)}
 

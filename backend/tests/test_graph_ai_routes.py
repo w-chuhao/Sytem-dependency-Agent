@@ -1,3 +1,5 @@
+"""Tests for graph ai routes behavior."""
+
 from fastapi.testclient import TestClient
 
 from backend.app.api.graph_ai_routes import (
@@ -13,23 +15,29 @@ from backend.app.services.shared.concurrency import GlobalConcurrencyTimeoutErro
 
 # Provides a test double used to isolate behavior in this test module.
 class StubExplanationService:
+    """Test double for stub explanation service scenarios."""
     def __init__(self):
+        """Internal helper for initialize the instance."""
         self.context = None
 
     # Returns a deterministic explanation for route tests.
     def explain_graph_context(self, context):
+        """Perform explain graph context."""
         self.context = context
         return "Explanation text."
 
 
 # Provides a test double used to isolate behavior in this test module.
 class StubChatService:
+    """Test double for stub chat service scenarios."""
     def __init__(self):
+        """Internal helper for initialize the instance."""
         self.question = None
         self.history = None
 
     # Returns a deterministic graph-chat response for route tests.
     def answer_graph_query(self, question, history, user_id="", session_id=""):
+        """Perform answer graph query."""
         self.question = question
         self.history = history
         self.user_id = user_id
@@ -47,11 +55,14 @@ class StubChatService:
 
 # Provides a route-level concurrency double for graph-chat tests.
 class StubConcurrencyController:
+    """Test double for stub concurrency controller scenarios."""
     def __init__(self, error=None):
+        """Internal helper for initialize the instance."""
         self.error = error
         self.request = None
 
     def run(self, user_id, session_id, action):
+        """Perform run."""
         self.request = (user_id, session_id)
         if self.error:
             raise self.error
@@ -60,14 +71,18 @@ class StubConcurrencyController:
 
 # Provides a durable session service double for chat-session route tests.
 class StubSessionService:
+    """Test double for stub session service scenarios."""
     def __init__(self):
+        """Internal helper for initialize the instance."""
         self.deleted = False
 
     def delete_expired_sessions(self):
+        """Perform delete expired sessions."""
         self.deleted = True
         return 0
 
     def list_sessions(self, user_id, limit=30):
+        """Return sessions."""
         self.list_request = (user_id, limit)
         return [
             {
@@ -79,17 +94,21 @@ class StubSessionService:
         ]
 
     def load_frontend_history_for_user(self, user_id, session_id):
+        """Load frontend history for user."""
         self.history_request = (user_id, session_id)
         return [{"role": "user", "message": "List systems"}]
 
 
 # Provides a long-term memory service double for review route tests.
 class StubLongTermMemoryService:
+    """Test double for stub long term memory service scenarios."""
     def __init__(self, error=None):
+        """Internal helper for initialize the instance."""
         self.error = error
         self.request = None
 
     def list_pending_review_memories(self, user_id, memory_type="", limit=30):
+        """Return pending review memories."""
         self.request = ("list", user_id, memory_type, limit)
         if self.error:
             raise self.error
@@ -104,6 +123,7 @@ class StubLongTermMemoryService:
         ]
 
     def get_memory_for_review(self, user_id, memory_id):
+        """Return memory for review."""
         self.request = ("get", user_id, memory_id)
         if self.error:
             raise self.error
@@ -114,6 +134,7 @@ class StubLongTermMemoryService:
         }
 
     def approve_pending_memory(self, user_id, memory_id):
+        """Perform approve pending memory."""
         self.request = ("approve", user_id, memory_id)
         if self.error:
             raise self.error
@@ -124,6 +145,7 @@ class StubLongTermMemoryService:
         }
 
     def reject_pending_memory(self, user_id, memory_id):
+        """Perform reject pending memory."""
         self.request = ("reject", user_id, memory_id)
         if self.error:
             raise self.error
@@ -142,6 +164,7 @@ def make_client(
     concurrency_controller=None,
     long_term_memory_service=None,
 ):
+    """Perform make client."""
     app = create_app()
     if explanation_service:
         app.dependency_overrides[get_graph_explanation_service] = lambda: explanation_service
@@ -158,6 +181,7 @@ def make_client(
 
 # Verifies that explain route returns text.
 def test_explain_route_returns_text():
+    """Verify explain route returns text."""
     service = StubExplanationService()
     client = make_client(explanation_service=service)
 
@@ -170,6 +194,7 @@ def test_explain_route_returns_text():
 
 # Verifies that explain route rejects missing query mode.
 def test_explain_route_rejects_missing_query_mode():
+    """Verify explain route rejects missing query mode."""
     client = make_client(explanation_service=StubExplanationService())
 
     response = client.post("/api/ai/explain", json={"queryMode": ""})
@@ -180,6 +205,7 @@ def test_explain_route_rejects_missing_query_mode():
 
 # Verifies that query graph route returns chat result.
 def test_query_graph_route_returns_chat_result():
+    """Verify query graph route returns chat result."""
     service = StubChatService()
     concurrency = StubConcurrencyController()
     client = make_client(chat_service=service, concurrency_controller=concurrency)
@@ -205,6 +231,7 @@ def test_query_graph_route_returns_chat_result():
 
 # Verifies that query graph route rejects missing question.
 def test_query_graph_route_rejects_missing_question():
+    """Verify query graph route rejects missing question."""
     client = make_client(chat_service=StubChatService())
 
     response = client.post("/api/ai/query-graph", json={"question": ""})
@@ -215,6 +242,7 @@ def test_query_graph_route_rejects_missing_question():
 
 # Verifies that the graph-chat route reports a busy session as a conflict.
 def test_query_graph_route_returns_conflict_when_session_is_busy():
+    """Verify query graph route returns conflict when session is busy."""
     client = make_client(
         chat_service=StubChatService(),
         concurrency_controller=StubConcurrencyController(SessionLockTimeoutError("This chat session is already processing another request.")),
@@ -231,6 +259,7 @@ def test_query_graph_route_returns_conflict_when_session_is_busy():
 
 # Verifies that the graph-chat route reports global capacity pressure.
 def test_query_graph_route_returns_rate_limit_when_graph_chat_capacity_is_full():
+    """Verify query graph route returns rate limit when graph chat capacity is full."""
     client = make_client(
         chat_service=StubChatService(),
         concurrency_controller=StubConcurrencyController(GlobalConcurrencyTimeoutError("Too many graph-chat requests are running. Try again shortly.")),
@@ -247,6 +276,7 @@ def test_query_graph_route_returns_rate_limit_when_graph_chat_capacity_is_full()
 
 # Verifies that chat-session list route returns active sessions for one user.
 def test_chat_sessions_route_lists_sessions():
+    """Verify chat sessions route lists sessions."""
     service = StubSessionService()
     client = make_client(session_service=service)
 
@@ -260,6 +290,7 @@ def test_chat_sessions_route_lists_sessions():
 
 # Verifies that chat-session history route returns visible stored history.
 def test_chat_session_history_route_returns_history():
+    """Verify chat session history route returns history."""
     service = StubSessionService()
     client = make_client(session_service=service)
 
@@ -279,6 +310,7 @@ def test_chat_session_history_route_returns_history():
 
 # Verifies that the memory review queue route returns pending memories.
 def test_pending_review_memories_route_lists_queue():
+    """Verify pending review memories route lists queue."""
     service = StubLongTermMemoryService()
     client = make_client(long_term_memory_service=service)
 
@@ -294,6 +326,7 @@ def test_pending_review_memories_route_lists_queue():
 
 # Verifies that users can approve a pending-review memory through the API.
 def test_approve_pending_memory_route_activates_memory():
+    """Verify approve pending memory route activates memory."""
     service = StubLongTermMemoryService()
     client = make_client(long_term_memory_service=service)
 
@@ -309,6 +342,7 @@ def test_approve_pending_memory_route_activates_memory():
 
 # Verifies that users can reject a pending-review memory through the API.
 def test_reject_pending_memory_route_rejects_memory():
+    """Verify reject pending memory route rejects memory."""
     service = StubLongTermMemoryService()
     client = make_client(long_term_memory_service=service)
 
@@ -324,6 +358,7 @@ def test_reject_pending_memory_route_rejects_memory():
 
 # Verifies that production dependencies reuse service instances between requests.
 def test_ai_route_dependencies_are_cached():
+    """Verify ai route dependencies are cached."""
     get_graph_explanation_service.cache_clear()
     get_graph_chat_service.cache_clear()
     get_long_term_memory_service.cache_clear()

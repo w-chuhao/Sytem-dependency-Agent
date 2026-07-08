@@ -1,3 +1,5 @@
+"""FastAPI route definitions for import routes."""
+
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -7,25 +9,29 @@ from ..services.csv_import import CsvImportService
 
 
 class CsvImportPayload(BaseModel):
+    """CSV import payload for preview or apply mode."""
+
     csvText: str = ""
     filename: str = ""
     apply: bool = False
 
 
 def get_csv_import_service() -> CsvImportService:
+    """Build the CSV import service dependency."""
+
     return CsvImportService()
 
 
 router = APIRouter(prefix="/api/import")
 
 
-# Entry point for structured dependency ingestion.
-# This imports graph rows only; it does not chunk text or build embeddings.
 @router.post("/csv")
 async def import_csv(
     request: Request,
     service: CsvImportService = Depends(get_csv_import_service),
 ) -> dict[str, Any]:
+    """Import structured dependency rows without creating embeddings."""
+
     payload = await _read_import_payload(request)
 
     if not payload.csvText:
@@ -38,10 +44,9 @@ async def import_csv(
     }
 
 
-# Normalizes JSON or raw-text CSV import requests into one payload shape so the
-# service can run the same preview/apply pipeline for both frontend uploads and
-# direct text/csv API calls.
 async def _read_import_payload(request: Request) -> CsvImportPayload:
+    """Normalize JSON or raw-text CSV requests into the same payload shape."""
+
     content_type = request.headers.get("content-type", "")
 
     if content_type.startswith("text/csv") or content_type.startswith("text/plain"):

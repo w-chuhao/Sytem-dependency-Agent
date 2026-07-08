@@ -1,3 +1,4 @@
+/* Styles the results area of the frontend. */
 .results {
   max-height: 72vh;
   overflow: auto;

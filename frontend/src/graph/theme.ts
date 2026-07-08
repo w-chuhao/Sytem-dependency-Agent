@@ -31,10 +31,8 @@
 export function readCyTheme() {
   const root = getComputedStyle(document.documentElement);
 
-  // Read a CSS custom property as a string token with a fallback.
   const get = (name, fallback) => root.getPropertyValue(name).trim() || fallback;
 
-  // Read a CSS custom property as a number so Cytoscape can consume dimensions.
   const getNum = (name, fallback) => {
     const raw = root.getPropertyValue(name).trim();
     const parsed = Number(raw);

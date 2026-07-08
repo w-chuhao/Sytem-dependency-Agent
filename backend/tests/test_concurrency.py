@@ -1,3 +1,5 @@
+"""Tests for concurrency behavior."""
+
 import threading
 
 import pytest
@@ -12,6 +14,7 @@ from backend.app.services.shared.concurrency import (
 
 
 def test_session_lock_manager_blocks_same_session_while_allowing_different_session():
+    """Verify session lock manager blocks same session while allowing different session."""
     manager = SessionLockManager()
 
     with manager.acquire("user-1", "session-1", timeout_seconds=0.1):
@@ -23,6 +26,7 @@ def test_session_lock_manager_blocks_same_session_while_allowing_different_sessi
 
 
 def test_concurrency_limiter_times_out_when_capacity_is_full():
+    """Verify concurrency limiter times out when capacity is full."""
     limiter = ConcurrencyLimiter(1)
 
     with limiter.acquire(timeout_seconds=0.1):
@@ -32,6 +36,7 @@ def test_concurrency_limiter_times_out_when_capacity_is_full():
 
 
 def test_graph_chat_concurrency_controller_serializes_same_session():
+    """Verify graph chat concurrency controller serializes same session."""
     controller = GraphChatConcurrencyController(
         session_locks=SessionLockManager(),
         graph_chat_limiter=ConcurrencyLimiter(2),
@@ -43,6 +48,7 @@ def test_graph_chat_concurrency_controller_serializes_same_session():
     errors = []
 
     def hold_session():
+        """Perform hold session."""
         controller.run(
             "user-1",
             "session-1",

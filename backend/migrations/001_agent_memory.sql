@@ -1,3 +1,4 @@
+-- SQL script for 001 agent memory.
 CREATE TABLE IF NOT EXISTS agent_sessions (
     id UUID PRIMARY KEY,
     user_id TEXT NOT NULL,

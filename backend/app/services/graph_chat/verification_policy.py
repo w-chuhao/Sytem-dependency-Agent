@@ -1,3 +1,5 @@
+"""Service-layer logic for verification policy."""
+
 from typing import Any
 
 from .constants import LOW_RISK_GRAPH_TOOLS, VERIFICATION_KEYWORD_PATTERN
@@ -6,7 +8,9 @@ from .constants import LOW_RISK_GRAPH_TOOLS, VERIFICATION_KEYWORD_PATTERN
 # Decides when graph answers need the extra verifier model call.
 class GraphAnswerVerificationPolicy:
     # Returns True for graph answers with higher hallucination or ambiguity risk.
+    """Encapsulates graph answer verification policy behavior."""
     def should_verify(self, question: str, agent_result: dict[str, Any]) -> bool:
+        """Perform should verify."""
         if agent_result.get("status") in {"needs_clarification", "unsupported"}:
             return False
 
@@ -42,6 +46,7 @@ class GraphAnswerVerificationPolicy:
         tool_trace: list[dict[str, Any]],
         agent_result: dict[str, Any],
     ) -> bool:
+        """Perform has ambiguous resolution signal."""
         if len(agent_result.get("candidates") or []) > 1:
             return True
 

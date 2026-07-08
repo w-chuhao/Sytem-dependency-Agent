@@ -12,13 +12,13 @@ In the longer term, this same pattern can be extended beyond dependency lookup. 
 
 "At a high level, the current system has four main parts.
 
-First is the frontend. The React library and Vite web app gives users a chat interface, a graph view, and CSV import tools.
+First is the frontend. The React and Vite TypeScript web app gives users a chat interface, a graph view, a memory review screen, and CSV import tools.
 
 Second is the backend. FastAPI receives the request, validates it, and passes it into the graph chat workflow. This is where the LangGraph orchestration, LangChain tools, Gemini integration, and backend safety logic live.
 
 Third is the graph database. Neo4j is the source of truth for dependency data. It stores `System` nodes and directed `AFFECTS` relationships, together with node metadata like tier, component kind, and owner domain, plus relationship metadata like protocol, interaction type, impact, propagation, and reason.
 
-The postgres database is used to store short-term memory to provide session context to allow more related and detailed AI prompts. In the future we will integrate long-term memory for compact governed records such as user preferences, investigation summaries, failure patterns, and how past incidents were handled. Raw system logs and full incident documents should stay in the selected observability or search backend, such as OpenSearch, with Postgres memory storing summaries and evidence references.
+The postgres database stores chat sessions, short-term session memory, user preferences, governed long-term memory records, memory review state, and memory pipeline jobs. Long-term memory is used for compact governed records such as investigation summaries, failure patterns, and how past incidents were handled. Raw system logs and full incident documents should stay in the selected observability or search backend, such as OpenSearch, with Postgres memory storing summaries and evidence references.
 
 Fourth is the AI agent. Gemini helps with routing, tool selection, answer drafting, and verification, but it does not directly query the database. All graph access still goes through approved backend tools and services.
 
@@ -44,9 +44,9 @@ So the main point of this slide is that the product is one workspace: ask the ch
 
 At the top is the raw Neo4j view. This is where the dependency graph actually lives. It is structured for impact analysis, root-cause checks, and dependency exploration across `System` nodes and directed `AFFECTS` relationships.
 
-At the bottom is the Postgres side. This is not a second copy of the dependency graph. It stores the SQL memory layer that supports the AI workflow, such as session state and related chat memory records.
+At the bottom is the Postgres side. This is not a second copy of the dependency graph. It stores the SQL memory layer that supports the AI workflow, such as session state, chat memory records, governed long-term memories, and memory pipeline status.
 
-The reason this separation matters is that graph truth and AI memory have different jobs. Neo4j holds the dependency facts, while Postgres holds conversational context and short-term memory around the agent workflow."
+The reason this separation matters is that graph truth and AI memory have different jobs. Neo4j holds the dependency facts, while Postgres holds conversational context, reviewable memory, and durable operational summaries around the agent workflow."
 
 ## Slide 5: Sample Prompt
 
@@ -58,7 +58,7 @@ The agent then turns that prompt into approved backend tool calls. Those tools q
 
 Finally, the UI shows the response together with supporting structure such as graph highlights and verification-related metadata.
 
-In the future the AI explanation will be powered with long-term memory also, using compact summaries and evidence references for past incidents, failure patterns, and relevant operational evidence.
+The AI explanation can also use approved long-term memory when relevant, using compact summaries and evidence references for past incidents, failure patterns, and relevant operational evidence.
 
 So this slide is useful for setting up the rest of the presentation: the user asks one natural-language question, and the system handles the translation, data retrieval, and grounded response."
 

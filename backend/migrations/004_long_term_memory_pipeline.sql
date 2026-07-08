@@ -1,3 +1,4 @@
+-- SQL script for 004 long term memory pipeline.
 CREATE TABLE IF NOT EXISTS long_term_memory_ingestion_jobs (
     id UUID PRIMARY KEY,
     user_id TEXT NOT NULL,

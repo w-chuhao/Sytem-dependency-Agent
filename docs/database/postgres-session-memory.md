@@ -11,6 +11,7 @@ backend/migrations/002_long_term_memory.sql
 backend/migrations/003_long_term_memory_hnsw_index.sql
 backend/migrations/004_long_term_memory_pipeline.sql
 backend/migrations/005_shared_long_term_memory_scope.sql
+backend/migrations/006_long_term_memory_evaluation_statuses.sql
 ```
 
 SQL-side table inventory:

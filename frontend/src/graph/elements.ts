@@ -1,3 +1,6 @@
+/**
+ * Defines graph visualization helpers for elements.
+ */
 import { wrapNodeLabel } from "../utils/formatters.js";
 import { getNodeScope, getNodeStatus, getNodeTier } from "./status.js";
 
@@ -11,6 +14,9 @@ const NODE_TIER_SIZES = {
   default: { size: 56, labelSize: 9, labelWidth: 54 }
 };
 
+/**
+ * Returns node visual size.
+ */
 function getNodeVisualSize(tier, isPrimary, isConnectedHub) {
   const base = NODE_TIER_SIZES[tier] || NODE_TIER_SIZES.default;
   if (isPrimary) {

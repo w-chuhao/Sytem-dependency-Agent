@@ -1,3 +1,5 @@
+"""Service-layer logic for system reference resolver."""
+
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -10,11 +12,13 @@ from .dependency_graph_service import GraphService
 
 # Normalizes identifiers for stable comparison and fuzzy matching.
 def normalize_identifier(value: str) -> str:
+    """Perform normalize identifier."""
     return re.sub(r"[^a-z0-9]+", "", str(value or "").lower().strip())
 
 
 # Splits identifiers into comparable search tokens.
 def tokenize_identifier(value: str) -> list[str]:
+    """Perform tokenize identifier."""
     return [
         token
         for token in re.split(r"[^a-z0-9]+", str(value or "").lower())
@@ -24,6 +28,7 @@ def tokenize_identifier(value: str) -> list[str]:
 
 # Computes a bounded Levenshtein edit distance for typo-tolerant exact matching.
 def edit_distance(left: str, right: str, max_distance: int = 2) -> int:
+    """Perform edit distance."""
     if left == right:
         return 0
     if abs(len(left) - len(right)) > max_distance:
@@ -50,6 +55,7 @@ def edit_distance(left: str, right: str, max_distance: int = 2) -> int:
 @dataclass
 # Stores one candidate system match and its ranking details.
 class CandidateScore:
+    """Encapsulates candidate score behavior."""
     system_id: str
     score: int
     reasons: list[str]
@@ -57,6 +63,7 @@ class CandidateScore:
 
 # Resolves user-provided system references to canonical graph system IDs.
 class SystemReferenceResolver:
+    """Encapsulates system reference resolver behavior."""
     AUTO_RESOLVE_EDIT_DISTANCE = 2
     MIN_NOT_FOUND_CANDIDATE_SCORE = 20
     MIN_AMBIGUOUS_CANDIDATE_SCORE = 55
@@ -67,12 +74,14 @@ class SystemReferenceResolver:
         candidate_limit: int = 40,
         model_client: GeminiTextClient | None = None,
     ):
+        """Internal helper for initialize the instance."""
         self.graph_service = graph_service or GraphService()
         self.candidate_limit = candidate_limit
         self.model_client = model_client or GeminiTextClient()
 
     # Ranks candidate system IDs and returns resolved, ambiguous, or not-found status.
     def resolve(self, question: str, raw_system_id: str) -> dict[str, Any]:
+        """Perform resolve."""
         trimmed = str(raw_system_id or "").strip()
         if not trimmed:
             return self._not_found_response(trimmed, [])
@@ -117,6 +126,7 @@ class SystemReferenceResolver:
 
     # Finds an exact match after case and separator normalization.
     def _find_exact_or_normalized_match(self, raw_system_id: str, candidate_pool: list[str]) -> str | None:
+        """Internal helper for find exact or normalized match."""
         raw_lower = raw_system_id.lower()
         raw_normalized = normalize_identifier(raw_system_id)
         for system_id in candidate_pool:
@@ -133,6 +143,7 @@ class SystemReferenceResolver:
         reason: str,
         candidates: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
+        """Internal helper for resolved response."""
         return {
             "status": "resolved",
             "resolvedSystemId": system_id,
@@ -146,6 +157,7 @@ class SystemReferenceResolver:
         raw_system_id: str,
         candidates: list[dict[str, Any]],
     ) -> dict[str, Any]:
+        """Internal helper for not found response."""
         return {
             "status": "not_found",
             "message": self._build_not_found_message(raw_system_id, candidates),
@@ -156,6 +168,7 @@ class SystemReferenceResolver:
 
     # Formats the resolver message used by the graph agent for clarification answers.
     def _build_not_found_message(self, raw_system_id: str, candidates: list[dict[str, Any]]) -> str:
+        """Internal helper for build not found message."""
         raw_label = raw_system_id or "the requested system"
         if candidates:
             return f"System '{raw_label}' was not found in the graph. The closest known system is '{candidates[0]['systemId']}'."
@@ -169,6 +182,7 @@ class SystemReferenceResolver:
         db_candidates: list[str],
         question: str,
     ) -> list[dict[str, Any]]:
+        """Internal helper for score candidates."""
         scored: list[dict[str, Any]] = []
         for index, system_id in enumerate(candidate_pool):
             candidate_score = self._score_one(raw_system_id, system_id)
@@ -203,6 +217,7 @@ class SystemReferenceResolver:
         raw_system_id: str,
         scored: list[dict[str, Any]],
     ) -> list[dict[str, Any]]:
+        """Internal helper for apply gemini ranking."""
         if len(scored) <= 1:
             return scored
 
@@ -235,6 +250,7 @@ class SystemReferenceResolver:
 
     # Scores one candidate using exact, substring, and token similarity signals.
     def _score_one(self, raw_system_id: str, candidate: str) -> CandidateScore:
+        """Internal helper for score one."""
         raw_lower = str(raw_system_id or "").lower().strip()
         candidate_lower = str(candidate or "").lower().strip()
         raw_normalized = normalize_identifier(raw_system_id)
@@ -281,6 +297,7 @@ class SystemReferenceResolver:
         raw_system_id: str,
         canonical_system_id: str,
     ) -> str:
+        """Internal helper for build suggested question."""
         if raw_system_id:
             replaced = re.sub(
                 re.escape(raw_system_id),

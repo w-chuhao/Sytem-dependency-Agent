@@ -11,7 +11,7 @@ backend/app/api/graph_routes.py
 Service file:
 
 ```text
-backend/app/services/graph/service.py
+backend/app/services/graph/dependency_graph_service.py
 ```
 
 Repository files:

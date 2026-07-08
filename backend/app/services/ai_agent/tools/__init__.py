@@ -1,3 +1,5 @@
+"""Package marker for tools imports."""
+
 __all__ = [
     "DEPENDENCY_GRAPH_TOOL_METADATA",
     "GRAPH_TOOL_METADATA",
@@ -25,6 +27,7 @@ __all__ = [
 
 
 def __getattr__(name: str):
+    """Internal helper for getattr."""
     if name in {"ToolProvider", "make_structured_tool", "require_run_context"}:
         from . import base
 

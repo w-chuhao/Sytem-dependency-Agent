@@ -1,3 +1,5 @@
+"""Service-layer logic for long term memory pipeline."""
+
 import argparse
 import re
 import time
@@ -29,6 +31,7 @@ PIPELINE_STAGES = [
 
 @dataclass(frozen=True)
 class PipelineChunk:
+    """Encapsulates pipeline chunk behavior."""
     text: str
     token_count: int
     metadata: dict[str, Any]
@@ -36,12 +39,14 @@ class PipelineChunk:
 
 # Runs the durable ingestion lifecycle for curated long-term memory proposals.
 class LongTermMemoryPipelineService:
+    """Encapsulates long term memory pipeline service behavior."""
     def __init__(
         self,
         repository: LongTermMemoryPipelineRepository | None = None,
         memory_service: LongTermMemoryService | None = None,
         rag_verifier: RagEvidenceVerifier | None = None,
     ):
+        """Internal helper for initialize the instance."""
         self.repository = repository or LongTermMemoryPipelineRepository()
         self.memory_service = memory_service or LongTermMemoryService()
         self.rag_verifier = rag_verifier or RagEvidenceVerifier()
@@ -60,6 +65,7 @@ class LongTermMemoryPipelineService:
         source_event_ids: list[str] | None = None,
         scope_id: str = DEFAULT_MEMORY_SCOPE_ID,
     ) -> list[dict[str, Any]]:
+        """Perform enqueue many."""
         return [
             self.enqueue_proposal(user_id, proposal, source_session_id, source_event_ids or [], scope_id)
             for proposal in proposals
@@ -73,6 +79,7 @@ class LongTermMemoryPipelineService:
         source_event_ids: list[str] | None = None,
         scope_id: str = DEFAULT_MEMORY_SCOPE_ID,
     ) -> dict[str, Any]:
+        """Perform enqueue proposal."""
         normalized_user_id = self.memory_service._required_user_id(user_id)
         normalized_scope_id = self.memory_service._normalize_scope_id(scope_id)
         job = self.repository.enqueue_job(
@@ -90,11 +97,13 @@ class LongTermMemoryPipelineService:
         return self._map_job_reference(job, proposal)
 
     def process_next_batch(self, limit: int | None = None) -> list[dict[str, Any]]:
+        """Perform process next batch."""
         batch_limit = limit or self.settings.memory_pipeline_job_batch_size
         jobs = self.repository.claim_next_jobs(max(1, int(batch_limit or 5)))
         return [self.process_claimed_job(job) for job in jobs]
 
     def process_claimed_job(self, job: dict[str, Any]) -> dict[str, Any]:
+        """Perform process claimed job."""
         try:
             return self._process_job(job)
         except Exception as error:
@@ -102,6 +111,7 @@ class LongTermMemoryPipelineService:
             return {"jobId": str(job["id"]), "status": "failed", "error": str(error)}
 
     def get_job_for_user(self, job_id: str, user_id: str) -> dict[str, Any] | None:
+        """Return job for user."""
         row = self.repository.get_job_for_user(UUID(str(job_id)), str(user_id or "").strip())
         if not row:
             return None
@@ -109,6 +119,7 @@ class LongTermMemoryPipelineService:
         return self._map_job_reference(row, proposal)
 
     def _process_job(self, job: dict[str, Any]) -> dict[str, Any]:
+        """Internal helper for process job."""
         proposal = job.get("proposal") if isinstance(job.get("proposal"), dict) else {}
         self.repository.update_job_stage(job["id"], "ingestion")
         source_text, warnings = self._build_source_text(proposal)
@@ -207,6 +218,7 @@ class LongTermMemoryPipelineService:
         }
 
     def _build_source_text(self, proposal: dict[str, Any]) -> tuple[str, list[str]]:
+        """Internal helper for build source text."""
         source_text = str(proposal.get("sourceText") or proposal.get("embeddingText") or "").strip()
         if not source_text:
             source_text = "\n".join(
@@ -227,6 +239,7 @@ class LongTermMemoryPipelineService:
         return self._redact(source_text), warnings
 
     def _process_proposal(self, proposal: dict[str, Any], source_text: str) -> dict[str, Any]:
+        """Internal helper for process proposal."""
         normalized = {
             **proposal,
             "memoryType": str(proposal.get("memoryType") or "").strip(),
@@ -252,6 +265,7 @@ class LongTermMemoryPipelineService:
         return {"proposal": normalized, "sourceText": source_text, "warnings": warnings}
 
     def _enrich(self, proposal: dict[str, Any], source_text: str) -> dict[str, Any]:
+        """Internal helper for enrich."""
         embedding_text = str(proposal.get("embeddingText") or "").strip()
         if not embedding_text:
             embedding_text = "\n".join(
@@ -280,6 +294,7 @@ class LongTermMemoryPipelineService:
         }
 
     def _chunk_text(self, text: str, metadata: dict[str, Any]) -> list[PipelineChunk]:
+        """Internal helper for chunk text."""
         tokens = self._tokens(text)
         if not tokens:
             return []
@@ -313,6 +328,7 @@ class LongTermMemoryPipelineService:
         embedded_chunks: list[tuple[PipelineChunk, list[float]]],
         warnings: list[str],
     ) -> dict[str, Any]:
+        """Internal helper for evaluate with retries."""
         max_attempts = max(1, int(job.get("max_attempts") or self.settings.memory_pipeline_max_attempts or 3))
         evaluation = {}
         for attempt in range(1, max_attempts + 1):
@@ -330,6 +346,7 @@ class LongTermMemoryPipelineService:
         warnings: list[str],
         attempt: int = 1,
     ) -> dict[str, Any]:
+        """Internal helper for evaluate."""
         query_embedding = embedded_chunks[0][1] if embedded_chunks else []
         top_k = max(1, int(self.settings.memory_pipeline_eval_top_k or 5))
         retrieval_results = self.repository.search_chunks(
@@ -365,6 +382,7 @@ class LongTermMemoryPipelineService:
         retrieval_results: list[dict[str, Any]],
         top_k: int,
     ) -> dict[str, Any]:
+        """Internal helper for evaluate self retrieval."""
         return {
             "selfRetrievalHit": any(str(row.get("id")) == str(memory_id) for row in retrieval_results),
             "bestSimilarity": max([float(row.get("similarity") or 0) for row in retrieval_results] or [0]),
@@ -372,6 +390,7 @@ class LongTermMemoryPipelineService:
         }
 
     def _retrieval_warnings(self, metrics: dict[str, Any]) -> list[str]:
+        """Internal helper for retrieval warnings."""
         warnings = []
         if not metrics["selfRetrievalHit"]:
             warnings.append("self_retrieval_miss")
@@ -380,15 +399,18 @@ class LongTermMemoryPipelineService:
         return warnings
 
     def _verifier_warnings(self, verifier_result: dict[str, Any]) -> list[str]:
+        """Internal helper for verifier warnings."""
         status = verifier_result.get("status")
         return [f"rag_verifier_{status}"] if status in {"failed", "skipped", "unverified"} else []
 
     def _evaluation_status(self, warnings: list[str], verifier_result: dict[str, Any]) -> str:
+        """Internal helper for evaluation status."""
         if verifier_result.get("status") in {"failed", "unverified"}:
             return "failed"
         return "warning" if warnings else "passed"
 
     def _memory_status_for_evaluation(self, evaluation: dict[str, Any]) -> str:
+        """Internal helper for memory status for evaluation."""
         if evaluation.get("status") == "passed":
             return "active"
         if evaluation.get("status") == "warning":
@@ -396,6 +418,7 @@ class LongTermMemoryPipelineService:
         return "rejected"
 
     def _rejection_reason(self, evaluation: dict[str, Any]) -> str:
+        """Internal helper for rejection reason."""
         verifier = (evaluation.get("metrics") or {}).get("ragVerifier") or {}
         details = []
         details.extend(verifier.get("issues") or [])
@@ -406,6 +429,7 @@ class LongTermMemoryPipelineService:
         )
 
     def _embedded_chunk_count(self, embedded_chunks: list[tuple[PipelineChunk, list[float]]]) -> int:
+        """Internal helper for embedded chunk count."""
         return sum(1 for _chunk, embedding in embedded_chunks if embedding)
 
     def _verify_rag_evidence(
@@ -414,6 +438,7 @@ class LongTermMemoryPipelineService:
         embedded_chunks: list[tuple[PipelineChunk, list[float]]],
         retrieval_results: list[dict[str, Any]],
     ) -> dict[str, Any]:
+        """Internal helper for verify rag evidence."""
         chunks = [
             {
                 "chunkIndex": index,
@@ -433,6 +458,7 @@ class LongTermMemoryPipelineService:
         )
 
     def _summarize_retrieval_results(self, results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Internal helper for summarize retrieval results."""
         summarized = []
         for row in results[: max(1, int(self.settings.memory_pipeline_eval_top_k or 5))]:
             summarized.append(
@@ -450,6 +476,7 @@ class LongTermMemoryPipelineService:
         return summarized
 
     def _map_job_reference(self, job: dict[str, Any], proposal: dict[str, Any]) -> dict[str, Any]:
+        """Internal helper for map job reference."""
         return {
             "type": "long_term_memory_job",
             "jobId": str(job.get("id")),
@@ -463,6 +490,7 @@ class LongTermMemoryPipelineService:
         }
 
     def _config_snapshot(self) -> dict[str, Any]:
+        """Internal helper for config snapshot."""
         return {
             "maxSourceChars": self.settings.memory_pipeline_max_source_chars,
             "chunkTokenTarget": self.settings.memory_pipeline_chunk_token_target,
@@ -474,32 +502,39 @@ class LongTermMemoryPipelineService:
         }
 
     def _tokens(self, text: str) -> list[str]:
+        """Internal helper for tokens."""
         return re.findall(r"\S+", str(text or ""))
 
     def _compact(self, value: Any) -> str:
+        """Internal helper for compact."""
         return " ".join(str(value or "").split())
 
     def _truncate(self, value: str, max_length: int) -> str:
+        """Internal helper for truncate."""
         return str(value or "")[:max(1, int(max_length))].rstrip()
 
     def _redact(self, text: str) -> str:
+        """Internal helper for redact."""
         redacted = str(text or "")
         for pattern in self._secret_patterns:
             redacted = pattern.sub(lambda match: f"{match.group(1) if match.groups() else 'secret'}=<redacted>", redacted)
         return redacted
 
     def _normalize_system_ids(self, value: Any) -> list[str]:
+        """Internal helper for normalize system ids."""
         if not isinstance(value, list):
             return []
         return list(dict.fromkeys(str(item or "").strip() for item in value if str(item or "").strip()))[:20]
 
     def _bounded_confidence(self, value: Any) -> float:
+        """Internal helper for bounded confidence."""
         try:
             return max(0.0, min(1.0, float(value)))
         except (TypeError, ValueError):
             return 0.0
 
     def _uuid_list(self, values: list[str]) -> list[UUID]:
+        """Internal helper for uuid list."""
         uuids = []
         for value in values:
             try:
@@ -509,6 +544,7 @@ class LongTermMemoryPipelineService:
         return uuids
 
     def _format_details(self, details: Any) -> str:
+        """Internal helper for format details."""
         if not isinstance(details, dict):
             return ""
         parts = []
@@ -520,10 +556,12 @@ class LongTermMemoryPipelineService:
 
 
 def run_worker_once(limit: int | None = None) -> list[dict[str, Any]]:
+    """Perform run worker once."""
     return LongTermMemoryPipelineService().process_next_batch(limit)
 
 
 def run_worker_loop(limit: int | None = None, sleep_seconds: float = 5.0) -> None:
+    """Perform run worker loop."""
     service = LongTermMemoryPipelineService()
     while True:
         results = service.process_next_batch(limit)
@@ -533,6 +571,7 @@ def run_worker_loop(limit: int | None = None, sleep_seconds: float = 5.0) -> Non
 
 
 def main(argv: list[str] | None = None) -> None:
+    """Perform main."""
     parser = argparse.ArgumentParser(description="Process queued long-term memory pipeline jobs.")
     parser.add_argument("--once", action="store_true", help="Process one batch and exit.")
     parser.add_argument("--loop", action="store_true", help="Continuously process queued jobs.")

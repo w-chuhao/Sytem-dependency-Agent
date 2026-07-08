@@ -1,3 +1,6 @@
+/**
+ * Defines React UI components for results panel.
+ */
 import { Fragment } from "react";
 import { PropertyRows } from "./PropertyRows.js";
 
@@ -81,6 +84,9 @@ function renderAiSummary(summary) {
     return null;
   }
 
+  /**
+   * Provides return.
+   */
   return (
     <div className="ai-summary" aria-live="polite">
       {blocks.map((block, index) => {
@@ -124,6 +130,9 @@ export function ResultsPanel({
   aiLoading,
   aiError
 }) {
+  /**
+   * Provides return.
+   */
   return (
     <div className="results">
       <div className="results-head">

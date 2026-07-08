@@ -1,3 +1,6 @@
+/**
+ * Defines graph visualization helpers for view state.
+ */
 import type { DependencyGraph, GraphEdge, GraphNode, ProtocolEdgeResult, RootCauseResult } from "./types.js";
 
 /**

@@ -1,3 +1,5 @@
+"""Tests for long term memory behavior."""
+
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -9,16 +11,21 @@ from backend.app.services.memory.long_term_memory import LongTermMemoryService, 
 
 
 class FakeEmbeddingClient:
+    """Test double for fake embedding client scenarios."""
     def __init__(self):
+        """Internal helper for initialize the instance."""
         self.requests = []
 
     def embed_text(self, text, purpose="embedding"):
+        """Perform embed text."""
         self.requests.append((purpose, text))
         return [0.1, 0.2, 0.3]
 
 
 class FakeLongTermMemoryRepository:
+    """Test double for fake long term memory repository scenarios."""
     def __init__(self):
+        """Internal helper for initialize the instance."""
         self.inserted = []
         self.rows = {}
         self.list_rows = []
@@ -39,6 +46,7 @@ class FakeLongTermMemoryRepository:
         self.status_updates = []
 
     def insert_memory(self, memory):
+        """Perform insert memory."""
         self.inserted.append(memory)
         return {
             **memory,
@@ -50,10 +58,12 @@ class FakeLongTermMemoryRepository:
         }
 
     def list_memories(self, scope_id, memory_type="", system_ids=None, limit=10):
+        """Return memories."""
         self.list_request = (scope_id, memory_type, system_ids, limit)
         return self.list_rows[:limit]
 
     def list_memories_by_status(self, scope_id, status, memory_type="", limit=30):
+        """Return memories by status."""
         self.list_status_request = (scope_id, status, memory_type, limit)
         return [
             row
@@ -64,12 +74,14 @@ class FakeLongTermMemoryRepository:
         ][:limit]
 
     def get_memory(self, memory_id, scope_id):
+        """Return memory."""
         row = self.rows.get(str(memory_id))
         if row and row.get("scope_id") == scope_id and row.get("status") != "deleted":
             return row
         return None
 
     def update_review_status(self, memory_id, scope_id, status):
+        """Update review status."""
         self.status_updates.append((str(memory_id), scope_id, status))
         row = self.rows.get(str(memory_id))
         if not row or row.get("scope_id") != scope_id or row.get("status") != "pending_review":
@@ -79,21 +91,26 @@ class FakeLongTermMemoryRepository:
         return row
 
     def search_memories(self, scope_id, query_embedding, memory_type="", system_ids=None, limit=5):
+        """Perform search memories."""
         self.search_request = (scope_id, query_embedding, memory_type, system_ids, limit)
         return self.search_rows[:limit]
 
 
 class FakeLongTermMemoryPipelineRepository:
+    """Test double for fake long term memory pipeline repository scenarios."""
     def __init__(self):
+        """Internal helper for initialize the instance."""
         self.search_request = None
         self.rows = []
 
     def search_chunks(self, scope_id, query_embedding, memory_type="", system_ids=None, limit=5):
+        """Perform search chunks."""
         self.search_request = (scope_id, query_embedding, memory_type, system_ids, limit)
         return self.rows
 
 
 def test_long_term_memory_guard_accepts_failure_pattern_with_evidence():
+    """Verify long term memory guard accepts failure pattern with evidence."""
     guard = LongTermMemoryWriteGuard()
 
     decision = guard.validate(
@@ -115,6 +132,7 @@ def test_long_term_memory_guard_accepts_failure_pattern_with_evidence():
 
 
 def test_long_term_memory_guard_rejects_secret_like_memory():
+    """Verify long term memory guard rejects secret like memory."""
     guard = LongTermMemoryWriteGuard()
 
     decision = guard.validate(
@@ -132,6 +150,7 @@ def test_long_term_memory_guard_rejects_secret_like_memory():
 
 
 def test_long_term_memory_guard_rejects_memory_without_subject_system():
+    """Verify long term memory guard rejects memory without subject system."""
     guard = LongTermMemoryWriteGuard()
 
     decision = guard.validate(
@@ -150,6 +169,7 @@ def test_long_term_memory_guard_rejects_memory_without_subject_system():
 
 
 def test_long_term_memory_tool_schema_requires_confidence():
+    """Verify long term memory tool schema requires confidence."""
     with pytest.raises(ValueError):
         ProposeLongTermMemoryArgs(
             memoryType="failure_pattern",
@@ -160,6 +180,7 @@ def test_long_term_memory_tool_schema_requires_confidence():
 
 
 def test_long_term_memory_tool_schema_requires_system_ids():
+    """Verify long term memory tool schema requires system ids."""
     with pytest.raises(ValueError):
         ProposeLongTermMemoryArgs(
             memoryType="resolution_note",
@@ -172,6 +193,7 @@ def test_long_term_memory_tool_schema_requires_system_ids():
 
 @pytest.mark.parametrize("confidence", [-0.1, 1.1])
 def test_long_term_memory_tool_schema_rejects_invalid_confidence_range(confidence):
+    """Verify long term memory tool schema rejects invalid confidence range."""
     with pytest.raises(ValueError):
         ProposeLongTermMemoryArgs(
             memoryType="failure_pattern",
@@ -183,6 +205,7 @@ def test_long_term_memory_tool_schema_rejects_invalid_confidence_range(confidenc
 
 
 def test_long_term_memory_schema_allows_low_confidence_for_backend_rejection():
+    """Verify long term memory schema allows low confidence for backend rejection."""
     args = ProposeLongTermMemoryArgs(
         memoryType="failure_pattern",
         title="auth-app outage impact",
@@ -200,6 +223,7 @@ def test_long_term_memory_schema_allows_low_confidence_for_backend_rejection():
 
 
 def test_long_term_memory_service_embeds_and_persists_memory():
+    """Verify long term memory service embeds and persists memory."""
     repository = FakeLongTermMemoryRepository()
     pipeline_repository = FakeLongTermMemoryPipelineRepository()
     embedding_client = FakeEmbeddingClient()
@@ -231,6 +255,7 @@ def test_long_term_memory_service_embeds_and_persists_memory():
 
 
 def test_long_term_memory_service_searches_with_query_embedding():
+    """Verify long term memory service searches with query embedding."""
     repository = FakeLongTermMemoryRepository()
     pipeline_repository = FakeLongTermMemoryPipelineRepository()
     embedding_client = FakeEmbeddingClient()
@@ -259,6 +284,7 @@ def test_long_term_memory_service_searches_with_query_embedding():
 
 
 def test_long_term_memory_service_recalls_exact_system_match_when_vector_search_misses():
+    """Verify long term memory service recalls exact system match when vector search misses."""
     repository = FakeLongTermMemoryRepository()
     repository.search_rows = []
     repository.list_rows = [
@@ -290,6 +316,7 @@ def test_long_term_memory_service_recalls_exact_system_match_when_vector_search_
 
 
 def test_long_term_memory_service_dedupes_semantic_and_system_id_matches():
+    """Verify long term memory service dedupes semantic and system id matches."""
     duplicate_row = {
         "id": UUID("11111111-1111-1111-1111-111111111111"),
         "memory_type": "failure_pattern",
@@ -317,8 +344,11 @@ def test_long_term_memory_service_dedupes_semantic_and_system_id_matches():
 
 
 def test_long_term_memory_service_filters_weak_unrelated_recall():
+    """Verify long term memory service filters weak unrelated recall."""
     class EmptyFallbackRepository(FakeLongTermMemoryRepository):
+        """Test support class for empty fallback repository cases."""
         def search_memories(self, scope_id, query_embedding, memory_type="", system_ids=None, limit=5):
+            """Perform search memories."""
             self.search_request = (scope_id, query_embedding, memory_type, system_ids, limit)
             return []
 
@@ -362,6 +392,7 @@ def test_long_term_memory_service_filters_weak_unrelated_recall():
 
 
 def pending_review_memory(**overrides):
+    """Perform pending review memory."""
     row = {
         "id": UUID("11111111-1111-1111-1111-111111111111"),
         "user_id": "local-user",
@@ -382,6 +413,7 @@ def pending_review_memory(**overrides):
 
 
 def test_long_term_memory_service_lists_pending_review_queue():
+    """Verify long term memory service lists pending review queue."""
     repository = FakeLongTermMemoryRepository()
     repository.rows = {
         "11111111-1111-1111-1111-111111111111": pending_review_memory(),
@@ -399,6 +431,7 @@ def test_long_term_memory_service_lists_pending_review_queue():
 
 
 def test_long_term_memory_service_approves_valid_pending_review_memory():
+    """Verify long term memory service approves valid pending review memory."""
     repository = FakeLongTermMemoryRepository()
     repository.rows = {"11111111-1111-1111-1111-111111111111": pending_review_memory()}
     service = LongTermMemoryService(repository, FakeEmbeddingClient(), FakeLongTermMemoryPipelineRepository())
@@ -412,6 +445,7 @@ def test_long_term_memory_service_approves_valid_pending_review_memory():
 
 
 def test_long_term_memory_service_rejects_pending_review_memory():
+    """Verify long term memory service rejects pending review memory."""
     repository = FakeLongTermMemoryRepository()
     repository.rows = {"11111111-1111-1111-1111-111111111111": pending_review_memory()}
     service = LongTermMemoryService(repository, FakeEmbeddingClient(), FakeLongTermMemoryPipelineRepository())
@@ -425,6 +459,7 @@ def test_long_term_memory_service_rejects_pending_review_memory():
 
 
 def test_long_term_memory_service_blocks_approval_when_final_guard_fails():
+    """Verify long term memory service blocks approval when final guard fails."""
     repository = FakeLongTermMemoryRepository()
     repository.rows = {
         "11111111-1111-1111-1111-111111111111": pending_review_memory(
@@ -440,33 +475,43 @@ def test_long_term_memory_service_blocks_approval_when_final_guard_fails():
 
 
 class FakeCursor:
+    """Test double for fake cursor scenarios."""
     def __init__(self, rows):
+        """Internal helper for initialize the instance."""
         self.rows = rows
 
     def fetchone(self):
+        """Perform fetchone."""
         return self.rows[0] if self.rows else None
 
     def fetchall(self):
+        """Perform fetchall."""
         return self.rows
 
 
 class FakeConnection:
+    """Test double for fake connection scenarios."""
     def __init__(self, rows=None):
+        """Internal helper for initialize the instance."""
         self.rows = rows or []
         self.executed = []
 
     def __enter__(self):
+        """Internal helper for enter."""
         return self
 
     def __exit__(self, *_args):
+        """Internal helper for exit."""
         return False
 
     def execute(self, sql, params=()):
+        """Perform execute."""
         self.executed.append((sql, params))
         return FakeCursor(self.rows)
 
 
 def test_long_term_memory_repository_owns_insert_sql():
+    """Verify long term memory repository owns insert sql."""
     connection = FakeConnection(
         [
             {

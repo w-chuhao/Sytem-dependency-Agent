@@ -1,3 +1,5 @@
+"""Tests for import routes behavior."""
+
 from fastapi.testclient import TestClient
 
 from backend.app.api.import_routes import get_csv_import_service
@@ -6,10 +8,13 @@ from backend.app.main import create_app
 
 # Provides a test double used to isolate behavior in this test module.
 class StubCsvImportService:
+    """Test double for stub csv import service scenarios."""
     def __init__(self):
+        """Internal helper for initialize the instance."""
         self.payload = None
 
     def import_dependencies(self, payload):
+        """Perform import dependencies."""
         self.payload = payload
         return {
             "parsedRowCount": 1,
@@ -23,6 +28,7 @@ class StubCsvImportService:
 
 # Builds a FastAPI test client with route dependencies overridden.
 def make_client(service):
+    """Perform make client."""
     app = create_app()
     app.dependency_overrides[get_csv_import_service] = lambda: service
     return TestClient(app)
@@ -30,6 +36,7 @@ def make_client(service):
 
 # Verifies that import csv json payload returns preview mode.
 def test_import_csv_json_payload_returns_preview_mode():
+    """Verify import csv json payload returns preview mode."""
     service = StubCsvImportService()
     client = make_client(service)
 
@@ -49,6 +56,7 @@ def test_import_csv_json_payload_returns_preview_mode():
 
 # Verifies that import csv raw text payload returns apply mode.
 def test_import_csv_raw_text_payload_returns_apply_mode():
+    """Verify import csv raw text payload returns apply mode."""
     service = StubCsvImportService()
     client = make_client(service)
 
@@ -69,6 +77,7 @@ def test_import_csv_raw_text_payload_returns_apply_mode():
 
 # Verifies that import csv rejects missing csv text.
 def test_import_csv_rejects_missing_csv_text():
+    """Verify import csv rejects missing csv text."""
     service = StubCsvImportService()
     client = make_client(service)
 

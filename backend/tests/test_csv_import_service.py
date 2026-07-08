@@ -1,16 +1,22 @@
+"""Tests for csv import service behavior."""
+
 from backend.app.services.csv_import import CsvImportService
 
 
 # Provides a test double used to isolate behavior in this test module.
 class NoopCanonicalizer:
     # Returns the mapped record unchanged for import-service tests.
+    """Test double for noop canonicalizer scenarios."""
     def canonicalize(self, _raw_row, mapped_record, _filename):
+        """Perform canonicalize."""
         return mapped_record
 
 
 # Provides a test double used to isolate behavior in this test module.
 class SpyGraphService:
+    """Test support class for spy graph service cases."""
     def __init__(self, existing_system_ids=None):
+        """Internal helper for initialize the instance."""
         self.persisted_rows = []
         self.persisted_nodes = []
         self.existing_system_ids = {
@@ -20,12 +26,14 @@ class SpyGraphService:
 
     # Returns a fake system when a target already exists in the graph.
     def get_system_by_id(self, system_id):
+        """Return system by id."""
         if str(system_id or "").lower() in self.existing_system_ids:
             return {"systemId": system_id}
         return None
 
     # Records source nodes that would be persisted by the graph service.
     def upsert_system_node(self, payload):
+        """Perform upsert system node."""
         self.persisted_nodes.append(payload)
         return {
             "sourceSystemId": payload["sourceSystemId"],
@@ -34,6 +42,7 @@ class SpyGraphService:
 
     # Records dependency rows that would be persisted by the graph service.
     def upsert_dependency_row(self, payload):
+        """Perform upsert dependency row."""
         self.persisted_rows.append(payload)
         return {
             "sourceSystemId": payload["sourceSystemId"],
@@ -45,6 +54,7 @@ class SpyGraphService:
 
 # Builds the service under test with fake collaborators.
 def make_service(graph_service=None):
+    """Perform make service."""
     return CsvImportService(
         graph_service=graph_service or SpyGraphService(),
         canonicalizer=NoopCanonicalizer(),
@@ -53,6 +63,7 @@ def make_service(graph_service=None):
 
 # Verifies that csv import preview flags duplicate dependency rows.
 def test_csv_import_preview_flags_duplicate_dependency_rows():
+    """Verify csv import preview flags duplicate dependency rows."""
     service = make_service()
     csv_text = "\n".join(
         [
@@ -74,6 +85,7 @@ def test_csv_import_preview_flags_duplicate_dependency_rows():
 
 # Verifies that csv import apply does not persist when duplicate exists.
 def test_csv_import_apply_does_not_persist_when_duplicate_exists():
+    """Verify csv import apply does not persist when duplicate exists."""
     graph_service = SpyGraphService()
     service = make_service(graph_service)
     csv_text = "\n".join(
@@ -95,6 +107,7 @@ def test_csv_import_apply_does_not_persist_when_duplicate_exists():
 
 # Verifies that the lean import format maps source and edge metadata.
 def test_csv_import_preview_maps_lean_dependency_rows():
+    """Verify csv import preview maps lean dependency rows."""
     service = make_service()
     csv_text = "\n".join(
         [
@@ -133,6 +146,7 @@ def test_csv_import_preview_maps_lean_dependency_rows():
 
 # Verifies that node-only rows create or update the source system without edge metadata.
 def test_csv_import_apply_persists_node_only_rows():
+    """Verify csv import apply persists node only rows."""
     graph_service = SpyGraphService()
     service = make_service(graph_service)
     csv_text = "\n".join(
@@ -154,6 +168,7 @@ def test_csv_import_apply_persists_node_only_rows():
 
 # Verifies that apply sends lean dependency payloads to graph persistence.
 def test_csv_import_apply_persists_lean_dependency_rows():
+    """Verify csv import apply persists lean dependency rows."""
     graph_service = SpyGraphService()
     service = make_service(graph_service)
     csv_text = "\n".join(
@@ -175,6 +190,7 @@ def test_csv_import_apply_persists_lean_dependency_rows():
 
 # Verifies that targets planned as source nodes in the same CSV batch are valid.
 def test_csv_import_accepts_target_created_in_same_batch():
+    """Verify csv import accepts target created in same batch."""
     graph_service = SpyGraphService(existing_system_ids=[])
     service = make_service(graph_service)
     csv_text = "\n".join(
@@ -199,6 +215,7 @@ def test_csv_import_accepts_target_created_in_same_batch():
 
 # Verifies the preferred import shape: one row creates a node and optional edge.
 def test_csv_import_imports_three_tier_system_with_edges_in_same_rows():
+    """Verify csv import imports three tier system with edges in same rows."""
     graph_service = SpyGraphService(existing_system_ids=["ORDER_APP"])
     service = make_service(graph_service)
     csv_text = "\n".join(
@@ -230,6 +247,7 @@ def test_csv_import_imports_three_tier_system_with_edges_in_same_rows():
 
 # Verifies edge rows can rely on existing source metadata instead of repeating it.
 def test_csv_import_allows_sparse_existing_source_edge_rows():
+    """Verify csv import allows sparse existing source edge rows."""
     graph_service = SpyGraphService(existing_system_ids=["PAYMENT_DB", "PAYMENT_APP"])
     service = make_service(graph_service)
     csv_text = "\n".join(
@@ -250,6 +268,7 @@ def test_csv_import_allows_sparse_existing_source_edge_rows():
 
 # Verifies that invalid metadata blocks apply before any graph writes.
 def test_csv_import_apply_rejects_invalid_tier_and_impact():
+    """Verify csv import apply rejects invalid tier and impact."""
     graph_service = SpyGraphService()
     service = make_service(graph_service)
     csv_text = "\n".join(
@@ -275,6 +294,7 @@ def test_csv_import_apply_rejects_invalid_tier_and_impact():
 
 # Verifies that edge rows require an existing target system.
 def test_csv_import_preview_rejects_missing_target_system():
+    """Verify csv import preview rejects missing target system."""
     service = make_service(SpyGraphService(existing_system_ids=[]))
     csv_text = "\n".join(
         [
@@ -291,6 +311,7 @@ def test_csv_import_preview_rejects_missing_target_system():
 
 # Verifies that target metadata in old full CSV rows is ignored by editable output.
 def test_csv_import_editable_csv_uses_lean_headers_for_full_rows():
+    """Verify csv import editable csv uses lean headers for full rows."""
     service = make_service()
     csv_text = "\n".join(
         [

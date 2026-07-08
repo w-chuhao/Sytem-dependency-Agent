@@ -2,17 +2,35 @@
 
 
 External messaging channels should be treated as thin delivery and input
-adapters over the same backend services used by the web app. The next MVP
-channel should be a Telegram bot because it is free to start, has a simple
-HTTP-based bot API, and is suitable for personal or small-team alerts,
-suggestions, and dependency queries.
+adapters over the same backend services used by the web app. The current
+repository includes a Telegram adapter layer:
 
-Near-term Telegram bot capabilities:
+```text
+backend/app/api/telegram_routes.py
+backend/app/services/telegram/telegram_client.py
+backend/app/services/telegram/telegram_service.py
+backend/app/services/telegram/telegram_polling_worker.py
+backend/app/telegram_polling.py
+```
+
+Telegram is suitable for personal or small-team alerts, suggestions, and
+dependency queries because it is free to start and has a simple HTTP-based bot
+API.
+
+Implemented Telegram boundary:
+
+- `POST /api/telegram/webhook` receives Telegram webhook updates
+- `python -m app.telegram_polling` runs the polling worker from the backend
+  package
+- `TelegramBotService` delegates supported user messages to `GraphChatService`
+- `TelegramBotClient` owns Telegram API calls when `TELEGRAM_BOT_TOKEN` is set
+
+Near-term Telegram capabilities should continue to:
 
 - receive deterministic alerts or risk suggestions from the backend
 - accept short user queries such as impacted systems, possible root causes, or
   recent risk signals
-- call the same FastAPI/LangGraph graph-chat endpoint or a channel-specific
+- call the same FastAPI/LangGraph graph-chat services or a channel-specific
   backend facade
 - return concise text plus stable references to systems, incidents, or evidence
 - preserve read-only graph behavior unless a future confirmed action flow is

@@ -110,6 +110,8 @@ Use these preferences during simplification:
 - Keep comments useful and maintainable:
   - Explain intent, constraints, and reasoning.
   - Avoid restating obvious code line by line.
+  - Use the project’s standard documentation style, such as docstrings for Python and JSDoc/TSDoc for TypeScript, when documenting public APIs or complex behavior.
+  - Remove stale, misleading, redundant, or unrelated comments when touching nearby code.
 - Keep file and function names intuitive.
 
 ## Project-Specific Notes

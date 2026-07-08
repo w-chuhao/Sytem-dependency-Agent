@@ -1,3 +1,5 @@
+"""Service-layer logic for gemini clients."""
+
 import time
 import json
 from typing import Any
@@ -15,12 +17,14 @@ RETRYABLE_STATUS_CODES = {429, 500, 503}
 
 # Wraps calls to the configured Gemini text generation API.
 class GeminiTextClient:
+    """Encapsulates gemini text client behavior."""
     def __init__(
         self,
         model: str | None = None,
         max_retries: int = 2,
         retry_delay_seconds: float = 0.5,
     ):
+        """Internal helper for initialize the instance."""
         self.settings = get_settings()
         self.model = model or self.settings.ai_model_name
         self.max_retries = max_retries
@@ -29,6 +33,7 @@ class GeminiTextClient:
 
     # Sends a prompt to Gemini and returns the generated text.
     def generate_text(self, prompt: str, purpose: str = "generation") -> str:
+        """Perform generate text."""
         if not self.settings.ai_model_api_key:
             raise RuntimeError("AI_MODEL_API_KEY is not configured.")
 
@@ -52,6 +57,7 @@ class GeminiTextClient:
 
     # Lazily creates the SDK client once so repeated model calls can reuse connections.
     def _get_client(self):
+        """Internal helper for get client."""
         if self._client is not None:
             return self._client
 
@@ -65,6 +71,7 @@ class GeminiTextClient:
 
     # Extracts an HTTP-like status from Gemini SDK exceptions.
     def _get_error_status(self, error: Exception) -> int | None:
+        """Internal helper for get error status."""
         candidates = [
             getattr(error, "status", None),
             getattr(error, "status_code", None),
@@ -83,6 +90,7 @@ class GeminiTextClient:
 
     # Converts Gemini SDK exceptions into concise runtime errors.
     def _normalize_error(self, error: Exception) -> RuntimeError:
+        """Internal helper for normalize error."""
         status = self._get_error_status(error)
         if status in {401, 403}:
             return RuntimeError("Gemini rejected the API key or project configuration.")
@@ -95,6 +103,7 @@ class GeminiTextClient:
 
 # Wraps Gemini embedding calls behind the same provider boundary as text generation.
 class GeminiEmbeddingClient:
+    """Encapsulates gemini embedding client behavior."""
     def __init__(
         self,
         model: str | None = None,
@@ -102,6 +111,7 @@ class GeminiEmbeddingClient:
         max_retries: int = 2,
         retry_delay_seconds: float = 0.5,
     ):
+        """Internal helper for initialize the instance."""
         self.settings = get_settings()
         self.model = model or self.settings.ai_embedding_model
         self.dimensions = dimensions or self.settings.ai_embedding_dimensions
@@ -111,6 +121,7 @@ class GeminiEmbeddingClient:
 
     # Sends text to Gemini embeddings and returns one vector.
     def embed_text(self, text: str, purpose: str = "embedding") -> list[float]:
+        """Perform embed text."""
         normalized = " ".join(str(text or "").split())
         if not normalized:
             return []
@@ -141,6 +152,7 @@ class GeminiEmbeddingClient:
         raise RuntimeError("Gemini embedding request failed after retries.")
 
     def _get_client(self):
+        """Internal helper for get client."""
         if self._client is not None:
             return self._client
 
@@ -153,6 +165,7 @@ class GeminiEmbeddingClient:
         return self._client
 
     def _build_embedding_config(self) -> Any | None:
+        """Internal helper for build embedding config."""
         if not self.dimensions:
             return None
         try:
@@ -163,6 +176,7 @@ class GeminiEmbeddingClient:
         return types.EmbedContentConfig(output_dimensionality=self.dimensions)
 
     def _extract_embedding(self, response: Any) -> list[float]:
+        """Internal helper for extract embedding."""
         candidates = [
             getattr(response, "embedding", None),
             getattr(response, "embeddings", None),
@@ -174,6 +188,7 @@ class GeminiEmbeddingClient:
         raise RuntimeError("Gemini embedding response did not include a vector.")
 
     def _coerce_embedding(self, value: Any) -> list[float]:
+        """Internal helper for coerce embedding."""
         if value is None:
             return []
         if isinstance(value, list) and value:
@@ -186,6 +201,7 @@ class GeminiEmbeddingClient:
         return []
 
     def _validate_embedding_dimensions(self, embedding: list[float]) -> None:
+        """Internal helper for validate embedding dimensions."""
         if self.dimensions and len(embedding) != self.dimensions:
             raise RuntimeError(
                 f"Gemini embedding returned {len(embedding)} dimensions, "
@@ -193,19 +209,24 @@ class GeminiEmbeddingClient:
             )
 
     def _get_error_status(self, error: Exception) -> int | None:
+        """Internal helper for get error status."""
         return GeminiTextClient()._get_error_status(error)
 
     def _normalize_error(self, error: Exception) -> RuntimeError:
+        """Internal helper for normalize error."""
         return GeminiTextClient()._normalize_error(error)
 
 
 # Creates deterministic or model-generated explanations for visible graph state.
 class GraphExplanationService:
+    """Encapsulates graph explanation service behavior."""
     def __init__(self, model_client: GeminiTextClient | None = None):
+        """Internal helper for initialize the instance."""
         self.model_client = model_client or GeminiTextClient()
 
     # Returns an explanation for the current graph context.
     def explain_graph_context(self, context: dict[str, Any]) -> str:
+        """Perform explain graph context."""
         prompt = self._build_graph_explanation_prompt(context)
         try:
             explanation = self.model_client.generate_text(prompt, "graph explanation")
@@ -215,6 +236,7 @@ class GraphExplanationService:
 
     # Explains an agent tool result using the exact trace and graph data as grounding.
     def explain_tool_result(self, context: dict[str, Any]) -> str:
+        """Perform explain tool result."""
         prompt = self._build_tool_result_explanation_prompt(context)
         try:
             explanation = self.model_client.generate_text(prompt, "graph tool explanation")
@@ -224,6 +246,7 @@ class GraphExplanationService:
 
     # Builds the model prompt for explaining visible graph data.
     def _build_graph_explanation_prompt(self, context: dict[str, Any]) -> str:
+        """Internal helper for build graph explanation prompt."""
         context_lines = [
             f"{label}: {context.get(key) or fallback}"
             for label, key, fallback in GRAPH_CONTEXT_FIELDS
@@ -240,6 +263,7 @@ class GraphExplanationService:
 
     # Builds a stricter prompt for chatbot explanations grounded in executed tools.
     def _build_tool_result_explanation_prompt(self, context: dict[str, Any]) -> str:
+        """Internal helper for build tool result explanation prompt."""
         return "\n".join(
             [
                 *TOOL_RESULT_EXPLANATION_INSTRUCTIONS,
@@ -258,6 +282,7 @@ class GraphExplanationService:
 
     # Creates a fallback explanation when model access is unavailable.
     def _build_deterministic_explanation(self, context: dict[str, Any]) -> str:
+        """Internal helper for build deterministic explanation."""
         query_mode = context.get("queryMode")
         selected = context.get("selected") or "the selected system"
 
@@ -299,6 +324,7 @@ class GraphExplanationService:
         return "The graph result is available, but there is not enough context to explain a specific query mode."
 
     def _append_memory_context(self, text: str, context: dict[str, Any]) -> str:
+        """Internal helper for append memory context."""
         memories = context.get("memoryReferences") or []
         titles = [
             str(item.get("title") or "").strip()

@@ -46,12 +46,27 @@ Current long-term memory includes:
   scope, query, memory type, and related `systemId` values.
 - Backend-generated Gemini embeddings stored in Postgres `pgvector` for
   semantic long-term memory recall.
+- Pending-review memory lifecycle endpoints for listing, inspecting,
+  approving, and rejecting proposed long-term memories before they are trusted
+  as reusable context.
+- `LongTermMemoryPipelineService` jobs for accepted memory proposals, including
+  source capture, chunking, embedding, indexing, and evaluation status.
 - Automatic best-effort long-term memory recall after a system is resolved for
   outage, incident, troubleshooting, dependency-impact, or system-status
   prompts.
 
 Memory is advisory context. Neo4j graph data and current tool results remain the
 source of truth for dependency questions.
+
+Current review and pipeline endpoints:
+
+```http
+GET  /api/ai/memory-jobs/{job_id}?userId=...
+GET  /api/ai/memories/pending-review?userId=...&memoryType=...&limit=30
+GET  /api/ai/memories/{memory_id}?userId=...
+POST /api/ai/memories/{memory_id}/approve
+POST /api/ai/memories/{memory_id}/reject
+```
 
 Near-term root-cause learning should use the existing long-term memory path.
 When an investigation produces a reusable suspected or confirmed cause, store a

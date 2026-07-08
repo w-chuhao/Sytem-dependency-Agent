@@ -1,3 +1,6 @@
+/**
+ * Defines React UI components for graph workspace.
+ */
 import { ChatPanel } from "./chat/ChatPanel.js";
 import { ChatSessionList } from "./chat/ChatSessionList.js";
 import { GraphPanel } from "./GraphPanel.js";
@@ -46,6 +49,9 @@ export function GraphWorkspace({
   onNewChat,
   onSelectChatSession
 }) {
+  /**
+   * Provides return.
+   */
   return (
     <main className="graph-workspace graph-workspace-with-sessions">
       <ChatSessionList

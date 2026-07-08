@@ -229,7 +229,7 @@ Useful future tool families:
 | Metric lookup | Fetch error rate, latency, saturation, restart count, and availability signals |
 | Incident search | Find similar incidents, timelines, root causes, and resolutions |
 | Evaluation | Compare chunking and retrieval strategies with coverage and precision metrics |
-| Channel adapter | Send or receive approved alert, suggestion, and query messages through Telegram first, then Teams later |
+| Channel adapter | Extend the current Telegram adapter for approved alert, suggestion, and query messages; add Teams later through the same backend contract |
 
 OpenSearch should be treated as the operational evidence search backend when
 the platform needs large-scale document search, hybrid keyword/vector retrieval,
@@ -242,8 +242,9 @@ the primary workflow engine. If PydanticAI is introduced, prefer narrow helper
 roles such as structured output synthesis or schema validation inside a
 LangGraph node, not replacement of the full graph-chat workflow.
 
-The next chat-ops MVP should be a Telegram bot. It should call the same backend
-chat and alert services as the web app, map Telegram users or chats to internal
-user/session identities, and keep dependency graph writes out of chat by
-default. Microsoft Teams can be added later as an enterprise channel through a
-separate adapter with the same backend contract.
+The current Telegram adapter should remain a thin channel over the same backend
+chat services as the web app. Future chat-ops work can extend it for alerts and
+suggestions, map Telegram users or chats to internal user/session identities,
+and keep dependency graph writes out of chat by default. Microsoft Teams can be
+added later as an enterprise channel through a separate adapter with the same
+backend contract.

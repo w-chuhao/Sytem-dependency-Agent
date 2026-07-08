@@ -1,3 +1,5 @@
+"""Repository logic for long term memory pipeline repository."""
+
 from typing import Any, Callable
 from uuid import UUID
 
@@ -7,11 +9,14 @@ from ..core.postgres import postgres_connection
 
 # Owns SQL for the durable long-term memory ingestion pipeline.
 class LongTermMemoryPipelineRepository:
+    """Encapsulates long term memory pipeline repository behavior."""
     def __init__(self, connection_factory: Callable[[], Any] = postgres_connection):
+        """Internal helper for initialize the instance."""
         self.connection_factory = connection_factory
         self.settings = get_settings()
 
     def enqueue_job(self, job: dict[str, Any]) -> dict[str, Any]:
+        """Perform enqueue job."""
         with self.connection_factory() as connection:
             row = connection.execute(
                 """
@@ -46,6 +51,7 @@ class LongTermMemoryPipelineRepository:
         return dict(row)
 
     def claim_next_jobs(self, limit: int) -> list[dict[str, Any]]:
+        """Perform claim next jobs."""
         with self.connection_factory() as connection:
             rows = connection.execute(
                 """
@@ -71,6 +77,7 @@ class LongTermMemoryPipelineRepository:
         return [dict(row) for row in rows]
 
     def get_job_for_user(self, job_id: UUID, user_id: str) -> dict[str, Any] | None:
+        """Return job for user."""
         with self.connection_factory() as connection:
             row = connection.execute(
                 """
@@ -83,6 +90,7 @@ class LongTermMemoryPipelineRepository:
         return dict(row) if row else None
 
     def update_job_stage(self, job_id: UUID, stage: str) -> None:
+        """Update job stage."""
         with self.connection_factory() as connection:
             connection.execute(
                 """
@@ -95,6 +103,7 @@ class LongTermMemoryPipelineRepository:
             )
 
     def complete_job(self, job_id: UUID, memory_id: UUID, status: str) -> None:
+        """Perform complete job."""
         with self.connection_factory() as connection:
             connection.execute(
                 """
@@ -109,6 +118,7 @@ class LongTermMemoryPipelineRepository:
             )
 
     def fail_job(self, job_id: UUID, message: str) -> None:
+        """Perform fail job."""
         with self.connection_factory() as connection:
             connection.execute(
                 """
@@ -122,6 +132,7 @@ class LongTermMemoryPipelineRepository:
             )
 
     def insert_source(self, source: dict[str, Any]) -> dict[str, Any]:
+        """Perform insert source."""
         with self.connection_factory() as connection:
             row = connection.execute(
                 """
@@ -157,6 +168,7 @@ class LongTermMemoryPipelineRepository:
         return dict(row)
 
     def insert_chunks(self, chunks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Perform insert chunks."""
         inserted = []
         with self.connection_factory() as connection:
             for chunk in chunks:
@@ -206,6 +218,7 @@ class LongTermMemoryPipelineRepository:
         return inserted
 
     def insert_evaluation(self, evaluation: dict[str, Any]) -> dict[str, Any]:
+        """Perform insert evaluation."""
         with self.connection_factory() as connection:
             row = connection.execute(
                 """
@@ -244,6 +257,7 @@ class LongTermMemoryPipelineRepository:
         limit: int = 5,
         memory_statuses: list[str] | None = None,
     ) -> list[dict[str, Any]]:
+        """Perform search chunks."""
         statuses = memory_statuses or ["active"]
         filters = [
             "memory.scope_id = %(scope_id)s",
@@ -294,10 +308,12 @@ class LongTermMemoryPipelineRepository:
         return [dict(row) for row in rows]
 
     def _set_hnsw_search_effort(self, connection: Any) -> None:
+        """Internal helper for set hnsw search effort."""
         ef_search = max(1, int(self.settings.vector_hnsw_ef_search or 40))
         connection.execute("SELECT set_config('hnsw.ef_search', %s, true)", (str(ef_search),))
 
     def _json(self, value: Any) -> Any:
+        """Internal helper for json."""
         try:
             from psycopg.types.json import Jsonb
         except ImportError:
@@ -305,6 +321,7 @@ class LongTermMemoryPipelineRepository:
         return Jsonb(value)
 
     def _vector(self, value: Any) -> str | None:
+        """Internal helper for vector."""
         if not value:
             return None
         return "[" + ",".join(str(float(item)) for item in value) + "]"

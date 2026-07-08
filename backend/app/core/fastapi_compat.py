@@ -1,9 +1,12 @@
+"""Core application wiring for fastapi compat."""
+
 import inspect
 from functools import wraps
 from typing import Any
 
 
 def patch_starlette_router_lifespan_kwargs() -> None:
+    """Perform patch starlette router lifespan kwargs."""
     try:
         from starlette.routing import Router
     except ImportError:
@@ -18,6 +21,7 @@ def patch_starlette_router_lifespan_kwargs() -> None:
 
     @wraps(original_init)
     def compatible_init(self: Any, *args: Any, **kwargs: Any) -> None:
+        """Perform compatible init."""
         kwargs.pop("on_startup", None)
         kwargs.pop("on_shutdown", None)
         original_init(self, *args, **kwargs)

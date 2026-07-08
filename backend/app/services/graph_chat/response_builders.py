@@ -1,3 +1,5 @@
+"""Service-layer logic for response builders."""
+
 from typing import Any
 
 from ..ai_model import GeminiTextClient
@@ -35,11 +37,13 @@ ROUTE_RESPONSE_CONFIG = {
 
 # Builds graph-chat responses that do not execute graph tools.
 class GraphChatResponseFactory:
+    """Encapsulates graph chat response factory behavior."""
     def __init__(
         self,
         model_client: GeminiTextClient | None = None,
         prompt_builder: GraphChatPromptBuilder | None = None,
     ):
+        """Internal helper for initialize the instance."""
         self.model_client = model_client or GeminiTextClient()
         self.prompt_builder = prompt_builder or GraphChatPromptBuilder()
 
@@ -50,6 +54,7 @@ class GraphChatResponseFactory:
         history: list[dict[str, Any]],
         route_decision: dict[str, Any],
     ) -> dict[str, Any]:
+        """Build non graph response."""
         config = ROUTE_RESPONSE_CONFIG.get(route_decision["route"], ROUTE_RESPONSE_CONFIG["generic_chat"])
         context_defaults = config["context"]
         context = {
@@ -76,6 +81,7 @@ class GraphChatResponseFactory:
         history: list[dict[str, Any]],
         disabled_request: dict[str, Any],
     ) -> dict[str, Any]:
+        """Build disabled write response."""
         context = {
             "reason": f"The user asked to {disabled_request['operation']} a graph {disabled_request['target']}.",
             "policy": disabled_request["policy"],
@@ -108,6 +114,7 @@ class GraphChatResponseFactory:
         history: list[dict[str, Any]],
         failure_reason: str,
     ) -> str:
+        """Perform synthesize safe query failure answer."""
         return self.synthesize_product_fallback_answer(
             question,
             history,
@@ -124,6 +131,7 @@ class GraphChatResponseFactory:
         history: list[dict[str, Any]],
         context: dict[str, Any],
     ) -> str:
+        """Perform synthesize product fallback answer."""
         try:
             answer = self.model_client.generate_text(
                 self.prompt_builder.build_product_fallback_prompt(question, history, context),
@@ -139,7 +147,9 @@ class GraphChatResponseFactory:
 # Normalizes chat history before it reaches routing, model, or tool orchestration.
 class GraphChatHistoryNormalizer:
     # Normalizes chat history into a compact list of recent turns.
+    """Encapsulates graph chat history normalizer behavior."""
     def normalize(self, history: Any) -> list[dict[str, Any]]:
+        """Perform normalize."""
         if not isinstance(history, list):
             return []
 
@@ -173,6 +183,7 @@ class GraphChatHistoryNormalizer:
 
     # Normalizes optional string fields from request history.
     def _normalize_optional_string(self, value: Any) -> str | None:
+        """Internal helper for normalize optional string."""
         if not value:
             return None
         normalized = str(value).strip()

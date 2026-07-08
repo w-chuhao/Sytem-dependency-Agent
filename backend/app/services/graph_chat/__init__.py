@@ -1,3 +1,5 @@
+"""Package marker for graph chat imports."""
+
 from .constants import (
     DEFAULT_FOLLOW_UPS,
     EXPLAINABLE_GRAPH_TOOLS,

@@ -1,3 +1,4 @@
+/* Styles the chat area of the frontend. */
 .chat-panel {
   display: grid;
   gap: 14px;

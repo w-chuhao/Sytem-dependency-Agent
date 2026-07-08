@@ -1,3 +1,5 @@
+"""Service-layer logic for constants."""
+
 import re
 
 

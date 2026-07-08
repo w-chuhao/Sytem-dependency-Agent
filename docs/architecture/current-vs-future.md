@@ -3,31 +3,34 @@
 This document is a roadmap. It describes the long-term product direction beyond
 the current dependency graph app. Current implementation details live in
 `structure.md`, AI/memory details live in `docs/ai-agent-architecture.md`,
-RAG/OpenSearch evidence details live in `docs/rag-architecture.md`, and the
-fallback Postgres/pgvector RAG design lives in
+future OpenSearch evidence details live in
+`docs/architecture/opensearch-evidence.md`, and the fallback
+Postgres/pgvector RAG design lives in
 `docs/rag-plan-b-without-opensearch.md`.
 
 
 Current implementation:
 
-- React/Vite frontend for graph exploration, graph chat, and CSV dependency
-  import.
+- React/Vite/TypeScript frontend for graph exploration, graph chat, memory
+  review, and CSV dependency import.
 - Backend graph APIs for system creation and dependency updates.
-- FastAPI backend with Neo4j graph repositories and service boundaries.
+- FastAPI backend with Neo4j graph repositories, Postgres repositories, and
+  service boundaries.
 - LangGraph/LangChain/Gemini graph-chat workflow with approved tools.
-- Postgres-backed chat sessions, session events, session state, and user
-  preferences.
+- Postgres-backed chat sessions, session events, session state, user
+  preferences, shared long-term memories, memory review state, and memory
+  pipeline jobs.
+- Telegram webhook/polling adapter over the graph-chat service.
 
 Roadmap, not yet fully implemented:
 
 - Kubernetes discovery workers.
 - Logs, metrics, traces, alerts, and incident stores.
-- Chat-ops delivery through external messaging channels, starting with a
-  Telegram bot MVP for alerts, suggestions, and user queries, with Microsoft
-  Teams as a later enterprise channel.
-- Richer long-term memory records in Postgres with optional `pgvector`
-  embeddings and RAG over prior investigations, incidents, runbooks, and
-  evidence references.
+- Richer chat-ops delivery through external messaging channels, extending the
+  current Telegram adapter toward alerts, suggestions, and user queries, with
+  Microsoft Teams as a later enterprise channel.
+- Broader RAG over prior investigations, incidents, runbooks, and evidence
+  references.
 - OpenSearch for large-scale operational document search, hybrid keyword/vector
   retrieval, indexed filtering, aggregations, log-style search, and high-volume
   evidence retrieval over runbooks, incidents, tickets, logs, and investigation

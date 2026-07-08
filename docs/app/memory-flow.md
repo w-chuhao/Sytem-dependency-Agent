@@ -7,9 +7,13 @@ Memory service files:
 backend/app/services/graph_chat/memory_coordinator.py
 backend/app/services/graph_chat/short_term_memory.py
 backend/app/services/graph_chat/memory_write_guard.py
-backend/app/services/memory/service.py
+backend/app/services/memory/session_memory.py
+backend/app/services/memory/long_term_memory.py
+backend/app/services/memory/long_term_memory_pipeline.py
+backend/app/services/memory/rag_evidence_verifier.py
 backend/app/repositories/postgres_session_repository.py
-backend/app/repositories/user_preference_repository.py
+backend/app/repositories/long_term_memory_repository.py
+backend/app/repositories/long_term_memory_pipeline_repository.py
 ```
 
 Postgres tables:
@@ -19,6 +23,11 @@ agent_sessions
 session_events
 session_state
 user_preferences
+long_term_memories
+long_term_memory_ingestion_jobs
+long_term_memory_sources
+long_term_memory_chunks
+long_term_memory_pipeline_evaluations
 ```
 
 Current memory behavior:
@@ -29,5 +38,10 @@ Current memory behavior:
 - `finalize()` appends user/assistant/tool/state events and updates the latest
   session state.
 - Session memory is advisory and must not override current graph/tool evidence.
+- Long-term memory proposals are validated by backend guards, can be routed
+  through the asynchronous memory pipeline, and become trusted recall context
+  only after approval/lifecycle checks.
+- Memory review endpoints expose pending memories to the frontend for explicit
+  approve/reject decisions.
 
 See `docs/database.md` for table-level details.

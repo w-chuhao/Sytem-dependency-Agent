@@ -1,3 +1,6 @@
+/**
+ * Defines frontend API helpers for graph api.
+ */
 import { API_BASE } from "../constants/graphOptions.js";
 import type {
   CsvImportResult,
@@ -9,6 +12,9 @@ import { fetchJson } from "./fetchJson.js";
 
 const API_ROOT = API_BASE.replace(/\/graph$/, "");
 
+/**
+ * Encapsulates graph api client behavior.
+ */
 export class GraphApiClient {
   graphBaseUrl: string;
   apiRoot: string;

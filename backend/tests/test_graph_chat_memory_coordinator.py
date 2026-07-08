@@ -1,33 +1,43 @@
+"""Tests for graph chat memory coordinator behavior."""
+
 from backend.app.services.graph_chat.memory_coordinator import GraphChatMemoryCoordinator
 
 
 class StubSessionService:
+    """Test double for stub session service scenarios."""
     def __init__(self):
+        """Internal helper for initialize the instance."""
         self.events = []
         self.calls = []
         self.state = {"currentGoal": None, "visitedSystemIds": ["OLD-SVC"]}
 
     def delete_expired_sessions(self):
+        """Perform delete expired sessions."""
         self.calls.append("delete_expired_sessions")
         return 1
 
     def get_or_create_session(self, user_id, session_id=None):
+        """Return or create session."""
         self.calls.append("get_or_create_session")
         self.user_id = user_id
         self.requested_session_id = session_id
         return {"id": session_id or "11111111-1111-1111-1111-111111111111", "user_id": user_id}
 
     def update_title_if_empty(self, session_id, title):
+        """Update title if empty."""
         self.calls.append("update_title_if_empty")
         self.title_update = (session_id, title)
 
     def load_recent_history(self, _session_id, limit=12):
+        """Load recent history."""
         return [{"role": "user", "message": "previous question"}]
 
     def get_state(self, _session_id):
+        """Return state."""
         return self.state
 
     def append_event(self, session_id, event_type, role=None, content=None, payload=None):
+        """Perform append event."""
         self.events.append(
             {
                 "session_id": session_id,
@@ -40,15 +50,19 @@ class StubSessionService:
         return self.events[-1]
 
     def update_state(self, _session_id, updates):
+        """Update state."""
         self.state = updates
         return updates
 
 
 class StubLongTermMemoryService:
+    """Test double for stub long term memory service scenarios."""
     def __init__(self):
+        """Internal helper for initialize the instance."""
         self.saved = []
 
     def save_many(self, user_id, proposals, source_session_id=None):
+        """Perform save many."""
         self.saved.append((user_id, proposals, source_session_id))
         return [
             {
@@ -66,10 +80,13 @@ class StubLongTermMemoryService:
 
 
 class StubLongTermMemoryPipelineService:
+    """Test double for stub long term memory pipeline service scenarios."""
     def __init__(self):
+        """Internal helper for initialize the instance."""
         self.queued = []
 
     def enqueue_many(self, user_id, proposals, source_session_id=None):
+        """Perform enqueue many."""
         self.queued.append((user_id, proposals, source_session_id))
         return [
             {
@@ -87,6 +104,7 @@ class StubLongTermMemoryPipelineService:
 
 
 def test_memory_coordinator_prepares_session_context_without_raw_user_event():
+    """Verify memory coordinator prepares session context without raw user event."""
     session_service = StubSessionService()
     coordinator = GraphChatMemoryCoordinator(session_service=session_service)
 
@@ -108,6 +126,7 @@ def test_memory_coordinator_prepares_session_context_without_raw_user_event():
 
 
 def test_memory_coordinator_finalizes_events_and_state_in_order():
+    """Verify memory coordinator finalizes events and state in order."""
     session_service = StubSessionService()
     coordinator = GraphChatMemoryCoordinator(session_service=session_service)
     context = coordinator.prepare("local-user", "", "What systems are affected by AUTH-SVC?")
@@ -149,6 +168,7 @@ def test_memory_coordinator_finalizes_events_and_state_in_order():
 
 
 def test_memory_coordinator_preserves_transcript_without_duplicate_memory_events():
+    """Verify memory coordinator preserves transcript without duplicate memory events."""
     session_service = StubSessionService()
     coordinator = GraphChatMemoryCoordinator(session_service=session_service)
     context = coordinator.prepare("local-user", "", "Keep answers short")
@@ -173,6 +193,7 @@ def test_memory_coordinator_preserves_transcript_without_duplicate_memory_events
 
 
 def test_memory_coordinator_applies_validated_memory_proposal():
+    """Verify memory coordinator applies validated memory proposal."""
     session_service = StubSessionService()
     coordinator = GraphChatMemoryCoordinator(session_service=session_service)
     context = coordinator.prepare("local-user", "", "hello")
@@ -206,6 +227,7 @@ def test_memory_coordinator_applies_validated_memory_proposal():
 
 
 def test_memory_coordinator_rejects_low_information_memory_proposal():
+    """Verify memory coordinator rejects low information memory proposal."""
     session_service = StubSessionService()
     coordinator = GraphChatMemoryCoordinator(session_service=session_service)
     context = coordinator.prepare("local-user", "", "hello")
@@ -238,6 +260,7 @@ def test_memory_coordinator_rejects_low_information_memory_proposal():
 
 
 def test_memory_coordinator_persists_validated_long_term_memory_proposal():
+    """Verify memory coordinator persists validated long term memory proposal."""
     session_service = StubSessionService()
     long_term_memory_service = StubLongTermMemoryService()
     pipeline_service = StubLongTermMemoryPipelineService()
@@ -296,6 +319,7 @@ def test_memory_coordinator_persists_validated_long_term_memory_proposal():
 
 
 def test_memory_coordinator_reports_rejected_long_term_memory_proposal():
+    """Verify memory coordinator reports rejected long term memory proposal."""
     session_service = StubSessionService()
     pipeline_service = StubLongTermMemoryPipelineService()
     coordinator = GraphChatMemoryCoordinator(

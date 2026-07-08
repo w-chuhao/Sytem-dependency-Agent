@@ -1,7 +1,10 @@
+"""Tests for memory write guard behavior."""
+
 from backend.app.services.graph_chat.memory_write_guard import MemoryWriteGuard
 
 
 def test_memory_write_guard_accepts_graph_session_goal():
+    """Verify memory write guard accepts graph session goal."""
     guard = MemoryWriteGuard()
 
     decision = guard.validate(
@@ -19,6 +22,7 @@ def test_memory_write_guard_accepts_graph_session_goal():
 
 
 def test_memory_write_guard_rejects_low_information_goal():
+    """Verify memory write guard rejects low information goal."""
     guard = MemoryWriteGuard()
 
     decision = guard.validate(
@@ -34,6 +38,7 @@ def test_memory_write_guard_rejects_low_information_goal():
 
 
 def test_memory_write_guard_rejects_secret_like_text():
+    """Verify memory write guard rejects secret like text."""
     guard = MemoryWriteGuard()
 
     decision = guard.validate(
@@ -49,6 +54,7 @@ def test_memory_write_guard_rejects_secret_like_text():
 
 
 def test_memory_write_guard_normalizes_allowed_filter_values():
+    """Verify memory write guard normalizes allowed filter values."""
     guard = MemoryWriteGuard()
 
     decision = guard.validate(
@@ -65,6 +71,7 @@ def test_memory_write_guard_normalizes_allowed_filter_values():
 
 
 def test_memory_write_guard_rejects_invalid_preference_values():
+    """Verify memory write guard rejects invalid preference values."""
     guard = MemoryWriteGuard()
 
     decision = guard.validate(
@@ -80,6 +87,7 @@ def test_memory_write_guard_rejects_invalid_preference_values():
 
 
 def test_memory_write_guard_rejects_mismatched_conversation_type():
+    """Verify memory write guard rejects mismatched conversation type."""
     guard = MemoryWriteGuard()
 
     decision = guard.validate(

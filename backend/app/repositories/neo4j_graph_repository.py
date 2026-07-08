@@ -1,3 +1,5 @@
+"""Neo4j repository for dependency graph queries and response mapping."""
+
 from collections.abc import Callable
 from typing import Any
 
@@ -43,8 +45,9 @@ NODE_GROUP_FIELDS = {"systemType", "tier", "componentKind", "ownerDomain"}
 EDGE_GROUP_FIELDS = {"protocol", "interactionType", "impact", "propagate"}
 
 
-# Extracts a field from Neo4j records that may expose dict or object access.
 def _record_value(record: Any, key: str) -> Any:
+    """Read a field from Neo4j records or test doubles."""
+
     if isinstance(record, dict):
         return record[key]
 
@@ -54,31 +57,35 @@ def _record_value(record: Any, key: str) -> Any:
     return record[key]
 
 
-# Materializes Neo4j query results as a list of records.
 def _result_records(result: Any) -> list[Any]:
+    """Materialize Neo4j query results across driver versions."""
+
     if hasattr(result, "records"):
         return list(result.records)
 
     return list(result)
 
 
-# Accumulates unique nodes and edges for downstream graph responses.
 class DownstreamGraphProjection:
+    """Accumulate unique nodes and edges for downstream graph responses."""
+
     def __init__(self, root_system_id: str):
         self.root_system_id = root_system_id
         self.nodes: dict[str, dict[str, Any]] = {}
         self.edges: dict[str, dict[str, Any]] = {}
 
-    # Adds the nodes and relationships from one Neo4j path into the projection.
     def add_path(self, path: Any) -> None:
+        """Add the nodes and relationships from one Neo4j path."""
+
         if not path:
             return
 
         for start, relationship, end in self._iter_path_segments(path):
             self._add_relationship(start, relationship, end)
 
-    # Yields path triples across Neo4j driver versions and test doubles.
     def _iter_path_segments(self, path: Any) -> list[tuple[Any, Any, Any]]:
+        """Yield path triples across Neo4j driver versions and test doubles."""
+
         if hasattr(path, "segments"):
             return [
                 (segment.start, segment.relationship, segment.end)
@@ -93,8 +100,9 @@ class DownstreamGraphProjection:
             if index + 1 < len(nodes)
         ]
 
-    # Adds one relationship triple to the projection if both endpoint IDs exist.
     def _add_relationship(self, start: Any, relationship: Any, end: Any) -> None:
+        """Add one relationship triple when both endpoint system IDs exist."""
+
         start_properties = dict(start)
         end_properties = dict(end)
         relationship_properties = dict(relationship)
@@ -127,8 +135,9 @@ class DownstreamGraphProjection:
             },
         }
 
-    # Maps one path node to the same shape used by broad graph responses.
     def _map_node(self, node_id: str, properties: dict[str, Any]) -> dict[str, Any]:
+        """Map one path node to the broad graph response shape."""
+
         return {
             "id": node_id,
             "properties": {
@@ -137,8 +146,9 @@ class DownstreamGraphProjection:
             },
         }
 
-    # Builds the final serialized representation from accumulated rows.
     def build(self) -> dict[str, list[dict[str, Any]]]:
+        """Build the final serialized projection."""
+
         self.nodes.setdefault(
             self.root_system_id,
             {"id": self.root_system_id, "properties": {"systemId": self.root_system_id}},
@@ -149,18 +159,19 @@ class DownstreamGraphProjection:
         }
 
 
-# Encapsulates all Neo4j read and write queries for the dependency graph.
 class Neo4jGraphRepository:
+    """Own Neo4j read and write queries for the dependency graph."""
+
     def __init__(self, session_factory: Callable[[], Any] = get_session):
         self._session_factory = session_factory
 
-    # Executes a Cypher statement and returns materialized result records.
     def _run_records(self, query: str, params: dict[str, Any] | None = None) -> list[Any]:
+        """Execute a Cypher statement and return materialized result records."""
+
         with self._session_factory() as session:
             result = session.run(query, params or {})
             return _result_records(result)
 
-    # Executes a Cypher statement and returns the first column from each record.
     def _run_scalar_list(
         self,
         query: str,
@@ -169,15 +180,16 @@ class Neo4jGraphRepository:
         *,
         omit_empty: bool = False,
     ) -> list[Any]:
+        """Execute Cypher and return the requested column from each record."""
+
         values = [_record_value(record, key) for record in self._run_records(query, params)]
         if omit_empty:
             return [value for value in values if value not in ("", None)]
         return values
 
-    # System node operations.
-
-    # Merges a system node and any submitted dependency relationships.
     def create_system_with_dependencies(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Merge a system node and any submitted dependency relationships."""
+
         system_id = payload["systemId"]
         system_type = payload["systemType"]
         edges = payload.get("edges", [])
@@ -203,21 +215,25 @@ class Neo4jGraphRepository:
                 "edgeCount": len(edges),
             }
 
-    # Returns one system node by identifier when it exists.
     def get_system_by_id(self, system_id: str) -> dict[str, Any] | None:
+        """Return one system node by identifier when it exists."""
+
         records = self._run_records(GET_SYSTEM_BY_ID_QUERY, {"systemId": system_id})
         return self._map_system(records[0]) if records else None
 
-    # Returns all known system identifiers for selectors and autocomplete.
     def list_systems(self) -> list[str]:
+        """Return all known system identifiers for selectors and autocomplete."""
+
         return self._run_scalar_list(GET_SYSTEMS_QUERY, "systemId")
 
-    # Returns distinct system type values from the graph.
     def list_system_types(self) -> list[str]:
+        """Return distinct system type values from the graph."""
+
         return self._run_scalar_list(GET_SYSTEM_TYPES_QUERY, "systemType", omit_empty=True)
 
-    # Returns likely system IDs for fuzzy or partial user references.
     def list_system_candidates(self, raw_system_id: str, limit: int = 40) -> list[str]:
+        """Return likely system IDs for fuzzy or partial user references."""
+
         query_lower = str(raw_system_id or "").lower().strip()
         if not query_lower:
             return []
@@ -237,33 +253,37 @@ class Neo4jGraphRepository:
             },
         )
 
-    # Returns systems matching the requested system type filter.
     def list_systems_by_type(self, system_type: str) -> list[str]:
+        """Return systems matching the requested system type filter."""
+
         return self._run_scalar_list(
             GET_SYSTEMS_BY_TYPE_QUERY,
             "systemId",
             {"systemType": system_type},
         )
 
-    # Groups a provided set of system IDs by stored systemType for follow-up questions.
     def group_systems_by_type(self, system_ids: list[str]) -> dict[str, Any]:
         return self._group_systems_by_property(system_ids, "systemType")
 
-    # Groups a provided set of system IDs by stored tier for follow-up questions.
     def group_systems_by_tier(self, system_ids: list[str]) -> dict[str, Any]:
         return self._group_systems_by_property(system_ids, "tier")
 
-    # Groups a provided set of system IDs by stored componentKind for follow-up questions.
     def group_systems_by_component_kind(self, system_ids: list[str]) -> dict[str, Any]:
         return self._group_systems_by_property(system_ids, "componentKind")
 
-    # Groups a provided set of system IDs by stored ownerDomain for follow-up questions.
     def group_systems_by_owner_domain(self, system_ids: list[str]) -> dict[str, Any]:
         return self._group_systems_by_property(system_ids, "ownerDomain")
 
-    # Groups a provided set of system IDs by one approved node property returned by the fixed query.
     def _group_systems_by_property(self, system_ids: list[str], property_key: str) -> dict[str, Any]:
-        normalized_ids = list(dict.fromkeys(str(system_id or "").strip() for system_id in system_ids if str(system_id or "").strip()))
+        """Group system IDs by one allowlisted node property from the fixed query."""
+
+        normalized_ids = list(
+            dict.fromkeys(
+                str(system_id or "").strip()
+                for system_id in system_ids
+                if str(system_id or "").strip()
+            )
+        )
         if not normalized_ids:
             return {"groups": [], "count": 0, "missingSystemIds": []}
 
@@ -287,16 +307,16 @@ class Neo4jGraphRepository:
             ],
         }
 
-    # Relationship edge operations.
-
-    # Merges one source system node from a CSV import row.
     def upsert_system_node(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Merge one source system node from a CSV import row."""
+
         with self._session_factory() as session:
             result = session.run(UPSERT_SYSTEM_NODE_QUERY, self._source_node_params(payload))
             return self._map_imported_system_node(_result_records(result)[0])
 
-    # Merges one dependency import row into source, target, and relationship data.
     def upsert_dependency_row(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Merge one dependency import row into source, target, and relationship data."""
+
         with self._session_factory() as session:
             result = session.run(
                 UPSERT_DEPENDENCY_ROW_QUERY,
@@ -317,12 +337,14 @@ class Neo4jGraphRepository:
                 raise ValueError(f'Target system "{payload.get("targetSystemId")}" does not exist.')
             return self._map_dependency_row(records[0])
 
-    # Returns distinct dependency protocol values from graph relationships.
     def list_protocols(self) -> list[str]:
+        """Return distinct dependency protocol values from graph relationships."""
+
         return self._run_scalar_list(GET_PROTOCOLS_QUERY, "protocol", omit_empty=True)
 
-    # Returns graph edges whose protocol matches the requested filter.
     def list_edges_by_protocol(self, protocol: str) -> list[dict[str, Any]]:
+        """Return graph edges whose protocol matches the requested filter."""
+
         records = self._run_records(GET_EDGES_BY_PROTOCOL_QUERY, {"protocol": protocol})
         return [
             {
@@ -338,22 +360,23 @@ class Neo4jGraphRepository:
             for record in records
         ]
 
-    # Dependency traversal and graph projection operations.
-
-    # Returns a focused downstream graph rooted at the requested system.
     def get_downstream_graph(self, system_id: str) -> dict[str, Any]:
+        """Return a focused downstream graph rooted at the requested system."""
+
         records = self._run_records(GET_DOWNSTREAM_QUERY, {"id": system_id})
         projection = DownstreamGraphProjection(system_id)
         for record in records:
             projection.add_path(_record_value(record, "p"))
         return projection.build()
 
-    # Returns systems affected by propagation from the requested failed system.
     def list_affected_systems(self, system_id: str) -> list[str]:
+        """Return systems affected by propagation from the requested failed system."""
+
         return self._run_scalar_list(GET_AFFECTED_QUERY, "systemId", {"id": system_id})
 
-    # Returns possible upstream root causes for the requested failed system.
     def list_root_causes(self, system_id: str) -> list[dict[str, Any]]:
+        """Return possible upstream root causes for the requested failed system."""
+
         records = self._run_records(GET_ROOT_CAUSES_QUERY, {"id": system_id})
         return [
             {
@@ -363,8 +386,9 @@ class Neo4jGraphRepository:
             for record in records
         ]
 
-    # Returns the complete graph projection used by the frontend visualization.
     def get_full_graph(self) -> dict[str, list[dict[str, Any]]]:
+        """Return the complete graph projection used by the frontend visualization."""
+
         with self._session_factory() as session:
             node_result = session.run(GET_FULL_NODES_QUERY)
             edge_result = session.run(GET_FULL_EDGES_QUERY)
@@ -373,15 +397,17 @@ class Neo4jGraphRepository:
                 "edges": [self._map_full_edge(record) for record in _result_records(edge_result)],
             }
 
-    # Runs a bounded, parameterized graph query assembled from allowlisted fields.
     def query_dependency_graph(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Run a bounded, parameterized graph query assembled from allowlisted fields."""
+
         query, params = self._build_dependency_graph_query(payload)
         records = self._run_records(query, params)
         graph = self._map_dependency_graph_query_records(records)
         return self._shape_dependency_graph_query_result(payload, graph)
 
-    # Builds read-only Cypher from normalized structured query sections.
     def _build_dependency_graph_query(self, payload: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+        """Build read-only Cypher from normalized structured query sections."""
+
         params: dict[str, Any] = {"limit": payload["limit"]}
         max_depth = int(payload["maxDepth"])
         if payload.get("startSystemId"):
@@ -558,10 +584,9 @@ class Neo4jGraphRepository:
             for group_value, values in sorted(grouped.items())
         ]
 
-    # Graph projection and response mapping helpers.
-
-    # Builds non-empty-preserving source node parameters for import upsert queries.
     def _source_node_params(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Build non-empty-preserving source node parameters for import upserts."""
+
         return {
             "sourceSystemId": str(payload.get("sourceSystemId") or "").strip(),
             "sourceDisplayName": str(payload.get("sourceDisplayName") or "").strip(),
@@ -571,15 +596,17 @@ class Neo4jGraphRepository:
             "sourceOwnerDomain": str(payload.get("sourceOwnerDomain") or "").strip(),
         }
 
-    # Serializes a basic Neo4j system node into API-friendly fields.
     def _map_system(self, record: Any) -> dict[str, Any]:
+        """Serialize a basic Neo4j system node into API-friendly fields."""
+
         return {
             "systemId": _record_value(record, "systemId"),
             "properties": _node_properties(_record_value(record, "properties") or {}),
         }
 
-    # Serializes a node-only CSV import response.
     def _map_imported_system_node(self, record: Any) -> dict[str, Any]:
+        """Serialize a node-only CSV import response."""
+
         return {
             "sourceSystemId": _record_value(record, "sourceSystemId"),
             "targetSystemId": "",
@@ -590,8 +617,9 @@ class Neo4jGraphRepository:
             "sourceOwnerDomain": _record_value(record, "sourceOwnerDomain"),
         }
 
-    # Serializes an imported dependency relationship response.
     def _map_dependency_row(self, record: Any) -> dict[str, Any]:
+        """Serialize an imported dependency relationship response."""
+
         return {
             "sourceSystemId": _record_value(record, "sourceSystemId"),
             "targetSystemId": _record_value(record, "targetSystemId"),
@@ -607,8 +635,9 @@ class Neo4jGraphRepository:
             "reason": _record_value(record, "reason"),
         }
 
-    # Serializes a graph node with display and health metadata.
     def _map_full_node(self, record: Any) -> dict[str, Any]:
+        """Serialize a graph node with display and health metadata."""
+
         node_id = _record_value(record, "id")
         properties = to_plain_value(_record_value(record, "properties") or {})
         return {
@@ -619,8 +648,9 @@ class Neo4jGraphRepository:
             },
         }
 
-    # Serializes a graph edge with relationship metadata.
     def _map_full_edge(self, record: Any) -> dict[str, Any]:
+        """Serialize a graph edge with relationship metadata."""
+
         source = _record_value(record, "from")
         target = _record_value(record, "to")
         protocol = _record_value(record, "protocol") or "AFFECTS"
@@ -654,8 +684,9 @@ class Neo4jGraphRepository:
         }
 
 
-# Splits identifiers into searchable lowercase tokens.
 def _split_identifier_tokens(value: str) -> list[str]:
+    """Split identifiers into searchable lowercase tokens."""
+
     tokens: list[str] = []
     current = []
     for char in value:
@@ -669,8 +700,9 @@ def _split_identifier_tokens(value: str) -> list[str]:
     return tokens
 
 
-# Removes deprecated node properties before returning graph data to callers.
 def _node_properties(properties: dict[str, Any]) -> dict[str, Any]:
+    """Remove deprecated node properties before returning graph data."""
+
     plain_properties = to_plain_value(properties)
     return {
         key: value

@@ -1,3 +1,5 @@
+"""Package marker for ai agent imports."""
+
 from .constants import AGENT_MAX_STEPS, INVESTIGATION_AGENT_PROMPT
 from .run_context import (
     AgentRunContext,

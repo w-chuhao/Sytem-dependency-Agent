@@ -1,9 +1,12 @@
+"""Service-layer logic for tool metadata."""
+
 from dataclasses import dataclass
 
 
 # Describes the safety metadata required before a tool can run.
 @dataclass(frozen=True)
 class ToolMetadata:
+    """Encapsulates tool metadata behavior."""
     domain: str
     mode: str
     risk: str

@@ -1,3 +1,5 @@
+"""Service-layer logic for constants."""
+
 AGENT_MAX_STEPS = 10
 
 

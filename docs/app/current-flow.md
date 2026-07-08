@@ -26,7 +26,7 @@ React ChatPanel
 -> POST /api/ai/query-graph
 -> GraphChatService
 -> GraphChatMemoryCoordinator
--> LangGraphInvestigationAgentRunner
+-> LangGraph workflow
 -> approved LangChain tool
 -> GraphService or memory service
 -> repository
@@ -74,9 +74,11 @@ backend/app/repositories         Neo4j/Postgres data access and Cypher queries
 backend/app/services/graph       graph service, resolver, verifier helpers
 backend/app/services/graph_chat  chat facade, routing, memory coordination
 backend/app/services/ai_agent    LangGraph workflow and LangChain tools
-backend/app/services/memory      Postgres session/preference services
+backend/app/services/memory      Postgres session, long-term memory, and pipeline services
 backend/app/services/csv_import  CSV preview/apply import pipeline
 backend/app/services/ai_model    Gemini client and explanation service
+backend/app/services/shared      concurrency and shared runtime helpers
+backend/app/services/telegram    Telegram bot adapter, client, and polling worker
 backend/migrations               Postgres schema migrations
 backend/tests                    pytest coverage
 ```
@@ -84,9 +86,9 @@ backend/tests                    pytest coverage
 Frontend:
 
 ```text
-frontend/src/App.jsx             route composition
+frontend/src/App.tsx             route composition
 frontend/src/api                 fetch helpers and backend clients
-frontend/src/components          graph, chat, import, and shell UI
+frontend/src/components          graph, chat, import, memory review, and shell UI
 frontend/src/graph               Cytoscape elements, styles, inspection, actions
 frontend/src/hooks               graph data, chat, import, and page state
 frontend/src/constants           frontend API and graph option constants
@@ -100,7 +102,8 @@ docs/chatbot.md                  graph-chat request and tool behavior
 docs/database.md                 Neo4j/Postgres responsibilities and table docs
 docs/future-architecture.md      long-term platform roadmap
 docs/graph-schema.md             Neo4j graph model and query semantics
-docs/rag-architecture.md         RAG, OpenSearch evidence, ingestion, and evaluation direction
+docs/architecture/opensearch-evidence.md
+                                  future OpenSearch evidence direction
 docs/rag-plan-b-without-opensearch.md
                                   fallback Postgres/pgvector RAG direction when OpenSearch is unavailable
 ```
@@ -123,5 +126,8 @@ Postgres:
 - Session event history.
 - Latest quick-access session state.
 - User preference memory.
+- Shared long-term operational memory.
+- Memory proposal review state, ingestion jobs, chunks, embeddings, and
+  pipeline evaluations.
 
 See `docs/graph-schema.md` and `docs/database.md` for schema-level details.

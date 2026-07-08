@@ -1,3 +1,5 @@
+"""Service-layer logic for telegram client."""
+
 from typing import Any
 
 import httpx
@@ -5,12 +7,15 @@ import httpx
 
 # Sends responses back to Telegram while keeping bot credentials out of routes.
 class TelegramBotClient:
+    """Encapsulates telegram bot client behavior."""
     def __init__(self, bot_token: str = "", api_base_url: str = "https://api.telegram.org"):
+        """Internal helper for initialize the instance."""
         self.bot_token = str(bot_token or "").strip()
         self.api_base_url = api_base_url.rstrip("/")
 
     # Sends one Telegram message with optional Telegram parse mode.
     def send_message(self, chat_id: int | str, text: str, parse_mode: str | None = None) -> dict[str, Any]:
+        """Perform send message."""
         if not self.is_configured:
             return {"ok": False, "skipped": True, "reason": "telegram bot token is not configured"}
 
@@ -32,6 +37,7 @@ class TelegramBotClient:
 
     # Shows Telegram's native transient typing indicator while work is running.
     def send_chat_action(self, chat_id: int | str, action: str = "typing") -> dict[str, Any]:
+        """Perform send chat action."""
         if not self.is_configured:
             return {"ok": False, "skipped": True, "reason": "telegram bot token is not configured"}
 
@@ -48,6 +54,7 @@ class TelegramBotClient:
 
     # Removes any registered webhook so local polling can receive updates.
     def delete_webhook(self) -> dict[str, Any]:
+        """Perform delete webhook."""
         if not self.is_configured:
             return {"ok": False, "skipped": True, "reason": "telegram bot token is not configured"}
 
@@ -57,6 +64,7 @@ class TelegramBotClient:
 
     # Fetches pending bot updates for local polling mode.
     def get_updates(self, offset: int | None = None, timeout: int = 25) -> list[dict[str, Any]]:
+        """Return updates."""
         if not self.is_configured:
             return []
 
@@ -81,4 +89,5 @@ class TelegramBotClient:
 
     @property
     def is_configured(self) -> bool:
+        """Perform is configured."""
         return bool(self.bot_token and not self.bot_token.startswith("DUMMY_"))

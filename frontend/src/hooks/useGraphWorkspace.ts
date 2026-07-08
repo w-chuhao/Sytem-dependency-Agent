@@ -1,3 +1,6 @@
+/**
+ * Defines React hooks for use graph workspace.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { explainGraphContext } from "../api/aiApi.js";
 import { buildChatGraphAction } from "../graph/chatGraphAction.js";
@@ -49,6 +52,9 @@ export function useGraphWorkspace() {
     [affected, protocolEdges, rootCauses, typedSystems]
   );
   const { nodeLookup, edgeLookup } = useMemo(() => buildGraphLookups(graph), [graph]);
+  /**
+   * Provides inspection factory.
+   */
   const inspectionFactory = useMemo(
     () => new GraphInspectionFactory({ nodeLookup, edgeLookup }),
     [edgeLookup, nodeLookup]
@@ -62,6 +68,9 @@ export function useGraphWorkspace() {
   });
   const selectedResultsLabel = getSelectedResultsLabel(queryMode);
 
+  /**
+   * Provides elements.
+   */
   const elements = useMemo(
     () => buildGraphElements({
       graph,
@@ -74,18 +83,33 @@ export function useGraphWorkspace() {
     }),
     [affectedSet, graph, protocolNodeSet, queryMode, rootCauseSet, selected, typedSystemSet]
   );
+  /**
+   * Provides stylesheet.
+   */
   const stylesheet = useMemo(() => buildStylesheet(cyTheme), [cyTheme]);
 
+  /**
+   * Provides inspect node.
+   */
   const inspectNode = useCallback(
     id => setInspected(inspectionFactory.node(id)),
     [inspectionFactory]
   );
+  /**
+   * Provides inspect edge.
+   */
   const inspectEdge = useCallback(
     (source, target) => setInspected(inspectionFactory.edge(source, target)),
     [inspectionFactory]
   );
+  /**
+   * Provides clear inspection.
+   */
   const clearInspection = useCallback(() => setInspected(null), []);
 
+  /**
+   * Provides fit graph action.
+   */
   const fitGraphAction = useCallback(action => {
     const cy = cyRef.current;
     if (!cy || !action) return;
@@ -113,6 +137,9 @@ export function useGraphWorkspace() {
     cy.fit(cy.elements(), 40);
   }, []);
 
+  /**
+   * Provides fit selected.
+   */
   const fitSelected = useCallback(() => {
     const cy = cyRef.current;
     if (!cy) return;
@@ -128,12 +155,18 @@ export function useGraphWorkspace() {
     cy.fit(cy.elements(), 40);
   }, [selected]);
 
+  /**
+   * Provides reset view.
+   */
   const resetView = useCallback(() => {
     const cy = cyRef.current;
     if (!cy) return;
     cy.fit(cy.elements(), 40);
   }, []);
 
+  /**
+   * Provides reset graph state.
+   */
   const resetGraphState = useCallback(() => {
     setQueryMode("impact-analysis");
     setSelected("");
@@ -145,6 +178,9 @@ export function useGraphWorkspace() {
     resetView();
   }, [clearInspection, resetView]);
 
+  /**
+   * Applies chat graph action.
+   */
   const applyChatGraphAction = useCallback(
     result => {
       const action = buildChatGraphAction(result);
@@ -178,6 +214,9 @@ export function useGraphWorkspace() {
     [clearInspection, fitGraphAction, inspectNode]
   );
 
+  /**
+   * Handles explain results.
+   */
   const handleExplainResults = useCallback(async () => {
     setAiLoading(true);
     setAiError("");

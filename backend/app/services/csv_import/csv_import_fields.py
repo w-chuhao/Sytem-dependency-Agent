@@ -1,3 +1,5 @@
+"""Service-layer logic for csv import fields."""
+
 import re
 from typing import Any
 
@@ -42,6 +44,7 @@ CSV_FIELD_PATTERNS = {
 
 # Converts common string boolean values into bool or None.
 def parse_boolean(value: Any) -> bool | None:
+    """Perform parse boolean."""
     normalized = str(value if value is not None else "").strip().lower()
     if normalized == "true":
         return True
@@ -52,6 +55,7 @@ def parse_boolean(value: Any) -> bool | None:
 
 # Normalizes system type text into Internal or External when recognized.
 def normalize_system_type(value: Any) -> str:
+    """Perform normalize system type."""
     text = str(value or "").strip()
     normalized = text.lower()
     if normalized == "internal":
@@ -63,11 +67,13 @@ def normalize_system_type(value: Any) -> str:
 
 # Normalizes CSV enum-style values into the lowercase tokens used by graph metadata.
 def normalize_token(value: Any) -> str:
+    """Perform normalize token."""
     return str(value or "").strip().lower().replace(" ", "_").replace("-", "_")
 
 
 # Normalizes tier values while accepting common CSV shorthand.
 def normalize_tier(value: Any) -> str:
+    """Perform normalize tier."""
     normalized = normalize_token(value)
     if normalized == "db":
         return "database"
@@ -76,11 +82,13 @@ def normalize_tier(value: Any) -> str:
 
 # Normalizes a CSV header for field-pattern matching.
 def normalize_header(header: Any) -> str:
+    """Perform normalize header."""
     return re.sub(r"^_+|_+$", "", re.sub(r"[^a-z0-9]+", "_", str(header or "").strip().lower()))
 
 
 # Returns the first non-empty value matching any candidate CSV field name.
 def read_first_value(row: dict[str, Any], patterns: list[re.Pattern]) -> str:
+    """Perform read first value."""
     for header, value in row.items():
         if not value:
             continue

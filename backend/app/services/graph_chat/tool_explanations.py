@@ -1,3 +1,5 @@
+"""Service-layer logic for tool explanations."""
+
 from typing import Any
 
 from ..ai_model import GraphExplanationService
@@ -6,7 +8,9 @@ from .constants import EXPLAINABLE_GRAPH_TOOLS
 
 # Builds explanation contexts and delegates graph-result narration to the model service.
 class GraphToolExplanationBuilder:
+    """Encapsulates graph tool explanation builder behavior."""
     def __init__(self, explanation_service: GraphExplanationService | None = None):
+        """Internal helper for initialize the instance."""
         self.explanation_service = explanation_service or GraphExplanationService()
 
     # Asks the explanation service to describe the graph result behind an answer.
@@ -18,6 +22,7 @@ class GraphToolExplanationBuilder:
         graph_data: Any,
         memory_references: list[dict[str, Any]] | None = None,
     ) -> str:
+        """Perform synthesize."""
         if not any(item.get("tool") in EXPLAINABLE_GRAPH_TOOLS for item in tool_trace):
             return ""
 
@@ -44,6 +49,7 @@ class GraphToolExplanationBuilder:
         tool_trace: list[dict[str, Any]],
         graph_data: Any,
     ) -> dict[str, Any]:
+        """Build context."""
         tool_call = next(
             (item for item in reversed(tool_trace) if item.get("tool") in EXPLAINABLE_GRAPH_TOOLS),
             None,
@@ -98,6 +104,7 @@ class GraphToolExplanationBuilder:
         }
 
     def _compact_memory_references(self, memory_references: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Internal helper for compact memory references."""
         compact = []
         for item in memory_references[:5]:
             if not isinstance(item, dict):

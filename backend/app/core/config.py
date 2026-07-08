@@ -1,3 +1,5 @@
+"""Core application wiring for config."""
+
 from functools import lru_cache
 from pathlib import Path
 
@@ -10,6 +12,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 # Holds runtime configuration loaded from environment variables.
 class Settings(BaseSettings):
+    """Encapsulates settings behavior."""
     neo4j_uri: str = ""
     neo4j_user: str = ""
     neo4j_password: str = ""
@@ -49,7 +52,7 @@ class Settings(BaseSettings):
     session_lock_timeout_seconds: float = Field(default=90.0, validation_alias=AliasChoices("SESSION_LOCK_TIMEOUT_SECONDS"))
     max_concurrent_memory_jobs: int = Field(default=2, validation_alias=AliasChoices("MAX_CONCURRENT_MEMORY_JOBS"))
     telegram_bot_token: str = ""
-    system_candidate_pool_limit: int = 40
+    system_candidate_pool_limit: int = 20
 
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",
@@ -61,4 +64,5 @@ class Settings(BaseSettings):
 # Returns the cached application settings instance.
 @lru_cache
 def get_settings() -> Settings:
+    """Return settings."""
     return Settings()

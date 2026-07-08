@@ -1,3 +1,5 @@
+"""Service-layer logic for graph chat workflow."""
+
 import json
 import re
 import time
@@ -44,6 +46,7 @@ CURRENT_GRAPH_CHECK_TOOLS = {"listAffectedSystems", "listRootCauses", "getDownst
 
 # Runs the read-only LangGraph workflow that selects backend tools and returns a frontend-ready answer.
 class LangGraphInvestigationAgentRunner:
+    """Encapsulates lang graph investigation agent runner behavior."""
     def __init__(
         self,
         tool_providers: list[ToolProvider] | None = None,
@@ -52,6 +55,7 @@ class LangGraphInvestigationAgentRunner:
         execution_guard: ToolExecutionGuard | None = None,
         max_steps: int = AGENT_MAX_STEPS,
     ):
+        """Internal helper for initialize the instance."""
         self.tool_providers = tool_providers or [
             DependencyGraphToolProvider(),
             ShortTermMemoryToolProvider(),
@@ -79,6 +83,7 @@ class LangGraphInvestigationAgentRunner:
         session_events: list[dict[str, Any]] | None = None,
         long_term_memory_service: Any = None,
     ) -> dict[str, Any]:
+        """Perform run."""
         context = AgentRunContext(
             graph_service=graph_service,
             resolver=resolver,
@@ -142,6 +147,7 @@ class LangGraphInvestigationAgentRunner:
 
     # Builds the explicit ReAct-style LangGraph flow while preserving backend safety checks.
     def _build_graph(self) -> Any:
+        """Internal helper for build graph."""
         try:
             from langgraph.graph import END, StateGraph
         except ImportError as error:
@@ -182,6 +188,7 @@ class LangGraphInvestigationAgentRunner:
 
     # Normalizes missing state fields before the model sees the request.
     def _prepare_request_node(self, state: AgentState) -> AgentState:
+        """Internal helper for prepare request node."""
         return {
             **state,
             "intent": state.get("intent") or "graph_query",
@@ -194,6 +201,7 @@ class LangGraphInvestigationAgentRunner:
 
     # Calls the model to choose either the next tool call or a final answer.
     def _agent_node(self, state: AgentState) -> AgentState:
+        """Internal helper for agent node."""
         step = int(state.get("stepCount") or 0) + 1
         model = getattr(self.model_client, "model", None) or "configured model"
         print(f"[Gemini] investigation agent step {step} using {model}")
@@ -226,6 +234,7 @@ class LangGraphInvestigationAgentRunner:
         self,
         state: AgentState,
     ) -> AgentState:
+        """Internal helper for tools node."""
         context = get_current_run_context()
         if context is None:
             return {**state, "status": "unsupported", "reason": "Investigation agent run context is missing."}
@@ -421,6 +430,7 @@ class LangGraphInvestigationAgentRunner:
 
     # Maps tool invocation exceptions into stable frontend-facing error types.
     def _classify_tool_exception(self, error: Exception) -> str:
+        """Internal helper for classify tool exception."""
         error_type_name = type(error).__name__.lower()
         if "validation" in error_type_name or "schema" in error_type_name:
             return "invalid_tool_args"
@@ -428,11 +438,13 @@ class LangGraphInvestigationAgentRunner:
 
     # Builds a concise operator-facing message for a failed tool call.
     def _build_tool_error_message(self, tool_name: str, error_type: str) -> str:
+        """Internal helper for build tool error message."""
         if error_type == "invalid_tool_args":
             return f"Invalid arguments for {tool_name}."
         return f"{tool_name} failed during execution."
 
     def _response_data(self, context: AgentRunContext) -> Any:
+        """Internal helper for response data."""
         if context.primary_tool_data is not None:
             return context.primary_tool_data
         if context.tool_trace and context.tool_trace[-1].get("tool") in {
@@ -443,11 +455,13 @@ class LangGraphInvestigationAgentRunner:
         return context.last_tool_data
 
     def _extract_system_ids(self, value: Any) -> list[str]:
+        """Internal helper for extract system ids."""
         if isinstance(value, list):
             return [str(item).strip() for item in value if isinstance(item, str) and str(item).strip()]
         return []
 
     def _tool_trace_source(self, tool_name: str, metadata: Any) -> str:
+        """Internal helper for tool trace source."""
         if tool_name in {"recallLongTermMemory", "proposeLongTermMemory"}:
             return "long_term_memory"
         if metadata and metadata.mode == "memory_proposal":
@@ -463,6 +477,7 @@ class LangGraphInvestigationAgentRunner:
         metadata: Any,
         args: dict[str, Any],
     ) -> bool:
+        """Internal helper for uses stale or ungrounded system id."""
         if not metadata or not metadata.requires_resolved_system:
             return False
 
@@ -487,6 +502,7 @@ class LangGraphInvestigationAgentRunner:
         tool_name: str,
         args: dict[str, Any],
     ) -> bool:
+        """Internal helper for uses stale or ungrounded grouping context."""
         if tool_name not in GROUPING_TOOLS:
             return False
         if self._question_allows_previous_system_context(context.question):
@@ -519,6 +535,7 @@ class LangGraphInvestigationAgentRunner:
         context: AgentRunContext,
         resolve_result: Any,
     ) -> None:
+        """Internal helper for auto recall long term memory."""
         if not isinstance(resolve_result, dict) or resolve_result.get("status") != "resolved":
             return
 
@@ -535,6 +552,7 @@ class LangGraphInvestigationAgentRunner:
         system_id: str,
         reason: str,
     ) -> None:
+        """Internal helper for auto recall long term memory for system id."""
         system_id = str(system_id or "").strip()
         if not system_id or not context.user_id or not context.long_term_memory_service:
             return
@@ -592,6 +610,7 @@ class LangGraphInvestigationAgentRunner:
         )
 
     def _already_recalled_long_term_memory(self, context: AgentRunContext, system_id: str) -> bool:
+        """Internal helper for already recalled long term memory."""
         for trace_item in context.tool_trace:
             if not isinstance(trace_item, dict) or trace_item.get("tool") != "recallLongTermMemory":
                 continue
@@ -603,6 +622,7 @@ class LangGraphInvestigationAgentRunner:
 
     # Ensures a final incident answer has seen exact-system memories when a grounded system is known.
     def _required_long_term_memory_recall_action(self) -> dict[str, Any] | None:
+        """Internal helper for required long term memory recall action."""
         context = get_current_run_context()
         if context is None or not context.user_id or not context.long_term_memory_service:
             return None
@@ -623,6 +643,7 @@ class LangGraphInvestigationAgentRunner:
     # Ensures memory can enrich current incident answers but cannot replace the
     # graph traversal that establishes present dependency impact or root-cause candidates.
     def _required_current_graph_check_action(self) -> dict[str, Any] | None:
+        """Internal helper for required current graph check action."""
         context = get_current_run_context()
         if context is None or not self._requires_current_graph_check(context.question):
             return None
@@ -646,9 +667,11 @@ class LangGraphInvestigationAgentRunner:
         }
 
     def _requires_current_graph_check(self, question: str) -> bool:
+        """Internal helper for requires current graph check."""
         return self._looks_like_memory_relevant_system_question(question)
 
     def _required_current_graph_tool(self, question: str) -> str:
+        """Internal helper for required current graph tool."""
         if ROOT_CAUSE_QUESTION_SIGNALS.search(str(question or "")):
             return "listRootCauses"
         return "listAffectedSystems"
@@ -659,6 +682,7 @@ class LangGraphInvestigationAgentRunner:
         system_id: str,
         required_tool: str,
     ) -> bool:
+        """Internal helper for already checked current graph."""
         acceptable_tools = {required_tool}
         if required_tool == "listAffectedSystems":
             acceptable_tools.update({"getDownstreamGraph", "queryDependencyGraph"})
@@ -680,6 +704,7 @@ class LangGraphInvestigationAgentRunner:
         tool_name: str,
         args: dict[str, Any],
     ) -> bool:
+        """Internal helper for is duplicate successful graph tool call."""
         if tool_name not in CURRENT_GRAPH_CHECK_TOOLS:
             return False
 
@@ -698,6 +723,7 @@ class LangGraphInvestigationAgentRunner:
         return False
 
     def _current_turn_system_id_for_graph_check(self, context: AgentRunContext) -> str:
+        """Internal helper for current turn system id for graph check."""
         resolved_ids = self._current_turn_resolved_system_ids(context.tool_trace)
         if resolved_ids:
             return sorted(resolved_ids)[0]
@@ -718,9 +744,11 @@ class LangGraphInvestigationAgentRunner:
         return ""
 
     def _system_id_arg(self, args: dict[str, Any]) -> str:
+        """Internal helper for system id arg."""
         return str(args.get("systemId") or args.get("startSystemId") or "").strip()
 
     def _system_id_is_grounded_in_question(self, context: AgentRunContext, system_id: str) -> bool:
+        """Internal helper for system id is grounded in question."""
         if system_id in self._current_turn_resolved_system_ids(context.tool_trace):
             return True
         normalized_question = self._normalize_identifier(context.question)
@@ -728,10 +756,12 @@ class LangGraphInvestigationAgentRunner:
         return bool(normalized_system_id and normalized_system_id in normalized_question)
 
     def _looks_like_memory_relevant_system_question(self, question: str) -> bool:
+        """Internal helper for looks like memory relevant system question."""
         return bool(SYSTEM_STATUS_MEMORY_SIGNALS.search(str(question or "")))
 
     # Allows previous selected/result systems only for explicit follow-up wording.
     def _question_allows_previous_system_context(self, question: str) -> bool:
+        """Internal helper for question allows previous system context."""
         normalized = str(question or "").lower()
         return bool(
             re.search(
@@ -742,6 +772,7 @@ class LangGraphInvestigationAgentRunner:
 
     # Reads successful resolver outputs from this request's tool trace.
     def _current_turn_resolved_system_ids(self, tool_trace: list[dict[str, Any]]) -> set[str]:
+        """Internal helper for current turn resolved system ids."""
         resolved_ids = set()
         for trace_item in tool_trace:
             if not isinstance(trace_item, dict) or trace_item.get("tool") != "resolveSystemReference":
@@ -753,14 +784,17 @@ class LangGraphInvestigationAgentRunner:
         return resolved_ids
 
     def _normalize_identifier(self, value: str) -> str:
+        """Internal helper for normalize identifier."""
         return re.sub(r"[^a-z0-9]+", "", str(value or "").lower().strip())
 
     # Converts a monotonic start time into a non-negative millisecond duration.
     def _elapsed_ms(self, started_at: float) -> int:
+        """Internal helper for elapsed ms."""
         return max(0, round((time.perf_counter() - started_at) * 1000))
 
     # Builds the final clarification answer when a system name cannot be resolved safely.
     def _build_reference_resolution_answer(self, result: dict[str, Any]) -> dict[str, Any]:
+        """Internal helper for build reference resolution answer."""
         status = str(result.get("status") or "not_found")
         message = str(result.get("message") or "The requested system could not be resolved.").strip()
         closest = str(result.get("closestSystemId") or "").strip()
@@ -786,6 +820,7 @@ class LangGraphInvestigationAgentRunner:
 
     # Copies accumulated tool trace and evidence from the per-run context into LangGraph state.
     def _normalize_evidence_node(self, state: AgentState) -> AgentState:
+        """Internal helper for normalize evidence node."""
         context = get_current_run_context()
         if context is None:
             return state
@@ -799,10 +834,12 @@ class LangGraphInvestigationAgentRunner:
 
     # Leaves the completed state unchanged before LangGraph exits.
     def _finalize_node(self, state: AgentState) -> AgentState:
+        """Internal helper for finalize node."""
         return state
 
     # Converts unsupported model or tool states into a safe final answer.
     def _unsupported_node(self, state: AgentState) -> AgentState:
+        """Internal helper for unsupported node."""
         if state.get("finalAnswer"):
             return state
         reason = state.get("reason") or "The investigation agent could not complete this request safely."
@@ -821,6 +858,7 @@ class LangGraphInvestigationAgentRunner:
 
     # Decides the next LangGraph edge after the agent response.
     def _should_continue_after_agent(self, state: AgentState) -> str:
+        """Internal helper for should continue after agent."""
         status = state.get("status")
         if status == "tool_call":
             return "tools"
@@ -830,6 +868,7 @@ class LangGraphInvestigationAgentRunner:
 
     # Decides whether to loop back to the agent after one tool call.
     def _should_continue_after_tools(self, state: AgentState) -> str:
+        """Internal helper for should continue after tools."""
         if state.get("status") == "unsupported":
             return "unsupported"
         if state.get("status") == "final_answer":
@@ -840,6 +879,7 @@ class LangGraphInvestigationAgentRunner:
 
     # Builds the LangChain-compatible tools exposed to the model for this runner.
     def _build_tools(self) -> list[Any]:
+        """Internal helper for build tools."""
         tools = []
         for provider in self.tool_providers:
             tools.extend(provider.build_tools())
@@ -847,6 +887,7 @@ class LangGraphInvestigationAgentRunner:
 
     # Serializes tool names and schemas into the prompt-visible tool list.
     def _describe_tools(self, tools: list[Any]) -> list[dict[str, Any]]:
+        """Internal helper for describe tools."""
         descriptions = []
         for tool in tools:
             args_schema = getattr(tool, "args_schema", None)
@@ -863,6 +904,7 @@ class LangGraphInvestigationAgentRunner:
 
     # Builds the model prompt from current workflow state, tools, evidence, and history.
     def _build_step_prompt(self, state: AgentState) -> str:
+        """Internal helper for build step prompt."""
         return "\n".join(
             [
                 INVESTIGATION_AGENT_PROMPT.strip(),
@@ -882,6 +924,7 @@ class LangGraphInvestigationAgentRunner:
 
     # Keeps recent chat history compact before placing it in the model prompt.
     def _serialize_history(self, history: list[dict[str, Any]]) -> str:
+        """Internal helper for serialize history."""
         if not history:
             return "[]"
         return json.dumps(
@@ -899,6 +942,7 @@ class LangGraphInvestigationAgentRunner:
 
     # Converts LangGraph final state into the typed answer object used by the API response.
     def _extract_final_answer(self, result: Any) -> AgentFinalAnswer:
+        """Internal helper for extract final answer."""
         parsed = result.get("finalAnswer") if isinstance(result, dict) else None
         if not isinstance(parsed, dict):
             return AgentFinalAnswer(
@@ -919,4 +963,5 @@ class LangGraphInvestigationAgentRunner:
 
     # Keeps public status values limited to the frontend contract.
     def _normalize_status(self, status: str) -> str:
+        """Internal helper for normalize status."""
         return status if status in {"ok", "needs_clarification", "unsupported"} else "ok"

@@ -1,3 +1,5 @@
+"""FastAPI route definitions for graph ai routes."""
+
 from typing import Any
 from functools import lru_cache
 
@@ -14,8 +16,9 @@ from ..services.shared.concurrency import (
 )
 
 
-# Validates the graph state payload used to request an AI explanation.
 class GraphExplanationRequest(BaseModel):
+    """Graph state payload used to request an AI explanation."""
+
     queryMode: str = ""
     selected: str = ""
     inspected: dict[str, Any] | None = None
@@ -27,77 +30,87 @@ class GraphExplanationRequest(BaseModel):
     typedSystems: list[Any] = Field(default_factory=list)
 
 
-# Validates a graph-chat question and the compact conversation history.
 class GraphChatRequest(BaseModel):
+    """Graph-chat question with compact conversation history."""
+
     userId: str = ""
     sessionId: str = ""
     question: str = ""
     history: list[dict[str, Any]] = Field(default_factory=list)
 
 
-# Validates user attribution for a memory review action.
 class MemoryReviewRequest(BaseModel):
+    """User attribution for a memory review action."""
+
     userId: str = ""
 
 
-# Builds the explanation service dependency for AI routes.
 @lru_cache
 def get_graph_explanation_service() -> GraphExplanationService:
+    """Build the explanation service dependency for AI routes."""
+
     return GraphExplanationService()
 
 
-# Builds the graph-chat service dependency for AI routes.
 @lru_cache
 def get_graph_chat_service() -> GraphChatService:
+    """Build the graph-chat service dependency for AI routes."""
+
     return GraphChatService()
 
 
-# Builds the durable session service dependency for chat session routes.
 @lru_cache
 def get_session_service() -> PostgresSessionService:
+    """Build the durable session service dependency for chat session routes."""
+
     return PostgresSessionService()
 
 
-# Builds the long-term memory pipeline dependency for status routes.
 @lru_cache
 def get_memory_pipeline_service() -> LongTermMemoryPipelineService:
+    """Build the long-term memory pipeline dependency for status routes."""
+
     return LongTermMemoryPipelineService()
 
 
-# Builds the long-term memory service dependency for review routes.
 @lru_cache
 def get_long_term_memory_service() -> LongTermMemoryService:
+    """Build the long-term memory service dependency for review routes."""
+
     return LongTermMemoryService()
 
 
-# Builds the concurrency controller used to isolate graph-chat sessions.
 @lru_cache
 def get_graph_chat_concurrency_controller() -> GraphChatConcurrencyController:
+    """Build the concurrency controller used to isolate graph-chat sessions."""
+
     return GraphChatConcurrencyController()
 
 
 router = APIRouter(prefix="/api/ai")
 
 
-# Returns an explanation for the current graph context.
 @router.post("/explain")
 def explain_graph_context(
     request: GraphExplanationRequest,
     service: GraphExplanationService = Depends(get_graph_explanation_service),
 ) -> dict[str, str]:
+    """Return an explanation for the current graph context."""
+
     if not request.queryMode.strip():
         raise HTTPException(status_code=400, detail="queryMode is required.")
 
     return {"text": service.explain_graph_context(request.model_dump())}
 
 
-# Validates a graph-chat request and returns the structured tool-grounded answer.
 @router.post("/query-graph")
 def query_graph(
     request: GraphChatRequest,
     service: GraphChatService = Depends(get_graph_chat_service),
     concurrency: GraphChatConcurrencyController = Depends(get_graph_chat_concurrency_controller),
 ) -> dict[str, Any]:
+    """Validate a graph-chat request and return the structured tool-grounded answer."""
+
     if not request.question.strip():
         raise HTTPException(status_code=400, detail="question is required.")
 
@@ -120,13 +133,14 @@ def query_graph(
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 
-# Lists active chat sessions for one anonymous browser user.
 @router.get("/chat-sessions")
 def list_chat_sessions(
     userId: str,
     limit: int = 30,
     service: PostgresSessionService = Depends(get_session_service),
 ) -> list[dict[str, Any]]:
+    """List active chat sessions for one anonymous browser user."""
+
     if not str(userId or "").strip():
         raise HTTPException(status_code=400, detail="userId is required.")
 
@@ -137,13 +151,14 @@ def list_chat_sessions(
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 
-# Loads the stored visible history for one active chat session.
 @router.get("/chat-sessions/{session_id}/history")
 def get_chat_session_history(
     session_id: str,
     userId: str,
     service: PostgresSessionService = Depends(get_session_service),
 ) -> dict[str, Any]:
+    """Load the stored visible history for one active chat session."""
+
     if not str(userId or "").strip():
         raise HTTPException(status_code=400, detail="userId is required.")
 
@@ -157,13 +172,14 @@ def get_chat_session_history(
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 
-# Returns the current status for one queued long-term memory pipeline job.
 @router.get("/memory-jobs/{job_id}")
 def get_memory_job(
     job_id: str,
     userId: str,
     service: LongTermMemoryPipelineService = Depends(get_memory_pipeline_service),
 ) -> dict[str, Any]:
+    """Return the current status for one queued long-term memory pipeline job."""
+
     if not str(userId or "").strip():
         raise HTTPException(status_code=400, detail="userId is required.")
 
@@ -176,7 +192,6 @@ def get_memory_job(
     return job
 
 
-# Lists memories that need a user decision before they become reusable context.
 @router.get("/memories/pending-review")
 def list_pending_review_memories(
     userId: str,
@@ -184,6 +199,8 @@ def list_pending_review_memories(
     limit: int = 30,
     service: LongTermMemoryService = Depends(get_long_term_memory_service),
 ) -> list[dict[str, Any]]:
+    """List memories that need a user decision before they become reusable context."""
+
     if not str(userId or "").strip():
         raise HTTPException(status_code=400, detail="userId is required.")
 
@@ -193,13 +210,14 @@ def list_pending_review_memories(
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 
-# Returns one memory review item with evidence and warning context when present.
 @router.get("/memories/{memory_id}")
 def get_memory_for_review(
     memory_id: str,
     userId: str,
     service: LongTermMemoryService = Depends(get_long_term_memory_service),
 ) -> dict[str, Any]:
+    """Return one memory review item with evidence and warning context when present."""
+
     if not str(userId or "").strip():
         raise HTTPException(status_code=400, detail="userId is required.")
 
@@ -212,13 +230,14 @@ def get_memory_for_review(
     return memory
 
 
-# Approves a pending-review memory after final backend validation.
 @router.post("/memories/{memory_id}/approve")
 def approve_pending_memory(
     memory_id: str,
     request: MemoryReviewRequest,
     service: LongTermMemoryService = Depends(get_long_term_memory_service),
 ) -> dict[str, Any]:
+    """Approve a pending-review memory after final backend validation."""
+
     if not request.userId.strip():
         raise HTTPException(status_code=400, detail="userId is required.")
 
@@ -228,13 +247,14 @@ def approve_pending_memory(
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 
-# Rejects a pending-review memory so it is not recalled as trusted context.
 @router.post("/memories/{memory_id}/reject")
 def reject_pending_memory(
     memory_id: str,
     request: MemoryReviewRequest,
     service: LongTermMemoryService = Depends(get_long_term_memory_service),
 ) -> dict[str, Any]:
+    """Reject a pending-review memory so it is not recalled as trusted context."""
+
     if not request.userId.strip():
         raise HTTPException(status_code=400, detail="userId is required.")
 

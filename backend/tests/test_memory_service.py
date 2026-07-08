@@ -1,3 +1,5 @@
+"""Tests for memory service behavior."""
+
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -6,27 +8,33 @@ from backend.app.services.memory import DEFAULT_SESSION_STATE, PostgresSessionSe
 
 
 class FakeSessionRepository:
+    """Test double for fake session repository scenarios."""
     def __init__(self, session_exists=True):
+        """Internal helper for initialize the instance."""
         self.created = None
         self.events = []
         self.state = {"currentGoal": "old goal", "visitedSystemIds": ["AUTH-SVC"]}
         self.session_exists = session_exists
 
     def get_session(self, session_id, user_id):
+        """Return session."""
         self.requested = (session_id, user_id)
         if not self.session_exists:
             return None
         return {"id": session_id, "user_id": user_id}
 
     def create_session(self, session_id, user_id, initial_state):
+        """Create session."""
         self.created = (session_id, user_id, initial_state)
         return {"id": session_id, "user_id": user_id}
 
     def delete_expired_sessions(self, expire_after_hours):
+        """Perform delete expired sessions."""
         self.deleted_expiry_hours = expire_after_hours
         return 2
 
     def list_sessions(self, user_id, limit):
+        """Return sessions."""
         self.list_request = (user_id, limit)
         return [
             {
@@ -38,13 +46,16 @@ class FakeSessionRepository:
         ]
 
     def update_title_if_empty(self, session_id, title):
+        """Update title if empty."""
         self.title_update = (session_id, title)
 
     def append_event(self, event_id, session_id, event_type, role, content, payload):
+        """Perform append event."""
         self.events.append((event_id, session_id, event_type, role, content, payload))
         return {"id": event_id, "session_id": session_id, "event_type": event_type}
 
     def load_recent_message_events(self, session_id, limit):
+        """Load recent message events."""
         self.history_request = (session_id, limit)
         return [
             {
@@ -62,6 +73,7 @@ class FakeSessionRepository:
         ]
 
     def load_display_message_events(self, session_id, limit):
+        """Load display message events."""
         self.display_history_request = (session_id, limit)
         return [
             {
@@ -88,15 +100,18 @@ class FakeSessionRepository:
         ]
 
     def get_state(self, session_id):
+        """Return state."""
         self.state_request = session_id
         return self.state
 
     def upsert_state(self, session_id, state):
+        """Perform upsert state."""
         self.upserted = (session_id, state)
         self.state = state
 
 
 def test_session_service_delegates_to_repository_and_maps_history():
+    """Verify session service delegates to repository and maps history."""
     repository = FakeSessionRepository()
     service = PostgresSessionService(repository)
     session_id = "11111111-1111-1111-1111-111111111111"
@@ -116,6 +131,7 @@ def test_session_service_delegates_to_repository_and_maps_history():
 
 
 def test_session_service_loads_full_frontend_history():
+    """Verify session service loads full frontend history."""
     repository = FakeSessionRepository()
     service = PostgresSessionService(repository)
     session_id = "11111111-1111-1111-1111-111111111111"
@@ -130,6 +146,7 @@ def test_session_service_loads_full_frontend_history():
 
 
 def test_session_service_creates_default_state_when_session_id_is_missing():
+    """Verify session service creates default state when session id is missing."""
     repository = FakeSessionRepository()
     service = PostgresSessionService(repository)
 
@@ -141,6 +158,7 @@ def test_session_service_creates_default_state_when_session_id_is_missing():
 
 
 def test_session_service_creates_with_requested_session_id_when_not_found():
+    """Verify session service creates with requested session id when not found."""
     repository = FakeSessionRepository(session_exists=False)
     service = PostgresSessionService(repository)
     session_id = "11111111-1111-1111-1111-111111111111"
@@ -155,6 +173,7 @@ def test_session_service_creates_with_requested_session_id_when_not_found():
 
 
 def test_session_service_deletes_expired_sessions_with_12_hour_default():
+    """Verify session service deletes expired sessions with 12 hour default."""
     repository = FakeSessionRepository()
     service = PostgresSessionService(repository)
 
@@ -165,6 +184,7 @@ def test_session_service_deletes_expired_sessions_with_12_hour_default():
 
 
 def test_session_service_lists_sessions_and_maps_frontend_shape():
+    """Verify session service lists sessions and maps frontend shape."""
     repository = FakeSessionRepository()
     service = PostgresSessionService(repository)
 
@@ -182,6 +202,7 @@ def test_session_service_lists_sessions_and_maps_frontend_shape():
 
 
 def test_session_service_updates_empty_title_with_normalized_first_question():
+    """Verify session service updates empty title with normalized first question."""
     repository = FakeSessionRepository()
     service = PostgresSessionService(repository)
     session_id = "11111111-1111-1111-1111-111111111111"
@@ -195,33 +216,43 @@ def test_session_service_updates_empty_title_with_normalized_first_question():
 
 
 class FakeCursor:
+    """Test double for fake cursor scenarios."""
     def __init__(self, rows):
+        """Internal helper for initialize the instance."""
         self.rows = rows
 
     def fetchone(self):
+        """Perform fetchone."""
         return self.rows[0] if self.rows else None
 
     def fetchall(self):
+        """Perform fetchall."""
         return self.rows
 
 
 class FakeConnection:
+    """Test double for fake connection scenarios."""
     def __init__(self, rows=None):
+        """Internal helper for initialize the instance."""
         self.rows = rows or []
         self.executed = []
 
     def __enter__(self):
+        """Internal helper for enter."""
         return self
 
     def __exit__(self, *_args):
+        """Internal helper for exit."""
         return False
 
     def execute(self, sql, params=()):
+        """Perform execute."""
         self.executed.append((sql, params))
         return FakeCursor(self.rows)
 
 
 def test_postgres_session_repository_owns_session_sql():
+    """Verify postgres session repository owns session sql."""
     connection = FakeConnection([{"id": "session-1", "user_id": "local-user"}])
     repository = PostgresSessionRepository(lambda: connection)
 
@@ -233,6 +264,7 @@ def test_postgres_session_repository_owns_session_sql():
 
 
 def test_postgres_session_repository_deletes_expired_session_sql():
+    """Verify postgres session repository deletes expired session sql."""
     connection = FakeConnection([{"id": "session-1"}, {"id": "session-2"}])
     repository = PostgresSessionRepository(lambda: connection)
 
@@ -246,6 +278,7 @@ def test_postgres_session_repository_deletes_expired_session_sql():
 
 
 def test_postgres_session_repository_lists_sessions_sql():
+    """Verify postgres session repository lists sessions sql."""
     connection = FakeConnection([{"id": "session-1", "title": "Title"}])
     repository = PostgresSessionRepository(lambda: connection)
 
@@ -258,6 +291,7 @@ def test_postgres_session_repository_lists_sessions_sql():
 
 
 def test_postgres_session_repository_updates_title_only_when_empty_sql():
+    """Verify postgres session repository updates title only when empty sql."""
     connection = FakeConnection()
     repository = PostgresSessionRepository(lambda: connection)
     session_id = UUID("11111111-1111-1111-1111-111111111111")
@@ -270,6 +304,7 @@ def test_postgres_session_repository_updates_title_only_when_empty_sql():
 
 
 def test_postgres_session_repository_loads_display_history_oldest_first_sql():
+    """Verify postgres session repository loads display history oldest first sql."""
     connection = FakeConnection([{"event_type": "user_message", "content": "question"}])
     repository = PostgresSessionRepository(lambda: connection)
     session_id = UUID("11111111-1111-1111-1111-111111111111")

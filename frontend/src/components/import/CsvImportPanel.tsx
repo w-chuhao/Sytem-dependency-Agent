@@ -1,3 +1,6 @@
+/**
+ * Defines React UI components for csv import panel.
+ */
 import { useRef } from "react";
 import { ImportPreview } from "./ImportPreview.js";
 
@@ -21,6 +24,9 @@ export function CsvImportPanel({
 }) {
   const fileInputRef = useRef(null);
 
+  /**
+   * Handles clear import.
+   */
   function handleClearImport() {
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -29,6 +35,9 @@ export function CsvImportPanel({
     onClearImport();
   }
 
+  /**
+   * Provides return.
+   */
   return (
     <section className="control-deck import-deck">
       <div className="controls-heading">

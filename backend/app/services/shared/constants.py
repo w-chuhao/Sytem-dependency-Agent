@@ -1,3 +1,5 @@
+"""Service-layer logic for constants."""
+
 GRAPH_CONTEXT_FIELDS = [
     ("Query mode", "queryMode", "unknown"),
     ("Selected system", "selected", "none"),

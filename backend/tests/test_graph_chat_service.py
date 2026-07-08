@@ -1,3 +1,5 @@
+"""Tests for graph chat service behavior."""
+
 from backend.app.services.graph_chat import GraphChatService
 from backend.app.services.graph_chat.memory_coordinator import GraphChatMemoryCoordinator
 from backend.app.services.ai_agent import (
@@ -17,25 +19,31 @@ from backend.app.services.ai_agent import (
 # Provides a test double used to isolate behavior in this test module.
 class StubGraphService:
     # Returns deterministic systems for inventory-routing tests.
+    """Test double for stub graph service scenarios."""
     def list_systems(self):
+        """Return systems."""
         return ["AUTH-SVC", "PAYMENTS-SVC", "ORDERS-SVC"]
 
     # Returns one system with properties for closest-tool loop tests.
     def get_system_by_id(self, system_id):
+        """Return system by id."""
         return {"systemId": system_id, "properties": {"systemType": "Internal"}}
 
     # Returns likely system IDs for deterministic resolver tests.
     def list_system_candidates(self, raw_system_id, _limit=40):
+        """Return system candidates."""
         if str(raw_system_id).lower() == "payment gateway":
             return ["payment-gateway"]
         return self.list_systems()
 
     # Returns deterministic system types for direct tool tests.
     def list_system_types(self):
+        """Return system types."""
         return ["External", "Internal"]
 
     # Returns full graph metadata for closest-tool loop tests.
     def get_full_graph(self):
+        """Return full graph."""
         return {
             "nodes": [
                 {"id": "AUTH-SVC", "properties": {"systemType": "Internal"}},
@@ -46,6 +54,7 @@ class StubGraphService:
 
     # Returns a deterministic affected-system list for service tests.
     def list_affected_systems(self, system_id):
+        """Return affected systems."""
         return {
             "AUTH-SVC": ["PAYMENTS-SVC"],
             "payment-app": ["order-app", "order-web", "payment-web", "reporting-app"],
@@ -53,6 +62,7 @@ class StubGraphService:
         }.get(system_id, [])
 
     def list_root_causes(self, system_id):
+        """Return root causes."""
         return {
             "payment-app": [{"systemId": "payment-gateway", "depth": 1}],
             "AUTH-SVC": [{"systemId": "PAYMENTS-SVC", "depth": 1}],
@@ -60,6 +70,7 @@ class StubGraphService:
 
     # Groups a previous result set by stored system type for follow-up tests.
     def group_systems_by_type(self, system_ids):
+        """Perform group systems by type."""
         groups = {"External": [], "Internal": []}
         for system_id in system_ids:
             system_type = "External" if system_id == "PAYMENTS-SVC" else "Internal"
@@ -76,6 +87,7 @@ class StubGraphService:
 
     # Groups a previous result set by stored tier for follow-up tests.
     def group_systems_by_tier(self, system_ids):
+        """Perform group systems by tier."""
         return {
             "groups": [
                 {"tier": "app", "systems": list(system_ids), "count": len(system_ids)},
@@ -86,6 +98,7 @@ class StubGraphService:
 
     # Groups a previous result set by stored component kind for follow-up tests.
     def group_systems_by_component_kind(self, system_ids):
+        """Perform group systems by component kind."""
         return {
             "groups": [
                 {"componentKind": "service", "systems": list(system_ids), "count": len(system_ids)},
@@ -96,6 +109,7 @@ class StubGraphService:
 
     # Groups a previous result set by stored owner domain for follow-up tests.
     def group_systems_by_owner_domain(self, system_ids):
+        """Perform group systems by owner domain."""
         return {
             "groups": [
                 {"ownerDomain": "payment", "systems": list(system_ids), "count": len(system_ids)},
@@ -107,12 +121,15 @@ class StubGraphService:
 
 # Provides a test double used to isolate behavior in this test module.
 class StubAgentRunner:
+    """Test double for stub agent runner scenarios."""
     def __init__(self):
+        """Internal helper for initialize the instance."""
         self.question = None
         self.history = None
 
     # Returns a deterministic graph-agent response for chat-service tests.
     def run(self, question, history, graph_service, _resolver, **_kwargs):
+        """Perform run."""
         self.question = question
         self.history = history
         data = graph_service.list_affected_systems("AUTH-SVC")
@@ -136,12 +153,15 @@ class StubAgentRunner:
 
 
 class ResolutionUpdateAgentRunner:
+    """Test support class for resolution update agent runner cases."""
     def __init__(self):
+        """Internal helper for initialize the instance."""
         self.question = None
         self.history = None
         self.kwargs = None
 
     def run(self, question, history, _graph_service, _resolver, **kwargs):
+        """Perform run."""
         self.question = question
         self.history = history
         self.kwargs = kwargs
@@ -180,35 +200,43 @@ class ResolutionUpdateAgentRunner:
 
 # Provides an in-memory test double for durable session behavior.
 class StubSessionService:
+    """Test double for stub session service scenarios."""
     def __init__(self):
+        """Internal helper for initialize the instance."""
         self.events = []
         self.calls = []
         self.state = {"currentGoal": None, "visitedSystemIds": []}
 
     def get_or_create_session(self, user_id, session_id=None):
+        """Return or create session."""
         self.calls.append("get_or_create_session")
         self.user_id = user_id
         self.requested_session_id = session_id
         return {"id": session_id or "11111111-1111-1111-1111-111111111111", "user_id": user_id}
 
     def delete_expired_sessions(self):
+        """Perform delete expired sessions."""
         self.calls.append("delete_expired_sessions")
         self.deleted_expired_sessions = True
         return 0
 
     def update_title_if_empty(self, session_id, title):
+        """Update title if empty."""
         self.calls.append("update_title_if_empty")
         self.title_update = (session_id, title)
 
     def load_recent_history(self, _session_id, limit=12):
+        """Load recent history."""
         self.calls.append("load_recent_history")
         return [{"role": "user", "message": "previous question"}]
 
     def get_state(self, _session_id):
+        """Return state."""
         self.calls.append("get_state")
         return self.state
 
     def append_event(self, session_id, event_type, role=None, content=None, payload=None):
+        """Perform append event."""
         self.calls.append(f"append_event:{event_type}")
         self.events.append(
             {
@@ -222,6 +250,7 @@ class StubSessionService:
         return self.events[-1]
 
     def update_state(self, _session_id, updates):
+        """Update state."""
         self.calls.append("update_state")
         self.state = updates
         return updates
@@ -229,7 +258,9 @@ class StubSessionService:
 
 # Provides deterministic long-term memory recall without calling an embedding provider.
 class StubLongTermMemoryService:
+    """Test double for stub long term memory service scenarios."""
     def __init__(self, memories=None):
+        """Internal helper for initialize the instance."""
         self.memories = [
             {
                 "type": "long_term_memory",
@@ -248,15 +279,19 @@ class StubLongTermMemoryService:
         self.requests = []
 
     def recall_memories(self, user_id, query, memory_type="", system_ids=None, limit=5):
+        """Perform recall memories."""
         self.requests.append((user_id, query, memory_type, system_ids or [], limit))
         return self.memories
 
 
 class StubLongTermMemoryPipelineService:
+    """Test double for stub long term memory pipeline service scenarios."""
     def __init__(self):
+        """Internal helper for initialize the instance."""
         self.requests = []
 
     def enqueue_many(self, user_id, proposals, source_session_id=None, source_event_ids=None, scope_id="default-team"):
+        """Perform enqueue many."""
         self.requests.append((user_id, proposals, source_session_id, source_event_ids or [], scope_id))
         return [
             {
@@ -272,7 +307,9 @@ class StubLongTermMemoryPipelineService:
 
 # Provides a deterministic one-tool lookup response for verifier policy tests.
 class SimpleLookupAgentRunner:
+    """Test support class for simple lookup agent runner cases."""
     def run(self, _question, _history, _graph_service, _resolver, **_kwargs):
+        """Perform run."""
         return {
             "status": "ok",
             "intent": "graphToolAgent",
@@ -294,7 +331,9 @@ class SimpleLookupAgentRunner:
 
 # Provides a one-tool answer with causal wording that should still be verified.
 class RiskyWordingAgentRunner:
+    """Test support class for risky wording agent runner cases."""
     def run(self, _question, _history, _graph_service, _resolver, **_kwargs):
+        """Perform run."""
         return {
             "status": "ok",
             "intent": "graphToolAgent",
@@ -315,7 +354,9 @@ class RiskyWordingAgentRunner:
 
 
 class RecallOnlyAgentRunner:
+    """Test support class for recall only agent runner cases."""
     def run(self, _question, _history, _graph_service, _resolver, **_kwargs):
+        """Perform run."""
         return {
             "status": "ok",
             "intent": "graphToolAgent",
@@ -349,31 +390,40 @@ class RecallOnlyAgentRunner:
 
 # Provides an agent runner that fails so fallback direct tools can be tested.
 class FailingAgentRunner:
+    """Test support class for failing agent runner cases."""
     def __init__(self):
+        """Internal helper for initialize the instance."""
         self.question = None
 
     def run(self, question, _history, _graph_service, _resolver, **_kwargs):
+        """Perform run."""
         self.question = question
         raise RuntimeError("agent unavailable")
 
 
 # Provides deterministic product-fallback text for generic chat tests.
 class StubModelClient:
+    """Test double for stub model client scenarios."""
     def __init__(self):
+        """Internal helper for initialize the instance."""
         self.prompts = []
 
     def generate_text(self, prompt, purpose="generation"):
+        """Perform generate text."""
         self.prompts.append((purpose, prompt))
         return "Hello. Ask me about systems, dependencies, impact, or root causes."
 
 
 # Provides deterministic classifier output before product fallback text.
 class ClassifierThenFallbackModelClient:
+    """Test support class for classifier then fallback model client cases."""
     def __init__(self, classifier_response):
+        """Internal helper for initialize the instance."""
         self.classifier_response = classifier_response
         self.prompts = []
 
     def generate_text(self, prompt, purpose="generation"):
+        """Perform generate text."""
         self.prompts.append((purpose, prompt))
         if purpose == "graph intent classification":
             return self.classifier_response
@@ -381,11 +431,14 @@ class ClassifierThenFallbackModelClient:
 
 
 class PurposeModelClient:
+    """Test support class for purpose model client cases."""
     def __init__(self, responses_by_purpose):
+        """Internal helper for initialize the instance."""
         self.responses_by_purpose = dict(responses_by_purpose)
         self.prompts = []
 
     def generate_text(self, prompt, purpose="generation"):
+        """Perform generate text."""
         self.prompts.append((purpose, prompt))
         response = self.responses_by_purpose.get(purpose)
         if response is None:
@@ -395,12 +448,15 @@ class PurposeModelClient:
 
 # Provides deterministic graph-agent model decisions for LangGraph loop tests.
 class SequenceModelClient:
+    """Test support class for sequence model client cases."""
     def __init__(self, responses):
+        """Internal helper for initialize the instance."""
         self.responses = list(responses)
         self.prompts = []
         self.model = "test-model"
 
     def generate_text(self, prompt, purpose="generation"):
+        """Perform generate text."""
         self.prompts.append((purpose, prompt))
         if not self.responses:
             raise AssertionError("No model response configured.")
@@ -409,11 +465,14 @@ class SequenceModelClient:
 
 # Provides a test double used to isolate behavior in this test module.
 class StubVerifier:
+    """Test double for stub verifier scenarios."""
     def __init__(self):
+        """Internal helper for initialize the instance."""
         self.input = None
 
     # Returns a deterministic verifier response for chat-service tests.
     def verify(self, input_data):
+        """Perform verify."""
         self.input = input_data
         return {
             "status": "approved",
@@ -426,13 +485,16 @@ class StubVerifier:
 
     # Applies verifier metadata to a fake chat result.
     def apply_to_result(self, agent_result, verification):
+        """Perform apply to result."""
         return {**agent_result, "verification": verification}
 
 
 # Provides a test double used to isolate behavior in this test module.
 class StubExplanationService:
     # Returns a deterministic explanation for route tests.
+    """Test double for stub explanation service scenarios."""
     def explain_tool_result(self, context):
+        """Perform explain tool result."""
         assert context["queryMode"] == "impact-analysis"
         if context["graphData"] == ["PAYMENTS-SVC"]:
             assert context["toolTrace"][0]["tool"] == "listAffectedSystems"
@@ -442,6 +504,7 @@ class StubExplanationService:
 
 # Verifies that graph chat service runs tool loop and verifier.
 def test_graph_chat_service_runs_tool_loop_and_verifier():
+    """Verify graph chat service runs tool loop and verifier."""
     agent_runner = StubAgentRunner()
     verifier = StubVerifier()
     service = GraphChatService(
@@ -466,6 +529,7 @@ def test_graph_chat_service_runs_tool_loop_and_verifier():
 
 # Verifies that durable memory loads session history/state and persists turn events.
 def test_graph_chat_service_uses_durable_session_memory():
+    """Verify graph chat service uses durable session memory."""
     agent_runner = StubAgentRunner()
     session_service = StubSessionService()
     service = GraphChatService(
@@ -506,6 +570,7 @@ def test_graph_chat_service_uses_durable_session_memory():
     assert session_service.state["currentGoal"] is None
 
 def test_graph_chat_service_does_not_apply_default_grouping_without_explicit_tool_call():
+    """Verify graph chat service does not apply default grouping without explicit tool call."""
     model_client = SequenceModelClient(
         [
             (
@@ -544,6 +609,7 @@ def test_graph_chat_service_does_not_apply_default_grouping_without_explicit_too
 
 # Verifies that simple exact lookup answers avoid the extra verifier model call.
 def test_graph_chat_service_skips_verifier_for_simple_lookup():
+    """Verify graph chat service skips verifier for simple lookup."""
     verifier = StubVerifier()
     service = GraphChatService(
         graph_service=StubGraphService(),
@@ -562,6 +628,7 @@ def test_graph_chat_service_skips_verifier_for_simple_lookup():
 
 # Verifies that risky causal wording still gets verifier coverage.
 def test_graph_chat_service_verifies_risky_wording():
+    """Verify graph chat service verifies risky wording."""
     verifier = StubVerifier()
     service = GraphChatService(
         graph_service=StubGraphService(),
@@ -577,6 +644,7 @@ def test_graph_chat_service_verifies_risky_wording():
 
 
 def test_graph_chat_service_skips_verifier_for_memory_only_evidence():
+    """Verify graph chat service skips verifier for memory only evidence."""
     verifier = StubVerifier()
     service = GraphChatService(
         graph_service=StubGraphService(),
@@ -593,6 +661,7 @@ def test_graph_chat_service_skips_verifier_for_memory_only_evidence():
 
 # Verifies that greetings do not trigger graph tool calls or result data.
 def test_graph_chat_service_handles_greeting_without_graph_lookup():
+    """Verify graph chat service handles greeting without graph lookup."""
     agent_runner = StubAgentRunner()
     model_client = StubModelClient()
     session_service = StubSessionService()
@@ -621,6 +690,7 @@ def test_graph_chat_service_handles_greeting_without_graph_lookup():
 
 # Verifies that blocked write requests do not create sessions or persist transcript/state.
 def test_graph_chat_service_skips_memory_for_blocked_write_request():
+    """Verify graph chat service skips memory for blocked write request."""
     agent_runner = StubAgentRunner()
     session_service = StubSessionService()
     service = GraphChatService(
@@ -644,6 +714,7 @@ def test_graph_chat_service_skips_memory_for_blocked_write_request():
 
 # Verifies that direct graph tools are fallback-only when the agent cannot run safely.
 def test_graph_chat_service_uses_direct_tool_only_after_agent_failure():
+    """Verify graph chat service uses direct tool only after agent failure."""
     agent_runner = FailingAgentRunner()
     model_client = StubModelClient()
     service = GraphChatService(
@@ -667,6 +738,7 @@ def test_graph_chat_service_uses_direct_tool_only_after_agent_failure():
 
 # Verifies that exact type prompts use fallback direct tools only when the agent fails.
 def test_graph_chat_service_lists_system_types_after_agent_failure():
+    """Verify graph chat service lists system types after agent failure."""
     agent_runner = FailingAgentRunner()
     model_client = StubModelClient()
     service = GraphChatService(
@@ -693,6 +765,7 @@ def test_graph_chat_service_lists_system_types_after_agent_failure():
 
 # Verifies that impact wording routes to graph tools even when the system name is natural language.
 def test_graph_chat_service_routes_human_named_system_impact_question_to_graph_tools():
+    """Verify graph chat service routes human named system impact question to graph tools."""
     agent_runner = StubAgentRunner()
     model_client = StubModelClient()
     service = GraphChatService(
@@ -713,6 +786,7 @@ def test_graph_chat_service_routes_human_named_system_impact_question_to_graph_t
 
 # Verifies stale prior-turn system IDs are blocked unless grounded in the current turn.
 def test_graph_chat_service_blocks_stale_system_id_and_recovers_with_current_resolution():
+    """Verify graph chat service blocks stale system id and recovers with current resolution."""
     model_client = SequenceModelClient(
         [
             (
@@ -783,6 +857,7 @@ def test_graph_chat_service_blocks_stale_system_id_and_recovers_with_current_res
 
 # Verifies that ambiguous phrasing can be routed into graph tools by the LLM classifier.
 def test_graph_chat_service_uses_llm_classifier_for_ambiguous_graph_prompt():
+    """Verify graph chat service uses llm classifier for ambiguous graph prompt."""
     agent_runner = StubAgentRunner()
     model_client = ClassifierThenFallbackModelClient(
         '{"route":"graph_query","confidence":0.92,"reason":"Asks what is hit when a service dies.","possibleGraphIntent":"impact_analysis"}'
@@ -805,6 +880,7 @@ def test_graph_chat_service_uses_llm_classifier_for_ambiguous_graph_prompt():
 
 # Verifies that the LLM classifier can keep unrelated prompts out of graph tools.
 def test_graph_chat_service_uses_llm_classifier_for_ambiguous_generic_prompt():
+    """Verify graph chat service uses llm classifier for ambiguous generic prompt."""
     agent_runner = StubAgentRunner()
     model_client = ClassifierThenFallbackModelClient(
         '{"route":"generic_chat","confidence":0.88,"reason":"Not asking about graph data.","possibleGraphIntent":"unknown"}'
@@ -843,6 +919,7 @@ def test_graph_chat_service_uses_llm_classifier_for_ambiguous_generic_prompt():
 
 
 def test_graph_chat_service_classifier_receives_session_state():
+    """Verify graph chat service classifier receives session state."""
     agent_runner = StubAgentRunner()
     model_client = ClassifierThenFallbackModelClient(
         '{"route":"generic_chat","confidence":0.88,"reason":"Not asking about graph data.","possibleGraphIntent":"unknown"}'
@@ -869,6 +946,7 @@ def test_graph_chat_service_classifier_receives_session_state():
 
 
 def test_graph_chat_service_routes_resolution_followup_to_memory_workflow():
+    """Verify graph chat service routes resolution followup to memory workflow."""
     agent_runner = ResolutionUpdateAgentRunner()
     model_client = ClassifierThenFallbackModelClient(
         '{"route":"generic_chat","confidence":0.86,"reason":"Looks like a status update.","possibleGraphIntent":"unknown"}'
@@ -912,6 +990,7 @@ def test_graph_chat_service_routes_resolution_followup_to_memory_workflow():
 
 
 def test_graph_chat_service_routes_historic_incident_report_to_memory_curation():
+    """Verify graph chat service routes historic incident report to memory curation."""
     model_client = PurposeModelClient(
         {
             "graph intent classification": (
@@ -970,6 +1049,7 @@ def test_graph_chat_service_routes_historic_incident_report_to_memory_curation()
 
 
 def test_graph_chat_service_accepts_classifier_memory_curation_route():
+    """Verify graph chat service accepts classifier memory curation route."""
     model_client = PurposeModelClient(
         {
             "graph intent classification": (
@@ -1015,6 +1095,7 @@ def test_graph_chat_service_accepts_classifier_memory_curation_route():
 
 
 def test_graph_chat_service_routes_memory_lookup_to_graph_agent_not_curation():
+    """Verify graph chat service routes memory lookup to graph agent not curation."""
     agent_runner = StubAgentRunner()
     model_client = ClassifierThenFallbackModelClient(
         '{"route":"memory_curation","confidence":0.82,"reason":"Mentions stored memory.",'
@@ -1051,6 +1132,7 @@ def test_graph_chat_service_routes_memory_lookup_to_graph_agent_not_curation():
 
 
 def test_graph_chat_service_routes_do_we_remember_question_to_graph_agent():
+    """Verify graph chat service routes do we remember question to graph agent."""
     agent_runner = StubAgentRunner()
     model_client = ClassifierThenFallbackModelClient(
         '{"route":"memory_curation","confidence":0.8,"reason":"Contains remember.",'
@@ -1074,6 +1156,7 @@ def test_graph_chat_service_routes_do_we_remember_question_to_graph_agent():
 
 # Verifies graph-related clarification still persists because it can inform the next turn.
 def test_graph_chat_service_persists_graph_related_clarification():
+    """Verify graph chat service persists graph related clarification."""
     agent_runner = StubAgentRunner()
     model_client = ClassifierThenFallbackModelClient(
         '{"route":"needs_clarification","confidence":0.82,"reason":"Missing system id.","possibleGraphIntent":"impact_analysis"}'
@@ -1104,6 +1187,7 @@ def test_graph_chat_service_persists_graph_related_clarification():
 
 # Verifies unsupported non-graph requests do not create sessions or persist state.
 def test_graph_chat_service_skips_memory_for_unsupported_non_graph_prompt():
+    """Verify graph chat service skips memory for unsupported non graph prompt."""
     agent_runner = StubAgentRunner()
     model_client = ClassifierThenFallbackModelClient(
         '{"route":"unsupported","confidence":0.91,"reason":"Outside graph scope.","possibleGraphIntent":"unknown"}'
@@ -1137,6 +1221,7 @@ def test_graph_chat_service_skips_memory_for_unsupported_non_graph_prompt():
 
 # Verifies that graph tools are exposed through the provider.
 def test_graph_tool_provider_registers_graph_tools():
+    """Verify graph tool provider registers graph tools."""
     context = AgentRunContext(
         graph_service=StubGraphService(),
         resolver=None,
@@ -1157,6 +1242,7 @@ def test_graph_tool_provider_registers_graph_tools():
 
 # Verifies static metadata exists for the current graph tool surface.
 def test_graph_tool_metadata_registers_current_tools():
+    """Verify graph tool metadata registers current tools."""
     assert GRAPH_TOOL_METADATA["listAffectedSystems"].domain == "graph"
     assert GRAPH_TOOL_METADATA["listAffectedSystems"].mode == "read_only"
     assert GRAPH_TOOL_METADATA["listAffectedSystems"].requires_resolved_system is True
@@ -1181,11 +1267,13 @@ def test_graph_tool_metadata_registers_current_tools():
 
 
 def test_memory_tool_provider_aliases_keep_old_import_names():
+    """Verify memory tool provider aliases keep old import names."""
     assert SessionMemoryToolProvider is ShortTermMemoryToolProvider
 
 
 # Verifies the dependency graph provider exposes the previous-result grouping tool.
 def test_dependency_graph_tool_provider_registers_grouping_tool():
+    """Verify dependency graph tool provider registers grouping tool."""
     tool_names = {tool.name for tool in DependencyGraphToolProvider().build_tools()}
 
     assert "groupSystemsByType" in tool_names
@@ -1196,6 +1284,7 @@ def test_dependency_graph_tool_provider_registers_grouping_tool():
 
 # Verifies the explicit LangGraph loop records a multi-step tool trace.
 def test_langgraph_agent_runs_multi_step_tool_loop():
+    """Verify langgraph agent runs multi step tool loop."""
     model_client = SequenceModelClient(
         [
             '{"type":"tool_call","tool":"resolveSystemReference","args":{"rawSystemId":"auth"},"reason":"Resolve approximate system."}',
@@ -1221,6 +1310,7 @@ def test_langgraph_agent_runs_multi_step_tool_loop():
 
 
 def test_langgraph_agent_auto_recalls_long_term_memory_after_system_resolution():
+    """Verify langgraph agent auto recalls long term memory after system resolution."""
     model_client = SequenceModelClient(
         [
             '{"type":"tool_call","tool":"resolveSystemReference","args":{"rawSystemId":"auth"},"reason":"Resolve approximate system."}',
@@ -1259,6 +1349,7 @@ def test_langgraph_agent_auto_recalls_long_term_memory_after_system_resolution()
 
 
 def test_langgraph_agent_auto_recalls_long_term_memory_after_direct_graph_check():
+    """Verify langgraph agent auto recalls long term memory after direct graph check."""
     model_client = SequenceModelClient(
         [
             '{"type":"tool_call","tool":"listAffectedSystems","args":{"systemId":"payment-app"},"reason":"Find downstream systems."}',
@@ -1305,6 +1396,7 @@ def test_langgraph_agent_auto_recalls_long_term_memory_after_direct_graph_check(
 
 
 def test_langgraph_agent_requires_current_graph_check_before_memory_only_incident_answer():
+    """Verify langgraph agent requires current graph check before memory only incident answer."""
     model_client = SequenceModelClient(
         [
             (
@@ -1358,6 +1450,7 @@ def test_langgraph_agent_requires_current_graph_check_before_memory_only_inciden
 
 
 def test_langgraph_agent_suppresses_duplicate_current_graph_check():
+    """Verify langgraph agent suppresses duplicate current graph check."""
     model_client = SequenceModelClient(
         [
             '{"type":"tool_call","tool":"listAffectedSystems","args":{"systemId":"payment-app"},"reason":"Find downstream systems."}',
@@ -1380,6 +1473,7 @@ def test_langgraph_agent_suppresses_duplicate_current_graph_check():
 
 
 def test_langgraph_agent_requires_root_cause_check_for_memory_only_cause_answer():
+    """Verify langgraph agent requires root cause check for memory only cause answer."""
     model_client = SequenceModelClient(
         [
             (
@@ -1419,6 +1513,7 @@ def test_langgraph_agent_requires_root_cause_check_for_memory_only_cause_answer(
 
 
 def test_langgraph_agent_allows_memory_lookup_without_forced_dependency_check():
+    """Verify langgraph agent allows memory lookup without forced dependency check."""
     model_client = SequenceModelClient(
         [
             (
@@ -1450,6 +1545,7 @@ def test_langgraph_agent_allows_memory_lookup_without_forced_dependency_check():
 
 # Verifies result data preserves the main graph result when later tools fetch details.
 def test_langgraph_agent_keeps_primary_graph_result_data():
+    """Verify langgraph agent keeps primary graph result data."""
     model_client = SequenceModelClient(
         [
             '{"type":"tool_call","tool":"listAffectedSystems","args":{"systemId":"AUTH-SVC"},"reason":"Find affected systems."}',
@@ -1467,6 +1563,7 @@ def test_langgraph_agent_keeps_primary_graph_result_data():
 
 # Verifies that one runner can serve multiple requests without rebuilding its workflow.
 def test_langgraph_agent_reuses_compiled_graph_between_runs():
+    """Verify langgraph agent reuses compiled graph between runs."""
     model_client = SequenceModelClient(
         [
             '{"type":"tool_call","tool":"countSystems","args":{},"reason":"Count systems."}',
@@ -1490,6 +1587,7 @@ def test_langgraph_agent_reuses_compiled_graph_between_runs():
 
 # Verifies closest-tool derivation can be driven by the model through the explicit loop.
 def test_langgraph_agent_supports_closest_tool_flow():
+    """Verify langgraph agent supports closest tool flow."""
     model_client = SequenceModelClient(
         [
             '{"type":"tool_call","tool":"getFullGraph","args":{},"reason":"Need graph-wide node metadata."}',
@@ -1508,6 +1606,7 @@ def test_langgraph_agent_supports_closest_tool_flow():
 
 # Verifies follow-up questions can reuse the previous result set from session state.
 def test_langgraph_agent_groups_previous_result_set_from_session_state():
+    """Verify langgraph agent groups previous result set from session state."""
     model_client = SequenceModelClient(
         [
             '{"type":"tool_call","tool":"groupSystemsByType","args":{},"reason":"Group the previous systems by type."}',
@@ -1545,6 +1644,7 @@ def test_langgraph_agent_groups_previous_result_set_from_session_state():
 
 
 def test_langgraph_agent_blocks_stale_grouping_for_new_outage_prompt():
+    """Verify langgraph agent blocks stale grouping for new outage prompt."""
     model_client = SequenceModelClient(
         [
             (
@@ -1596,6 +1696,7 @@ def test_langgraph_agent_blocks_stale_grouping_for_new_outage_prompt():
 
 
 def test_langgraph_agent_exposes_session_memory_proposal_tool():
+    """Verify langgraph agent exposes session memory proposal tool."""
     runner = LangGraphInvestigationAgentRunner(model_client=SequenceModelClient([]))
 
     assert "proposeSessionMemoryUpdate" in runner.tool_map
@@ -1603,6 +1704,7 @@ def test_langgraph_agent_exposes_session_memory_proposal_tool():
 
 
 def test_langgraph_agent_records_session_memory_proposal_without_graph_mutation():
+    """Verify langgraph agent records session memory proposal without graph mutation."""
     model_client = SequenceModelClient(
         [
             (
@@ -1644,6 +1746,7 @@ def test_langgraph_agent_records_session_memory_proposal_without_graph_mutation(
 
 
 def test_langgraph_agent_does_not_surface_proposal_as_graph_data():
+    """Verify langgraph agent does not surface proposal as graph data."""
     model_client = SequenceModelClient(
         [
             (
@@ -1669,6 +1772,7 @@ def test_langgraph_agent_does_not_surface_proposal_as_graph_data():
 
 # Verifies the generalized workflow prompt carries future-ready state fields.
 def test_investigation_agent_prompt_includes_workflow_state():
+    """Verify investigation agent prompt includes workflow state."""
     runner = LangGraphInvestigationAgentRunner(model_client=SequenceModelClient([]))
 
     prompt = runner._build_step_prompt(
@@ -1693,6 +1797,7 @@ def test_investigation_agent_prompt_includes_workflow_state():
 
 
 def test_investigation_agent_prompt_uses_memory_tool_only_for_useful_memory():
+    """Verify investigation agent prompt uses memory tool only for useful memory."""
     assert "call it only when the current turn contains useful same-session memory" in INVESTIGATION_AGENT_PROMPT
     assert "For small_talk or unsupported messages, do not call proposeSessionMemoryUpdate" in INVESTIGATION_AGENT_PROMPT
     assert "backend persists only validated proposals plus factual tool execution state" in INVESTIGATION_AGENT_PROMPT
@@ -1707,6 +1812,7 @@ def test_investigation_agent_prompt_uses_memory_tool_only_for_useful_memory():
 
 # Verifies max-step protection returns unsupported with preserved tool trace.
 def test_langgraph_agent_stops_at_max_steps_with_trace():
+    """Verify langgraph agent stops at max steps with trace."""
     model_client = SequenceModelClient(
         [
             '{"type":"tool_call","tool":"countSystems","args":{},"reason":"Count systems."}',
@@ -1723,6 +1829,7 @@ def test_langgraph_agent_stops_at_max_steps_with_trace():
 
 # Verifies invalid tool names fail safely without running arbitrary operations.
 def test_langgraph_agent_rejects_invalid_tool_name():
+    """Verify langgraph agent rejects invalid tool name."""
     model_client = SequenceModelClient(
         [
             '{"type":"tool_call","tool":"deleteEverything","args":{},"reason":"Bad tool."}',
@@ -1742,6 +1849,7 @@ def test_langgraph_agent_rejects_invalid_tool_name():
 
 # Verifies invalid tool arguments are recorded safely and do not execute arbitrary fallback logic.
 def test_langgraph_agent_records_invalid_tool_args_safely():
+    """Verify langgraph agent records invalid tool args safely."""
     model_client = SequenceModelClient(
         [
             '{"type":"tool_call","tool":"listAffectedSystems","args":{},"reason":"Missing required system id."}',
@@ -1761,6 +1869,7 @@ def test_langgraph_agent_records_invalid_tool_args_safely():
 
 # Verifies blank system IDs are rejected before graph tool execution.
 def test_langgraph_agent_rejects_blank_system_id_before_tool_execution():
+    """Verify langgraph agent rejects blank system id before tool execution."""
     model_client = SequenceModelClient(
         [
             '{"type":"tool_call","tool":"listAffectedSystems","args":{"systemId":"   "},"reason":"Find affected systems."}',
@@ -1780,8 +1889,11 @@ def test_langgraph_agent_rejects_blank_system_id_before_tool_execution():
 
 # Verifies unresolved references stop the agent before it queries the closest candidate.
 def test_langgraph_agent_stops_when_system_reference_is_not_found():
+    """Verify langgraph agent stops when system reference is not found."""
     class NotFoundResolver:
+        """Test support class for not found resolver cases."""
         def resolve(self, question, raw_system_id):
+            """Perform resolve."""
             return {
                 "status": "not_found",
                 "message": "System 'auth svc' was not found in the graph. The closest known system is 'HELIOS_AUTH'.",
@@ -1817,6 +1929,7 @@ def test_langgraph_agent_stops_when_system_reference_is_not_found():
 
 # Verifies that LangGraph is instructed to use closest tools and derive grounded answers.
 def test_langgraph_prompt_includes_closest_tool_workflow():
+    """Verify langgraph prompt includes closest tool workflow."""
     assert "Closest-tool workflow:" in INVESTIGATION_AGENT_PROMPT
     assert "choose the closest read-only tool" in INVESTIGATION_AGENT_PROMPT
     assert "derive counts, distinct values, groups, or summaries from tool results" in INVESTIGATION_AGENT_PROMPT
@@ -1832,30 +1945,40 @@ def test_langgraph_prompt_includes_closest_tool_workflow():
 
 
 def test_langgraph_prompt_includes_text_summary_for_hidden_raw_data():
+    """Verify langgraph prompt includes text summary for hidden raw data."""
     assert "UI does not show raw result payloads" in INVESTIGATION_AGENT_PROMPT
     assert "source -> target via protocol" in INVESTIGATION_AGENT_PROMPT
     assert "first 10 systems/edges" in INVESTIGATION_AGENT_PROMPT
 
 
 def resolver_stub():
+    """Perform resolver stub."""
     class ResolverStub:
+        """Test support class for resolver stub cases."""
         def resolve(self, _question, _raw_system_id):
+            """Perform resolve."""
             return {"status": "resolved", "resolvedSystemId": "AUTH-SVC", "candidates": []}
 
     return ResolverStub()
 
 
 def payment_gateway_resolver_stub():
+    """Perform payment gateway resolver stub."""
     class ResolverStub:
+        """Test support class for resolver stub cases."""
         def resolve(self, _question, _raw_system_id):
+            """Perform resolve."""
             return {"status": "resolved", "resolvedSystemId": "payment-gateway", "candidates": []}
 
     return ResolverStub()
 
 
 def payment_app_resolver_stub():
+    """Perform payment app resolver stub."""
     class ResolverStub:
+        """Test support class for resolver stub cases."""
         def resolve(self, _question, _raw_system_id):
+            """Perform resolve."""
             return {"status": "resolved", "resolvedSystemId": "payment-app", "candidates": []}
 
     return ResolverStub()

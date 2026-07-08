@@ -1,3 +1,5 @@
+"""Repository logic for long term memory repository."""
+
 from typing import Any, Callable
 from uuid import UUID
 
@@ -7,11 +9,14 @@ from ..core.postgres import postgres_connection
 
 # Owns SQL for governed cross-session long-term memories.
 class LongTermMemoryRepository:
+    """Encapsulates long term memory repository behavior."""
     def __init__(self, connection_factory: Callable[[], Any] = postgres_connection):
+        """Internal helper for initialize the instance."""
         self.connection_factory = connection_factory
         self.settings = get_settings()
 
     def insert_memory(self, memory: dict[str, Any]) -> dict[str, Any]:
+        """Perform insert memory."""
         with self.connection_factory() as connection:
             row = connection.execute(
                 """
@@ -69,6 +74,7 @@ class LongTermMemoryRepository:
         return dict(row)
 
     def update_status(self, memory_id: UUID, status: str) -> dict[str, Any] | None:
+        """Update status."""
         with self.connection_factory() as connection:
             row = connection.execute(
                 """
@@ -83,6 +89,7 @@ class LongTermMemoryRepository:
         return dict(row) if row else None
 
     def get_memory(self, memory_id: UUID, scope_id: str) -> dict[str, Any] | None:
+        """Return memory."""
         with self.connection_factory() as connection:
             row = connection.execute(
                 """
@@ -103,6 +110,7 @@ class LongTermMemoryRepository:
         memory_type: str = "",
         limit: int = 30,
     ) -> list[dict[str, Any]]:
+        """Return memories by status."""
         filters = [
             "scope_id = %(scope_id)s",
             "status = %(status)s",
@@ -136,6 +144,7 @@ class LongTermMemoryRepository:
         scope_id: str,
         status: str,
     ) -> dict[str, Any] | None:
+        """Update review status."""
         with self.connection_factory() as connection:
             row = connection.execute(
                 """
@@ -158,6 +167,7 @@ class LongTermMemoryRepository:
         system_ids: list[str] | None = None,
         limit: int = 10,
     ) -> list[dict[str, Any]]:
+        """Return memories."""
         filters = [
             "scope_id = %(scope_id)s",
             "status = 'active'",
@@ -192,6 +202,7 @@ class LongTermMemoryRepository:
         system_ids: list[str] | None = None,
         limit: int = 5,
     ) -> list[dict[str, Any]]:
+        """Perform search memories."""
         filters = [
             "scope_id = %(scope_id)s",
             "status = 'active'",
@@ -226,10 +237,12 @@ class LongTermMemoryRepository:
         return [dict(row) for row in rows]
 
     def _set_hnsw_search_effort(self, connection: Any) -> None:
+        """Internal helper for set hnsw search effort."""
         ef_search = max(1, int(self.settings.vector_hnsw_ef_search or 40))
         connection.execute("SELECT set_config('hnsw.ef_search', %s, true)", (str(ef_search),))
 
     def _json(self, value: Any) -> Any:
+        """Internal helper for json."""
         try:
             from psycopg.types.json import Jsonb
         except ImportError:
@@ -237,6 +250,7 @@ class LongTermMemoryRepository:
         return Jsonb(value)
 
     def _vector(self, value: Any) -> str | None:
+        """Internal helper for vector."""
         if not value:
             return None
         return "[" + ",".join(str(float(item)) for item in value) + "]"

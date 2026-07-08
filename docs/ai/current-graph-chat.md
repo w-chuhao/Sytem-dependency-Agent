@@ -4,11 +4,11 @@ This document is the detailed AI, tool-use, and memory reference for the
 system dependency platform. Use it when changing graph chat, LangGraph workflow
 behavior, tool safety, structured evidence, verifier behavior, or memory.
 
-For the current end-to-end request flow, see `structure.md`. For RAG and
-OpenSearch evidence architecture, see `docs/rag-architecture.md`. If
-OpenSearch is unavailable, use `docs/rag-plan-b-without-opensearch.md` for the
-Postgres/pgvector, Loki, and Prometheus fallback design. For durable repo
-rules, see `AGENTS.md`.
+For the current end-to-end request flow, see `structure.md`. For future
+OpenSearch evidence architecture, see
+`docs/architecture/opensearch-evidence.md`. If OpenSearch is unavailable, use
+`docs/rag-plan-b-without-opensearch.md` for the Postgres/pgvector, Loki, and
+Prometheus fallback design. For durable repo rules, see `AGENTS.md`.
 
 ## Current AI Graph Chat
 

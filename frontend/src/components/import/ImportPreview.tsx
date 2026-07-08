@@ -1,3 +1,6 @@
+/**
+ * Defines React UI components for import preview.
+ */
 import { ImportRowCard } from "./ImportRowCard.js";
 
 /**
@@ -13,6 +16,9 @@ export function ImportPreview({ importResult, onUpdateImportRow }) {
   const rowsWithErrors = importRows.filter(row => row.issues?.length).length;
   const hiddenRowCount = importRows.length - previewRows.length;
 
+  /**
+   * Provides return.
+   */
   return (
     <div className="import-preview">
       <div className="import-summary">

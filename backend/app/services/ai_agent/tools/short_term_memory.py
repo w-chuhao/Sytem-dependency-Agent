@@ -1,3 +1,5 @@
+"""Service-layer logic for short term memory."""
+
 from typing import Any, override
 
 from ..run_context import AgentRunContext
@@ -7,9 +9,12 @@ from .memory_schemas import ProposeSessionMemoryUpdateArgs
 
 # Exposes advisory short-term/session-memory proposal tools. These tools do not persist.
 class ShortTermMemoryToolProvider(ToolProvider):
+    """Encapsulates short term memory tool provider behavior."""
     @override
     def build_tools(self, context: AgentRunContext | None = None) -> list[Any]:
+        """Build tools."""
         def get_context() -> AgentRunContext:
+            """Return context."""
             return require_run_context(context)
 
         def propose_session_memory_update(
@@ -20,6 +25,7 @@ class ShortTermMemoryToolProvider(ToolProvider):
             entities: dict[str, Any] | None = None,
             reason: str = "",
         ) -> dict[str, Any]:
+            """Perform propose session memory update."""
             current = get_context()
             proposal = {
                 "conversationType": str(conversationType or "unsupported").strip(),

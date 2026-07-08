@@ -1,3 +1,5 @@
+"""Service-layer logic for long term memory."""
+
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -58,6 +60,7 @@ RECALL_STOPWORDS = {
 
 @dataclass(frozen=True)
 class LongTermMemoryDecision:
+    """Encapsulates long term memory decision behavior."""
     allowed: bool
     proposal: dict[str, Any] | None = None
     reason: str = ""
@@ -65,6 +68,7 @@ class LongTermMemoryDecision:
 
 @dataclass
 class LongTermMemoryWriteGuard:
+    """Encapsulates long term memory write guard behavior."""
     _secret_patterns: list[re.Pattern[str]] = field(
         default_factory=lambda: [
             re.compile(r"(?i)\b(api[_ -]?key|token|password|secret|credential)\s*[:=]\s*\S+"),
@@ -78,6 +82,7 @@ class LongTermMemoryWriteGuard:
         proposals: list[Any],
         response: dict[str, Any],
     ) -> list[dict[str, Any]]:
+        """Perform validate many."""
         return [
             decision.proposal
             for proposal in proposals
@@ -89,6 +94,7 @@ class LongTermMemoryWriteGuard:
         proposals: list[Any],
         response: dict[str, Any],
     ) -> list[dict[str, Any]]:
+        """Perform validate many with results."""
         results = []
         for proposal in proposals:
             decision = self.validate(proposal, response)
@@ -106,6 +112,7 @@ class LongTermMemoryWriteGuard:
         return results
 
     def validate(self, proposal: Any, response: dict[str, Any] | None = None) -> LongTermMemoryDecision:
+        """Perform validate."""
         if not isinstance(proposal, dict):
             return self._reject("Proposal must be an object.")
 
@@ -161,6 +168,7 @@ class LongTermMemoryWriteGuard:
         )
 
     def _build_embedding_text(self, memory_type: str, title: str, summary: str, details: dict[str, Any]) -> str:
+        """Internal helper for build embedding text."""
         detail_parts = []
         for key in ("likelyCause", "impact", "resolution", "dependencyPath", "observedSignals"):
             value = details.get(key)
@@ -169,6 +177,7 @@ class LongTermMemoryWriteGuard:
         return "\n".join([f"type: {memory_type}", f"title: {title}", f"summary: {summary}", *detail_parts])
 
     def _normalize_system_ids(self, value: Any) -> list[str]:
+        """Internal helper for normalize system ids."""
         if not isinstance(value, list):
             return []
         normalized = []
@@ -179,14 +188,17 @@ class LongTermMemoryWriteGuard:
         return list(dict.fromkeys(normalized))[:20]
 
     def _normalize_evidence_references(self, value: Any) -> list[dict[str, Any]]:
+        """Internal helper for normalize evidence references."""
         if not isinstance(value, list):
             return []
         return [item for item in value[:20] if isinstance(item, dict)]
 
     def _has_current_evidence(self, response: dict[str, Any] | None) -> bool:
+        """Internal helper for has current evidence."""
         return bool(response and (response.get("evidence") or response.get("toolTrace") or response.get("references")))
 
     def _evidence_from_response(self, response: dict[str, Any] | None) -> list[dict[str, Any]]:
+        """Internal helper for evidence from response."""
         if not response:
             return []
         evidence = response.get("evidence") if isinstance(response.get("evidence"), list) else []
@@ -205,33 +217,40 @@ class LongTermMemoryWriteGuard:
         return [*evidence[:10], *references[:10], *compact_tools][:20]
 
     def _compact(self, value: Any, max_length: int) -> str:
+        """Internal helper for compact."""
         text = " ".join(str(value or "").split())
         return text[:max_length].rstrip()
 
     def _contains_secret(self, text: str) -> bool:
+        """Internal helper for contains secret."""
         return any(pattern.search(str(text or "")) for pattern in self._secret_patterns)
 
     def _bounded_confidence(self, value: Any) -> float:
+        """Internal helper for bounded confidence."""
         try:
             return max(0.0, min(1.0, float(value)))
         except (TypeError, ValueError):
             return 0.0
 
     def _allow(self, proposal: dict[str, Any]) -> LongTermMemoryDecision:
+        """Internal helper for allow."""
         return LongTermMemoryDecision(allowed=True, proposal=proposal)
 
     def _reject(self, reason: str) -> LongTermMemoryDecision:
+        """Internal helper for reject."""
         return LongTermMemoryDecision(allowed=False, reason=reason)
 
 
 # Coordinates validation, embedding generation, persistence, and response mapping.
 class LongTermMemoryService:
+    """Encapsulates long term memory service behavior."""
     def __init__(
         self,
         repository: LongTermMemoryRepository | None = None,
         embedding_client: GeminiEmbeddingClient | None = None,
         pipeline_repository: LongTermMemoryPipelineRepository | None = None,
     ):
+        """Internal helper for initialize the instance."""
         self.repository = repository or LongTermMemoryRepository()
         self.embedding_client = embedding_client or GeminiEmbeddingClient()
         self.pipeline_repository = pipeline_repository or LongTermMemoryPipelineRepository()
@@ -245,6 +264,7 @@ class LongTermMemoryService:
         source_session_id: str | None = None,
         scope_id: str = DEFAULT_MEMORY_SCOPE_ID,
     ) -> dict[str, Any]:
+        """Perform save memory."""
         normalized_user_id = self._required_user_id(user_id)
         normalized_scope_id = self._normalize_scope_id(scope_id)
         embedding_text = str(proposal.get("embeddingText") or "").strip()
@@ -276,6 +296,7 @@ class LongTermMemoryService:
         return self._map_memory(row)
 
     def update_status(self, memory_id: str | UUID, status: str) -> dict[str, Any] | None:
+        """Update status."""
         row = self.repository.update_status(UUID(str(memory_id)), status)
         return self._map_memory(row) if row else None
 
@@ -286,6 +307,7 @@ class LongTermMemoryService:
         limit: int = 30,
         scope_id: str = DEFAULT_MEMORY_SCOPE_ID,
     ) -> list[dict[str, Any]]:
+        """Return pending review memories."""
         self._required_user_id(user_id)
         normalized_scope_id = self._normalize_scope_id(scope_id)
         normalized_type = str(memory_type or "").strip()
@@ -305,6 +327,7 @@ class LongTermMemoryService:
         memory_id: str | UUID,
         scope_id: str = DEFAULT_MEMORY_SCOPE_ID,
     ) -> dict[str, Any] | None:
+        """Return memory for review."""
         self._required_user_id(user_id)
         row = self.repository.get_memory(UUID(str(memory_id)), self._normalize_scope_id(scope_id))
         return self._map_memory(row) if row else None
@@ -315,6 +338,7 @@ class LongTermMemoryService:
         memory_id: str | UUID,
         scope_id: str = DEFAULT_MEMORY_SCOPE_ID,
     ) -> dict[str, Any]:
+        """Perform approve pending memory."""
         self._required_user_id(user_id)
         normalized_scope_id = self._normalize_scope_id(scope_id)
         row = self.repository.get_memory(UUID(str(memory_id)), normalized_scope_id)
@@ -338,6 +362,7 @@ class LongTermMemoryService:
         memory_id: str | UUID,
         scope_id: str = DEFAULT_MEMORY_SCOPE_ID,
     ) -> dict[str, Any]:
+        """Perform reject pending memory."""
         self._required_user_id(user_id)
         normalized_scope_id = self._normalize_scope_id(scope_id)
         row = self.repository.get_memory(UUID(str(memory_id)), normalized_scope_id)
@@ -358,6 +383,7 @@ class LongTermMemoryService:
         source_session_id: str | None = None,
         scope_id: str = DEFAULT_MEMORY_SCOPE_ID,
     ) -> list[dict[str, Any]]:
+        """Perform save many."""
         saved = []
         for proposal in proposals:
             try:
@@ -375,6 +401,7 @@ class LongTermMemoryService:
         limit: int = 5,
         scope_id: str = DEFAULT_MEMORY_SCOPE_ID,
     ) -> list[dict[str, Any]]:
+        """Perform recall memories."""
         self._required_user_id(user_id)
         normalized_scope_id = self._normalize_scope_id(scope_id)
         normalized_type = str(memory_type or "").strip()
@@ -439,9 +466,11 @@ class LongTermMemoryService:
         return [self._map_memory(row) for row in rows]
 
     def _with_match_reason_many(self, rows: list[dict[str, Any]], match_reason: str) -> list[dict[str, Any]]:
+        """Internal helper for with match reason many."""
         return [self._with_match_reason(row, match_reason) for row in rows]
 
     def _with_match_reason(self, row: dict[str, Any], match_reason: str) -> dict[str, Any]:
+        """Internal helper for with match reason."""
         if row.get("match_reason"):
             return row
         return {**row, "match_reason": match_reason}
@@ -452,6 +481,7 @@ class LongTermMemoryService:
         fallback_rows: list[dict[str, Any]],
         limit: int,
     ) -> list[dict[str, Any]]:
+        """Internal helper for merge recall rows."""
         merged = []
         seen_ids = set()
         for row in [*primary_rows, *fallback_rows]:
@@ -467,11 +497,13 @@ class LongTermMemoryService:
 
     # Keeps weak or semantically unrelated vector hits out of agent evidence.
     def _filter_recalled_rows(self, rows: list[dict[str, Any]], query_text: str) -> list[dict[str, Any]]:
+        """Internal helper for filter recalled rows."""
         if not query_text:
             return rows
         return [row for row in rows if self._passes_similarity(row) and self._passes_text_overlap(row, query_text)]
 
     def _passes_similarity(self, row: dict[str, Any]) -> bool:
+        """Internal helper for passes similarity."""
         if row.get("similarity") is None:
             return True
         try:
@@ -482,6 +514,7 @@ class LongTermMemoryService:
         return similarity >= threshold
 
     def _passes_text_overlap(self, row: dict[str, Any], query_text: str) -> bool:
+        """Internal helper for passes text overlap."""
         query_tokens = self._recall_tokens(query_text)
         if not query_tokens:
             return True
@@ -491,6 +524,7 @@ class LongTermMemoryService:
         return len(overlap) >= required
 
     def _recall_match_text(self, row: dict[str, Any]) -> str:
+        """Internal helper for recall match text."""
         details = row.get("details") if isinstance(row.get("details"), dict) else {}
         detail_text = " ".join(str(value or "") for value in details.values())
         return " ".join(
@@ -505,6 +539,7 @@ class LongTermMemoryService:
         )
 
     def _recall_tokens(self, text: str) -> set[str]:
+        """Internal helper for recall tokens."""
         return {
             token
             for token in re.findall(r"[a-z0-9]+", str(text or "").lower())
@@ -512,6 +547,7 @@ class LongTermMemoryService:
         }
 
     def _map_memory(self, row: dict[str, Any]) -> dict[str, Any]:
+        """Internal helper for map memory."""
         return {
             "type": "long_term_memory",
             "memoryId": str(row.get("id")),
@@ -534,6 +570,7 @@ class LongTermMemoryService:
         }
 
     def _proposal_from_row(self, row: dict[str, Any]) -> dict[str, Any]:
+        """Internal helper for proposal from row."""
         return {
             "memoryType": row.get("memory_type"),
             "title": row.get("title"),
@@ -547,16 +584,19 @@ class LongTermMemoryService:
         }
 
     def _required_user_id(self, user_id: str) -> str:
+        """Internal helper for required user id."""
         normalized = str(user_id or "").strip()
         if not normalized:
             raise ValueError("userId is required for long-term memory.")
         return normalized
 
     def _normalize_scope_id(self, scope_id: str) -> str:
+        """Internal helper for normalize scope id."""
         normalized = str(scope_id or "").strip()
         return normalized or DEFAULT_MEMORY_SCOPE_ID
 
     def _optional_uuid(self, value: str | None) -> UUID | None:
+        """Internal helper for optional uuid."""
         if not value:
             return None
         try:
@@ -565,6 +605,7 @@ class LongTermMemoryService:
             return None
 
     def _optional_datetime(self, value: Any) -> datetime | None:
+        """Internal helper for optional datetime."""
         if not value:
             return None
         if isinstance(value, datetime):

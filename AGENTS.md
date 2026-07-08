@@ -13,11 +13,13 @@ agents do not spend tokens on long background docs unless a task needs them.
 
 ## Current System
 
-- Frontend: Vite, React, Cytoscape, graph highlighting, graph inspection, AI
-  chat, system creation, and CSV dependency import UI.
+- Frontend: Vite, React, TypeScript, Cytoscape, graph highlighting, graph
+  inspection, AI chat, memory review, system creation, and CSV dependency
+  import UI.
 - Backend: FastAPI under `backend/app`, with API routes, service classes, Neo4j
-  repositories, Gemini model access, LangGraph/LangChain graph chat, and tests
-  under `backend/tests`.
+  repositories, Postgres repositories, Gemini model access,
+  LangGraph/LangChain graph chat, long-term memory pipeline services, Telegram
+  adapters, and tests under `backend/tests`.
 - Graph storage: Neo4j using `System` nodes identified by `systemId` and
   directed `AFFECTS` relationships with properties such as `protocol` and
   `propagate`.
@@ -74,12 +76,15 @@ agents do not spend tokens on long background docs unless a task needs them.
   tools and structured parameters, while backend services build and execute the
   actual query.
 - Keep Postgres authoritative for session state, shared durable long-term
-  memory records, ownership, lifecycle, and audit. OpenSearch may
-  store raw logs if chosen as the log backend and may store rebuildable
-  search/vector projections of long-term memories, but it should not own memory
-  validity or lifecycle.
+  memory records, review status, pipeline jobs, ownership, lifecycle, and
+  audit. OpenSearch may store raw logs if chosen as the log backend and may
+  store rebuildable search/vector projections of long-term memories, but it
+  should not own memory validity or lifecycle.
 - Use backend-owned embedding services with `pgvector` for memory embeddings.
   Do not add `pgai` as a project dependency or database-side embedding path.
+- Keep Telegram and future chat-ops channels as thin adapters over backend
+  services. Channel code should not own graph traversal, memory rules, or AI
+  workflow logic.
 - For detailed AI architecture, tool safety, and memory rules, read `docs/ai-agent-architecture.md` and only the relevant `docs/ai/` chapter.
 
 ## Engineering Preferences
@@ -122,4 +127,5 @@ agents do not spend tokens on long background docs unless a task needs them.
 - Frontend graph changes: verify highlighting, selected/inspected state,
   chat-driven graph actions, loading/error states, and CSV import interactions.
 - Useful checks include `python -m pytest backend/tests`, `npm run build` from
-  `frontend`, and targeted tests for the changed subsystem.
+  `frontend`, `npm run typecheck` from `frontend`, and targeted tests for the
+  changed subsystem.

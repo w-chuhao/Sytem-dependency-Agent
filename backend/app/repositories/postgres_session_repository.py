@@ -1,3 +1,5 @@
+"""Repository logic for postgres session repository."""
+
 from typing import Any, Callable
 from uuid import UUID
 
@@ -6,11 +8,14 @@ from ..core.postgres import postgres_connection
 
 # Owns SQL for durable agent sessions, events, and quick-access session state.
 class PostgresSessionRepository:
+    """Encapsulates postgres session repository behavior."""
     def __init__(self, connection_factory: Callable[[], Any] = postgres_connection):
+        """Internal helper for initialize the instance."""
         self.connection_factory = connection_factory
 
     # Returns one session row for the requested user, if it exists.
     def get_session(self, session_id: UUID, user_id: str) -> dict[str, Any] | None:
+        """Return session."""
         with self.connection_factory() as connection:
             row = connection.execute(
                 """
@@ -24,6 +29,7 @@ class PostgresSessionRepository:
 
     # Deletes inactive sessions; related events/state cascade and preferences keep only NULL provenance.
     def delete_expired_sessions(self, expire_after_hours: int) -> int:
+        """Perform delete expired sessions."""
         with self.connection_factory() as connection:
             rows = connection.execute(
                 """
@@ -37,6 +43,7 @@ class PostgresSessionRepository:
 
     # Lists active sessions for one browser user, newest activity first.
     def list_sessions(self, user_id: str, limit: int) -> list[dict[str, Any]]:
+        """Return sessions."""
         with self.connection_factory() as connection:
             rows = connection.execute(
                 """
@@ -53,6 +60,7 @@ class PostgresSessionRepository:
 
     # Creates a new session and initializes its default state.
     def create_session(self, session_id: UUID, user_id: str, initial_state: dict[str, Any]) -> dict[str, Any]:
+        """Create session."""
         with self.connection_factory() as connection:
             row = connection.execute(
                 """
@@ -74,6 +82,7 @@ class PostgresSessionRepository:
 
     # Sets a readable session title from the first user question without renaming existing chats.
     def update_title_if_empty(self, session_id: UUID, title: str) -> None:
+        """Update title if empty."""
         with self.connection_factory() as connection:
             connection.execute(
                 """
@@ -95,6 +104,7 @@ class PostgresSessionRepository:
         content: str | None,
         payload: dict[str, Any],
     ) -> dict[str, Any]:
+        """Perform append event."""
         with self.connection_factory() as connection:
             row = connection.execute(
                 """
@@ -112,6 +122,7 @@ class PostgresSessionRepository:
 
     # Loads recent user/assistant message events for prompt history.
     def load_recent_message_events(self, session_id: UUID, limit: int) -> list[dict[str, Any]]:
+        """Load recent message events."""
         with self.connection_factory() as connection:
             rows = connection.execute(
                 """
@@ -128,6 +139,7 @@ class PostgresSessionRepository:
 
     # Loads visible chat transcript events oldest-first for frontend replay.
     def load_display_message_events(self, session_id: UUID, limit: int) -> list[dict[str, Any]]:
+        """Load display message events."""
         with self.connection_factory() as connection:
             rows = connection.execute(
                 """
@@ -144,6 +156,7 @@ class PostgresSessionRepository:
 
     # Reads stored quick-access state for one session.
     def get_state(self, session_id: UUID) -> dict[str, Any] | None:
+        """Return state."""
         with self.connection_factory() as connection:
             row = connection.execute(
                 "SELECT state FROM session_state WHERE session_id = %s",
@@ -153,6 +166,7 @@ class PostgresSessionRepository:
 
     # Upserts latest quick-access session state and increments its version.
     def upsert_state(self, session_id: UUID, state: dict[str, Any]) -> None:
+        """Perform upsert state."""
         with self.connection_factory() as connection:
             connection.execute(
                 """
@@ -167,6 +181,7 @@ class PostgresSessionRepository:
             )
 
     def _json(self, value: dict[str, Any]) -> Any:
+        """Internal helper for json."""
         try:
             from psycopg.types.json import Jsonb
         except ImportError:

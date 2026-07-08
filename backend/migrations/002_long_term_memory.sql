@@ -1,3 +1,4 @@
+-- SQL script for 002 long term memory.
 CREATE EXTENSION IF NOT EXISTS vector;
 
 CREATE TABLE IF NOT EXISTS long_term_memories (

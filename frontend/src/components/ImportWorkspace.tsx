@@ -1,3 +1,6 @@
+/**
+ * Defines React UI components for import workspace.
+ */
 import { Link } from "react-router-dom";
 import { CsvImportPanel } from "./import/CsvImportPanel.js";
 
@@ -19,6 +22,9 @@ export function ImportWorkspace({
   importError,
   importResult
 }) {
+  /**
+   * Provides return.
+   */
   return (
     <main className="import-workspace">
       <section className="workflow-strip">

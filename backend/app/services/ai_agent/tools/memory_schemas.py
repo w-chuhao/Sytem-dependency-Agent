@@ -1,3 +1,5 @@
+"""Service-layer logic for memory schemas."""
+
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -6,6 +8,7 @@ from pydantic import BaseModel, Field
 # Defines advisory short-term/session-memory proposals. The tool records
 # candidates only; graph-chat memory services decide whether anything persists.
 class ProposeSessionMemoryUpdateArgs(BaseModel):
+    """Encapsulates propose session memory update args behavior."""
     conversationType: Literal[
         "small_talk",
         "graph_task",
@@ -30,6 +33,7 @@ class ProposeSessionMemoryUpdateArgs(BaseModel):
 # Defines advisory long-term memory proposals. The tool records candidates only;
 # graph-chat memory services decide whether anything is stored in Postgres.
 class ProposeLongTermMemoryArgs(BaseModel):
+    """Encapsulates propose long term memory args behavior."""
     memoryType: Literal[
         "durable_preference",
         "investigation_summary",
@@ -50,6 +54,7 @@ class ProposeLongTermMemoryArgs(BaseModel):
 
 # Defines semantic long-term memory recall arguments.
 class RecallLongTermMemoryArgs(BaseModel):
+    """Encapsulates recall long term memory args behavior."""
     query: str
     memoryType: Literal[
         "",

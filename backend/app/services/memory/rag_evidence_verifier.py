@@ -1,3 +1,5 @@
+"""Service-layer logic for rag evidence verifier."""
+
 import json
 import re
 from typing import Any
@@ -23,17 +25,21 @@ RAG_EVIDENCE_VERIFIER_INSTRUCTIONS = [
 
 # Uses the configured verifier model to judge whether indexed RAG evidence supports a memory.
 class RagEvidenceVerifier:
+    """Encapsulates rag evidence verifier behavior."""
     def __init__(self, model_client: GeminiTextClient | None = None, model: str | None = None):
+        """Internal helper for initialize the instance."""
         settings = get_settings()
         self.model = model or settings.ai_verifier_model
         self.model_client = model_client or GeminiTextClient(model=self.model)
         self.settings = settings
 
     def is_configured(self) -> bool:
+        """Perform is configured."""
         return bool(getattr(self.settings, "ai_model_api_key", ""))
 
     # Returns a stable verifier result without raising into the ingestion pipeline.
     def verify(self, input_data: dict[str, Any]) -> dict[str, Any]:
+        """Perform verify."""
         if not self.is_configured():
             return {
                 "status": "skipped",
@@ -63,6 +69,7 @@ class RagEvidenceVerifier:
             }
 
     def _build_prompt(self, input_data: dict[str, Any]) -> str:
+        """Internal helper for build prompt."""
         proposal = input_data.get("proposal") if isinstance(input_data.get("proposal"), dict) else {}
         return "\n".join(
             [
@@ -81,12 +88,14 @@ class RagEvidenceVerifier:
         )
 
     def _extract_json(self, text: str) -> Any:
+        """Internal helper for extract json."""
         trimmed = str(text or "").strip()
         fenced = re.search(r"```json\s*([\s\S]*?)```", trimmed, re.IGNORECASE)
         candidate = fenced.group(1) if fenced else trimmed
         return json.loads(candidate)
 
     def _normalize_verification(self, parsed: Any) -> dict[str, Any]:
+        """Internal helper for normalize verification."""
         status = parsed.get("status") if isinstance(parsed, dict) else None
         if status not in {"passed", "warning", "failed", "unverified"}:
             status = "unverified"
@@ -106,11 +115,13 @@ class RagEvidenceVerifier:
         }
 
     def _string_list(self, value: Any) -> list[str]:
+        """Internal helper for string list."""
         if not isinstance(value, list):
             return []
         return [str(item).strip() for item in value if str(item).strip()][:5]
 
     def _score(self, value: Any) -> float:
+        """Internal helper for score."""
         try:
             return max(0.0, min(1.0, float(value)))
         except (TypeError, ValueError):

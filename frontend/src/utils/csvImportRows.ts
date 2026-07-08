@@ -1,3 +1,6 @@
+/**
+ * Defines frontend utility helpers for csv import rows.
+ */
 const EDITABLE_IMPORT_HEADERS = [
   "source_system_id",
   "source_display_name",
@@ -34,6 +37,9 @@ type CsvImportPreviewRow = {
   mapped?: CsvImportMappedRow;
 };
 
+/**
+ * Encapsulates csv cell behavior.
+ */
 class CsvCell {
   value: unknown;
 
@@ -53,6 +59,9 @@ class CsvCell {
   }
 }
 
+/**
+ * Encapsulates csv import rows behavior.
+ */
 export class CsvImportRows {
   rows: CsvImportPreviewRow[];
 
