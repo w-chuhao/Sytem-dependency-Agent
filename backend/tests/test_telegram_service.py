@@ -88,6 +88,26 @@ def test_telegram_service_handles_start_command_without_graph_chat():
     assert "system dependency question" in telegram_client.messages[0]["text"]
 
 
+# Verifies that Telegram greetings do not create graph-chat sessions.
+def test_telegram_service_handles_greeting_without_graph_chat():
+    chat_service = StubChatService()
+    telegram_client = StubTelegramClient()
+    service = TelegramBotService(chat_service=chat_service, telegram_client=telegram_client)
+
+    result = service.handle_update({"message": {"text": "hi", "chat": {"id": 12345}}})
+
+    assert result["status"] == "ok"
+    assert chat_service.calls == []
+    assert telegram_client.actions == []
+    assert telegram_client.messages == [
+        {
+            "chat_id": 12345,
+            "text": "Hello. Ask me about systems, dependencies, impact, or root causes.",
+            "parse_mode": None,
+        }
+    ]
+
+
 # Verifies that non-text updates are ignored cleanly.
 def test_telegram_service_ignores_update_without_text_message():
     service = TelegramBotService(chat_service=StubChatService(), telegram_client=StubTelegramClient())

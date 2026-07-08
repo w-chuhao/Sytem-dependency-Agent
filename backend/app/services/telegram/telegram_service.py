@@ -3,7 +3,7 @@ from html import escape
 from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
-from ..graph_chat import GraphChatService
+from ..graph_chat import GraphChatService, GraphToolRoutingPolicy
 from .telegram_client import TelegramBotClient
 
 
@@ -17,9 +17,11 @@ class TelegramBotService:
         self,
         chat_service: GraphChatService | None = None,
         telegram_client: TelegramBotClient | None = None,
+        routing_policy: GraphToolRoutingPolicy | None = None,
     ):
         self.chat_service = chat_service or GraphChatService()
         self.telegram_client = telegram_client or TelegramBotClient()
+        self.routing_policy = routing_policy or GraphToolRoutingPolicy()
 
     # Handles one Telegram webhook update.
     def handle_update(self, update: dict[str, Any]) -> dict[str, Any]:
@@ -34,6 +36,8 @@ class TelegramBotService:
 
         reply_text = self._build_command_reply(text)
         parse_mode = None
+        if not reply_text and self.routing_policy.has_generic_intent(text):
+            reply_text = self._build_generic_reply()
         if not reply_text:
             self.telegram_client.send_chat_action(chat_id, "typing")
             response = self.chat_service.answer_graph_query(
@@ -82,6 +86,9 @@ class TelegramBotService:
         if command == "/help":
             return "Ask dependency, impact, root-cause, or inventory questions. I will answer through the backend graph-chat workflow."
         return ""
+
+    def _build_generic_reply(self) -> str:
+        return "Hello. Ask me about systems, dependencies, impact, or root causes."
 
     def _format_chat_response(self, response: dict[str, Any]) -> str:
         answer = str(response.get("answer") or response.get("message") or "").strip()
