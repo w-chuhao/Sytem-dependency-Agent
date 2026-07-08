@@ -63,7 +63,7 @@ def test_telegram_service_routes_text_message_to_graph_chat():
     assert result["status"] == "ok"
     assert result["sent"] is True
     assert telegram_client.messages == [
-        {"chat_id": 12345, "text": "AUTH-SVC affects PAYMENTS-SVC.", "parse_mode": "HTML"}
+        {"chat_id": 12345, "text": "<b>Summary</b>\nAUTH-SVC affects PAYMENTS-SVC.", "parse_mode": "HTML"}
     ]
     assert telegram_client.actions == [{"chat_id": 12345, "action": "typing"}]
     assert events == ["send_chat_action", "answer_graph_query", "send_message"]
@@ -112,6 +112,7 @@ def test_telegram_service_formats_markdown_for_telegram_html():
 
     assert telegram_client.messages[0]["parse_mode"] == "HTML"
     assert telegram_client.messages[0]["text"] == (
+        "<b>Summary</b>\n"
         "The <code>payment-app</code> may affect <b>order-app</b>.\n\n"
         "Check &lt;logs&gt; and &amp; metrics.\n"
         "* <b>payment-web</b>"
@@ -145,9 +146,11 @@ def test_telegram_service_adds_full_affected_system_list():
     service.handle_update({"message": {"text": "auth-db down", "chat": {"id": 12345}}})
 
     assert telegram_client.messages[0]["text"] == (
+        "<b>Summary</b>\n"
         "If <code>auth-db</code> goes down, 8 systems are identified as potentially affected: "
         "<code>auth-app</code>, <code>auth-web</code>, <code>customer-app</code>, "
         "<code>customer-web</code>, <code>order-app</code>; full list below.\n\n"
+        "<b>Results</b>\n"
         "Affected systems (8):\n"
         "1. <code>auth-app</code>\n"
         "2. <code>auth-web</code>\n"
@@ -184,6 +187,7 @@ def test_telegram_service_reports_queued_long_term_memory():
     service.handle_update({"message": {"text": "remember auth-app resolution", "chat": {"id": 12345}}})
 
     assert telegram_client.messages[0]["text"] == (
+        "<b>Summary</b>\n"
         "The auth-app resolution note was captured.\n\n"
         "Memory queued for indexing: <code>Resolution of auth-app incident</code>."
     )
@@ -210,6 +214,7 @@ def test_telegram_service_reports_rejected_long_term_memory():
     service.handle_update({"message": {"text": "remember auth-app resolution", "chat": {"id": 12345}}})
 
     assert telegram_client.messages[0]["text"] == (
+        "<b>Summary</b>\n"
         "The auth-app resolution note was captured.\n\n"
         "Memory was proposed but not stored: Long-term memory requires title and summary."
     )
@@ -230,12 +235,55 @@ def test_telegram_service_removes_unconfirmed_memory_saved_claim():
 
     service.handle_update({"message": {"text": "auth-app was down", "chat": {"id": 12345}}})
 
-    assert telegram_client.messages[0]["text"] == "I have documented the auth-app outage."
+    assert telegram_client.messages[0]["text"] == "<b>Summary</b>\nI have documented the auth-app outage."
+
+
+def test_telegram_service_formats_web_style_sections_for_graph_answer():
+    chat_service = StubChatService(
+        response={
+            "answer": (
+                "The `payment-app` is currently affected and is impacting 2 downstream systems: "
+                "`order-app` and `payment-web`."
+            ),
+            "data": ["order-app", "payment-web"],
+            "toolTrace": [{"tool": "listAffectedSystems", "args": {"systemId": "payment-app"}}],
+            "verification": {"status": "approved", "issues": [], "confidence": 0.93},
+            "aiExplanation": (
+                "Impact Analysis Summary: `payment-app`\n"
+                "Check `payment-gateway` latency before declaring a root cause."
+            ),
+        }
+    )
+    telegram_client = StubTelegramClient()
+    service = TelegramBotService(chat_service=chat_service, telegram_client=telegram_client)
+
+    service.handle_update({"message": {"text": "payment-app is down", "chat": {"id": 12345}}})
+
+    assert telegram_client.messages[0]["text"] == (
+        "<b>Summary</b>\n"
+        "The <code>payment-app</code> is currently affected and is impacting 2 downstream systems: "
+        "<code>order-app</code> and <code>payment-web</code>.\n\n"
+        "<b>Results</b>\n"
+        "Affected systems (2):\n"
+        "1. <code>order-app</code>\n"
+        "2. <code>payment-web</code>\n\n"
+        "<b>Verified</b>\n\n"
+        "<b>AI explanation</b>\n"
+        "Impact Analysis Summary: <code>payment-app</code>\n"
+        "Check <code>payment-gateway</code> latency before declaring a root cause."
+    )
 
 
 def test_format_telegram_html_handles_mixed_inline_tokens_and_escaping():
     assert format_telegram_html("`payment-app` -> **order-app** & <web>") == (
         "<code>payment-app</code> -&gt; <b>order-app</b> &amp; &lt;web&gt;"
+    )
+
+
+def test_format_telegram_html_converts_markdown_headings():
+    assert format_telegram_html("### Operational Context\nCheck `payment-app` & gateway.") == (
+        "<b>Operational Context</b>\n"
+        "Check <code>payment-app</code> &amp; gateway."
     )
 
 

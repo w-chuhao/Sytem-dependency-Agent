@@ -21,6 +21,21 @@ class FakeLongTermMemoryRepository:
     def __init__(self):
         self.inserted = []
         self.rows = {}
+        self.list_rows = []
+        self.search_rows = [
+            {
+                "id": UUID("11111111-1111-1111-1111-111111111111"),
+                "memory_type": "failure_pattern",
+                "title": "Checkout timeout pattern",
+                "summary": "Checkout timeouts previously followed payment-api 504s.",
+                "system_ids": ["checkout-api", "payment-api"],
+                "confidence": 0.9,
+                "evidence_references": [],
+                "similarity": 0.88,
+                "created_at": datetime(2026, 6, 29, tzinfo=UTC),
+                "updated_at": datetime(2026, 6, 29, tzinfo=UTC),
+            }
+        ]
         self.status_updates = []
 
     def insert_memory(self, memory):
@@ -36,7 +51,7 @@ class FakeLongTermMemoryRepository:
 
     def list_memories(self, scope_id, memory_type="", system_ids=None, limit=10):
         self.list_request = (scope_id, memory_type, system_ids, limit)
-        return []
+        return self.list_rows[:limit]
 
     def list_memories_by_status(self, scope_id, status, memory_type="", limit=30):
         self.list_status_request = (scope_id, status, memory_type, limit)
@@ -65,20 +80,7 @@ class FakeLongTermMemoryRepository:
 
     def search_memories(self, scope_id, query_embedding, memory_type="", system_ids=None, limit=5):
         self.search_request = (scope_id, query_embedding, memory_type, system_ids, limit)
-        return [
-            {
-                "id": UUID("11111111-1111-1111-1111-111111111111"),
-                "memory_type": "failure_pattern",
-                "title": "Checkout timeout pattern",
-                "summary": "Checkout timeouts previously followed payment-api 504s.",
-                "system_ids": ["checkout-api", "payment-api"],
-                "confidence": 0.9,
-                "evidence_references": [],
-                "similarity": 0.88,
-                "created_at": datetime(2026, 6, 29, tzinfo=UTC),
-                "updated_at": datetime(2026, 6, 29, tzinfo=UTC),
-            }
-        ]
+        return self.search_rows[:limit]
 
 
 class FakeLongTermMemoryPipelineRepository:
@@ -253,6 +255,65 @@ def test_long_term_memory_service_searches_with_query_embedding():
     assert repository.search_request == ("default-team", [0.1, 0.2, 0.3], "failure_pattern", ["checkout-api"], 3)
     assert results[0]["type"] == "long_term_memory"
     assert results[0]["similarity"] == 0.88
+    assert results[0]["matchReason"] == "semantic_memory_match"
+
+
+def test_long_term_memory_service_recalls_exact_system_match_when_vector_search_misses():
+    repository = FakeLongTermMemoryRepository()
+    repository.search_rows = []
+    repository.list_rows = [
+        {
+            "id": UUID("804760dd-7935-4b69-b86b-a90f4869d685"),
+            "memory_type": "investigation_summary",
+            "title": "Payment app latency correlation with payment gateway",
+            "summary": "Observed payment app slowdowns coinciding with intermittent payment gateway latency.",
+            "system_ids": ["payment-app", "payment-gateway"],
+            "confidence": 0.76,
+            "evidence_references": [],
+            "created_at": datetime(2026, 6, 29, tzinfo=UTC),
+            "updated_at": datetime(2026, 6, 29, tzinfo=UTC),
+        }
+    ]
+    pipeline_repository = FakeLongTermMemoryPipelineRepository()
+    service = LongTermMemoryService(repository, FakeEmbeddingClient(), pipeline_repository)
+
+    results = service.recall_memories(
+        "telegram:5057677168",
+        "payment app is down",
+        system_ids=["payment-app"],
+    )
+
+    assert [result["memoryId"] for result in results] == ["804760dd-7935-4b69-b86b-a90f4869d685"]
+    assert results[0]["matchReason"] == "system_id_match"
+    assert results[0]["similarity"] is None
+    assert repository.list_request == ("default-team", "", ["payment-app"], 5)
+
+
+def test_long_term_memory_service_dedupes_semantic_and_system_id_matches():
+    duplicate_row = {
+        "id": UUID("11111111-1111-1111-1111-111111111111"),
+        "memory_type": "failure_pattern",
+        "title": "Checkout timeout pattern",
+        "summary": "Checkout timeouts previously followed payment-api 504s.",
+        "system_ids": ["checkout-api", "payment-api"],
+        "confidence": 0.9,
+        "evidence_references": [],
+        "created_at": datetime(2026, 6, 29, tzinfo=UTC),
+        "updated_at": datetime(2026, 6, 29, tzinfo=UTC),
+    }
+    repository = FakeLongTermMemoryRepository()
+    repository.list_rows = [duplicate_row]
+    service = LongTermMemoryService(repository, FakeEmbeddingClient(), FakeLongTermMemoryPipelineRepository())
+
+    results = service.recall_memories(
+        "local-user",
+        "checkout timeout",
+        memory_type="failure_pattern",
+        system_ids=["checkout-api"],
+    )
+
+    assert [result["memoryId"] for result in results] == ["11111111-1111-1111-1111-111111111111"]
+    assert results[0]["matchReason"] == "semantic_memory_match"
 
 
 def test_long_term_memory_service_filters_weak_unrelated_recall():

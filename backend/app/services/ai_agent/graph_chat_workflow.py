@@ -207,6 +207,9 @@ class LangGraphInvestigationAgentRunner:
         if parsed.get("type") == "tool_call":
             return {**state, "stepCount": step, "nextAction": parsed, "status": "tool_call"}
         if parsed.get("type") == "final_answer":
+            required_action = self._required_long_term_memory_recall_action()
+            if required_action:
+                return {**state, "stepCount": step, "nextAction": required_action, "status": "tool_call"}
             required_action = self._required_current_graph_check_action()
             if required_action:
                 return {**state, "stepCount": step, "nextAction": required_action, "status": "tool_call"}
@@ -327,6 +330,17 @@ class LangGraphInvestigationAgentRunner:
                 "status": "tool_executed",
             }
 
+        if self._is_duplicate_successful_graph_tool_call(context, tool_name, args):
+            return {
+                **state,
+                "toolTrace": context.tool_trace,
+                "evidence": context.evidence,
+                "references": context.references,
+                "lastToolData": context.last_tool_data,
+                "nextAction": {},
+                "status": "tool_executed",
+            }
+
         started_at = time.perf_counter()
         try:
             result = tool.invoke(args)
@@ -389,6 +403,12 @@ class LangGraphInvestigationAgentRunner:
             }
         if tool_name == "resolveSystemReference":
             self._auto_recall_long_term_memory(context, result)
+        elif tool_name in CURRENT_GRAPH_CHECK_TOOLS:
+            self._auto_recall_long_term_memory_for_system_id(
+                context,
+                self._system_id_arg(args),
+                "Automatically recalled long-term memory after checking the current dependency graph.",
+            )
         return {
             **state,
             "toolTrace": context.tool_trace,
@@ -501,13 +521,28 @@ class LangGraphInvestigationAgentRunner:
     ) -> None:
         if not isinstance(resolve_result, dict) or resolve_result.get("status") != "resolved":
             return
-        if not context.user_id or not context.long_term_memory_service:
+
+        system_id = str(resolve_result.get("resolvedSystemId") or "").strip()
+        self._auto_recall_long_term_memory_for_system_id(
+            context,
+            system_id,
+            "Automatically recalled long-term memory after resolving the current system.",
+        )
+
+    def _auto_recall_long_term_memory_for_system_id(
+        self,
+        context: AgentRunContext,
+        system_id: str,
+        reason: str,
+    ) -> None:
+        system_id = str(system_id or "").strip()
+        if not system_id or not context.user_id or not context.long_term_memory_service:
             return
         if not self._looks_like_memory_relevant_system_question(context.question):
             return
-
-        system_id = str(resolve_result.get("resolvedSystemId") or "").strip()
-        if not system_id or self._already_recalled_long_term_memory(context, system_id):
+        if not self._system_id_is_grounded_in_question(context, system_id):
+            return
+        if self._already_recalled_long_term_memory(context, system_id):
             return
 
         args = {"query": context.question, "systemIds": [system_id], "limit": 5}
@@ -533,7 +568,7 @@ class LangGraphInvestigationAgentRunner:
                 "recallLongTermMemory",
                 args,
                 result,
-                "Automatically recalled long-term memory after resolving the current system.",
+                reason,
                 status="error",
                 error_type="tool_runtime_error",
                 duration_ms=duration_ms,
@@ -549,7 +584,7 @@ class LangGraphInvestigationAgentRunner:
             "recallLongTermMemory",
             args,
             memories,
-            "Automatically recalled long-term memory after resolving the current system.",
+            reason,
             status="ok",
             error_type=None,
             duration_ms=duration_ms,
@@ -565,6 +600,25 @@ class LangGraphInvestigationAgentRunner:
             if system_id in recalled_system_ids:
                 return True
         return False
+
+    # Ensures a final incident answer has seen exact-system memories when a grounded system is known.
+    def _required_long_term_memory_recall_action(self) -> dict[str, Any] | None:
+        context = get_current_run_context()
+        if context is None or not context.user_id or not context.long_term_memory_service:
+            return None
+        if not self._looks_like_memory_relevant_system_question(context.question):
+            return None
+
+        system_id = self._current_turn_system_id_for_graph_check(context)
+        if not system_id or self._already_recalled_long_term_memory(context, system_id):
+            return None
+
+        return {
+            "type": "tool_call",
+            "tool": "recallLongTermMemory",
+            "args": {"query": context.question, "systemIds": [system_id], "limit": 5},
+            "reason": "Backend-required long-term memory recall before finalizing a current incident/status answer.",
+        }
 
     # Ensures memory can enrich current incident answers but cannot replace the
     # graph traversal that establishes present dependency impact or root-cause candidates.
@@ -620,6 +674,29 @@ class LangGraphInvestigationAgentRunner:
                 return True
         return False
 
+    def _is_duplicate_successful_graph_tool_call(
+        self,
+        context: AgentRunContext,
+        tool_name: str,
+        args: dict[str, Any],
+    ) -> bool:
+        if tool_name not in CURRENT_GRAPH_CHECK_TOOLS:
+            return False
+
+        system_id = self._system_id_arg(args)
+        if not system_id:
+            return False
+
+        for trace_item in context.tool_trace:
+            if not isinstance(trace_item, dict) or trace_item.get("status") != "ok":
+                continue
+            if trace_item.get("tool") != tool_name:
+                continue
+            previous_args = trace_item.get("args") if isinstance(trace_item.get("args"), dict) else {}
+            if self._system_id_arg(previous_args) == system_id:
+                return True
+        return False
+
     def _current_turn_system_id_for_graph_check(self, context: AgentRunContext) -> str:
         resolved_ids = self._current_turn_resolved_system_ids(context.tool_trace)
         if resolved_ids:
@@ -639,6 +716,9 @@ class LangGraphInvestigationAgentRunner:
                 if candidate_id and self._system_id_is_grounded_in_question(context, candidate_id):
                     return candidate_id
         return ""
+
+    def _system_id_arg(self, args: dict[str, Any]) -> str:
+        return str(args.get("systemId") or args.get("startSystemId") or "").strip()
 
     def _system_id_is_grounded_in_question(self, context: AgentRunContext, system_id: str) -> bool:
         if system_id in self._current_turn_resolved_system_ids(context.tool_trace):

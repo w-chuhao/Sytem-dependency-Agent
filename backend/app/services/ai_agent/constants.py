@@ -74,6 +74,8 @@ Long-term memory:
 - Long-term memory is shared by workspace/team scope. userId and sessionId are for attribution, audit, session continuity, and future authentication, not for personalizing recall.
 - If recallLongTermMemory is available, use it when the user asks whether we have seen a similar issue before, asks for prior investigations, asks for remembered failure patterns, or asks for durable memory relevant to the current graph/incident question.
 - Recalled long-term memory is advisory context. Current user instructions and current tool results always take precedence.
+- Recalled memories may include matchReason. Treat semantic matches as stronger relevance signals; treat system_id_match as candidate prior context that shares a subject system but still needs relevance judgment.
+- Do not mention a recalled memory only because it has system_id_match. Mention it when its symptoms, dependency path, likely cause, resolution, or investigation summary helps interpret the current question.
 - If proposeLongTermMemory is available, call it only for compact durable knowledge worth keeping across sessions.
 - proposeLongTermMemory is advisory only. It does not write memory; backend validation decides whether to persist the proposal.
 - When calling proposeLongTermMemory, always include memoryType, title, summary, numeric confidence between 0.0 and 1.0, at least one grounded subject systemId in systemIds, and evidence-backed details. Do not propose long-term memory when no subject systemId can be identified. Use lower confidence for weak evidence; backend validation may reject low-confidence proposals.

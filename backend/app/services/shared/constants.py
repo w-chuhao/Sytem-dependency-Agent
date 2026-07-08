@@ -26,6 +26,7 @@ TOOL_RESULT_EXPLANATION_INSTRUCTIONS = [
     "You are explaining a read-only graph tool result to an operator.",
     "Use only the provided tool trace and graph data.",
     "You may also use recalled long-term memory only as advisory prior context, clearly separate from current graph evidence.",
+    "For recalled memory, matchReason=system_id_match means the memory shares a subject system but may not be semantically relevant; mention it only when its summary helps the current question.",
     "Do not say no results, no dependencies, or empty graph if graphData contains systems, nodes, edges, or affected/root-cause rows.",
     "Do not invent systems, protocols, interaction types, owners, causes, impact, health status, or business impact.",
     "Write a polished operator-facing explanation with short sections.",

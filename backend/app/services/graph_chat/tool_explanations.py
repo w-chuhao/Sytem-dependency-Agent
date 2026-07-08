@@ -109,6 +109,8 @@ class GraphToolExplanationBuilder:
                     "summary": item.get("summary"),
                     "systemIds": item.get("systemIds") or [],
                     "confidence": item.get("confidence"),
+                    "similarity": item.get("similarity"),
+                    "matchReason": item.get("matchReason"),
                 }
             )
         return compact

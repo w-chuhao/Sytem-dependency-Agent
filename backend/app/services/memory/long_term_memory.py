@@ -388,34 +388,82 @@ class LongTermMemoryService:
                 normalized_system_ids,
                 normalized_limit,
             )
+            rows = [self._with_match_reason(row, "system_id_match" if normalized_system_ids else "recent_active") for row in rows]
         else:
             embedding = self.embedding_client.embed_text(query_text, "long-term memory recall")
             try:
-                rows = self._filter_recalled_rows(
-                    self.pipeline_repository.search_chunks(
-                        normalized_scope_id,
-                        embedding,
-                        normalized_type,
-                        normalized_system_ids,
-                        normalized_limit,
+                rows = self._with_match_reason_many(
+                    self._filter_recalled_rows(
+                        self.pipeline_repository.search_chunks(
+                            normalized_scope_id,
+                            embedding,
+                            normalized_type,
+                            normalized_system_ids,
+                            normalized_limit,
+                        ),
+                        query_text,
                     ),
-                    query_text,
+                    "semantic_chunk_match",
                 )
             except Exception as error:
                 print("[MemoryPipeline] chunk recall fallback:", str(error))
                 rows = []
             if not rows:
-                rows = self._filter_recalled_rows(
-                    self.repository.search_memories(
-                        normalized_scope_id,
-                        embedding,
-                        normalized_type,
-                        normalized_system_ids,
-                        normalized_limit,
+                rows = self._with_match_reason_many(
+                    self._filter_recalled_rows(
+                        self.repository.search_memories(
+                            normalized_scope_id,
+                            embedding,
+                            normalized_type,
+                            normalized_system_ids,
+                            normalized_limit,
+                        ),
+                        query_text,
                     ),
-                    query_text,
+                    "semantic_memory_match",
+                )
+            if normalized_system_ids:
+                rows = self._merge_recall_rows(
+                    rows,
+                    self._with_match_reason_many(
+                        self.repository.list_memories(
+                            normalized_scope_id,
+                            normalized_type,
+                            normalized_system_ids,
+                            normalized_limit,
+                        ),
+                        "system_id_match",
+                    ),
+                    normalized_limit,
                 )
         return [self._map_memory(row) for row in rows]
+
+    def _with_match_reason_many(self, rows: list[dict[str, Any]], match_reason: str) -> list[dict[str, Any]]:
+        return [self._with_match_reason(row, match_reason) for row in rows]
+
+    def _with_match_reason(self, row: dict[str, Any], match_reason: str) -> dict[str, Any]:
+        if row.get("match_reason"):
+            return row
+        return {**row, "match_reason": match_reason}
+
+    def _merge_recall_rows(
+        self,
+        primary_rows: list[dict[str, Any]],
+        fallback_rows: list[dict[str, Any]],
+        limit: int,
+    ) -> list[dict[str, Any]]:
+        merged = []
+        seen_ids = set()
+        for row in [*primary_rows, *fallback_rows]:
+            memory_id = str(row.get("id") or "")
+            if memory_id and memory_id in seen_ids:
+                continue
+            if memory_id:
+                seen_ids.add(memory_id)
+            merged.append(row)
+            if len(merged) >= limit:
+                break
+        return merged
 
     # Keeps weak or semantically unrelated vector hits out of agent evidence.
     def _filter_recalled_rows(self, rows: list[dict[str, Any]], query_text: str) -> list[dict[str, Any]]:
@@ -477,6 +525,7 @@ class LongTermMemoryService:
             "confidence": float(row.get("confidence") or 0),
             "evidenceReferences": row.get("evidence_references") or [],
             "similarity": float(row["similarity"]) if row.get("similarity") is not None else None,
+            "matchReason": row.get("match_reason"),
             "chunkId": str(row.get("chunk_id")) if row.get("chunk_id") else None,
             "chunkIndex": row.get("chunk_index"),
             "chunkText": row.get("chunk_text"),

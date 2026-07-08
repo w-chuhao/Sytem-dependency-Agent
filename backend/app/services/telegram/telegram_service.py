@@ -9,7 +9,6 @@ from .telegram_client import TelegramBotClient
 
 MAX_TELEGRAM_MESSAGE_LENGTH = 3900
 TELEGRAM_PARSE_MODE = "HTML"
-SYSTEM_LIST_TOOLS = {"listAffectedSystems", "getSystemsByType", "listSystems"}
 
 
 # Converts Telegram updates into existing graph-chat requests and replies.
@@ -88,41 +87,128 @@ class TelegramBotService:
         answer = str(response.get("answer") or response.get("message") or "").strip()
         if not answer:
             answer = "I could not produce an answer for that request."
-        answer = self._with_full_system_list(answer, response)
+        answer = self._build_structured_chat_response(answer, response)
         answer = self._with_memory_write_status(answer, response)
         if len(answer) > MAX_TELEGRAM_MESSAGE_LENGTH:
             answer = answer[: MAX_TELEGRAM_MESSAGE_LENGTH - 3].rstrip() + "..."
         return format_telegram_html(answer)
 
-    def _with_full_system_list(self, answer: str, response: dict[str, Any]) -> str:
-        systems = self._system_list_from_response(response)
-        if not systems:
-            return answer
+    def _build_structured_chat_response(self, answer: str, response: dict[str, Any]) -> str:
+        summary = self._remove_unconfirmed_memory_write_claims(answer)
+        result_section = self._format_result_section(response)
+        if result_section:
+            summary = self._remove_incomplete_list_wording(summary)
 
-        normalized_answer = self._remove_incomplete_list_wording(answer)
-        label = self._system_list_label(response)
-        list_lines = [f"{index}. `{system_id}`" for index, system_id in enumerate(systems, start=1)]
-        return f"{normalized_answer}\n\n{label} ({len(systems)}):\n" + "\n".join(list_lines)
+        sections = [self._format_section("Summary", summary)]
+        if result_section:
+            sections.append(self._format_section("Results", result_section))
 
-    def _system_list_from_response(self, response: dict[str, Any]) -> list[str]:
+        verification_section = self._format_verification_section(response)
+        if verification_section:
+            sections.append(verification_section)
+
+        ai_explanation = str(response.get("aiExplanation") or "").strip()
+        if ai_explanation:
+            sections.append(self._format_section("AI explanation", ai_explanation))
+
+        return "\n\n".join(section for section in sections if section.strip())
+
+    def _format_section(self, title: str, body: str) -> str:
+        normalized_body = str(body or "").strip()
+        if not normalized_body:
+            return ""
+        return f"**{title}**\n{normalized_body}"
+
+    def _format_result_section(self, response: dict[str, Any]) -> str:
         data = response.get("data")
-        if not isinstance(data, list):
-            return []
-        if not self._has_system_list_tool(response):
-            return []
+        if data is None:
+            return ""
 
-        systems = []
-        for item in data:
-            system_id = str(item or "").strip()
+        if isinstance(data, list):
+            if not data:
+                return "No results returned."
+            label = self._system_list_label(response)
+            return self._format_numbered_values(label, data)
+
+        if not isinstance(data, dict):
+            return f"Result: `{data}`"
+
+        if isinstance(data.get("nodes"), list):
+            node_ids = [node.get("id") for node in data["nodes"] if isinstance(node, dict) and node.get("id")]
+            if node_ids:
+                return self._format_numbered_values("Systems", node_ids)
+
+        if isinstance(data.get("edges"), list):
+            return self._format_numbered_values("Edges", data["edges"])
+
+        if isinstance(data.get("systems"), list):
+            return self._format_numbered_values("Systems", data["systems"])
+
+        count_items = [
+            f"{self._humanize_key(key)}: `{value}`"
+            for key, value in data.items()
+            if isinstance(value, (int, float)) and not isinstance(value, bool)
+        ]
+        if count_items:
+            return "\n".join(count_items)
+        return ""
+
+    def _format_numbered_values(self, label: str, values: list[Any]) -> str:
+        lines = []
+        for index, value in enumerate(values, start=1):
+            rendered = self._format_result_value(value)
+            if rendered:
+                lines.append(f"{index}. {rendered}")
+        if not lines:
+            return ""
+        return f"{label} ({len(lines)}):\n" + "\n".join(lines)
+
+    def _format_result_value(self, value: Any) -> str:
+        if isinstance(value, dict):
+            edge_label = self._format_edge_label(value)
+            if edge_label:
+                return edge_label
+            system_id = value.get("systemId") or value.get("id")
             if system_id:
-                systems.append(system_id)
-        return list(dict.fromkeys(systems))
+                return f"`{system_id}`"
+            return ""
+        text = str(value or "").strip()
+        return f"`{text}`" if text else ""
 
-    def _has_system_list_tool(self, response: dict[str, Any]) -> bool:
-        tool_trace = response.get("toolTrace")
-        if not isinstance(tool_trace, list):
-            return False
-        return any(isinstance(item, dict) and item.get("tool") in SYSTEM_LIST_TOOLS for item in tool_trace)
+    def _format_edge_label(self, edge: dict[str, Any]) -> str:
+        source = edge.get("fromSystem") or edge.get("from") or edge.get("source")
+        target = edge.get("toSystem") or edge.get("to") or edge.get("target")
+        if not source or not target:
+            return ""
+        protocol = edge.get("protocol") or edge.get("relationshipType") or "AFFECTS"
+        return f"`{source}` -> `{target}` via `{protocol}`"
+
+    def _format_verification_section(self, response: dict[str, Any]) -> str:
+        verification = response.get("verification")
+        if not isinstance(verification, dict):
+            return ""
+
+        status = str(verification.get("status") or "").strip()
+        labels = {
+            "approved": "Verified",
+            "revised": "Revised by verifier",
+            "unverified": "Verifier unavailable",
+        }
+        label = labels.get(status)
+        if not label:
+            return ""
+
+        issues = verification.get("issues")
+        issue_lines = []
+        if isinstance(issues, list):
+            issue_lines = [f"- {str(issue).strip()}" for issue in issues if str(issue).strip()]
+        if not issue_lines:
+            return f"**{label}**"
+        return f"**{label}**\n" + "\n".join(issue_lines[:5])
+
+    def _humanize_key(self, key: str) -> str:
+        normalized = re.sub(r"(?<!^)([A-Z])", r" \1", str(key or "")).replace("_", " ")
+        return normalized.strip().capitalize() or "Result"
 
     def _system_list_label(self, response: dict[str, Any]) -> str:
         tool_trace = response.get("toolTrace")
@@ -188,6 +274,17 @@ class TelegramBotService:
 def format_telegram_html(markdown: str) -> str:
     """Converts the small Markdown subset used by graph chat into Telegram-safe HTML."""
     text = str(markdown or "")
+    return "\n".join(_format_telegram_html_line(line) for line in text.split("\n"))
+
+
+def _format_telegram_html_line(line: str) -> str:
+    heading_match = re.match(r"^\s{0,3}#{1,6}\s+(.+?)\s*$", line)
+    if heading_match:
+        return f"<b>{_format_telegram_inline_html(heading_match.group(1))}</b>"
+    return _format_telegram_inline_html(line)
+
+
+def _format_telegram_inline_html(text: str) -> str:
     parts = re.split(r"(`[^`\n]+`|\*\*[^*\n]+\*\*)", text)
     formatted = []
     for part in parts:

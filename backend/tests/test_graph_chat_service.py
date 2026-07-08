@@ -48,6 +48,7 @@ class StubGraphService:
     def list_affected_systems(self, system_id):
         return {
             "AUTH-SVC": ["PAYMENTS-SVC"],
+            "payment-app": ["order-app", "order-web", "payment-web", "reporting-app"],
             "payment-gateway": ["order-app", "order-web", "payment-app", "payment-web"],
         }.get(system_id, [])
 
@@ -537,7 +538,7 @@ def test_graph_chat_service_does_not_apply_default_grouping_without_explicit_too
     )
 
     assert result["data"] == ["order-app", "order-web", "payment-app", "payment-web"]
-    assert [item["tool"] for item in result["toolTrace"]] == ["listAffectedSystems"]
+    assert [item["tool"] for item in result["toolTrace"]] == ["listAffectedSystems", "recallLongTermMemory"]
     assert result["memoryReferences"] == []
 
 
@@ -1266,6 +1267,52 @@ def test_langgraph_agent_auto_recalls_long_term_memory_after_system_resolution()
     assert result["data"] == ["PAYMENTS-SVC"]
 
 
+def test_langgraph_agent_auto_recalls_long_term_memory_after_direct_graph_check():
+    model_client = SequenceModelClient(
+        [
+            '{"type":"tool_call","tool":"listAffectedSystems","args":{"systemId":"payment-app"},"reason":"Find downstream systems."}',
+            '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.","answer":"payment-app affects order-app, order-web, payment-web, and reporting-app. Prior memory notes gateway latency correlation.","followUpSuggestions":[],"intent":"graphToolAgent"}',
+        ]
+    )
+    memories = [
+        {
+            "type": "long_term_memory",
+            "memoryType": "investigation_summary",
+            "title": "Payment app latency correlation with payment gateway",
+            "summary": "Observed payment app slowdowns coinciding with intermittent payment gateway latency.",
+            "systemIds": ["payment-app", "payment-gateway"],
+            "confidence": 0.76,
+            "matchReason": "system_id_match",
+        }
+    ]
+    long_term_memory_service = StubLongTermMemoryService(memories)
+    runner = LangGraphInvestigationAgentRunner(model_client=model_client)
+
+    result = runner.run(
+        "payment app is down",
+        [],
+        StubGraphService(),
+        payment_app_resolver_stub(),
+        user_id="local-user-1",
+        long_term_memory_service=long_term_memory_service,
+    )
+
+    assert [item["tool"] for item in result["toolTrace"]] == [
+        "listAffectedSystems",
+        "recallLongTermMemory",
+    ]
+    assert result["toolTrace"][1]["args"] == {
+        "query": "payment app is down",
+        "systemIds": ["payment-app"],
+        "limit": 5,
+    }
+    assert result["data"] == ["order-app", "order-web", "payment-web", "reporting-app"]
+    assert result["memoryReferences"] == memories
+    assert long_term_memory_service.requests == [
+        ("local-user-1", "payment app is down", "", ["payment-app"], 5)
+    ]
+
+
 def test_langgraph_agent_requires_current_graph_check_before_memory_only_incident_answer():
     model_client = SequenceModelClient(
         [
@@ -1317,6 +1364,28 @@ def test_langgraph_agent_requires_current_graph_check_before_memory_only_inciden
     assert result["data"] == ["order-app", "order-web", "payment-app", "payment-web"]
     assert result["memoryReferences"][0]["title"] == "Payment gateway timeout induced transaction failure"
     assert "Current graph data" in result["answer"]
+
+
+def test_langgraph_agent_suppresses_duplicate_current_graph_check():
+    model_client = SequenceModelClient(
+        [
+            '{"type":"tool_call","tool":"listAffectedSystems","args":{"systemId":"payment-app"},"reason":"Find downstream systems."}',
+            '{"type":"tool_call","tool":"listAffectedSystems","args":{"systemId":"payment-app"},"reason":"Repeat downstream systems."}',
+            '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.","answer":"payment-app affects order-app, order-web, payment-web, and reporting-app.","followUpSuggestions":[],"intent":"graphToolAgent"}',
+        ]
+    )
+    runner = LangGraphInvestigationAgentRunner(model_client=model_client)
+
+    result = runner.run(
+        "payment app is down",
+        [],
+        StubGraphService(),
+        payment_app_resolver_stub(),
+    )
+
+    assert [item["tool"] for item in result["toolTrace"]] == ["listAffectedSystems"]
+    assert result["data"] == ["order-app", "order-web", "payment-web", "reporting-app"]
+    assert len(model_client.prompts) == 3
 
 
 def test_langgraph_agent_requires_root_cause_check_for_memory_only_cause_answer():
