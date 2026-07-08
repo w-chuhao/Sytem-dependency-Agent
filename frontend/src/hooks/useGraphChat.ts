@@ -1,6 +1,3 @@
-/**
- * Defines React hooks for use graph chat.
- */
 import { useCallback, useEffect, useState } from "react";
 import { getChatSessionHistory, listChatSessions, queryGraph } from "../api/aiApi.js";
 import type { ChatHistoryItem, ChatSessionSummary, GraphChatResult } from "../graph/types.js";
@@ -10,9 +7,6 @@ const SESSION_ID_STORAGE_KEY = "systemDependencyGraphChatSessionId";
 const HISTORY_STORAGE_KEY = "systemDependencyGraphChatHistory";
 const HISTORY_STORAGE_LIMIT = 100;
 
-/**
- * Provides create id.
- */
 function createId(prefix) {
   const value = typeof crypto !== "undefined" && crypto.randomUUID
     ? crypto.randomUUID()
@@ -50,9 +44,6 @@ export function useGraphChat({
   const [userId] = useState(() => readOrCreateStoredId(USER_ID_STORAGE_KEY, "local-user"));
   const [sessionId, setSessionId] = useState("");
 
-  /**
-   * Provides refresh chat sessions.
-   */
   const refreshChatSessions = useCallback(async () => {
     if (!userId) return;
     setChatSessionsLoading(true);
@@ -79,9 +70,6 @@ export function useGraphChat({
     localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify([]));
   }, []);
 
-  /**
-   * Provides start new chat.
-   */
   const startNewChat = useCallback(() => {
     setSessionId("");
     setChatHistory([]);
@@ -92,9 +80,6 @@ export function useGraphChat({
     localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify([]));
   }, []);
 
-  /**
-   * Provides select chat session.
-   */
   const selectChatSession = useCallback(
     async nextSessionId => {
       const normalizedSessionId = String(nextSessionId || "").trim();
@@ -119,9 +104,6 @@ export function useGraphChat({
     [sessionId, userId]
   );
 
-  /**
-   * Provides run graph chat.
-   */
   const runGraphChat = useCallback(
     async question => {
       const trimmedQuestion = question.trim();
@@ -171,9 +153,6 @@ export function useGraphChat({
     [chatHistory, onGraphAction, refreshChatSessions, sessionId, userId]
   );
 
-  /**
-   * Handles graph chat.
-   */
   const handleGraphChat = useCallback(
     async () => {
       await runGraphChat(chatQuestion);

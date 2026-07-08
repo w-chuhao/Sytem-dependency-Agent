@@ -1,14 +1,8 @@
-/**
- * Defines React hooks for use csv import.
- */
 import { useCallback, useState } from "react";
 import { importDependenciesCsv } from "../api/graphApi.js";
 import type { CsvImportResult } from "../graph/types.js";
 import { buildCsvFromImportRows } from "../utils/csvImportRows.js";
 
-/**
- * Provides count rows with issues.
- */
 function countRowsWithIssues(rows: CsvImportResult["rows"]) {
   return rows.filter(row => row.issues?.length).length;
 }
@@ -52,9 +46,6 @@ export function useCsvImport({ refreshAll }: { refreshAll?: () => Promise<void> 
   const [importError, setImportError] = useState("");
   const [importResult, setImportResult] = useState<CsvImportResult | null>(null);
 
-  /**
-   * Handles csv file change.
-   */
   const handleCsvFileChange = useCallback(async event => {
     const file = event.target.files?.[0];
     if (!file) {
@@ -74,9 +65,6 @@ export function useCsvImport({ refreshAll }: { refreshAll?: () => Promise<void> 
     }
   }, []);
 
-  /**
-   * Handles csv text change.
-   */
   const handleCsvTextChange = useCallback(value => {
     setCsvText(value);
     setImportResult(null);
@@ -84,9 +72,6 @@ export function useCsvImport({ refreshAll }: { refreshAll?: () => Promise<void> 
     setImportStatus("");
   }, []);
 
-  /**
-   * Provides submit csv import.
-   */
   const submitCsvImport = useCallback(
     async (csvTextToImport, apply, buildStatusMessage) => {
       setImportLoading(true);
@@ -115,9 +100,6 @@ export function useCsvImport({ refreshAll }: { refreshAll?: () => Promise<void> 
     [importFilename, refreshAll]
   );
 
-  /**
-   * Provides run csv import.
-   */
   const runCsvImport = useCallback(
     async apply => {
       const trimmedCsv = csvText.trim();
@@ -131,23 +113,14 @@ export function useCsvImport({ refreshAll }: { refreshAll?: () => Promise<void> 
     [csvText, submitCsvImport]
   );
 
-  /**
-   * Handles preview import.
-   */
   const handlePreviewImport = useCallback(async () => {
     await runCsvImport(false);
   }, [runCsvImport]);
 
-  /**
-   * Handles apply import.
-   */
   const handleApplyImport = useCallback(async () => {
     await runCsvImport(true);
   }, [runCsvImport]);
 
-  /**
-   * Handles update import row.
-   */
   const handleUpdateImportRow = useCallback((rowNumber, field, value) => {
     setImportResult(current => {
       if (!current?.rows) {
@@ -174,9 +147,6 @@ export function useCsvImport({ refreshAll }: { refreshAll?: () => Promise<void> 
     });
   }, []);
 
-  /**
-   * Handles apply edited import.
-   */
   const handleApplyEditedImport = useCallback(async () => {
     if (!importResult?.rows?.length) {
       setImportError("Preview a CSV file before applying edited rows.");
@@ -188,9 +158,6 @@ export function useCsvImport({ refreshAll }: { refreshAll?: () => Promise<void> 
     await submitCsvImport(editedCsv, true, buildEditedCsvImportStatus);
   }, [importResult, submitCsvImport]);
 
-  /**
-   * Handles clear csv import.
-   */
   const handleClearCsvImport = useCallback(() => {
     setCsvText("");
     setImportFilename("");

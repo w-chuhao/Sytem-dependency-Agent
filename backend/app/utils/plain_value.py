@@ -1,12 +1,12 @@
-"""Utility helpers for plain value."""
+"""JSON-safe value normalization helpers."""
 
 from collections.abc import Mapping
 from typing import Any
 
 
-# Recursively converts Neo4j driver values into JSON-serializable Python values.
 def to_plain_value(value: Any) -> Any:
-    """Perform to plain value."""
+    """Recursively convert Neo4j driver values into JSON-serializable values."""
+
     if value is None or isinstance(value, str | int | float | bool):
         return value
 

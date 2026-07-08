@@ -1,13 +1,13 @@
-"""Application module for telegram polling."""
+"""CLI entrypoint for the local Telegram polling worker."""
 
 from .core.config import get_settings
 from .services.graph_chat import GraphChatService
 from .services.telegram import TelegramBotClient, TelegramBotService, TelegramPollingWorker
 
 
-# Starts the local Telegram polling worker.
 def main() -> None:
-    """Perform main."""
+    """Start the local Telegram polling worker."""
+
     settings = get_settings()
     telegram_client = TelegramBotClient(settings.telegram_bot_token)
     telegram_service = TelegramBotService(

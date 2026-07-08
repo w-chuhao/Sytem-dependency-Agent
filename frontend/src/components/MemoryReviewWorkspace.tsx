@@ -1,6 +1,3 @@
-/**
- * Defines React UI components for memory review workspace.
- */
 import { useCallback, useEffect, useState } from "react";
 import {
   approvePendingMemory,
@@ -28,9 +25,6 @@ export function MemoryReviewWorkspace() {
   const [actionMemoryId, setActionMemoryId] = useState("");
   const [error, setError] = useState("");
 
-  /**
-   * Loads queue.
-   */
   const loadQueue = useCallback(async () => {
     if (!userId) {
       setMemories([]);
@@ -53,9 +47,6 @@ export function MemoryReviewWorkspace() {
     loadQueue();
   }, [loadQueue]);
 
-  /**
-   * Provides review memory.
-   */
   const reviewMemory = useCallback(
     async (memoryId: string, action: "approve" | "reject") => {
       if (!userId || !memoryId) return;
@@ -78,9 +69,6 @@ export function MemoryReviewWorkspace() {
     [userId]
   );
 
-  /**
-   * Provides return.
-   */
   return (
     <main className="memory-review-workspace">
       {error ? <div className="error">{error}</div> : null}

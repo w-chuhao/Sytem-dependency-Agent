@@ -1,15 +1,6 @@
-/**
- * Defines React UI components for chat result data.
- */
 import { renderValue } from "./ChatRenderers.js";
 
-/**
- * Provides capability data.
- */
 function CapabilityData({ data }) {
-  /**
-   * Provides return.
-   */
   return (
     <div className="chat-capabilities">
       <section className="chat-subsection">
@@ -24,13 +15,7 @@ function CapabilityData({ data }) {
   );
 }
 
-/**
- * Provides candidate choices.
- */
 function CandidateChoices({ candidates, onUseSuggestion }) {
-  /**
-   * Provides return.
-   */
   return (
     <section className="chat-subsection">
       <h3>Probable node matches</h3>
@@ -71,9 +56,6 @@ function getEdgeTarget(edge) {
   return edge?.toSystem || edge?.to || edge?.target || edge?.properties?.target || "";
 }
 
-/**
- * Provides edge label.
- */
 function edgeLabel(edge) {
   const source = getEdgeSource(edge);
   const target = getEdgeTarget(edge);
@@ -81,9 +63,6 @@ function edgeLabel(edge) {
   return source && target ? `${source} -> ${target} via ${protocol}` : `Dependency via ${protocol}`;
 }
 
-/**
- * Provides edge meta.
- */
 function edgeMeta(edge) {
   return [
     edge?.interactionType ? `interaction: ${edge.interactionType}` : "",
@@ -93,17 +72,11 @@ function edgeMeta(edge) {
   ].filter(Boolean);
 }
 
-/**
- * Provides result list.
- */
 function ResultList({ items, renderItem, emptyText = "No results returned." }) {
   if (!items.length) {
     return <div className="status">{emptyText}</div>;
   }
 
-  /**
-   * Provides return.
-   */
   return (
     <ol className="chat-list">
       {items.map((item, index) => (
@@ -113,13 +86,7 @@ function ResultList({ items, renderItem, emptyText = "No results returned." }) {
   );
 }
 
-/**
- * Provides edge results.
- */
 function EdgeResults({ edges }) {
-  /**
-   * Provides return.
-   */
   return (
     <section className="chat-subsection">
       <h3>Results</h3>
@@ -142,13 +109,7 @@ function EdgeResults({ edges }) {
   );
 }
 
-/**
- * Provides system results.
- */
 function SystemResults({ systems }) {
-  /**
-   * Provides return.
-   */
   return (
     <section className="chat-subsection">
       <h3>Results</h3>
@@ -157,13 +118,7 @@ function SystemResults({ systems }) {
   );
 }
 
-/**
- * Provides group results.
- */
 function GroupResults({ groups }) {
-  /**
-   * Provides return.
-   */
   return (
     <section className="chat-subsection">
       <h3>Results</h3>
@@ -191,15 +146,9 @@ function GroupResults({ groups }) {
   );
 }
 
-/**
- * Provides count results.
- */
 function CountResults({ data }) {
   const counts = Object.entries(data).filter(([, value]) => typeof value === "number");
   if (!counts.length) return null;
-  /**
-   * Provides return.
-   */
   return (
     <section className="chat-subsection">
       <h3>Results</h3>
@@ -215,9 +164,6 @@ function CountResults({ data }) {
   );
 }
 
-/**
- * Provides graph results.
- */
 function GraphResults({ data }) {
   const hasEdgeArray = Array.isArray(data?.edges);
   const hasNodeArray = Array.isArray(data?.nodes);
@@ -232,9 +178,6 @@ function GraphResults({ data }) {
   return null;
 }
 
-/**
- * Provides friendly result data.
- */
 function FriendlyResultData({ data }) {
   if (Array.isArray(data)) {
     if (data.every(item => typeof item !== "object" || item === null)) {

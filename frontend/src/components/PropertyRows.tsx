@@ -1,6 +1,3 @@
-/**
- * Defines React UI components for property rows.
- */
 import { formatPropertyValue } from "../utils/formatters.js";
 
 /**
@@ -13,9 +10,6 @@ export function PropertyRows({ data }) {
     return <div className="empty-properties">No properties available.</div>;
   }
 
-  /**
-   * Provides return.
-   */
   return (
     <dl className="property-list">
       {entries.map(([key, value]) => (

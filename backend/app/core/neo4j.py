@@ -1,4 +1,4 @@
-"""Core application wiring for neo4j."""
+"""Shared Neo4j driver and session helpers."""
 
 from neo4j import GraphDatabase
 
@@ -8,9 +8,9 @@ from .config import Settings, get_settings
 _driver = None
 
 
-# Creates or reuses the shared Neo4j driver for database access.
 def get_driver(settings: Settings | None = None):
-    """Return driver."""
+    """Create or reuse the shared Neo4j driver for database access."""
+
     global _driver
 
     if _driver is None:
@@ -33,15 +33,15 @@ def get_driver(settings: Settings | None = None):
     return _driver
 
 
-# Opens a Neo4j session from the shared driver.
 def get_session():
-    """Return session."""
+    """Open a Neo4j session from the shared driver."""
+
     return get_driver().session()
 
 
-# Closes the shared Neo4j driver during application shutdown.
 def close_driver() -> None:
-    """Perform close driver."""
+    """Close the shared Neo4j driver during application shutdown."""
+
     global _driver
 
     if _driver is not None:

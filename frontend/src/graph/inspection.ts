@@ -4,7 +4,7 @@
 import type { GraphEdge, GraphInspection, GraphNode } from "./types.js";
 
 /**
- * Encapsulates graph inspection factory behavior.
+ * Builds node and edge inspection payloads from graph lookup maps.
  */
 export class GraphInspectionFactory {
   nodeLookup: Map<string, GraphNode>;

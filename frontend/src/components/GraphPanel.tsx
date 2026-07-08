@@ -1,6 +1,3 @@
-/**
- * Defines React UI components for graph panel.
- */
 import { useEffect, useMemo, useRef, useState } from "react";
 import CytoscapeComponent from "react-cytoscapejs";
 import { applyStableLayoutSeed, buildGraphLayoutOptions } from "../graph/layout.js";
@@ -11,13 +8,7 @@ import { applyStableLayoutSeed, buildGraphLayoutOptions } from "../graph/layout.
 export function GraphPanel({ graph, elements, stylesheet, cyRef, fitSelected, resetView, resetGraphState }) {
   const [cyInstance, setCyInstance] = useState(null);
   const layoutTimerRef = useRef(null);
-  /**
-   * Provides initial layout.
-   */
   const initialLayout = useMemo(() => buildGraphLayoutOptions(), []);
-  /**
-   * Provides layout key.
-   */
   const layoutKey = useMemo(() => {
     const nodeIds = graph.nodes.map(node => node.id).sort();
     const edgeIds = graph.edges.map(edge => `${edge.from}->${edge.to}`).sort();
@@ -27,9 +18,6 @@ export function GraphPanel({ graph, elements, stylesheet, cyRef, fitSelected, re
   useEffect(() => {
     if (!cyInstance || graph.nodes.length === 0) return undefined;
 
-    /**
-     * Provides run layout.
-     */
     const runLayout = () => {
       cyInstance.resize();
       applyStableLayoutSeed(cyInstance);
@@ -50,9 +38,6 @@ export function GraphPanel({ graph, elements, stylesheet, cyRef, fitSelected, re
     };
   }, [cyInstance, graph.nodes.length, layoutKey]);
 
-  /**
-   * Provides return.
-   */
   return (
     <div className="graph">
       <div className="graph-head">

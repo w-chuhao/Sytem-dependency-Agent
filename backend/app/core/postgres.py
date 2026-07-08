@@ -1,4 +1,4 @@
-"""Core application wiring for postgres."""
+"""Short-lived Postgres connection helper for repository operations."""
 
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -7,10 +7,10 @@ from typing import Any
 from .config import get_settings
 
 
-# Opens short-lived Postgres connections for memory repositories.
 @contextmanager
 def postgres_connection() -> Iterator[Any]:
-    """Perform postgres connection."""
+    """Open a short-lived Postgres connection for memory repositories."""
+
     dsn = get_settings().postgres_dsn.strip()
     if not dsn:
         raise RuntimeError("POSTGRES_DSN is not configured.")

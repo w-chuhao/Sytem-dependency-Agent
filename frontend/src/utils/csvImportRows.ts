@@ -37,9 +37,6 @@ type CsvImportPreviewRow = {
   mapped?: CsvImportMappedRow;
 };
 
-/**
- * Encapsulates csv cell behavior.
- */
 class CsvCell {
   value: unknown;
 
@@ -60,7 +57,7 @@ class CsvCell {
 }
 
 /**
- * Encapsulates csv import rows behavior.
+ * Serializes backend import preview rows back into editable CSV text.
  */
 export class CsvImportRows {
   rows: CsvImportPreviewRow[];

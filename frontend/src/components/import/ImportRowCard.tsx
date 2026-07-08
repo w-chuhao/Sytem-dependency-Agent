@@ -1,6 +1,3 @@
-/**
- * Defines React UI components for import row card.
- */
 import { getImportRowStatus, getImportRowSummary } from "./importRowViewModel.js";
 
 const TEXT_FIELDS = [
@@ -17,13 +14,7 @@ const TEXT_FIELDS = [
 const TIER_OPTIONS = ["web", "app", "database", "queue", "external", "customer"];
 const IMPACT_OPTIONS = ["critical", "degraded", "informational", "non_blocking"];
 
-/**
- * Provides text field.
- */
 function TextField({ label, field, className, mapped, rowNumber, onUpdateImportRow }) {
-  /**
-   * Provides return.
-   */
   return (
     <label className={className}>
       <span>{label}</span>
@@ -36,13 +27,7 @@ function TextField({ label, field, className, mapped, rowNumber, onUpdateImportR
   );
 }
 
-/**
- * Provides select field.
- */
 function SelectField({ label, field, options, mapped, rowNumber, onUpdateImportRow }) {
-  /**
-   * Provides return.
-   */
   return (
     <label className="field field-compact">
       <span>{label}</span>
@@ -59,9 +44,6 @@ function SelectField({ label, field, options, mapped, rowNumber, onUpdateImportR
   );
 }
 
-/**
- * Provides import row outcome.
- */
 function ImportRowOutcome({ row, imported, hasIssues }) {
   if (imported && row.persisted.targetSystemId) {
     return (
@@ -101,9 +83,6 @@ export function ImportRowCard({ row, onUpdateImportRow }) {
   const status = getImportRowStatus(row);
   const hasTarget = Boolean(mapped.targetSystemId);
 
-  /**
-   * Provides return.
-   */
   return (
     <div className={`import-row-card ${status.className}`}>
       <div className="import-row-head">

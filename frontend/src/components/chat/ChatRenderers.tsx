@@ -97,18 +97,12 @@ function buildMarkdownBlocks(markdown) {
   let paragraph = [];
   let list = null;
 
-  /**
-   * Provides flush paragraph.
-   */
   function flushParagraph() {
     if (paragraph.length === 0) return;
     blocks.push({ type: "paragraph", text: paragraph.join(" ") });
     paragraph = [];
   }
 
-  /**
-   * Provides flush list.
-   */
   function flushList() {
     if (!list) return;
     blocks.push(list);
@@ -151,13 +145,7 @@ function buildMarkdownBlocks(markdown) {
     paragraph.push(line);
   }
 
-  /**
-   * Provides flush paragraph.
-   */
   flushParagraph();
-  /**
-   * Provides flush list.
-   */
   flushList();
   return blocks;
 }

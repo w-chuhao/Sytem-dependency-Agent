@@ -1,6 +1,3 @@
-/**
- * Defines React UI components for chat answer verification.
- */
 function getVerificationLabel(status) {
   switch (status) {
     case "approved":
@@ -25,9 +22,6 @@ export function ChatAnswerVerification({ verification }) {
     return null;
   }
 
-  /**
-   * Provides return.
-   */
   return (
     <section className={`chat-subsection chat-verification chat-verification-${status}`}>
       <h3>{label}</h3>

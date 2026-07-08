@@ -8,9 +8,6 @@ export function ChatSessionList({
   onNewChat,
   onSelectSession
 }) {
-  /**
-   * Provides return.
-   */
   return (
     <aside className="chat-session-list" aria-label="Chat sessions">
       <div className="chat-session-list-head">

@@ -1,4 +1,4 @@
-"""Core application wiring for config."""
+"""Runtime configuration loaded from environment variables."""
 
 from functools import lru_cache
 from pathlib import Path
@@ -10,9 +10,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 
-# Holds runtime configuration loaded from environment variables.
 class Settings(BaseSettings):
-    """Encapsulates settings behavior."""
+    """Application settings sourced from environment variables and backend/.env."""
+
     neo4j_uri: str = ""
     neo4j_user: str = ""
     neo4j_password: str = ""
@@ -61,8 +61,8 @@ class Settings(BaseSettings):
     )
 
 
-# Returns the cached application settings instance.
 @lru_cache
 def get_settings() -> Settings:
-    """Return settings."""
+    """Return the cached application settings instance."""
+
     return Settings()
