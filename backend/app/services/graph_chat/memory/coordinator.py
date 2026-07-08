@@ -3,7 +3,7 @@
 from typing import Any
 
 from ...memory import (
-    LongTermMemoryPipelineService,
+    IngestionPipelineService,
     LongTermMemoryService,
     LongTermMemoryWriteGuard,
     PostgresSessionService,
@@ -20,7 +20,7 @@ class GraphChatMemoryCoordinator:
         self,
         session_service: PostgresSessionService | None = None,
         long_term_memory_service: LongTermMemoryService | None = None,
-        long_term_memory_pipeline_service: LongTermMemoryPipelineService | None = None,
+        ingestion_pipeline_service: IngestionPipelineService | None = None,
         history_normalizer: GraphChatHistoryNormalizer | None = None,
         memory_builder: ShortTermMemoryBuilder | None = None,
         memory_write_guard: MemoryWriteGuard | None = None,
@@ -29,7 +29,7 @@ class GraphChatMemoryCoordinator:
         """Internal helper for initialize the instance."""
         self.session_service = session_service or PostgresSessionService()
         self.long_term_memory_service = long_term_memory_service or LongTermMemoryService()
-        self.long_term_memory_pipeline_service = long_term_memory_pipeline_service or LongTermMemoryPipelineService(
+        self.ingestion_pipeline_service = ingestion_pipeline_service or IngestionPipelineService(
             memory_service=self.long_term_memory_service
         )
         self.history_normalizer = history_normalizer or GraphChatHistoryNormalizer()
@@ -140,7 +140,7 @@ class GraphChatMemoryCoordinator:
             for result in long_term_write_results
             if result.get("accepted") and isinstance(result.get("proposal"), dict)
         ]
-        queued_long_term_memory_jobs = self.long_term_memory_pipeline_service.enqueue_many(
+        queued_long_term_memory_jobs = self.ingestion_pipeline_service.enqueue_many(
             memory_context["userId"],
             validated_long_term_proposals,
             source_session_id=session_id,
@@ -148,7 +148,7 @@ class GraphChatMemoryCoordinator:
         self._attach_queued_long_term_jobs(long_term_write_results, queued_long_term_memory_jobs)
         if response.get("longTermMemoryProposals") or queued_long_term_memory_jobs:
             self._log_tool(
-                "enqueueLongTermMemoryPipeline",
+                "enqueueLongTermMemoryIngestion",
                 {
                     "sessionId": session_id,
                     "proposalCount": len(response.get("longTermMemoryProposals") or []),

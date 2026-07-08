@@ -9,7 +9,7 @@ from ...memory.long_term_memory import LONG_TERM_MEMORY_TYPES
 
 
 MEMORY_CURATION_INSTRUCTIONS = [
-    "You extract one durable long-term memory proposal from a user-provided operational report.",
+    "You extract durable long-term memory proposals from a user-provided operational report.",
     "Use only the user's submitted text and recent conversation as evidence.",
     "Do not invent systems, causes, symptoms, impact, or resolutions.",
     "Choose memoryType from durable_preference, investigation_summary, resolution_note, or failure_pattern.",

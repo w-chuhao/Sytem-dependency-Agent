@@ -96,8 +96,8 @@ class FakeLongTermMemoryRepository:
         return self.search_rows[:limit]
 
 
-class FakeLongTermMemoryPipelineRepository:
-    """Test double for fake long term memory pipeline repository scenarios."""
+class FakeIngestionPipelineRepository:
+    """Test double for fake ingestion pipeline repository scenarios."""
     def __init__(self):
         """Internal helper for initialize the instance."""
         self.search_request = None
@@ -225,7 +225,7 @@ def test_long_term_memory_schema_allows_low_confidence_for_backend_rejection():
 def test_long_term_memory_service_embeds_and_persists_memory():
     """Verify long term memory service embeds and persists memory."""
     repository = FakeLongTermMemoryRepository()
-    pipeline_repository = FakeLongTermMemoryPipelineRepository()
+    pipeline_repository = FakeIngestionPipelineRepository()
     embedding_client = FakeEmbeddingClient()
     service = LongTermMemoryService(repository, embedding_client, pipeline_repository)
 
@@ -257,7 +257,7 @@ def test_long_term_memory_service_embeds_and_persists_memory():
 def test_long_term_memory_service_searches_with_query_embedding():
     """Verify long term memory service searches with query embedding."""
     repository = FakeLongTermMemoryRepository()
-    pipeline_repository = FakeLongTermMemoryPipelineRepository()
+    pipeline_repository = FakeIngestionPipelineRepository()
     embedding_client = FakeEmbeddingClient()
     service = LongTermMemoryService(repository, embedding_client, pipeline_repository)
 
@@ -300,7 +300,7 @@ def test_long_term_memory_service_recalls_exact_system_match_when_vector_search_
             "updated_at": datetime(2026, 6, 29, tzinfo=UTC),
         }
     ]
-    pipeline_repository = FakeLongTermMemoryPipelineRepository()
+    pipeline_repository = FakeIngestionPipelineRepository()
     service = LongTermMemoryService(repository, FakeEmbeddingClient(), pipeline_repository)
 
     results = service.recall_memories(
@@ -330,7 +330,7 @@ def test_long_term_memory_service_dedupes_semantic_and_system_id_matches():
     }
     repository = FakeLongTermMemoryRepository()
     repository.list_rows = [duplicate_row]
-    service = LongTermMemoryService(repository, FakeEmbeddingClient(), FakeLongTermMemoryPipelineRepository())
+    service = LongTermMemoryService(repository, FakeEmbeddingClient(), FakeIngestionPipelineRepository())
 
     results = service.recall_memories(
         "local-user",
@@ -353,7 +353,7 @@ def test_long_term_memory_service_filters_weak_unrelated_recall():
             return []
 
     repository = EmptyFallbackRepository()
-    pipeline_repository = FakeLongTermMemoryPipelineRepository()
+    pipeline_repository = FakeIngestionPipelineRepository()
     pipeline_repository.rows = [
         {
             "id": UUID("11111111-1111-1111-1111-111111111111"),
@@ -422,7 +422,7 @@ def test_long_term_memory_service_lists_pending_review_queue():
             status="active",
         ),
     }
-    service = LongTermMemoryService(repository, FakeEmbeddingClient(), FakeLongTermMemoryPipelineRepository())
+    service = LongTermMemoryService(repository, FakeEmbeddingClient(), FakeIngestionPipelineRepository())
 
     memories = service.list_pending_review_memories("local-user", memory_type="failure_pattern", limit=10)
 
@@ -434,7 +434,7 @@ def test_long_term_memory_service_approves_valid_pending_review_memory():
     """Verify long term memory service approves valid pending review memory."""
     repository = FakeLongTermMemoryRepository()
     repository.rows = {"11111111-1111-1111-1111-111111111111": pending_review_memory()}
-    service = LongTermMemoryService(repository, FakeEmbeddingClient(), FakeLongTermMemoryPipelineRepository())
+    service = LongTermMemoryService(repository, FakeEmbeddingClient(), FakeIngestionPipelineRepository())
 
     memory = service.approve_pending_memory("local-user", "11111111-1111-1111-1111-111111111111")
 
@@ -448,7 +448,7 @@ def test_long_term_memory_service_rejects_pending_review_memory():
     """Verify long term memory service rejects pending review memory."""
     repository = FakeLongTermMemoryRepository()
     repository.rows = {"11111111-1111-1111-1111-111111111111": pending_review_memory()}
-    service = LongTermMemoryService(repository, FakeEmbeddingClient(), FakeLongTermMemoryPipelineRepository())
+    service = LongTermMemoryService(repository, FakeEmbeddingClient(), FakeIngestionPipelineRepository())
 
     memory = service.reject_pending_memory("local-user", "11111111-1111-1111-1111-111111111111")
 
@@ -466,7 +466,7 @@ def test_long_term_memory_service_blocks_approval_when_final_guard_fails():
             evidence_references=[],
         )
     }
-    service = LongTermMemoryService(repository, FakeEmbeddingClient(), FakeLongTermMemoryPipelineRepository())
+    service = LongTermMemoryService(repository, FakeEmbeddingClient(), FakeIngestionPipelineRepository())
 
     with pytest.raises(ValueError, match="cannot be approved"):
         service.approve_pending_memory("local-user", "11111111-1111-1111-1111-111111111111")

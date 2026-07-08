@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from ..services.ai_model import GraphExplanationService
 from ..services.graph_chat import GraphChatService
-from ..services.memory import LongTermMemoryPipelineService, LongTermMemoryService, PostgresSessionService
+from ..services.memory import IngestionPipelineService, LongTermMemoryService, PostgresSessionService
 from ..services.shared.concurrency import (
     GlobalConcurrencyTimeoutError,
     GraphChatConcurrencyController,
@@ -67,10 +67,10 @@ def get_session_service() -> PostgresSessionService:
 
 
 @lru_cache
-def get_memory_pipeline_service() -> LongTermMemoryPipelineService:
+def get_ingestion_pipeline_service() -> IngestionPipelineService:
     """Build the long-term memory pipeline dependency for status routes."""
 
-    return LongTermMemoryPipelineService()
+    return IngestionPipelineService()
 
 
 @lru_cache
@@ -176,7 +176,7 @@ def get_chat_session_history(
 def get_memory_job(
     job_id: str,
     userId: str,
-    service: LongTermMemoryPipelineService = Depends(get_memory_pipeline_service),
+    service: IngestionPipelineService = Depends(get_ingestion_pipeline_service),
 ) -> dict[str, Any]:
     """Return the current status for one queued long-term memory pipeline job."""
 

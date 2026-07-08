@@ -7,8 +7,8 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from ...core.config import get_settings
+from ...repositories.ingestion_pipeline_repository import IngestionPipelineRepository
 from ...repositories.long_term_memory_repository import LongTermMemoryRepository
-from ...repositories.long_term_memory_pipeline_repository import LongTermMemoryPipelineRepository
 from ..ai_model import GeminiEmbeddingClient
 
 
@@ -248,12 +248,12 @@ class LongTermMemoryService:
         self,
         repository: LongTermMemoryRepository | None = None,
         embedding_client: GeminiEmbeddingClient | None = None,
-        pipeline_repository: LongTermMemoryPipelineRepository | None = None,
+        pipeline_repository: IngestionPipelineRepository | None = None,
     ):
         """Internal helper for initialize the instance."""
         self.repository = repository or LongTermMemoryRepository()
         self.embedding_client = embedding_client or GeminiEmbeddingClient()
-        self.pipeline_repository = pipeline_repository or LongTermMemoryPipelineRepository()
+        self.pipeline_repository = pipeline_repository or IngestionPipelineRepository()
         self.settings = get_settings()
         self.write_guard = LongTermMemoryWriteGuard()
 

@@ -11,7 +11,7 @@ Implemented pieces:
 ```text
 backend/app/services/memory/session_memory.py
 backend/app/services/memory/long_term_memory.py
-backend/app/services/memory/long_term_memory_pipeline.py
+backend/app/services/memory/ingestion_pipeline.py
 backend/app/services/memory/rag_evidence_verifier.py
 backend/app/repositories/postgres_session_repository.py
 backend/app/repositories/long_term_memory_repository.py
@@ -49,7 +49,7 @@ Current long-term memory includes:
 - Pending-review memory lifecycle endpoints for listing, inspecting,
   approving, and rejecting proposed long-term memories before they are trusted
   as reusable context.
-- `LongTermMemoryPipelineService` jobs for accepted memory proposals, including
+- `IngestionPipelineService` jobs for accepted memory proposals, including
   source capture, chunking, embedding, indexing, and evaluation status.
 - Automatic best-effort long-term memory recall after a system is resolved for
   outage, incident, troubleshooting, dependency-impact, or system-status

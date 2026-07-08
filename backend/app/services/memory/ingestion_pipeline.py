@@ -1,4 +1,4 @@
-"""Service-layer logic for long term memory pipeline."""
+"""Service-layer logic for the long-term memory ingestion pipeline."""
 
 import argparse
 import re
@@ -8,7 +8,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from ...core.config import get_settings
-from ...repositories.long_term_memory_pipeline_repository import LongTermMemoryPipelineRepository
+from ...repositories.ingestion_pipeline_repository import IngestionPipelineRepository
 from .long_term_memory import (
     DEFAULT_MEMORY_SCOPE_ID,
     LongTermMemoryService,
@@ -30,24 +30,24 @@ PIPELINE_STAGES = [
 
 
 @dataclass(frozen=True)
-class PipelineChunk:
-    """Encapsulates pipeline chunk behavior."""
+class IngestionPipelineChunk:
+    """Encapsulates ingestion pipeline chunk behavior."""
     text: str
     token_count: int
     metadata: dict[str, Any]
 
 
 # Runs the durable ingestion lifecycle for curated long-term memory proposals.
-class LongTermMemoryPipelineService:
-    """Encapsulates long term memory pipeline service behavior."""
+class IngestionPipelineService:
+    """Encapsulates ingestion pipeline service behavior."""
     def __init__(
         self,
-        repository: LongTermMemoryPipelineRepository | None = None,
+        repository: IngestionPipelineRepository | None = None,
         memory_service: LongTermMemoryService | None = None,
         rag_verifier: RagEvidenceVerifier | None = None,
     ):
         """Internal helper for initialize the instance."""
-        self.repository = repository or LongTermMemoryPipelineRepository()
+        self.repository = repository or IngestionPipelineRepository()
         self.memory_service = memory_service or LongTermMemoryService()
         self.rag_verifier = rag_verifier or RagEvidenceVerifier()
         self.settings = get_settings()
@@ -293,7 +293,7 @@ class LongTermMemoryPipelineService:
             "metadata": metadata,
         }
 
-    def _chunk_text(self, text: str, metadata: dict[str, Any]) -> list[PipelineChunk]:
+    def _chunk_text(self, text: str, metadata: dict[str, Any]) -> list[IngestionPipelineChunk]:
         """Internal helper for chunk text."""
         tokens = self._tokens(text)
         if not tokens:
@@ -309,7 +309,7 @@ class LongTermMemoryPipelineService:
             chunk_tokens = tokens[start:end]
             if len(chunk_tokens) >= min_tokens or not chunks:
                 chunks.append(
-                    PipelineChunk(
+                    IngestionPipelineChunk(
                         text=" ".join(chunk_tokens),
                         token_count=len(chunk_tokens),
                         metadata={**metadata, "tokenStart": start, "tokenEnd": end},
@@ -325,7 +325,7 @@ class LongTermMemoryPipelineService:
         job: dict[str, Any],
         memory_id: UUID,
         enriched: dict[str, Any],
-        embedded_chunks: list[tuple[PipelineChunk, list[float]]],
+        embedded_chunks: list[tuple[IngestionPipelineChunk, list[float]]],
         warnings: list[str],
     ) -> dict[str, Any]:
         """Internal helper for evaluate with retries."""
@@ -342,7 +342,7 @@ class LongTermMemoryPipelineService:
         job: dict[str, Any],
         memory_id: UUID,
         enriched: dict[str, Any],
-        embedded_chunks: list[tuple[PipelineChunk, list[float]]],
+        embedded_chunks: list[tuple[IngestionPipelineChunk, list[float]]],
         warnings: list[str],
         attempt: int = 1,
     ) -> dict[str, Any]:
@@ -428,14 +428,14 @@ class LongTermMemoryPipelineService:
             "Memory rejected because RAG evaluation failed."
         )
 
-    def _embedded_chunk_count(self, embedded_chunks: list[tuple[PipelineChunk, list[float]]]) -> int:
+    def _embedded_chunk_count(self, embedded_chunks: list[tuple[IngestionPipelineChunk, list[float]]]) -> int:
         """Internal helper for embedded chunk count."""
         return sum(1 for _chunk, embedding in embedded_chunks if embedding)
 
     def _verify_rag_evidence(
         self,
         enriched: dict[str, Any],
-        embedded_chunks: list[tuple[PipelineChunk, list[float]]],
+        embedded_chunks: list[tuple[IngestionPipelineChunk, list[float]]],
         retrieval_results: list[dict[str, Any]],
     ) -> dict[str, Any]:
         """Internal helper for verify rag evidence."""
@@ -557,12 +557,12 @@ class LongTermMemoryPipelineService:
 
 def run_worker_once(limit: int | None = None) -> list[dict[str, Any]]:
     """Perform run worker once."""
-    return LongTermMemoryPipelineService().process_next_batch(limit)
+    return IngestionPipelineService().process_next_batch(limit)
 
 
 def run_worker_loop(limit: int | None = None, sleep_seconds: float = 5.0) -> None:
     """Perform run worker loop."""
-    service = LongTermMemoryPipelineService()
+    service = IngestionPipelineService()
     while True:
         results = service.process_next_batch(limit)
         if results:

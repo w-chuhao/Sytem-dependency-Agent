@@ -1,9 +1,9 @@
-"""Tests for long term memory pipeline behavior."""
+"""Tests for ingestion pipeline behavior."""
 
 from datetime import UTC, datetime
 from uuid import UUID
 
-from backend.app.services.memory.long_term_memory_pipeline import LongTermMemoryPipelineService
+from backend.app.services.memory.ingestion_pipeline import IngestionPipelineService
 
 
 class FakeSettings:
@@ -175,7 +175,7 @@ class FakePipelineRepository:
 
 def build_service(rag_verifier=None):
     """Build service."""
-    service = LongTermMemoryPipelineService(
+    service = IngestionPipelineService(
         FakePipelineRepository(),
         FakeMemoryService(),
         rag_verifier or FakeRagVerifier(),

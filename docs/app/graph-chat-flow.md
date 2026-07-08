@@ -72,7 +72,7 @@ and replay visible stored chat history for the requesting anonymous browser
 user.
 
 The memory endpoints use `LongTermMemoryService` and
-`LongTermMemoryPipelineService` to expose review decisions and job status for
+`IngestionPipelineService` to expose review decisions and job status for
 accepted long-term memory proposals.
 
 

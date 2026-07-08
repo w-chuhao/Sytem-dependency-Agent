@@ -284,8 +284,8 @@ class StubLongTermMemoryService:
         return self.memories
 
 
-class StubLongTermMemoryPipelineService:
-    """Test double for stub long term memory pipeline service scenarios."""
+class StubIngestionPipelineService:
+    """Test double for stub ingestion pipeline service scenarios."""
     def __init__(self):
         """Internal helper for initialize the instance."""
         self.requests = []
@@ -956,11 +956,11 @@ def test_graph_chat_service_routes_resolution_followup_to_memory_workflow():
         "selectedSystems": ["payment-app"],
         "lastResultSet": {"systemIds": ["payment-app"]},
     }
-    pipeline_service = StubLongTermMemoryPipelineService()
+    pipeline_service = StubIngestionPipelineService()
     memory_coordinator = GraphChatMemoryCoordinator(
         session_service=session_service,
         long_term_memory_service=StubLongTermMemoryService([]),
-        long_term_memory_pipeline_service=pipeline_service,
+        ingestion_pipeline_service=pipeline_service,
     )
     service = GraphChatService(
         graph_service=StubGraphService(),
@@ -1011,11 +1011,11 @@ def test_graph_chat_service_routes_historic_incident_report_to_memory_curation()
         }
     )
     session_service = StubSessionService()
-    pipeline_service = StubLongTermMemoryPipelineService()
+    pipeline_service = StubIngestionPipelineService()
     memory_coordinator = GraphChatMemoryCoordinator(
         session_service=session_service,
         long_term_memory_service=StubLongTermMemoryService([]),
-        long_term_memory_pipeline_service=pipeline_service,
+        ingestion_pipeline_service=pipeline_service,
     )
     service = GraphChatService(
         graph_service=StubGraphService(),
@@ -1068,11 +1068,11 @@ def test_graph_chat_service_accepts_classifier_memory_curation_route():
             ),
         }
     )
-    pipeline_service = StubLongTermMemoryPipelineService()
+    pipeline_service = StubIngestionPipelineService()
     memory_coordinator = GraphChatMemoryCoordinator(
         session_service=StubSessionService(),
         long_term_memory_service=StubLongTermMemoryService([]),
-        long_term_memory_pipeline_service=pipeline_service,
+        ingestion_pipeline_service=pipeline_service,
     )
     service = GraphChatService(
         graph_service=StubGraphService(),
@@ -1101,11 +1101,11 @@ def test_graph_chat_service_routes_memory_lookup_to_graph_agent_not_curation():
         '{"route":"memory_curation","confidence":0.82,"reason":"Mentions stored memory.",'
         '"possibleGraphIntent":"memory_curation"}'
     )
-    pipeline_service = StubLongTermMemoryPipelineService()
+    pipeline_service = StubIngestionPipelineService()
     memory_coordinator = GraphChatMemoryCoordinator(
         session_service=StubSessionService(),
         long_term_memory_service=StubLongTermMemoryService([]),
-        long_term_memory_pipeline_service=pipeline_service,
+        ingestion_pipeline_service=pipeline_service,
     )
     service = GraphChatService(
         graph_service=StubGraphService(),

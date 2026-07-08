@@ -79,8 +79,8 @@ class StubLongTermMemoryService:
         ]
 
 
-class StubLongTermMemoryPipelineService:
-    """Test double for stub long term memory pipeline service scenarios."""
+class StubIngestionPipelineService:
+    """Test double for stub ingestion pipeline service scenarios."""
     def __init__(self):
         """Internal helper for initialize the instance."""
         self.queued = []
@@ -263,11 +263,11 @@ def test_memory_coordinator_persists_validated_long_term_memory_proposal():
     """Verify memory coordinator persists validated long term memory proposal."""
     session_service = StubSessionService()
     long_term_memory_service = StubLongTermMemoryService()
-    pipeline_service = StubLongTermMemoryPipelineService()
+    pipeline_service = StubIngestionPipelineService()
     coordinator = GraphChatMemoryCoordinator(
         session_service=session_service,
         long_term_memory_service=long_term_memory_service,
-        long_term_memory_pipeline_service=pipeline_service,
+        ingestion_pipeline_service=pipeline_service,
     )
     context = coordinator.prepare("local-user", "", "What caused the checkout timeout?")
     response = {
@@ -321,10 +321,10 @@ def test_memory_coordinator_persists_validated_long_term_memory_proposal():
 def test_memory_coordinator_reports_rejected_long_term_memory_proposal():
     """Verify memory coordinator reports rejected long term memory proposal."""
     session_service = StubSessionService()
-    pipeline_service = StubLongTermMemoryPipelineService()
+    pipeline_service = StubIngestionPipelineService()
     coordinator = GraphChatMemoryCoordinator(
         session_service=session_service,
-        long_term_memory_pipeline_service=pipeline_service,
+        ingestion_pipeline_service=pipeline_service,
     )
     context = coordinator.prepare("local-user", "", "Remember this auth-app resolution.")
     response = {

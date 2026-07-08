@@ -1,4 +1,4 @@
-"""Repository logic for long term memory pipeline repository."""
+"""Repository logic for the ingestion pipeline repository."""
 
 from typing import Any, Callable
 from uuid import UUID
@@ -8,8 +8,8 @@ from ..core.postgres import postgres_connection
 
 
 # Owns SQL for the durable long-term memory ingestion pipeline.
-class LongTermMemoryPipelineRepository:
-    """Encapsulates long term memory pipeline repository behavior."""
+class IngestionPipelineRepository:
+    """Encapsulates ingestion pipeline repository behavior."""
     def __init__(self, connection_factory: Callable[[], Any] = postgres_connection):
         """Internal helper for initialize the instance."""
         self.connection_factory = connection_factory

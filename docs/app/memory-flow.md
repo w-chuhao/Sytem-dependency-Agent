@@ -9,11 +9,11 @@ backend/app/services/graph_chat/short_term_memory.py
 backend/app/services/graph_chat/memory_write_guard.py
 backend/app/services/memory/session_memory.py
 backend/app/services/memory/long_term_memory.py
-backend/app/services/memory/long_term_memory_pipeline.py
+backend/app/services/memory/ingestion_pipeline.py
 backend/app/services/memory/rag_evidence_verifier.py
 backend/app/repositories/postgres_session_repository.py
 backend/app/repositories/long_term_memory_repository.py
-backend/app/repositories/long_term_memory_pipeline_repository.py
+backend/app/repositories/ingestion_pipeline_repository.py
 ```
 
 Postgres tables:
