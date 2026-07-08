@@ -614,17 +614,8 @@ def test_graph_chat_service_handles_greeting_without_graph_lookup():
     assert "sessionId" not in result
     assert "sessionState" not in result
     assert agent_runner.question is None
-    assert [item[0] for item in model_client.prompts] == [
-        "graph intent classification",
-        "product fallback",
-    ]
-    assert session_service.calls == [
-        "delete_expired_sessions",
-        "get_or_create_session",
-        "update_title_if_empty",
-        "get_state",
-        "load_recent_history",
-    ]
+    assert [item[0] for item in model_client.prompts] == ["product fallback"]
+    assert session_service.calls == []
     assert session_service.events == []
 
 

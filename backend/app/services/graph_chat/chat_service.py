@@ -82,6 +82,16 @@ class GraphChatService:
         if disabled_write_request:
             return self._build_disabled_write_response(normalized_question, normalized_history, disabled_write_request)
 
+        normalized_session_id = str(session_id or "").strip()
+        if not normalized_session_id and self.routing_policy.has_generic_intent(normalized_question):
+            route_decision = {
+                "route": "generic_chat",
+                "confidence": 1,
+                "reason": "Backend override: matched deterministic generic chat pattern before session creation.",
+                "possibleGraphIntent": "unknown",
+            }
+            return self._build_non_graph_response(normalized_question, normalized_history, route_decision)
+
         memory_context = self.memory_coordinator.prepare(user_id, session_id, normalized_question)
         if memory_context:
             normalized_history = memory_context["history"]
