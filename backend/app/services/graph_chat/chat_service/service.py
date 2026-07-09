@@ -12,7 +12,7 @@ from ...graph import (
     SystemReferenceResolver,
 )
 from ..intent_routing import GraphIntentClassifier, GraphToolRoutingPolicy
-from ..memory import GraphChatMemoryCoordinator, LongTermMemoryService, MemoryCurationService, PostgresSessionService
+from ...memory import GraphChatMemoryCoordinator, LongTermMemoryService, MemoryCurationService, PostgresSessionService
 from ..response_builders import GraphChatHistoryNormalizer, GraphChatResponseFactory
 from ..tool_explanations import GraphToolExplanationBuilder
 from ..verification_policy import GraphAnswerVerificationPolicy

@@ -1,3 +1,10 @@
-"""Compatibility imports for graph-chat retrieval evaluation."""
+"""Retrieval evaluation helpers for long-term memory recall quality."""
 
-from ...graph_chat.memory.retrieval_evaluation import *  # noqa: F401,F403
+from .benchmarks import DEFAULT_RETRIEVAL_BENCHMARKS, RetrievalBenchmarkCase
+from .service import RetrievalEvaluationService
+
+__all__ = [
+    "DEFAULT_RETRIEVAL_BENCHMARKS",
+    "RetrievalBenchmarkCase",
+    "RetrievalEvaluationService",
+]

@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from ..services.ai_model import GraphExplanationService
 from ..services.graph_chat import GraphChatService
-from ..services.graph_chat.memory import IngestionPipelineService, LongTermMemoryService, PostgresSessionService
+from ..services.memory import IngestionPipelineService, LongTermMemoryService, PostgresSessionService
 from ..services.shared.concurrency import (
     GlobalConcurrencyTimeoutError,
     GraphChatConcurrencyController,

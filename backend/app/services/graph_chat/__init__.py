@@ -7,7 +7,7 @@ from .constants import (
 )
 from .chat_service import GraphChatService
 from .intent_routing import GraphIntentClassifier, GraphToolRoutingPolicy
-from .memory import GraphChatMemoryCoordinator, MemoryCurationService
+from ..memory import GraphChatMemoryCoordinator, MemoryCurationService
 from .verification_policy import GraphAnswerVerificationPolicy
 
 __all__ = [

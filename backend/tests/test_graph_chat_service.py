@@ -1,7 +1,7 @@
 """Tests for graph chat service behavior."""
 
 from backend.app.services.graph_chat import GraphChatService
-from backend.app.services.graph_chat.memory import GraphChatMemoryCoordinator
+from backend.app.services.memory import GraphChatMemoryCoordinator
 from backend.app.services.ai_agent import (
     DEPENDENCY_GRAPH_TOOL_METADATA,
     DependencyGraphToolProvider,

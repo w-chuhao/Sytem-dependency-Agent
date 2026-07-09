@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from backend.app.repositories.postgres_session_repository import PostgresSessionRepository
-from backend.app.services.graph_chat.memory import DEFAULT_SESSION_STATE, PostgresSessionService
+from backend.app.services.memory import DEFAULT_SESSION_STATE, PostgresSessionService
 
 
 class FakeSessionRepository:

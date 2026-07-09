@@ -1,6 +1,6 @@
 """Tests for memory write guard behavior."""
 
-from backend.app.services.graph_chat.memory import MemoryWriteGuard
+from backend.app.services.memory import MemoryWriteGuard
 
 
 def test_memory_write_guard_accepts_graph_session_goal():

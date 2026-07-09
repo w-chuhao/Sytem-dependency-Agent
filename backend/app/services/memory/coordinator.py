@@ -2,7 +2,6 @@
 
 from typing import Any
 
-from ..response_builders import GraphChatHistoryNormalizer
 from .ingestion_pipeline import IngestionPipelineService
 from .long_term_memory import LongTermMemoryService, LongTermMemoryWriteGuard
 from .session_memory import PostgresSessionService
@@ -18,7 +17,7 @@ class GraphChatMemoryCoordinator:
         session_service: PostgresSessionService | None = None,
         long_term_memory_service: LongTermMemoryService | None = None,
         ingestion_pipeline_service: IngestionPipelineService | None = None,
-        history_normalizer: GraphChatHistoryNormalizer | None = None,
+        history_normalizer: Any | None = None,
         memory_builder: ShortTermMemoryBuilder | None = None,
         memory_write_guard: MemoryWriteGuard | None = None,
         long_term_memory_write_guard: LongTermMemoryWriteGuard | None = None,
@@ -29,10 +28,16 @@ class GraphChatMemoryCoordinator:
         self.ingestion_pipeline_service = ingestion_pipeline_service or IngestionPipelineService(
             memory_service=self.long_term_memory_service
         )
-        self.history_normalizer = history_normalizer or GraphChatHistoryNormalizer()
+        self.history_normalizer = history_normalizer or self._default_history_normalizer()
         self.memory_builder = memory_builder or ShortTermMemoryBuilder()
         self.memory_write_guard = memory_write_guard or MemoryWriteGuard()
         self.long_term_memory_write_guard = long_term_memory_write_guard or LongTermMemoryWriteGuard()
+
+    def _default_history_normalizer(self) -> Any:
+        """Load the graph-chat normalizer lazily to avoid package import cycles."""
+        from ..graph_chat.response_builders import GraphChatHistoryNormalizer
+
+        return GraphChatHistoryNormalizer()
 
     def prepare(self, user_id: str, session_id: str, question: str) -> dict[str, Any] | None:
         """Create or resume a durable chat session and load event/state memory."""

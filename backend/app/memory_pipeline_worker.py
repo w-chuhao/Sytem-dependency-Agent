@@ -1,6 +1,6 @@
 """Compatibility module for the memory worker."""
 
-from .services.graph_chat.memory.worker import main
+from .services.memory.worker import main
 
 
 if __name__ == "__main__":

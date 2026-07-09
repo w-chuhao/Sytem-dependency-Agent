@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from ..memory.tool_trace import authoritative_verification_tool_trace, uses_only_memory_or_resolution_tools
+from ...memory.tool_trace import authoritative_verification_tool_trace, uses_only_memory_or_resolution_tools
 
 
 def verify_graph_agent_result(
