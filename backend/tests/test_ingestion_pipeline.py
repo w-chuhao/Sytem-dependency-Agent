@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
-from backend.app.services.memory.ingestion_pipeline import IngestionPipelineService
+from backend.app.services.graph_chat.memory.ingestion_pipeline import IngestionPipelineService
 
 
 class FakeSettings:

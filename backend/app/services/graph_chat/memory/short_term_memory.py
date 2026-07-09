@@ -5,7 +5,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Any
 
-from ...memory import DEFAULT_SESSION_STATE
+from .session_memory import DEFAULT_SESSION_STATE
 
 
 RECENT_CONTEXT_LIMIT = 6

@@ -2,13 +2,10 @@
 
 from typing import Any
 
-from ...memory import (
-    IngestionPipelineService,
-    LongTermMemoryService,
-    LongTermMemoryWriteGuard,
-    PostgresSessionService,
-)
 from ..response_builders import GraphChatHistoryNormalizer
+from .ingestion_pipeline import IngestionPipelineService
+from .long_term_memory import LongTermMemoryService, LongTermMemoryWriteGuard
+from .session_memory import PostgresSessionService
 from .short_term_memory import ShortTermMemoryBuilder
 from .write_guard import MemoryWriteGuard
 

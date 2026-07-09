@@ -5,7 +5,7 @@ from typing import Any
 
 from ...ai_model import GeminiTextClient
 from ...graph import SystemReferenceResolver, extract_json
-from ...memory.long_term_memory import LONG_TERM_MEMORY_TYPES
+from .long_term_memory import LONG_TERM_MEMORY_TYPES
 
 
 MEMORY_CURATION_INSTRUCTIONS = [

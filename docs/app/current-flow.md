@@ -72,9 +72,9 @@ backend/app/api                  FastAPI routes
 backend/app/core                 settings and connection helpers
 backend/app/repositories         Neo4j/Postgres data access and Cypher queries
 backend/app/services/graph       graph service, resolver, verifier helpers
-backend/app/services/graph_chat  chat facade, routing, memory coordination
+backend/app/services/graph_chat  chat facade, routing, memory, and memory worker
 backend/app/services/ai_agent    LangGraph workflow and LangChain tools
-backend/app/services/memory      Postgres session, long-term memory, and pipeline services
+backend/app/services/memory      compatibility imports for graph-chat memory services
 backend/app/services/csv_import  CSV preview/apply import pipeline
 backend/app/services/ai_model    Gemini client and explanation service
 backend/app/services/shared      concurrency and shared runtime helpers

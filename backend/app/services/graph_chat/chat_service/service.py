@@ -11,9 +11,8 @@ from ...graph import (
     GraphService,
     SystemReferenceResolver,
 )
-from ...memory import LongTermMemoryService, PostgresSessionService
 from ..intent_routing import GraphIntentClassifier, GraphToolRoutingPolicy
-from ..memory import GraphChatMemoryCoordinator, MemoryCurationService
+from ..memory import GraphChatMemoryCoordinator, LongTermMemoryService, MemoryCurationService, PostgresSessionService
 from ..response_builders import GraphChatHistoryNormalizer, GraphChatResponseFactory
 from ..tool_explanations import GraphToolExplanationBuilder
 from ..verification_policy import GraphAnswerVerificationPolicy

@@ -1,6 +1,6 @@
 """Tests for combined memory worker orchestration."""
 
-from backend.app.services.memory.worker import MemoryWorkerService
+from backend.app.services.graph_chat.memory.worker import MemoryWorkerService
 
 
 class FakeIngestionService:

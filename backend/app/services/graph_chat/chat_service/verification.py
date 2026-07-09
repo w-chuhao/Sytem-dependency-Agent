@@ -2,6 +2,8 @@
 
 from typing import Any
 
+from ..memory.tool_trace import authoritative_verification_tool_trace, uses_only_memory_or_resolution_tools
+
 
 def verify_graph_agent_result(
     verifier: Any,
@@ -30,36 +32,3 @@ def verify_graph_agent_result(
         }
     )
     return verifier.apply_to_result(agent_result, verification)
-
-
-def uses_only_memory_or_resolution_tools(agent_result: dict[str, Any]) -> bool:
-    """Detect responses grounded only in memory or resolution helpers."""
-    tool_trace = agent_result.get("toolTrace") or []
-    tool_names = [
-        str(item.get("tool") or "").strip()
-        for item in tool_trace
-        if isinstance(item, dict) and str(item.get("tool") or "").strip()
-    ]
-    if "recallLongTermMemory" not in tool_names:
-        return False
-    non_authoritative_tools = {
-        "recallLongTermMemory",
-        "resolveSystemReference",
-        "proposeLongTermMemory",
-        "proposeSessionMemoryUpdate",
-    }
-    return all(tool_name in non_authoritative_tools for tool_name in tool_names)
-
-
-def authoritative_verification_tool_trace(agent_result: dict[str, Any]) -> list[dict[str, Any]]:
-    """Remove non-authoritative memory proposal tools from the verifier payload."""
-    non_authoritative_tools = {
-        "recallLongTermMemory",
-        "proposeLongTermMemory",
-        "proposeSessionMemoryUpdate",
-    }
-    return [
-        item
-        for item in (agent_result.get("toolTrace") or [])
-        if isinstance(item, dict) and str(item.get("tool") or "").strip() not in non_authoritative_tools
-    ]

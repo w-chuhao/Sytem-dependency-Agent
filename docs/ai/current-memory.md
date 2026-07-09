@@ -9,15 +9,15 @@ architecture.
 Implemented pieces:
 
 ```text
-backend/app/services/memory/session_memory.py
-backend/app/services/memory/long_term_memory.py
-backend/app/services/memory/ingestion_pipeline.py
-backend/app/services/memory/rag_evidence_verifier.py
+backend/app/services/graph_chat/memory/session_memory.py
+backend/app/services/graph_chat/memory/long_term_memory.py
+backend/app/services/graph_chat/memory/ingestion_pipeline.py
+backend/app/services/graph_chat/memory/rag_evidence_verifier.py
 backend/app/repositories/postgres_session_repository.py
 backend/app/repositories/long_term_memory_repository.py
-backend/app/services/graph_chat/memory_coordinator.py
-backend/app/services/graph_chat/memory_write_guard.py
-backend/app/services/graph_chat/short_term_memory.py
+backend/app/services/graph_chat/memory/coordinator.py
+backend/app/services/graph_chat/memory/write_guard.py
+backend/app/services/graph_chat/memory/short_term_memory.py
 ```
 
 Current short-term/session memory includes:

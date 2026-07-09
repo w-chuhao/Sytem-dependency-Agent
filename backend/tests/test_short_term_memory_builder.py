@@ -1,7 +1,7 @@
 """Tests for short term memory builder behavior."""
 
 from backend.app.services.graph_chat.memory import ShortTermMemoryBuilder
-from backend.app.services.memory import DEFAULT_SESSION_STATE
+from backend.app.services.graph_chat.memory import DEFAULT_SESSION_STATE
 
 
 def test_short_term_memory_builder_stores_tool_facts_without_inferred_semantic_memory():
