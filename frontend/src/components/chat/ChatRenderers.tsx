@@ -1,3 +1,5 @@
+import type { GraphChatResult, LongTermMemoryJobReference, MemoryWriteResult } from "../../graph/types.js";
+
 /**
  * Renders primitive values in a readable chat-data format.
  */
@@ -181,4 +183,39 @@ export function renderMarkdown(markdown) {
 
     return <p key={index}>{renderInlineMarkdown(block.text)}</p>;
   });
+}
+
+function memoryTitles(items: Array<MemoryWriteResult | LongTermMemoryJobReference>) {
+  const titles = items
+    .map(item => String(item?.title || item?.memoryType || "long-term memory").trim())
+    .filter(Boolean);
+  return titles.length ? titles.map(title => `\`${title}\``).join(", ") : "`long-term memory`";
+}
+
+/**
+ * Builds the same memory write status text used by the Telegram reply formatter.
+ */
+export function getMemoryWriteStatusText(result?: GraphChatResult | null) {
+  const writeResults = Array.isArray(result?.memoryWriteResults) ? result.memoryWriteResults : [];
+  if (writeResults.length > 0) {
+    const accepted = writeResults.filter(item => item?.accepted);
+    if (accepted.length > 0) {
+      return `Memory queued for indexing: ${memoryTitles(accepted)}.`;
+    }
+
+    const rejected = writeResults.find(item => item && item.accepted === false);
+    if (rejected) {
+      const reason = String(rejected.reason || "backend validation rejected the proposal").trim();
+      return `Memory was proposed but not stored: ${reason}`;
+    }
+  }
+
+  const queuedJobs = (Array.isArray(result?.memoryReferences) ? result.memoryReferences : []).filter(
+    item => item?.type === "long_term_memory_job"
+  );
+  if (queuedJobs.length > 0) {
+    return `Memory queued for indexing: ${memoryTitles(queuedJobs)}.`;
+  }
+
+  return "";
 }

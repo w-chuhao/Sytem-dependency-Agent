@@ -90,7 +90,7 @@ python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 If you are already inside the `backend` folder, run:
 ```
 python -m uvicorn app.main:app --reload
-python -m app.memory_pipeline_worker --loop
+python -m app.memory_worker --loop
 python -m app.telegram_polling
 ```
 
@@ -193,8 +193,16 @@ Base URL: `http://localhost:8000`
 - Add `POSTGRES_DSN` to enable durable chat sessions, preferences, long-term
   memory, review actions, and memory pipeline state.
 - Add `TELEGRAM_BOT_TOKEN` to enable Telegram webhook or polling integration.
-- Optional: run `python -m app.memory_pipeline_worker --loop` from `backend`
-  to process accepted long-term memory jobs outside request handling.
+- Optional: run `python -m app.memory_worker --loop` from `backend` to process
+  accepted long-term memory jobs outside request handling. The older
+  `app.ingestion_pipeline_worker` and `app.memory_pipeline_worker` module names
+  are compatibility shims for this worker.
+- Optional: run `python -m app.memory_worker --retrieval-eval-only` to evaluate
+  long-term memory retrieval benchmarks with Recall@3, Precision@3, MRR, and
+  the Gemini verifier when `AI_MODEL_API_KEY` is configured.
+- Optional: set `MEMORY_RETRIEVAL_EVAL_ENABLED=true` to run retrieval evaluation
+  periodically in the memory worker loop. `MEMORY_RETRIEVAL_EVAL_INTERVAL_SECONDS`
+  controls the cadence.
 - Optional: `SYSTEM_CANDIDATE_POOL_LIMIT` controls how many Neo4j node IDs are
   shortlisted before Gemini reranks ambiguous system references.
 - Graph chat uses a bounded LangGraph tool loop and predefined backend tools

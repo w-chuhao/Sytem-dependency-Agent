@@ -273,6 +273,11 @@
   gap: 10px;
 }
 
+.chat-memory-status {
+  padding-top: 2px;
+  border-top: 1px solid rgba(19, 33, 68, 0.08);
+}
+
 .chat-subsection h3 {
   margin: 0;
   font-size: 14px;

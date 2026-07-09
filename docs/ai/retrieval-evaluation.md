@@ -1,5 +1,45 @@
 # Retrieval Evaluation
 
+## Current Long-Term Memory Retrieval Evaluation
+
+The backend includes a focused retrieval evaluation runner for the shared
+long-term memory RAG path. It lives under
+`backend/app/services/memory/retrieval_evaluation/` and is called by the
+combined memory worker in `backend/app/services/memory/worker.py`.
+
+The benchmark set contains query cases with expected memories, acceptable
+near-match memories, and known irrelevant memories. It currently targets common
+operational questions around payment, billing, pricing, and customer login
+memories so the evaluator can detect whether retrieval returns the right prior
+reports instead of only plausible graph context.
+
+Each benchmark records:
+
+- `Recall@3`: how many expected memories appeared in the top 3 results.
+- `Precision@3`: how much of the top 3 was expected or explicitly acceptable.
+- `MRR`: whether the first expected memory appeared near the top.
+
+The evaluator can also call a Gemini verifier using `AI_VERIFIER_MODEL`. The
+verifier reviews the query, expected labels, retrieved memories, and metric
+result, then returns structured issues and per-memory judgments. If
+`AI_MODEL_API_KEY` is not configured, the verifier step is skipped while metric
+calculation still runs.
+
+Run from `backend`:
+
+```text
+python -m app.memory_worker --retrieval-eval-only
+python -m app.memory_worker --loop --run-retrieval-eval
+```
+
+To run it periodically with the normal ingestion worker loop:
+
+```text
+MEMORY_RETRIEVAL_EVAL_ENABLED=true
+MEMORY_RETRIEVAL_EVAL_INTERVAL_SECONDS=300
+python -m app.memory_worker --loop
+```
+
 ## Retrieval And Evaluation Roadmap
 
 RAG-backed retrieval should be introduced through ingestion and evaluation, not

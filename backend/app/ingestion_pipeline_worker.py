@@ -1,6 +1,6 @@
-"""Application module for the ingestion pipeline worker."""
+"""Compatibility module for the memory worker."""
 
-from .services.memory.ingestion_pipeline import main
+from .services.memory.worker import main
 
 
 if __name__ == "__main__":

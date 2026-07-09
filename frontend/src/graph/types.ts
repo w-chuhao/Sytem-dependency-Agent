@@ -56,14 +56,46 @@ export type ChatToolTraceItem = {
   };
 };
 
+export type LongTermMemoryJobReference = {
+  type?: "long_term_memory_job";
+  jobId?: string;
+  status?: string;
+  stage?: string;
+  memoryType?: string;
+  title?: string;
+  summary?: string;
+  systemIds?: string[];
+};
+
+export type MemoryWriteResult = {
+  type?: "long_term_memory";
+  accepted?: boolean;
+  reason?: string;
+  memoryType?: string;
+  title?: string;
+  jobId?: string;
+  status?: string;
+  stage?: string;
+  systemIds?: string[];
+};
+
 export type GraphChatResult = {
   answer?: string;
   data?: unknown;
   intent?: string | null;
   message?: string;
+  memoryReferences?: LongTermMemoryJobReference[];
+  memoryWriteResults?: MemoryWriteResult[];
   params?: Record<string, unknown>;
   sessionId?: string;
   toolTrace?: ChatToolTraceItem[];
+  verification?: {
+    status?: string;
+    issues?: string[];
+    confidence?: number;
+  };
+  aiExplanation?: string;
+  followUpSuggestions?: string[];
 };
 
 export type ChatHistoryItem = {

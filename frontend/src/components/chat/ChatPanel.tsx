@@ -3,7 +3,7 @@ import { ChatToolExplanation } from "./ChatToolExplanation.js";
 import { ChatBubble } from "./ChatBubble.js";
 import { ChatFollowUps } from "./ChatFollowUps.js";
 import { ChatResultData } from "./ChatResultData.js";
-import { renderMarkdown } from "./ChatRenderers.js";
+import { getMemoryWriteStatusText, renderMarkdown } from "./ChatRenderers.js";
 import { ChatAnswerVerification } from "./ChatAnswerVerification.js";
 
 /**
@@ -75,6 +75,7 @@ export function ChatPanel({
           const isLatestAssistant = index === history.length - 1 && turn.role === "assistant" && result;
           const turnResult = turn.result || (isLatestAssistant ? result : null);
           const assistantSummary = (turn.answer || turnResult?.message || turn.message || "").trim();
+          const memoryWriteStatus = getMemoryWriteStatusText(turnResult);
 
           return (
             <ChatBubble key={`${turn.role}-${index}`} role="assistant" meta="Graph assistant">
@@ -82,6 +83,11 @@ export function ChatPanel({
                 <section className="chat-subsection chat-response-summary">
                   <h3>Summary</h3>
                   <div className="chat-answer">{renderMarkdown(assistantSummary)}</div>
+                </section>
+              ) : null}
+              {memoryWriteStatus ? (
+                <section className="chat-subsection chat-memory-status">
+                  <div className="chat-answer">{renderMarkdown(memoryWriteStatus)}</div>
                 </section>
               ) : null}
               {turnResult ? <ChatResultData result={turnResult} onUseSuggestion={onUseSuggestion} /> : null}
