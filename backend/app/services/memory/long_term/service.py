@@ -10,6 +10,7 @@ from ....core.config import get_settings
 from ....repositories.ingestion_pipeline_repository import IngestionPipelineRepository
 from ....repositories.long_term_memory_repository import LongTermMemoryRepository
 from ...ai_model import GeminiEmbeddingClient
+from .recall_verifier import LongTermMemoryRecallVerifier
 
 
 LONG_TERM_MEMORY_TYPES = {
@@ -249,11 +250,13 @@ class LongTermMemoryService:
         repository: LongTermMemoryRepository | None = None,
         embedding_client: GeminiEmbeddingClient | None = None,
         pipeline_repository: IngestionPipelineRepository | None = None,
+        recall_verifier: LongTermMemoryRecallVerifier | None = None,
     ):
         """Internal helper for initialize the instance."""
         self.repository = repository or LongTermMemoryRepository()
         self.embedding_client = embedding_client or GeminiEmbeddingClient()
         self.pipeline_repository = pipeline_repository or IngestionPipelineRepository()
+        self.recall_verifier = recall_verifier or LongTermMemoryRecallVerifier()
         self.settings = get_settings()
         self.write_guard = LongTermMemoryWriteGuard()
 
@@ -463,7 +466,133 @@ class LongTermMemoryService:
                     ),
                     normalized_limit,
                 )
+        rows = self._evaluate_recalled_rows(rows, query_text, normalized_type, normalized_system_ids)
         return [self._map_memory(row) for row in rows]
+
+    def _evaluate_recalled_rows(
+        self,
+        rows: list[dict[str, Any]],
+        query_text: str,
+        memory_type: str,
+        system_ids: list[str],
+    ) -> list[dict[str, Any]]:
+        """Gate live recall results before they can become agent context."""
+        if not rows or not query_text or not getattr(self.settings, "long_term_memory_recall_verifier_enabled", True):
+            return rows
+
+        result = self.recall_verifier.verify(
+            {
+                "query": query_text,
+                "memoryType": memory_type,
+                "systemIds": system_ids,
+                "memories": [self._summarize_recall_row(row) for row in rows],
+            }
+        )
+        status = str(result.get("status") or "")
+        if status in {"skipped", "unverified"}:
+            return self._handle_unverified_recall(rows, result)
+
+        judgments = self._recall_judgments_by_key(result)
+        evaluated_rows = []
+        for row in rows:
+            judgment = self._judgment_for_row(row, judgments)
+            if self._allows_recalled_memory(status, judgment):
+                evaluated_rows.append(
+                    {
+                        **row,
+                        "retrieval_evaluation": self._memory_retrieval_evaluation(result, judgment),
+                    }
+                )
+        if evaluated_rows or getattr(self.settings, "long_term_memory_recall_verifier_fail_closed", False):
+            return evaluated_rows
+        return self._handle_unverified_recall(rows, result)
+
+    def _handle_unverified_recall(
+        self,
+        rows: list[dict[str, Any]],
+        result: dict[str, Any],
+    ) -> list[dict[str, Any]]:
+        """Handle unavailable recall verification according to fail-open settings."""
+        if getattr(self.settings, "long_term_memory_recall_verifier_fail_closed", False):
+            return []
+        return [
+            {
+                **row,
+                "retrieval_evaluation": {
+                    "status": result.get("status") or "unverified",
+                    "model": result.get("model") or "",
+                    "relevance": "unverified",
+                    "reason": "; ".join(result.get("issues") or [])[:300],
+                    "issues": result.get("issues") or [],
+                },
+            }
+            for row in rows
+        ]
+
+    def _allows_recalled_memory(self, status: str, judgment: dict[str, str] | None) -> bool:
+        """Return whether a verified memory may be exposed to the agent."""
+        if judgment is None:
+            return False
+        relevance = judgment.get("relevance")
+        if relevance in {"relevant", "weak"}:
+            return True
+        return False
+
+    def _memory_retrieval_evaluation(
+        self,
+        result: dict[str, Any],
+        judgment: dict[str, str] | None,
+    ) -> dict[str, Any]:
+        """Build compact per-memory recall evaluation metadata."""
+        return {
+            "status": result.get("status") or "unverified",
+            "model": result.get("model") or "",
+            "relevance": (judgment or {}).get("relevance") or "unknown",
+            "reason": (judgment or {}).get("reason") or "",
+            "issues": result.get("issues") or [],
+        }
+
+    def _recall_judgments_by_key(self, result: dict[str, Any]) -> dict[str, dict[str, str]]:
+        """Index verifier judgments by memory id and title."""
+        judgments = {}
+        for item in result.get("judgments") or []:
+            if not isinstance(item, dict):
+                continue
+            memory_id = str(item.get("memoryId") or "").strip().lower()
+            title = str(item.get("title") or "").strip().casefold()
+            if memory_id:
+                judgments[f"id:{memory_id}"] = item
+            if title:
+                judgments[f"title:{title}"] = item
+        return judgments
+
+    def _judgment_for_row(
+        self,
+        row: dict[str, Any],
+        judgments: dict[str, dict[str, str]],
+    ) -> dict[str, str] | None:
+        """Find the verifier judgment for a recalled row."""
+        memory_id = str(row.get("id") or "").strip().lower()
+        if memory_id and f"id:{memory_id}" in judgments:
+            return judgments[f"id:{memory_id}"]
+        title = str(row.get("title") or "").strip().casefold()
+        if title and f"title:{title}" in judgments:
+            return judgments[f"title:{title}"]
+        return None
+
+    def _summarize_recall_row(self, row: dict[str, Any]) -> dict[str, Any]:
+        """Keep recall verifier input compact."""
+        return {
+            "memoryId": str(row.get("id") or ""),
+            "memoryType": row.get("memory_type"),
+            "title": row.get("title"),
+            "summary": row.get("summary"),
+            "systemIds": list(row.get("system_ids") or []),
+            "confidence": row.get("confidence"),
+            "similarity": row.get("similarity"),
+            "matchReason": row.get("match_reason"),
+            "chunkText": row.get("chunk_text"),
+        }
 
     def _with_match_reason_many(self, rows: list[dict[str, Any]], match_reason: str) -> list[dict[str, Any]]:
         """Internal helper for with match reason many."""
@@ -562,6 +691,7 @@ class LongTermMemoryService:
             "evidenceReferences": row.get("evidence_references") or [],
             "similarity": float(row["similarity"]) if row.get("similarity") is not None else None,
             "matchReason": row.get("match_reason"),
+            "retrievalEvaluation": row.get("retrieval_evaluation"),
             "chunkId": str(row.get("chunk_id")) if row.get("chunk_id") else None,
             "chunkIndex": row.get("chunk_index"),
             "chunkText": row.get("chunk_text"),

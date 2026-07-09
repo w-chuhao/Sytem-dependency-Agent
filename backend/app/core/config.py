@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     memory_retrieval_eval_user_id: str = Field(default="retrieval-eval", validation_alias=AliasChoices("MEMORY_RETRIEVAL_EVAL_USER_ID"))
     long_term_memory_recall_min_similarity: float = Field(default=0.75, validation_alias=AliasChoices("LONG_TERM_MEMORY_RECALL_MIN_SIMILARITY"))
     long_term_memory_recall_min_overlap_terms: int = Field(default=2, validation_alias=AliasChoices("LONG_TERM_MEMORY_RECALL_MIN_OVERLAP_TERMS"))
+    long_term_memory_recall_verifier_enabled: bool = Field(default=True, validation_alias=AliasChoices("LONG_TERM_MEMORY_RECALL_VERIFIER_ENABLED"))
+    long_term_memory_recall_verifier_fail_closed: bool = Field(default=False, validation_alias=AliasChoices("LONG_TERM_MEMORY_RECALL_VERIFIER_FAIL_CLOSED"))
     max_concurrent_graph_chat_requests: int = Field(default=5, validation_alias=AliasChoices("MAX_CONCURRENT_GRAPH_CHAT_REQUESTS"))
     graph_chat_concurrency_timeout_seconds: float = Field(default=60.0, validation_alias=AliasChoices("GRAPH_CHAT_CONCURRENCY_TIMEOUT_SECONDS"))
     session_lock_timeout_seconds: float = Field(default=90.0, validation_alias=AliasChoices("SESSION_LOCK_TIMEOUT_SECONDS"))

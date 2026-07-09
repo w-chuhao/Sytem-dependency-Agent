@@ -9,6 +9,7 @@ from .service import (
     LongTermMemoryService,
     LongTermMemoryWriteGuard,
 )
+from .recall_verifier import LongTermMemoryRecallVerifier
 from .retrieval_evaluation import RetrievalEvaluationService
 
 __all__ = [
@@ -17,6 +18,7 @@ __all__ = [
     "MAX_EMBEDDING_TEXT_LENGTH",
     "MIN_LONG_TERM_MEMORY_CONFIDENCE",
     "LongTermMemoryService",
+    "LongTermMemoryRecallVerifier",
     "LongTermMemoryWriteGuard",
     "MemoryCurationService",
     "RetrievalEvaluationService",

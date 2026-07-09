@@ -109,6 +109,20 @@ class FakeIngestionPipelineRepository:
         return self.rows
 
 
+class FakeRecallVerifier:
+    """Test double for online recall verifier scenarios."""
+
+    def __init__(self, result):
+        """Initialize fake verifier result."""
+        self.result = result
+        self.calls = []
+
+    def verify(self, input_data):
+        """Capture verifier input and return configured result."""
+        self.calls.append(input_data)
+        return self.result
+
+
 def test_long_term_memory_guard_accepts_failure_pattern_with_evidence():
     """Verify long term memory guard accepts failure pattern with evidence."""
     guard = LongTermMemoryWriteGuard()
@@ -389,6 +403,96 @@ def test_long_term_memory_service_filters_weak_unrelated_recall():
     )
 
     assert [result["memoryId"] for result in results] == ["22222222-2222-2222-2222-222222222222"]
+
+
+def test_long_term_memory_service_verifies_recalled_memories_before_returning_them():
+    """Verify online recall verification blocks irrelevant memories from agent context."""
+    repository = FakeLongTermMemoryRepository()
+    repository.search_rows = [
+        {
+            "id": UUID("11111111-1111-1111-1111-111111111111"),
+            "memory_type": "failure_pattern",
+            "title": "Payment app DB pool exhaustion",
+            "summary": "Payment app outages previously followed database connection pool exhaustion.",
+            "system_ids": ["payment-app"],
+            "confidence": 0.91,
+            "evidence_references": [],
+            "similarity": 0.93,
+            "created_at": datetime(2026, 6, 29, tzinfo=UTC),
+            "updated_at": datetime(2026, 6, 29, tzinfo=UTC),
+        },
+        {
+            "id": UUID("22222222-2222-2222-2222-222222222222"),
+            "memory_type": "failure_pattern",
+            "title": "Payment app dashboard cosmetic issue",
+            "summary": "Payment app dashboard styling changed during a release.",
+            "system_ids": ["payment-app"],
+            "confidence": 0.9,
+            "evidence_references": [],
+            "similarity": 0.91,
+            "created_at": datetime(2026, 6, 29, tzinfo=UTC),
+            "updated_at": datetime(2026, 6, 29, tzinfo=UTC),
+        },
+    ]
+    verifier = FakeRecallVerifier(
+        {
+            "status": "passed",
+            "model": "fake-verifier",
+            "issues": [],
+            "judgments": [
+                {
+                    "memoryId": "11111111-1111-1111-1111-111111111111",
+                    "title": "Payment app DB pool exhaustion",
+                    "relevance": "relevant",
+                    "reason": "Same system and outage symptom.",
+                },
+                {
+                    "memoryId": "22222222-2222-2222-2222-222222222222",
+                    "title": "Payment app dashboard cosmetic issue",
+                    "relevance": "irrelevant",
+                    "reason": "Styling change is unrelated to outage troubleshooting.",
+                },
+            ],
+        }
+    )
+    service = LongTermMemoryService(
+        repository,
+        FakeEmbeddingClient(),
+        FakeIngestionPipelineRepository(),
+        recall_verifier=verifier,
+    )
+
+    results = service.recall_memories("local-user", "payment app is down", system_ids=["payment-app"])
+
+    assert [result["memoryId"] for result in results] == ["11111111-1111-1111-1111-111111111111"]
+    assert results[0]["retrievalEvaluation"]["status"] == "passed"
+    assert results[0]["retrievalEvaluation"]["relevance"] == "relevant"
+    assert verifier.calls[0]["query"] == "payment app is down"
+
+
+def test_long_term_memory_service_marks_recall_unverified_when_verifier_is_unavailable():
+    """Verify unavailable online verifier does not silently hide retrieved memories."""
+    repository = FakeLongTermMemoryRepository()
+    verifier = FakeRecallVerifier(
+        {
+            "status": "skipped",
+            "model": "fake-verifier",
+            "issues": ["AI_MODEL_API_KEY is not configured."],
+            "judgments": [],
+        }
+    )
+    service = LongTermMemoryService(
+        repository,
+        FakeEmbeddingClient(),
+        FakeIngestionPipelineRepository(),
+        recall_verifier=verifier,
+    )
+
+    results = service.recall_memories("local-user", "checkout timeout", system_ids=["checkout-api"])
+
+    assert [result["memoryId"] for result in results] == ["11111111-1111-1111-1111-111111111111"]
+    assert results[0]["retrievalEvaluation"]["status"] == "skipped"
+    assert results[0]["retrievalEvaluation"]["relevance"] == "unverified"
 
 
 def pending_review_memory(**overrides):
