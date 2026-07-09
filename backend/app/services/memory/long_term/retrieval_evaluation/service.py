@@ -3,7 +3,7 @@
 from dataclasses import asdict
 from typing import Any
 
-from ..long_term_memory import DEFAULT_MEMORY_SCOPE_ID, LongTermMemoryService
+from ..service import DEFAULT_MEMORY_SCOPE_ID, LongTermMemoryService
 from .benchmarks import DEFAULT_RETRIEVAL_BENCHMARKS, RetrievalBenchmarkCase
 from .metrics import average_metric, calculate_metrics
 from .verifier import RetrievalQualityVerifier

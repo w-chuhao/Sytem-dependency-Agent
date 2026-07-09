@@ -4,7 +4,7 @@ from copy import deepcopy
 from typing import Any
 from uuid import UUID, uuid4
 
-from ...repositories.postgres_session_repository import PostgresSessionRepository
+from ....repositories.postgres_session_repository import PostgresSessionRepository
 
 
 DEFAULT_SESSION_STATE: dict[str, Any] = {

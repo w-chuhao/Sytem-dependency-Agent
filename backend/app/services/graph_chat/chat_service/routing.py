@@ -4,7 +4,7 @@ import re
 from typing import Any
 
 from ...memory.routing import append_route_reason, memory_route_override, route_confidence
-from ...memory.session_context import current_session_system_ids
+from ...memory.short_term import current_session_system_ids
 
 
 def classify_route(intent_classifier: Any, routing_policy: Any, question: str, history: list[dict[str, Any]], session_state: dict[str, Any] | None = None) -> dict[str, Any]:

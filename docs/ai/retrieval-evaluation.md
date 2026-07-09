@@ -4,8 +4,8 @@
 
 The backend includes a focused retrieval evaluation runner for the shared
 long-term memory RAG path. It lives under
-`backend/app/services/memory/retrieval_evaluation/` and is called by
-the combined memory worker in `backend/app/services/memory/worker.py`.
+`backend/app/services/memory/long_term/retrieval_evaluation/` and is called by
+the combined memory worker in `backend/app/services/memory/ingestion/worker.py`.
 
 The benchmark set contains query cases with expected memories, acceptable
 near-match memories, and known irrelevant memories. It currently targets common

@@ -6,10 +6,10 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
-from ...core.config import get_settings
-from ...repositories.ingestion_pipeline_repository import IngestionPipelineRepository
-from ...repositories.long_term_memory_repository import LongTermMemoryRepository
-from ..ai_model import GeminiEmbeddingClient
+from ....core.config import get_settings
+from ....repositories.ingestion_pipeline_repository import IngestionPipelineRepository
+from ....repositories.long_term_memory_repository import LongTermMemoryRepository
+from ...ai_model import GeminiEmbeddingClient
 
 
 LONG_TERM_MEMORY_TYPES = {

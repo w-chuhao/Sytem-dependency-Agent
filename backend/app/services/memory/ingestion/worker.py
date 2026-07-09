@@ -4,9 +4,9 @@ import argparse
 import time
 from typing import Any
 
-from ...core.config import get_settings
-from .ingestion_pipeline import IngestionPipelineService
-from .retrieval_evaluation import RetrievalEvaluationService
+from ....core.config import get_settings
+from ..long_term import RetrievalEvaluationService
+from .pipeline import IngestionPipelineService
 
 
 class MemoryWorkerService:

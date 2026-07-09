@@ -5,12 +5,12 @@ Memory service files:
 
 ```text
 backend/app/services/memory/coordinator.py
-backend/app/services/memory/short_term_memory.py
-backend/app/services/memory/write_guard.py
-backend/app/services/memory/session_memory.py
-backend/app/services/memory/long_term_memory.py
-backend/app/services/memory/ingestion_pipeline.py
-backend/app/services/memory/rag_evidence_verifier.py
+backend/app/services/memory/short_term/short_term_memory.py
+backend/app/services/memory/short_term/write_guard.py
+backend/app/services/memory/short_term/session_memory.py
+backend/app/services/memory/long_term/service.py
+backend/app/services/memory/ingestion/pipeline.py
+backend/app/services/memory/ingestion/rag_evidence_verifier.py
 backend/app/repositories/postgres_session_repository.py
 backend/app/repositories/long_term_memory_repository.py
 backend/app/repositories/ingestion_pipeline_repository.py

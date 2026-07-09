@@ -4,8 +4,8 @@ import json
 import re
 from typing import Any
 
-from ....core.config import get_settings
-from ...ai_model import GeminiTextClient
+from .....core.config import get_settings
+from ....ai_model import GeminiTextClient
 
 
 RETRIEVAL_VERIFIER_INSTRUCTIONS = [

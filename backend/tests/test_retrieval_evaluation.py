@@ -1,11 +1,11 @@
 """Tests for long-term memory retrieval evaluation."""
 
-from backend.app.services.memory.retrieval_evaluation import (
+from backend.app.services.memory.long_term.retrieval_evaluation import (
     RetrievalBenchmarkCase,
     RetrievalEvaluationService,
 )
-from backend.app.services.memory.retrieval_evaluation.metrics import calculate_metrics
-from backend.app.services.memory.retrieval_evaluation.verifier import RetrievalQualityVerifier
+from backend.app.services.memory.long_term.retrieval_evaluation.metrics import calculate_metrics
+from backend.app.services.memory.long_term.retrieval_evaluation.verifier import RetrievalQualityVerifier
 
 
 class FakeMemoryService:

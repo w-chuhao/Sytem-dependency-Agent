@@ -7,9 +7,9 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID, uuid4
 
-from ...core.config import get_settings
-from ...repositories.ingestion_pipeline_repository import IngestionPipelineRepository
-from .long_term_memory import (
+from ....core.config import get_settings
+from ....repositories.ingestion_pipeline_repository import IngestionPipelineRepository
+from ..long_term import (
     DEFAULT_MEMORY_SCOPE_ID,
     LongTermMemoryService,
     MAX_EMBEDDING_TEXT_LENGTH,

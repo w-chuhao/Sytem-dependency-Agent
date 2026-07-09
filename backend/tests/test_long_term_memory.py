@@ -7,7 +7,7 @@ import pytest
 
 from backend.app.repositories.long_term_memory_repository import LongTermMemoryRepository
 from backend.app.services.ai_agent.tools.memory_schemas import ProposeLongTermMemoryArgs
-from backend.app.services.memory.long_term_memory import LongTermMemoryService, LongTermMemoryWriteGuard
+from backend.app.services.memory.long_term import LongTermMemoryService, LongTermMemoryWriteGuard
 
 
 class FakeEmbeddingClient:

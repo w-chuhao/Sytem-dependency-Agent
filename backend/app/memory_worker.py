@@ -1,6 +1,6 @@
 """Application module for the combined memory worker."""
 
-from .services.memory.worker import main
+from .services.memory.ingestion.worker import main
 
 
 if __name__ == "__main__":

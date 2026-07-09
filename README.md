@@ -194,9 +194,7 @@ Base URL: `http://localhost:8000`
   memory, review actions, and memory pipeline state.
 - Add `TELEGRAM_BOT_TOKEN` to enable Telegram webhook or polling integration.
 - Optional: run `python -m app.memory_worker --loop` from `backend` to process
-  accepted long-term memory jobs outside request handling. The older
-  `app.ingestion_pipeline_worker` and `app.memory_pipeline_worker` module names
-  are compatibility shims for this worker.
+  accepted long-term memory jobs outside request handling.
 - Optional: run `python -m app.memory_worker --retrieval-eval-only` to evaluate
   long-term memory retrieval benchmarks with Recall@3, Precision@3, MRR, and
   the Gemini verifier when `AI_MODEL_API_KEY` is configured.
