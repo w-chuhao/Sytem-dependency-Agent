@@ -10,7 +10,7 @@ from ....core.config import get_settings
 from ....repositories.ingestion_pipeline_repository import IngestionPipelineRepository
 from ....repositories.long_term_memory_repository import LongTermMemoryRepository
 from ...ai_model import GeminiEmbeddingClient
-from .recall_verifier import LongTermMemoryRecallVerifier
+from .online_evaluation import LongTermMemoryRecallEvaluationGate, LongTermMemoryRecallVerifier
 
 
 LONG_TERM_MEMORY_TYPES = {
@@ -24,39 +24,6 @@ MIN_LONG_TERM_MEMORY_CONFIDENCE = 0.75
 MAX_TITLE_LENGTH = 120
 MAX_SUMMARY_LENGTH = 1200
 MAX_EMBEDDING_TEXT_LENGTH = 2000
-RECALL_STOPWORDS = {
-    "about",
-    "after",
-    "also",
-    "and",
-    "are",
-    "because",
-    "before",
-    "between",
-    "check",
-    "during",
-    "first",
-    "for",
-    "from",
-    "has",
-    "have",
-    "impact",
-    "into",
-    "likely",
-    "next",
-    "not",
-    "outage",
-    "related",
-    "system",
-    "systems",
-    "that",
-    "the",
-    "this",
-    "time",
-    "was",
-    "when",
-    "with",
-}
 
 
 @dataclass(frozen=True)
@@ -256,8 +223,12 @@ class LongTermMemoryService:
         self.repository = repository or LongTermMemoryRepository()
         self.embedding_client = embedding_client or GeminiEmbeddingClient()
         self.pipeline_repository = pipeline_repository or IngestionPipelineRepository()
-        self.recall_verifier = recall_verifier or LongTermMemoryRecallVerifier()
         self.settings = get_settings()
+        self.recall_evaluation_gate = LongTermMemoryRecallEvaluationGate(
+            verifier=recall_verifier or LongTermMemoryRecallVerifier(),
+            settings=self.settings,
+            verifier_top_k=5,
+        )
         self.write_guard = LongTermMemoryWriteGuard()
 
     def save_memory(
@@ -423,7 +394,7 @@ class LongTermMemoryService:
             embedding = self.embedding_client.embed_text(query_text, "long-term memory recall")
             try:
                 rows = self._with_match_reason_many(
-                    self._filter_recalled_rows(
+                    self.recall_evaluation_gate.filter_candidates(
                         self.pipeline_repository.search_chunks(
                             normalized_scope_id,
                             embedding,
@@ -440,7 +411,7 @@ class LongTermMemoryService:
                 rows = []
             if not rows:
                 rows = self._with_match_reason_many(
-                    self._filter_recalled_rows(
+                    self.recall_evaluation_gate.filter_candidates(
                         self.repository.search_memories(
                             normalized_scope_id,
                             embedding,
@@ -466,133 +437,8 @@ class LongTermMemoryService:
                     ),
                     normalized_limit,
                 )
-        rows = self._evaluate_recalled_rows(rows, query_text, normalized_type, normalized_system_ids)
+        rows = self.recall_evaluation_gate.evaluate(rows, query_text, normalized_type, normalized_system_ids)
         return [self._map_memory(row) for row in rows]
-
-    def _evaluate_recalled_rows(
-        self,
-        rows: list[dict[str, Any]],
-        query_text: str,
-        memory_type: str,
-        system_ids: list[str],
-    ) -> list[dict[str, Any]]:
-        """Gate live recall results before they can become agent context."""
-        if not rows or not query_text or not getattr(self.settings, "long_term_memory_recall_verifier_enabled", True):
-            return rows
-
-        result = self.recall_verifier.verify(
-            {
-                "query": query_text,
-                "memoryType": memory_type,
-                "systemIds": system_ids,
-                "memories": [self._summarize_recall_row(row) for row in rows],
-            }
-        )
-        status = str(result.get("status") or "")
-        if status in {"skipped", "unverified"}:
-            return self._handle_unverified_recall(rows, result)
-
-        judgments = self._recall_judgments_by_key(result)
-        evaluated_rows = []
-        for row in rows:
-            judgment = self._judgment_for_row(row, judgments)
-            if self._allows_recalled_memory(status, judgment):
-                evaluated_rows.append(
-                    {
-                        **row,
-                        "retrieval_evaluation": self._memory_retrieval_evaluation(result, judgment),
-                    }
-                )
-        if evaluated_rows or getattr(self.settings, "long_term_memory_recall_verifier_fail_closed", False):
-            return evaluated_rows
-        return self._handle_unverified_recall(rows, result)
-
-    def _handle_unverified_recall(
-        self,
-        rows: list[dict[str, Any]],
-        result: dict[str, Any],
-    ) -> list[dict[str, Any]]:
-        """Handle unavailable recall verification according to fail-open settings."""
-        if getattr(self.settings, "long_term_memory_recall_verifier_fail_closed", False):
-            return []
-        return [
-            {
-                **row,
-                "retrieval_evaluation": {
-                    "status": result.get("status") or "unverified",
-                    "model": result.get("model") or "",
-                    "relevance": "unverified",
-                    "reason": "; ".join(result.get("issues") or [])[:300],
-                    "issues": result.get("issues") or [],
-                },
-            }
-            for row in rows
-        ]
-
-    def _allows_recalled_memory(self, status: str, judgment: dict[str, str] | None) -> bool:
-        """Return whether a verified memory may be exposed to the agent."""
-        if judgment is None:
-            return False
-        relevance = judgment.get("relevance")
-        if relevance in {"relevant", "weak"}:
-            return True
-        return False
-
-    def _memory_retrieval_evaluation(
-        self,
-        result: dict[str, Any],
-        judgment: dict[str, str] | None,
-    ) -> dict[str, Any]:
-        """Build compact per-memory recall evaluation metadata."""
-        return {
-            "status": result.get("status") or "unverified",
-            "model": result.get("model") or "",
-            "relevance": (judgment or {}).get("relevance") or "unknown",
-            "reason": (judgment or {}).get("reason") or "",
-            "issues": result.get("issues") or [],
-        }
-
-    def _recall_judgments_by_key(self, result: dict[str, Any]) -> dict[str, dict[str, str]]:
-        """Index verifier judgments by memory id and title."""
-        judgments = {}
-        for item in result.get("judgments") or []:
-            if not isinstance(item, dict):
-                continue
-            memory_id = str(item.get("memoryId") or "").strip().lower()
-            title = str(item.get("title") or "").strip().casefold()
-            if memory_id:
-                judgments[f"id:{memory_id}"] = item
-            if title:
-                judgments[f"title:{title}"] = item
-        return judgments
-
-    def _judgment_for_row(
-        self,
-        row: dict[str, Any],
-        judgments: dict[str, dict[str, str]],
-    ) -> dict[str, str] | None:
-        """Find the verifier judgment for a recalled row."""
-        memory_id = str(row.get("id") or "").strip().lower()
-        if memory_id and f"id:{memory_id}" in judgments:
-            return judgments[f"id:{memory_id}"]
-        title = str(row.get("title") or "").strip().casefold()
-        if title and f"title:{title}" in judgments:
-            return judgments[f"title:{title}"]
-        return None
-
-    def _summarize_recall_row(self, row: dict[str, Any]) -> dict[str, Any]:
-        """Keep recall verifier input compact."""
-        return {
-            "memoryId": str(row.get("id") or ""),
-            "memoryType": row.get("memory_type"),
-            "title": row.get("title"),
-            "summary": row.get("summary"),
-            "systemIds": list(row.get("system_ids") or []),
-            "confidence": row.get("confidence"),
-            "similarity": row.get("similarity"),
-            "matchReason": row.get("match_reason"),
-            "chunkText": row.get("chunk_text"),
-        }
 
     def _with_match_reason_many(self, rows: list[dict[str, Any]], match_reason: str) -> list[dict[str, Any]]:
         """Internal helper for with match reason many."""
@@ -623,57 +469,6 @@ class LongTermMemoryService:
             if len(merged) >= limit:
                 break
         return merged
-
-    # Keeps weak or semantically unrelated vector hits out of agent evidence.
-    def _filter_recalled_rows(self, rows: list[dict[str, Any]], query_text: str) -> list[dict[str, Any]]:
-        """Internal helper for filter recalled rows."""
-        if not query_text:
-            return rows
-        return [row for row in rows if self._passes_similarity(row) and self._passes_text_overlap(row, query_text)]
-
-    def _passes_similarity(self, row: dict[str, Any]) -> bool:
-        """Internal helper for passes similarity."""
-        if row.get("similarity") is None:
-            return True
-        try:
-            similarity = float(row.get("similarity") or 0)
-        except (TypeError, ValueError):
-            return False
-        threshold = float(getattr(self.settings, "long_term_memory_recall_min_similarity", 0.75) or 0.75)
-        return similarity >= threshold
-
-    def _passes_text_overlap(self, row: dict[str, Any], query_text: str) -> bool:
-        """Internal helper for passes text overlap."""
-        query_tokens = self._recall_tokens(query_text)
-        if not query_tokens:
-            return True
-        memory_tokens = self._recall_tokens(self._recall_match_text(row))
-        overlap = query_tokens.intersection(memory_tokens)
-        required = max(1, int(getattr(self.settings, "long_term_memory_recall_min_overlap_terms", 2) or 2))
-        return len(overlap) >= required
-
-    def _recall_match_text(self, row: dict[str, Any]) -> str:
-        """Internal helper for recall match text."""
-        details = row.get("details") if isinstance(row.get("details"), dict) else {}
-        detail_text = " ".join(str(value or "") for value in details.values())
-        return " ".join(
-            str(part or "")
-            for part in [
-                row.get("title"),
-                row.get("summary"),
-                detail_text,
-                row.get("chunk_text"),
-                row.get("embedding_text"),
-            ]
-        )
-
-    def _recall_tokens(self, text: str) -> set[str]:
-        """Internal helper for recall tokens."""
-        return {
-            token
-            for token in re.findall(r"[a-z0-9]+", str(text or "").lower())
-            if len(token) >= 3 and token not in RECALL_STOPWORDS
-        }
 
     def _map_memory(self, row: dict[str, Any]) -> dict[str, Any]:
         """Internal helper for map memory."""

@@ -4,24 +4,27 @@ import json
 import re
 from typing import Any
 
-from ....core.config import get_settings
-from ...ai_model import GeminiTextClient
+from .....core.config import get_settings
+from ....ai_model import GeminiTextClient
 
 
 RECALL_VERIFIER_INSTRUCTIONS = [
     "You are a verifier for online long-term memory recall.",
     "Judge whether each recalled memory is relevant enough to use as advisory context in the current answer.",
-    "Use only the current user query, requested system IDs, and recalled memory summaries.",
+    "Use only the current user query, requested system IDs, requested memory type, and recalled memory summaries.",
     "Current graph/tool results remain authoritative; memory is advisory.",
-    "Mark a memory irrelevant when it is about a different system, symptom, cause, resolution, or incident pattern.",
-    "Mark a memory weak when it is same-system but only loosely related; weak memories may be used cautiously.",
+    "Use expected for direct, high-confidence relevance to the current system, symptom, cause, resolution, or dependency path.",
+    "Use acceptable for useful adjacent context, such as the same system plus a similar symptom or the same incident class.",
+    "Use irrelevant for noisy results about a different system, unrelated symptom, unrelated cause, unrelated resolution, stale context, or cosmetic/non-operational detail.",
+    "Use unknown when there is not enough information to classify the memory confidently.",
     "Do not invent missing facts.",
     "Return JSON only in this exact shape:",
     (
         '{ "status": "passed|warning|failed|unverified", '
         '"issues": ["..."], '
         '"judgments": ['
-        '{"memoryId": "...", "title": "...", "relevance": "relevant|weak|irrelevant|unknown", "reason": "..."}'
+        '{"memoryId": "...", "title": "...", "relevance": "expected|acceptable|irrelevant|unknown", '
+        '"reason": "...", "criteria": {"system_match": true, "noise_risk": "low|medium|high"}}'
         "] }"
     ),
 ]
@@ -43,6 +46,14 @@ class LongTermMemoryRecallVerifier:
 
     def verify(self, input_data: dict[str, Any]) -> dict[str, Any]:
         """Return a stable relevance judgment for recalled memories."""
+        memories = input_data.get("memories") if isinstance(input_data.get("memories"), list) else []
+        if not memories:
+            return {
+                "status": "skipped",
+                "model": self.model,
+                "issues": ["No plausible recall candidates to verify."],
+                "judgments": [],
+            }
         if not self.is_configured():
             return {
                 "status": "skipped",
@@ -102,16 +113,18 @@ class LongTermMemoryRecallVerifier:
             ],
         }
 
-    def _normalize_judgment(self, item: dict[str, Any]) -> dict[str, str]:
+    def _normalize_judgment(self, item: dict[str, Any]) -> dict[str, Any]:
         """Normalize one memory relevance judgment."""
         relevance = str(item.get("relevance") or "unknown").strip()
-        if relevance not in {"relevant", "weak", "irrelevant", "unknown"}:
+        if relevance not in {"expected", "acceptable", "irrelevant", "unknown"}:
             relevance = "unknown"
+        criteria = item.get("criteria") if isinstance(item.get("criteria"), dict) else {}
         return {
             "memoryId": str(item.get("memoryId") or "").strip(),
             "title": str(item.get("title") or "").strip(),
             "relevance": relevance,
             "reason": str(item.get("reason") or "").strip(),
+            "criteria": criteria,
         }
 
     def _string_list(self, value: Any) -> list[str]:

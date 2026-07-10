@@ -11,6 +11,8 @@ Implemented pieces:
 ```text
 backend/app/services/memory/short_term/session_memory.py
 backend/app/services/memory/long_term/service.py
+backend/app/services/memory/long_term/online_evaluation/
+backend/app/services/memory/long_term/offline_evaluation/
 backend/app/services/memory/ingestion/pipeline.py
 backend/app/services/memory/ingestion/rag_evidence_verifier.py
 backend/app/repositories/postgres_session_repository.py
@@ -46,6 +48,12 @@ Current long-term memory includes:
   scope, query, memory type, and related `systemId` values.
 - Backend-generated Gemini embeddings stored in Postgres `pgvector` for
   semantic long-term memory recall.
+- Online recall evaluation that filters weak candidates, verifies the top
+  candidates with `expected`, `acceptable`, `irrelevant`, and `unknown`
+  judgments, and returns `retrievalEvaluation` metadata for accepted or
+  unverified fail-open memories.
+- Offline retrieval evaluation benchmarks for long-term memory recall using
+  `Recall@3`, `Precision@3`, and `MRR`.
 - Pending-review memory lifecycle endpoints for listing, inspecting,
   approving, and rejecting proposed long-term memories before they are trusted
   as reusable context.
