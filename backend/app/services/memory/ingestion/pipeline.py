@@ -15,6 +15,7 @@ from ..long_term import (
     MAX_EMBEDDING_TEXT_LENGTH,
     MIN_LONG_TERM_MEMORY_CONFIDENCE,
 )
+from ..long_term.metadata import metadata_embedding_lines, normalize_optional_metadata
 from .rag_evidence_verifier import RagEvidenceVerifier
 
 
@@ -240,6 +241,8 @@ class IngestionPipelineService:
 
     def _process_proposal(self, proposal: dict[str, Any], source_text: str) -> dict[str, Any]:
         """Internal helper for process proposal."""
+        optional_metadata = normalize_optional_metadata(proposal)
+        source_timestamp = optional_metadata["sourceTimestamp"]
         normalized = {
             **proposal,
             "memoryType": str(proposal.get("memoryType") or "").strip(),
@@ -247,6 +250,14 @@ class IngestionPipelineService:
             "summary": self._redact(self._compact(proposal.get("summary"))),
             "details": proposal.get("details") if isinstance(proposal.get("details"), dict) else {},
             "systemIds": self._normalize_system_ids(proposal.get("systemIds")),
+            "symptomLabels": optional_metadata["symptomLabels"],
+            "causeLabels": optional_metadata["causeLabels"],
+            "resolutionLabels": optional_metadata["resolutionLabels"],
+            "incidentClass": optional_metadata["incidentClass"],
+            "dependencyPathSystemIds": self._normalize_system_ids(
+                optional_metadata["dependencyPathSystemIds"]
+            ),
+            "sourceTimestamp": source_timestamp.isoformat() if source_timestamp else "",
             "evidenceReferences": proposal.get("evidenceReferences")
             if isinstance(proposal.get("evidenceReferences"), list)
             else [],
@@ -275,6 +286,7 @@ class IngestionPipelineService:
                     f"title: {proposal['title']}",
                     f"summary: {proposal['summary']}",
                     self._format_details(proposal.get("details")),
+                    *metadata_embedding_lines(proposal),
                     f"source: {source_text}",
                 ]
                 if part
@@ -283,6 +295,12 @@ class IngestionPipelineService:
         metadata = {
             "memoryType": proposal["memoryType"],
             "systemIds": proposal.get("systemIds") or [],
+            "symptomLabels": proposal.get("symptomLabels") or [],
+            "causeLabels": proposal.get("causeLabels") or [],
+            "resolutionLabels": proposal.get("resolutionLabels") or [],
+            "incidentClass": proposal.get("incidentClass") or "",
+            "dependencyPathSystemIds": proposal.get("dependencyPathSystemIds") or [],
+            "sourceTimestamp": proposal.get("sourceTimestamp") or "",
             "hasEvidence": bool(proposal.get("evidenceReferences")),
             "sourceType": "chat_long_term_memory_proposal",
         }

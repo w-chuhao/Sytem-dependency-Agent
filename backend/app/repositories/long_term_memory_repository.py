@@ -29,6 +29,12 @@ class LongTermMemoryRepository:
                     summary,
                     details,
                     system_ids,
+                    symptom_labels,
+                    cause_labels,
+                    resolution_labels,
+                    incident_class,
+                    dependency_path_system_ids,
+                    source_timestamp,
                     source_session_id,
                     source_event_ids,
                     evidence_references,
@@ -50,6 +56,12 @@ class LongTermMemoryRepository:
                     %(summary)s,
                     %(details)s,
                     %(system_ids)s,
+                    %(symptom_labels)s,
+                    %(cause_labels)s,
+                    %(resolution_labels)s,
+                    %(incident_class)s,
+                    %(dependency_path_system_ids)s,
+                    %(source_timestamp)s,
                     %(source_session_id)s,
                     %(source_event_ids)s,
                     %(evidence_references)s,
@@ -66,6 +78,12 @@ class LongTermMemoryRepository:
                 """,
                 {
                     **memory,
+                    "symptom_labels": memory.get("symptom_labels"),
+                    "cause_labels": memory.get("cause_labels"),
+                    "resolution_labels": memory.get("resolution_labels"),
+                    "incident_class": memory.get("incident_class"),
+                    "dependency_path_system_ids": memory.get("dependency_path_system_ids"),
+                    "source_timestamp": memory.get("source_timestamp"),
                     "details": self._json(memory.get("details") or {}),
                     "evidence_references": self._json(memory.get("evidence_references") or []),
                     "embedding": self._vector(memory.get("embedding")),
@@ -166,6 +184,11 @@ class LongTermMemoryRepository:
         memory_type: str = "",
         system_ids: list[str] | None = None,
         limit: int = 10,
+        symptom_labels: list[str] | None = None,
+        cause_labels: list[str] | None = None,
+        resolution_labels: list[str] | None = None,
+        incident_class: str = "",
+        dependency_path_system_ids: list[str] | None = None,
     ) -> list[dict[str, Any]]:
         """Return memories."""
         filters = [
@@ -180,6 +203,15 @@ class LongTermMemoryRepository:
         if system_ids:
             filters.append("system_ids && %(system_ids)s")
             params["system_ids"] = system_ids
+        self._append_metadata_filters(
+            filters,
+            params,
+            symptom_labels,
+            cause_labels,
+            resolution_labels,
+            incident_class,
+            dependency_path_system_ids,
+        )
 
         with self.connection_factory() as connection:
             rows = connection.execute(
@@ -201,6 +233,11 @@ class LongTermMemoryRepository:
         memory_type: str = "",
         system_ids: list[str] | None = None,
         limit: int = 5,
+        symptom_labels: list[str] | None = None,
+        cause_labels: list[str] | None = None,
+        resolution_labels: list[str] | None = None,
+        incident_class: str = "",
+        dependency_path_system_ids: list[str] | None = None,
     ) -> list[dict[str, Any]]:
         """Perform search memories."""
         filters = [
@@ -220,6 +257,15 @@ class LongTermMemoryRepository:
         if system_ids:
             filters.append("system_ids && %(system_ids)s")
             params["system_ids"] = system_ids
+        self._append_metadata_filters(
+            filters,
+            params,
+            symptom_labels,
+            cause_labels,
+            resolution_labels,
+            incident_class,
+            dependency_path_system_ids,
+        )
 
         with self.connection_factory() as connection:
             self._set_hnsw_search_effort(connection)
@@ -235,6 +281,31 @@ class LongTermMemoryRepository:
                 params,
             ).fetchall()
         return [dict(row) for row in rows]
+
+    def _append_metadata_filters(
+        self,
+        filters: list[str],
+        params: dict[str, Any],
+        symptom_labels: list[str] | None,
+        cause_labels: list[str] | None,
+        resolution_labels: list[str] | None,
+        incident_class: str,
+        dependency_path_system_ids: list[str] | None,
+    ) -> None:
+        """Append parameterized optional metadata filters."""
+        array_filters = {
+            "symptom_labels": symptom_labels,
+            "cause_labels": cause_labels,
+            "resolution_labels": resolution_labels,
+            "dependency_path_system_ids": dependency_path_system_ids,
+        }
+        for column, values in array_filters.items():
+            if values:
+                filters.append(f"{column} && %({column})s")
+                params[column] = values
+        if incident_class:
+            filters.append("incident_class = %(incident_class)s")
+            params["incident_class"] = incident_class
 
     def _set_hnsw_search_effort(self, connection: Any) -> None:
         """Internal helper for set hnsw search effort."""

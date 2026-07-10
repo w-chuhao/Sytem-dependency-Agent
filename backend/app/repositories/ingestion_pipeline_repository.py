@@ -256,6 +256,11 @@ class IngestionPipelineRepository:
         system_ids: list[str] | None = None,
         limit: int = 5,
         memory_statuses: list[str] | None = None,
+        symptom_labels: list[str] | None = None,
+        cause_labels: list[str] | None = None,
+        resolution_labels: list[str] | None = None,
+        incident_class: str = "",
+        dependency_path_system_ids: list[str] | None = None,
     ) -> list[dict[str, Any]]:
         """Perform search chunks."""
         statuses = memory_statuses or ["active"]
@@ -277,6 +282,15 @@ class IngestionPipelineRepository:
         if system_ids:
             filters.append("memory.system_ids && %(system_ids)s")
             params["system_ids"] = system_ids
+        self._append_memory_metadata_filters(
+            filters,
+            params,
+            symptom_labels,
+            cause_labels,
+            resolution_labels,
+            incident_class,
+            dependency_path_system_ids,
+        )
 
         with self.connection_factory() as connection:
             self._set_hnsw_search_effort(connection)
@@ -306,6 +320,31 @@ class IngestionPipelineRepository:
                 params,
             ).fetchall()
         return [dict(row) for row in rows]
+
+    def _append_memory_metadata_filters(
+        self,
+        filters: list[str],
+        params: dict[str, Any],
+        symptom_labels: list[str] | None,
+        cause_labels: list[str] | None,
+        resolution_labels: list[str] | None,
+        incident_class: str,
+        dependency_path_system_ids: list[str] | None,
+    ) -> None:
+        """Append parameterized filters for fields owned by the memory row."""
+        array_filters = {
+            "symptom_labels": symptom_labels,
+            "cause_labels": cause_labels,
+            "resolution_labels": resolution_labels,
+            "dependency_path_system_ids": dependency_path_system_ids,
+        }
+        for column, values in array_filters.items():
+            if values:
+                filters.append(f"memory.{column} && %({column})s")
+                params[column] = values
+        if incident_class:
+            filters.append("memory.incident_class = %(incident_class)s")
+            params["incident_class"] = incident_class
 
     def _set_hnsw_search_effort(self, connection: Any) -> None:
         """Internal helper for set hnsw search effort."""

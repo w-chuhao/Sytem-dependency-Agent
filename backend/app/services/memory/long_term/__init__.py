@@ -1,15 +1,15 @@
 """Long-term memory services and evaluation helpers."""
 
 from .curation import MemoryCurationService
-from .online_evaluation import LongTermMemoryRecallEvaluationGate, LongTermMemoryRecallVerifier
-from .service import (
+from .constants import (
     DEFAULT_MEMORY_SCOPE_ID,
     LONG_TERM_MEMORY_TYPES,
     MAX_EMBEDDING_TEXT_LENGTH,
     MIN_LONG_TERM_MEMORY_CONFIDENCE,
-    LongTermMemoryService,
-    LongTermMemoryWriteGuard,
 )
+from .online_evaluation import LongTermMemoryRecallEvaluationGate, LongTermMemoryRecallVerifier
+from .service import LongTermMemoryService
+from .write_guard import LongTermMemoryWriteGuard
 
 __all__ = [
     "DEFAULT_MEMORY_SCOPE_ID",

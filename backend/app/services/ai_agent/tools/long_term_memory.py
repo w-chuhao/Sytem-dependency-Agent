@@ -32,6 +32,12 @@ class LongTermMemoryToolProvider(ToolProvider):
             summary: str,
             confidence: float,
             systemIds: list[str] | None = None,
+            symptomLabels: list[str] | None = None,
+            causeLabels: list[str] | None = None,
+            resolutionLabels: list[str] | None = None,
+            incidentClass: str = "",
+            dependencyPathSystemIds: list[str] | None = None,
+            sourceTimestamp: str = "",
             details: dict[str, Any] | None = None,
             evidenceReferences: list[dict[str, Any]] | None = None,
             sourceText: str = "",
@@ -47,6 +53,12 @@ class LongTermMemoryToolProvider(ToolProvider):
                 "summary": str(summary or "").strip(),
                 "confidence": float(confidence),
                 "systemIds": systemIds or [],
+                "symptomLabels": symptomLabels or [],
+                "causeLabels": causeLabels or [],
+                "resolutionLabels": resolutionLabels or [],
+                "incidentClass": str(incidentClass or "").strip(),
+                "dependencyPathSystemIds": dependencyPathSystemIds or [],
+                "sourceTimestamp": str(sourceTimestamp or "").strip(),
                 "details": details or {},
                 "evidenceReferences": evidenceReferences or [],
                 "sourceText": str(sourceText or "").strip(),
@@ -61,16 +73,33 @@ class LongTermMemoryToolProvider(ToolProvider):
             query: str,
             memoryType: str = "",
             systemIds: list[str] | None = None,
+            symptomLabels: list[str] | None = None,
+            causeLabels: list[str] | None = None,
+            resolutionLabels: list[str] | None = None,
+            incidentClass: str = "",
+            dependencyPathSystemIds: list[str] | None = None,
             limit: int = 5,
         ) -> list[dict[str, Any]]:
             """Perform recall long term memory."""
             current = get_context()
+            optional_filters = {
+                key: value
+                for key, value in {
+                    "symptom_labels": symptomLabels or [],
+                    "cause_labels": causeLabels or [],
+                    "resolution_labels": resolutionLabels or [],
+                    "incident_class": str(incidentClass or "").strip(),
+                    "dependency_path_system_ids": dependencyPathSystemIds or [],
+                }.items()
+                if value
+            }
             memories = current.long_term_memory_service.recall_memories(
                 current.user_id,
                 query,
                 memory_type=memoryType,
                 system_ids=systemIds or [],
                 limit=limit,
+                **optional_filters,
             )
             current.long_term_memory_references = memories
             return memories
@@ -91,7 +120,7 @@ class LongTermMemoryToolProvider(ToolProvider):
                 name="recallLongTermMemory",
                 description=(
                     "Recall active long-term memories for the current user by query, optional "
-                    "memory type, optional system IDs, and limit."
+                    "memory type, system IDs, structured incident metadata, and limit."
                 ),
                 args_schema=RecallLongTermMemoryArgs,
             ),

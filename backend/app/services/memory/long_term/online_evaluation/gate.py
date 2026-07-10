@@ -1,6 +1,7 @@
 """Cost-aware online evaluation gate for recalled long-term memories."""
 
 import re
+from collections.abc import Callable
 from typing import Any
 
 from .verifier import LongTermMemoryRecallVerifier
@@ -54,7 +55,7 @@ class LongTermMemoryRecallEvaluationGate:
         self.verifier = verifier or LongTermMemoryRecallVerifier()
         self.settings = settings
         self.verifier_top_k = max(1, min(10, int(verifier_top_k or 5)))
-        self._intent_cache: dict[tuple[str, str, tuple[str, ...]], dict[str, Any]] = {}
+        self._intent_cache: dict[tuple[Any, ...], dict[str, Any]] = {}
 
     def filter_candidates(self, rows: list[dict[str, Any]], query_text: str) -> list[dict[str, Any]]:
         """Apply cheap similarity and lexical filters before model verification."""
@@ -72,12 +73,14 @@ class LongTermMemoryRecallEvaluationGate:
         query_text: str,
         memory_type: str,
         system_ids: list[str],
+        metadata_filters: dict[str, Any] | None = None,
+        decision_sink: Callable[[list[dict[str, Any]]], None] | None = None,
     ) -> list[dict[str, Any]]:
         """Gate live recall results before they can become agent context."""
         if not rows or not query_text or not self._verifier_enabled():
             return rows
 
-        intent = self._retrieval_intent(query_text, memory_type, system_ids)
+        intent = self._retrieval_intent(query_text, memory_type, system_ids, metadata_filters or {})
         plausible_rows = self._plausible_rows(rows, intent)
         if not plausible_rows:
             return []
@@ -91,32 +94,75 @@ class LongTermMemoryRecallEvaluationGate:
         )
         status = str(result.get("status") or "")
         if status in {"skipped", "unverified"}:
-            return self._handle_unverified_recall(plausible_rows, result)
+            evaluated_rows = self._handle_unverified_recall(plausible_rows, result)
+            if decision_sink:
+                decision_sink(
+                    [
+                        {
+                            "memory_id": str(row.get("id") or ""),
+                            "status": status or "unverified",
+                            "relevance": "unverified",
+                            "accepted": not self._fail_closed(),
+                        }
+                        for row in plausible_rows
+                    ]
+                )
+            return evaluated_rows
 
         judgments = self._recall_judgments_by_key(result)
         evaluated_rows = []
+        decisions = []
         for row in rows_to_verify:
             judgment = self._judgment_for_row(row, judgments)
-            if self._allows_recalled_memory(judgment):
+            accepted = self._allows_recalled_memory(judgment)
+            decisions.append(
+                {
+                    "memory_id": str(row.get("id") or ""),
+                    "status": status or "unverified",
+                    "relevance": (judgment or {}).get("relevance") or "unknown",
+                    "accepted": accepted,
+                }
+            )
+            if accepted:
                 evaluated_rows.append(
                     {
                         **row,
                         "retrieval_evaluation": self._memory_retrieval_evaluation(result, judgment),
                     }
                 )
+        if decision_sink:
+            decision_sink(decisions)
         return evaluated_rows
 
-    def _retrieval_intent(self, query_text: str, memory_type: str, system_ids: list[str]) -> dict[str, Any]:
+    def _retrieval_intent(
+        self,
+        query_text: str,
+        memory_type: str,
+        system_ids: list[str],
+        metadata_filters: dict[str, Any],
+    ) -> dict[str, Any]:
         """Build and cache deterministic retrieval intent for repeated prompts."""
         normalized_query = " ".join(str(query_text or "").split()).casefold()
         normalized_type = str(memory_type or "").strip()
         normalized_system_ids = tuple(str(item).strip() for item in system_ids if str(item).strip())
-        cache_key = (normalized_query, normalized_type, normalized_system_ids)
+        normalized_metadata = (
+            tuple(metadata_filters.get("symptomLabels") or []),
+            tuple(metadata_filters.get("causeLabels") or []),
+            tuple(metadata_filters.get("resolutionLabels") or []),
+            str(metadata_filters.get("incidentClass") or ""),
+            tuple(metadata_filters.get("dependencyPathSystemIds") or []),
+        )
+        cache_key = (normalized_query, normalized_type, normalized_system_ids, normalized_metadata)
         if cache_key not in self._intent_cache:
             self._intent_cache[cache_key] = {
                 "query": query_text,
                 "memoryType": normalized_type,
                 "systemIds": list(normalized_system_ids),
+                "symptomLabels": list(normalized_metadata[0]),
+                "causeLabels": list(normalized_metadata[1]),
+                "resolutionLabels": list(normalized_metadata[2]),
+                "incidentClass": normalized_metadata[3],
+                "dependencyPathSystemIds": list(normalized_metadata[4]),
                 "queryTokens": sorted(self._recall_tokens(query_text)),
             }
         return self._intent_cache[cache_key]
@@ -213,6 +259,14 @@ class LongTermMemoryRecallEvaluationGate:
             "title": row.get("title"),
             "summary": row.get("summary"),
             "systemIds": list(row.get("system_ids") or []),
+            "symptomLabels": list(row.get("symptom_labels") or []),
+            "causeLabels": list(row.get("cause_labels") or []),
+            "resolutionLabels": list(row.get("resolution_labels") or []),
+            "incidentClass": row.get("incident_class"),
+            "dependencyPathSystemIds": list(row.get("dependency_path_system_ids") or []),
+            "sourceTimestamp": row.get("source_timestamp").isoformat()
+            if row.get("source_timestamp")
+            else None,
             "confidence": row.get("confidence"),
             "similarity": row.get("similarity"),
             "matchReason": row.get("match_reason"),
@@ -255,12 +309,22 @@ class LongTermMemoryRecallEvaluationGate:
         """Return searchable text for cheap online recall checks."""
         details = row.get("details") if isinstance(row.get("details"), dict) else {}
         detail_text = " ".join(str(value or "") for value in details.values())
+        metadata_text = " ".join(
+            [
+                *(str(value) for value in row.get("symptom_labels") or []),
+                *(str(value) for value in row.get("cause_labels") or []),
+                *(str(value) for value in row.get("resolution_labels") or []),
+                str(row.get("incident_class") or ""),
+                *(str(value) for value in row.get("dependency_path_system_ids") or []),
+            ]
+        )
         return " ".join(
             str(part or "")
             for part in [
                 row.get("title"),
                 row.get("summary"),
                 detail_text,
+                metadata_text,
                 row.get("chunk_text"),
                 row.get("embedding_text"),
             ]

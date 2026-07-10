@@ -44,6 +44,12 @@ class ProposeLongTermMemoryArgs(BaseModel):
     summary: str
     confidence: float = Field(..., ge=0.0, le=1.0)
     systemIds: list[str] = Field(..., min_length=1)
+    symptomLabels: list[str] = Field(default_factory=list)
+    causeLabels: list[str] = Field(default_factory=list)
+    resolutionLabels: list[str] = Field(default_factory=list)
+    incidentClass: str = ""
+    dependencyPathSystemIds: list[str] = Field(default_factory=list)
+    sourceTimestamp: str = ""
     details: dict[str, Any] = Field(default_factory=dict)
     evidenceReferences: list[dict[str, Any]] = Field(default_factory=list)
     sourceText: str = ""
@@ -64,4 +70,9 @@ class RecallLongTermMemoryArgs(BaseModel):
         "failure_pattern",
     ] = ""
     systemIds: list[str] = Field(default_factory=list)
+    symptomLabels: list[str] = Field(default_factory=list)
+    causeLabels: list[str] = Field(default_factory=list)
+    resolutionLabels: list[str] = Field(default_factory=list)
+    incidentClass: str = ""
+    dependencyPathSystemIds: list[str] = Field(default_factory=list)
     limit: int = Field(default=5, ge=1, le=10)

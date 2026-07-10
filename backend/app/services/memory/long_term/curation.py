@@ -5,7 +5,8 @@ from typing import Any
 
 from ...ai_model import GeminiTextClient
 from ...graph import SystemReferenceResolver, extract_json
-from .service import LONG_TERM_MEMORY_TYPES
+from .constants import LONG_TERM_MEMORY_TYPES
+from .metadata import normalize_optional_metadata
 
 
 MEMORY_CURATION_INSTRUCTIONS = [
@@ -21,6 +22,7 @@ MEMORY_CURATION_INSTRUCTIONS = [
     "Use durable_preference only for team-wide operational preferences.",
     "If the report is too vague or not reusable operational knowledge, return shouldStore false.",
     "Keep title and summary compact. Do not include raw logs, raw metrics, secrets, or credentials.",
+    "Populate optional symptomLabels, causeLabels, resolutionLabels, incidentClass, dependencyPathSystemIds, and sourceTimestamp only when directly supported by the report.",
     "Return JSON only in the requested shape.",
 ]
 
@@ -104,7 +106,10 @@ class MemoryCurationService:
                 "",
                 'Return JSON shape: { "shouldStore": true, "reason": "...", "proposal": { '
                 '"memoryType": "resolution_note", "title": "...", "summary": "...", '
-                '"confidence": 0.0, "systemIds": ["..."], "details": { '
+                '"confidence": 0.0, "systemIds": ["..."], "symptomLabels": ["..."], '
+                '"causeLabels": ["..."], "resolutionLabels": ["..."], '
+                '"incidentClass": "...", "dependencyPathSystemIds": ["..."], '
+                '"sourceTimestamp": "ISO-8601 or empty", "details": { '
                 '"likelyCause": "...", "impact": "...", "resolution": "...", '
                 '"dependencyPath": "...", "observedSignals": "..." } } }',
                 "",
@@ -132,6 +137,11 @@ class MemoryCurationService:
         system_ids = self._resolve_system_ids(question, proposal.get("systemIds"), resolver)
         if not system_ids:
             return {}
+        metadata = normalize_optional_metadata(proposal)
+        dependency_path_system_ids = self._resolve_system_ids(
+            question, metadata["dependencyPathSystemIds"], resolver
+        )
+        source_timestamp = metadata["sourceTimestamp"]
 
         return {
             "memoryType": memory_type,
@@ -139,6 +149,12 @@ class MemoryCurationService:
             "summary": summary,
             "confidence": self._bounded_confidence(proposal.get("confidence")),
             "systemIds": system_ids,
+            "symptomLabels": metadata["symptomLabels"],
+            "causeLabels": metadata["causeLabels"],
+            "resolutionLabels": metadata["resolutionLabels"],
+            "incidentClass": metadata["incidentClass"],
+            "dependencyPathSystemIds": dependency_path_system_ids,
+            "sourceTimestamp": source_timestamp.isoformat() if source_timestamp else "",
             "details": proposal.get("details") if isinstance(proposal.get("details"), dict) else {},
             "evidenceReferences": [
                 {
@@ -148,7 +164,9 @@ class MemoryCurationService:
                 }
             ],
             "sourceText": question,
-            "embeddingText": self._build_embedding_text(memory_type, title, summary, proposal.get("details")),
+            "embeddingText": self._build_embedding_text(
+                memory_type, title, summary, proposal.get("details"), metadata, dependency_path_system_ids
+            ),
         }
 
     def _resolve_system_ids(
@@ -175,7 +193,15 @@ class MemoryCurationService:
                 system_ids.append(system_id)
         return list(dict.fromkeys(system_ids))
 
-    def _build_embedding_text(self, memory_type: str, title: str, summary: str, details: Any) -> str:
+    def _build_embedding_text(
+        self,
+        memory_type: str,
+        title: str,
+        summary: str,
+        details: Any,
+        metadata: dict[str, Any],
+        dependency_path_system_ids: list[str],
+    ) -> str:
         """Internal helper for build embedding text."""
         parts = [f"type: {memory_type}", f"title: {title}", f"summary: {summary}"]
         if isinstance(details, dict):
@@ -183,13 +209,35 @@ class MemoryCurationService:
                 value = details.get(key)
                 if value:
                     parts.append(f"{key}: {value}")
+        for key in ("symptomLabels", "causeLabels", "resolutionLabels"):
+            if metadata.get(key):
+                parts.append(f"{key}: {', '.join(metadata[key])}")
+        if metadata.get("incidentClass"):
+            parts.append(f"incidentClass: {metadata['incidentClass']}")
+        if dependency_path_system_ids:
+            parts.append(f"dependencyPathSystemIds: {', '.join(dependency_path_system_ids)}")
+        if metadata.get("sourceTimestamp"):
+            parts.append(f"sourceTimestamp: {metadata['sourceTimestamp'].isoformat()}")
         return "\n".join(parts)
 
     def _display_proposal(self, proposal: dict[str, Any]) -> dict[str, Any]:
         """Internal helper for display proposal."""
         return {
             key: proposal.get(key)
-            for key in ["memoryType", "title", "summary", "confidence", "systemIds", "evidenceReferences"]
+            for key in [
+                "memoryType",
+                "title",
+                "summary",
+                "confidence",
+                "systemIds",
+                "symptomLabels",
+                "causeLabels",
+                "resolutionLabels",
+                "incidentClass",
+                "dependencyPathSystemIds",
+                "sourceTimestamp",
+                "evidenceReferences",
+            ]
         }
 
     def _bounded_confidence(self, value: Any) -> float:

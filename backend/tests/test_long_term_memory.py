@@ -1,13 +1,17 @@
 """Tests for long term memory behavior."""
 
+import logging
 from datetime import UTC, datetime
 from uuid import UUID
 
 import pytest
 
+from backend.app.repositories.ingestion_pipeline_repository import IngestionPipelineRepository
 from backend.app.repositories.long_term_memory_repository import LongTermMemoryRepository
-from backend.app.services.ai_agent.tools.memory_schemas import ProposeLongTermMemoryArgs
+from backend.app.services.ai_agent.tools.memory_schemas import ProposeLongTermMemoryArgs, RecallLongTermMemoryArgs
 from backend.app.services.memory.long_term import LongTermMemoryService, LongTermMemoryWriteGuard
+from backend.app.services.memory.long_term.metadata import normalize_optional_metadata
+from backend.app.services.memory.long_term.retrieval.diagnostics import RecallDiagnostics
 
 
 class FakeEmbeddingClient:
@@ -57,9 +61,10 @@ class FakeLongTermMemoryRepository:
             "updated_at": datetime(2026, 6, 29, tzinfo=UTC),
         }
 
-    def list_memories(self, scope_id, memory_type="", system_ids=None, limit=10):
+    def list_memories(self, scope_id, memory_type="", system_ids=None, limit=10, **metadata_filters):
         """Return memories."""
         self.list_request = (scope_id, memory_type, system_ids, limit)
+        self.list_metadata_filters = metadata_filters
         return self.list_rows[:limit]
 
     def list_memories_by_status(self, scope_id, status, memory_type="", limit=30):
@@ -90,9 +95,10 @@ class FakeLongTermMemoryRepository:
         self.rows[str(memory_id)] = row
         return row
 
-    def search_memories(self, scope_id, query_embedding, memory_type="", system_ids=None, limit=5):
+    def search_memories(self, scope_id, query_embedding, memory_type="", system_ids=None, limit=5, **metadata_filters):
         """Perform search memories."""
         self.search_request = (scope_id, query_embedding, memory_type, system_ids, limit)
+        self.search_metadata_filters = metadata_filters
         return self.search_rows[:limit]
 
 
@@ -103,9 +109,10 @@ class FakeIngestionPipelineRepository:
         self.search_request = None
         self.rows = []
 
-    def search_chunks(self, scope_id, query_embedding, memory_type="", system_ids=None, limit=5):
+    def search_chunks(self, scope_id, query_embedding, memory_type="", system_ids=None, limit=5, **metadata_filters):
         """Perform search chunks."""
         self.search_request = (scope_id, query_embedding, memory_type, system_ids, limit)
+        self.search_metadata_filters = metadata_filters
         return self.rows
 
 
@@ -245,6 +252,68 @@ def test_long_term_memory_schema_allows_low_confidence_for_backend_rejection():
     assert "confidence is too low" in decision.reason.lower()
 
 
+def test_long_term_memory_schema_accepts_optional_retrieval_metadata():
+    """Verify optional retrieval fields do not change the required proposal contract."""
+    args = ProposeLongTermMemoryArgs(
+        memoryType="failure_pattern",
+        title="Checkout timeout",
+        summary="Checkout timed out after a payment deployment.",
+        confidence=0.9,
+        systemIds=["checkout-api"],
+        symptomLabels=["Timeout"],
+        causeLabels=["Stale pool"],
+        resolutionLabels=["Restart payment API"],
+        incidentClass="deployment-related",
+        dependencyPathSystemIds=["checkout-api", "payment-api"],
+        sourceTimestamp="2026-07-10T09:30:00Z",
+    )
+    recall = RecallLongTermMemoryArgs(query="checkout timeout")
+
+    assert args.dependencyPathSystemIds == ["checkout-api", "payment-api"]
+    assert recall.symptomLabels == []
+
+
+def test_optional_metadata_normalization_dedupes_without_reordering_path():
+    """Verify labels and dependency IDs are normalized predictably."""
+    normalized = normalize_optional_metadata(
+        {
+            "symptomLabels": [" Timeout ", "timeout", "HTTP 504"],
+            "dependencyPathSystemIds": ["checkout-api", " payment-api ", "CHECKOUT-API"],
+            "sourceTimestamp": "2026-07-10T09:30:00Z",
+        }
+    )
+
+    assert normalized["symptomLabels"] == ["timeout", "http 504"]
+    assert normalized["dependencyPathSystemIds"] == ["checkout-api", "payment-api"]
+    assert normalized["sourceTimestamp"].isoformat() == "2026-07-10T09:30:00+00:00"
+
+
+def test_long_term_memory_guard_preserves_optional_retrieval_metadata():
+    """Verify accepted proposals carry normalized optional metadata into ingestion."""
+    guard = LongTermMemoryWriteGuard()
+
+    decision = guard.validate(
+        {
+            "memoryType": "failure_pattern",
+            "title": "Checkout timeout",
+            "summary": "Checkout timed out after payment-api deployment.",
+            "confidence": 0.9,
+            "systemIds": ["checkout-api"],
+            "symptomLabels": [" Timeout ", "timeout"],
+            "causeLabels": ["stale connection pool"],
+            "dependencyPathSystemIds": ["checkout-api", "payment-api"],
+            "sourceTimestamp": "2026-07-10T09:30:00Z",
+            "evidenceReferences": [{"type": "tool_trace"}],
+        },
+        {},
+    )
+
+    assert decision.allowed is True
+    assert decision.proposal["symptomLabels"] == ["timeout"]
+    assert decision.proposal["dependencyPathSystemIds"] == ["checkout-api", "payment-api"]
+    assert decision.proposal["sourceTimestamp"].isoformat() == "2026-07-10T09:30:00+00:00"
+
+
 def test_long_term_memory_service_embeds_and_persists_memory():
     """Verify long term memory service embeds and persists memory."""
     repository = FakeLongTermMemoryRepository()
@@ -260,6 +329,10 @@ def test_long_term_memory_service_embeds_and_persists_memory():
             "summary": "AUTH-SVC affected PAYMENTS-SVC.",
             "confidence": 0.85,
             "systemIds": ["AUTH-SVC", "PAYMENTS-SVC"],
+            "symptomLabels": ["Login timeout"],
+            "incidentClass": "dependency-outage",
+            "dependencyPathSystemIds": ["AUTH-SVC", "PAYMENTS-SVC"],
+            "sourceTimestamp": "2026-07-10T09:30:00Z",
             "details": {},
             "evidenceReferences": [{"type": "tool_trace", "tool": "listAffectedSystems"}],
             "embeddingText": "AUTH-SVC affected PAYMENTS-SVC.",
@@ -271,10 +344,107 @@ def test_long_term_memory_service_embeds_and_persists_memory():
     assert repository.inserted[0]["user_id"] == "local-user"
     assert repository.inserted[0]["scope_id"] == "default-team"
     assert repository.inserted[0]["embedding"] == [0.1, 0.2, 0.3]
+    assert repository.inserted[0]["symptom_labels"] == ["login timeout"]
+    assert repository.inserted[0]["incident_class"] == "dependency-outage"
+    assert repository.inserted[0]["dependency_path_system_ids"] == ["AUTH-SVC", "PAYMENTS-SVC"]
     assert saved["userId"] == "local-user"
     assert saved["scopeId"] == "default-team"
     assert saved["memoryType"] == "investigation_summary"
     assert saved["systemIds"] == ["AUTH-SVC", "PAYMENTS-SVC"]
+    assert saved["symptomLabels"] == ["login timeout"]
+    assert saved["sourceTimestamp"] == "2026-07-10T09:30:00+00:00"
+
+
+def test_structured_recall_falls_back_to_legacy_memories():
+    """Verify missing optional metadata does not make older memories unreachable."""
+    class LegacyFallbackRepository(FakeLongTermMemoryRepository):
+        def __init__(self):
+            super().__init__()
+            self.filter_calls = []
+
+        def search_memories(
+            self, scope_id, query_embedding, memory_type="", system_ids=None, limit=5, **metadata_filters
+        ):
+            self.filter_calls.append(metadata_filters)
+            return [] if metadata_filters else self.search_rows[:limit]
+
+        def list_memories(self, scope_id, memory_type="", system_ids=None, limit=10, **metadata_filters):
+            return []
+
+    repository = LegacyFallbackRepository()
+    service = LongTermMemoryService(repository, FakeEmbeddingClient(), FakeIngestionPipelineRepository())
+
+    results = service.recall_memories(
+        "local-user",
+        "checkout timeout",
+        system_ids=["checkout-api"],
+        symptom_labels=["timeout"],
+    )
+
+    assert repository.filter_calls == [{"symptom_labels": ["timeout"]}, {}]
+    assert [row["memoryId"] for row in results] == ["11111111-1111-1111-1111-111111111111"]
+
+
+def test_recall_verifier_receives_structured_memory_metadata():
+    """Verify the online evaluator can judge explicit incident metadata."""
+    repository = FakeLongTermMemoryRepository()
+    repository.search_rows[0].update(
+        {
+            "symptom_labels": ["timeout"],
+            "cause_labels": ["payment-api 504"],
+            "resolution_labels": ["restart payment-api"],
+            "incident_class": "dependency-outage",
+            "dependency_path_system_ids": ["checkout-api", "payment-api"],
+            "source_timestamp": datetime(2026, 7, 10, tzinfo=UTC),
+        }
+    )
+    verifier = FakeRecallVerifier(
+        {
+            "status": "passed",
+            "model": "fake-verifier",
+            "issues": [],
+            "judgments": [
+                {
+                    "memoryId": "11111111-1111-1111-1111-111111111111",
+                    "relevance": "expected",
+                    "reason": "Structured incident metadata matches.",
+                }
+            ],
+        }
+    )
+    service = LongTermMemoryService(
+        repository, FakeEmbeddingClient(), FakeIngestionPipelineRepository(), recall_verifier=verifier
+    )
+
+    results = service.recall_memories(
+        "local-user",
+        "checkout timeout",
+        symptom_labels=["timeout"],
+        incident_class="dependency-outage",
+    )
+
+    assert results[0]["incidentClass"] == "dependency-outage"
+    assert verifier.calls[0]["symptomLabels"] == ["timeout"]
+    assert verifier.calls[0]["memories"][0]["dependencyPathSystemIds"] == [
+        "checkout-api",
+        "payment-api",
+    ]
+
+
+def test_recall_diagnostics_are_sanitized_and_flag_controlled(caplog):
+    """Verify diagnostics emit safe process metadata only when enabled."""
+    test_logger = logging.getLogger("test.memory.recall")
+    caplog.set_level("INFO", logger="test.memory.recall")
+    diagnostics = RecallDiagnostics(True, logger=test_logger)
+    diagnostics.emit("started", candidate_count=3, memory_ids=["memory-1"])
+
+    messages = [record.getMessage() for record in caplog.records]
+    assert any('"candidate_count": 3' in message for message in messages)
+    assert all("checkout timeout secret" not in message for message in messages)
+
+    caplog.clear()
+    RecallDiagnostics(False, logger=test_logger).emit("started", candidate_count=3)
+    assert caplog.records == []
 
 
 def test_long_term_memory_service_searches_with_query_embedding():
@@ -806,3 +976,43 @@ def test_long_term_memory_repository_owns_insert_sql():
 
     assert "INSERT INTO long_term_memories" in connection.executed[0][0]
     assert connection.executed[0][1]["embedding"] == "[0.1,0.2]"
+
+
+def test_long_term_memory_repository_parameterizes_structured_filters():
+    """Verify optional metadata filters remain backend-owned SQL parameters."""
+    connection = FakeConnection([])
+    repository = LongTermMemoryRepository(lambda: connection)
+
+    repository.search_memories(
+        "default-team",
+        [0.1, 0.2],
+        system_ids=["checkout-api"],
+        symptom_labels=["timeout"],
+        cause_labels=["stale pool"],
+        incident_class="deployment-related",
+        dependency_path_system_ids=["checkout-api", "payment-api"],
+    )
+
+    sql, params = connection.executed[-1]
+    assert "symptom_labels && %(symptom_labels)s" in sql
+    assert "cause_labels && %(cause_labels)s" in sql
+    assert "incident_class = %(incident_class)s" in sql
+    assert params["dependency_path_system_ids"] == ["checkout-api", "payment-api"]
+
+
+def test_chunk_repository_parameterizes_structured_memory_filters():
+    """Verify chunk retrieval applies the same typed memory constraints."""
+    connection = FakeConnection([])
+    repository = IngestionPipelineRepository(lambda: connection)
+
+    repository.search_chunks(
+        "default-team",
+        [0.1, 0.2],
+        resolution_labels=["restart payment-api"],
+        incident_class="dependency-outage",
+    )
+
+    sql, params = connection.executed[-1]
+    assert "memory.resolution_labels && %(resolution_labels)s" in sql
+    assert "memory.incident_class = %(incident_class)s" in sql
+    assert params["resolution_labels"] == ["restart payment-api"]
