@@ -12,4 +12,4 @@ For current request flow, start with [structure.md](../structure.md). For future
 | Memory Roadmap | [docs/ai/memory-roadmap.md](ai/memory-roadmap.md) |
 | Agent Roadmap | [docs/ai/agent-roadmap.md](ai/agent-roadmap.md) |
 | Bounded Evidence Gathering | [docs/ai/bounded-evidence-gathering.md](ai/bounded-evidence-gathering.md) |
-| Retrieval Evaluation | [docs/ai/retrieval-evaluation.md](ai/retrieval-evaluation.md) |
+| Chat Retrieval Evaluation | [docs/ai/retrieval-evaluation.md](ai/retrieval-evaluation.md) |

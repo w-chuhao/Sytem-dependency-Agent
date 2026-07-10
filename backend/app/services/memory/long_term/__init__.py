@@ -1,7 +1,6 @@
 """Long-term memory services and evaluation helpers."""
 
 from .curation import MemoryCurationService
-from .offline_evaluation import RetrievalEvaluationService
 from .online_evaluation import LongTermMemoryRecallEvaluationGate, LongTermMemoryRecallVerifier
 from .service import (
     DEFAULT_MEMORY_SCOPE_ID,
@@ -22,5 +21,4 @@ __all__ = [
     "LongTermMemoryRecallVerifier",
     "LongTermMemoryWriteGuard",
     "MemoryCurationService",
-    "RetrievalEvaluationService",
 ]

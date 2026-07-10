@@ -1,54 +1,12 @@
-# Retrieval Evaluation
-
-## Current Long-Term Memory Retrieval Evaluation
-
-The backend includes a focused retrieval evaluation runner for the shared
-long-term memory RAG path. It lives under
-`backend/app/services/memory/long_term/offline_evaluation/` and is called by
-the combined memory worker in `backend/app/services/memory/ingestion/worker.py`.
-
-The benchmark set contains query cases with expected memories, acceptable
-near-match memories, and known irrelevant memories. It currently targets common
-operational questions around payment, billing, pricing, and customer login
-memories so the evaluator can detect whether retrieval returns the right prior
-reports instead of only plausible graph context.
-
-Each benchmark records:
-
-- `Recall@3`: how many expected memories appeared in the top 3 results.
-- `Precision@3`: how much of the top 3 was expected or explicitly acceptable.
-- `MRR`: whether the first expected memory appeared near the top.
-
-The evaluator can also call a Gemini verifier using `AI_VERIFIER_MODEL`. The
-verifier reviews the query, expected labels, retrieved memories, and metric
-result, then returns structured issues and per-memory judgments. If
-`AI_MODEL_API_KEY` is not configured, the verifier step is skipped while metric
-calculation still runs.
-
-Run from `backend`:
-
-```text
-python -m app.memory_worker --retrieval-eval-only
-python -m app.memory_worker --loop --run-retrieval-eval
-```
-
-To run it periodically with the normal ingestion worker loop:
-
-```text
-MEMORY_RETRIEVAL_EVAL_ENABLED=true
-MEMORY_RETRIEVAL_EVAL_INTERVAL_SECONDS=300
-python -m app.memory_worker --loop
-```
+# Chat Retrieval Evaluation
 
 ## Current Online Recall Gate
 
 Online recall evaluation lives under
-`backend/app/services/memory/long_term/online_evaluation/`. It reuses the
-offline retrieval evaluation vocabulary where it applies, but it is a quality
-gate rather than a benchmark run. Live graph-chat prompts usually do not have a
-known ground-truth expected memory set, so live recall does not compute
-`Recall@3`, `Precision@3`, or `MRR`. Those metrics remain owned by the offline
-retrieval benchmark.
+`backend/app/services/memory/long_term/online_evaluation/`. It is a live
+graph-chat quality gate, not an offline benchmark runner. Live graph-chat
+prompts usually do not have a known ground-truth expected memory set, so live
+recall does not compute benchmark metrics.
 
 The online verifier judges each recalled memory before it enters the
 agent answer:
@@ -134,7 +92,6 @@ ranking. Defaults should favor lower cost:
 - skip verifier calls when there are no plausible filtered candidates
 - cache prompt-intent parsing when the same gate sees a repeated query
 - reuse already-resolved system IDs from session state
-- keep offline benchmark jobs periodic or manual rather than per chat request
 
 Do not remove embeddings entirely for this system. Unlike a pure exact-match
 directory search, operational memory still benefits from semantic similarity
@@ -150,11 +107,9 @@ overlap rank within that narrowed set.
   when `LONG_TERM_MEMORY_RECALL_VERIFIER_FAIL_CLOSED=true`.
 - Structured retrieval intent narrows by system, memory type, symptom, cause,
   resolution, dependency path, and freshness when those fields are present.
-- Offline retrieval evaluation still computes `Recall@3`, `Precision@3`, and
-  `MRR` unchanged.
 - Graph chat exposes only verified accepted memories in `memoryReferences`.
 
-## Retrieval And Evaluation Roadmap
+## Retrieval Roadmap
 
 RAG-backed retrieval should be introduced through ingestion and evaluation, not
 only through a search API. A useful future ingestion lifecycle is:
@@ -174,13 +129,14 @@ paths and frontend graph highlights.
 
 Chunking strategy should be measured. Short chunks tend to improve precision by
 reducing unrelated text around an answer, while long chunks tend to improve
-coverage by keeping answer spans together. Future evaluation jobs should compare
-chunking strategies with at least:
+coverage by keeping answer spans together. Future ingestion checks should
+compare chunking strategies with at least:
 
 - coverage: whether a known answer appears fully inside at least one retrieved
   or indexed chunk
 - precision/noise: how much non-answer text surrounds the answer in the chunk
 
-Evaluation results should guide default chunk size, overlap, source-specific
-pipelines, and whether a retrieval answer should fetch the full source document
-or a wider source window after finding a relevant chunk.
+Ingestion and live recall quality checks should guide default chunk size,
+overlap, source-specific pipelines, and whether a retrieval answer should fetch
+the full source document or a wider source window after finding a relevant
+chunk.
