@@ -1,8 +1,8 @@
 """Run the live 100-case long-term-memory retrieval benchmark.
 
 Run from the backend directory:
-    python -m scripts.run_retrieval_evaluation --dry-run
-    python -m scripts.run_retrieval_evaluation
+    python -m scripts.run_retrieval_evaluation_test --dry-run
+    python -m scripts.run_retrieval_evaluation_test
 """
 
 from __future__ import annotations
@@ -17,10 +17,10 @@ from typing import Any
 from uuid import uuid4
 
 from app.core.config import get_settings
-from app.evaluation.retrieval.database import RetrievalEvaluationDatabase
-from app.evaluation.retrieval.fixtures import build_retrieval_fixture, validate_retrieval_fixture
-from app.evaluation.retrieval.metrics import build_retrieval_report
-from app.evaluation.retrieval.scoped_service import ScopedLongTermMemoryService
+from app.evaluation_test.retrieval.database import RetrievalEvaluationDatabase
+from app.evaluation_test.retrieval.fixtures import build_retrieval_fixture, validate_retrieval_fixture
+from app.evaluation_test.retrieval.metrics import build_retrieval_report
+from app.evaluation_test.retrieval.scoped_service import ScopedLongTermMemoryService
 from app.services.ai_agent import LangGraphInvestigationAgentRunner
 from app.services.ai_model import GeminiEmbeddingClient, GeminiTextClient
 from app.services.memory.long_term import LongTermMemoryRecallVerifier, LongTermMemoryService

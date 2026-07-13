@@ -4,10 +4,10 @@ import json
 
 import pytest
 
-from backend.app.evaluation.retrieval.database import RetrievalEvaluationDatabase
-from backend.app.evaluation.retrieval.fixtures import build_retrieval_fixture, validate_retrieval_fixture
-from backend.app.evaluation.retrieval.metrics import build_retrieval_report
-from backend.app.evaluation.retrieval.scoped_service import ScopedLongTermMemoryService
+from backend.app.evaluation_test.retrieval.database import RetrievalEvaluationDatabase
+from backend.app.evaluation_test.retrieval.fixtures import build_retrieval_fixture, validate_retrieval_fixture
+from backend.app.evaluation_test.retrieval.metrics import build_retrieval_report
+from backend.app.evaluation_test.retrieval.scoped_service import ScopedLongTermMemoryService
 
 
 def test_retrieval_fixture_has_expected_size_balance_and_stable_ids():
