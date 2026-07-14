@@ -1,4 +1,9 @@
--- SQL script for 001 agent memory.
+-- Short-term memory schema: chat sessions, events, current state, and
+-- session-scoped user preferences. Apply before 002_long_term_memory.sql.
+--
+-- Run with:
+--   psql "$POSTGRES_DSN" -f backend/migrations/001_short_term_memory.sql
+
 CREATE TABLE IF NOT EXISTS agent_sessions (
     id UUID PRIMARY KEY,
     user_id TEXT NOT NULL,
@@ -47,7 +52,7 @@ CREATE TABLE IF NOT EXISTS user_preferences (
 );
 
 CREATE INDEX IF NOT EXISTS idx_agent_sessions_user_updated
-ON agent_sessions(user_id, updated_at);
+    ON agent_sessions(user_id, updated_at);
 
 CREATE INDEX IF NOT EXISTS idx_session_events_session_created
-ON session_events(session_id, created_at);
+    ON session_events(session_id, created_at);

@@ -72,12 +72,15 @@ SYSTEM_CANDIDATE_POOL_LIMIT=40
 Apply the Postgres memory schema when using durable chat memory:
 
 ```
-psql "$POSTGRES_DSN" -f backend/migrations/001_agent_memory.sql
+psql "$POSTGRES_DSN" -f backend/migrations/001_short_term_memory.sql
 psql "$POSTGRES_DSN" -f backend/migrations/002_long_term_memory.sql
-psql "$POSTGRES_DSN" -f backend/migrations/003_long_term_memory_hnsw_index.sql
-psql "$POSTGRES_DSN" -f backend/migrations/004_long_term_memory_pipeline.sql
-psql "$POSTGRES_DSN" -f backend/migrations/005_shared_long_term_memory_scope.sql
-psql "$POSTGRES_DSN" -f backend/migrations/006_long_term_memory_evaluation_statuses.sql
+```
+
+To remove all stored memory data while retaining the schema, indexes, and
+pgvector extension:
+
+```
+psql "$POSTGRES_DSN" -f backend/scripts/clear_postgres_tables.sql
 ```
 
 Install and start:
@@ -92,6 +95,7 @@ If you are already inside the `backend` folder, run:
 python -m uvicorn app.main:app --reload
 python -m app.memory_worker --loop
 python -m app.telegram_polling
+python -m scripts.run_retrieval_evaluation_test
 ```
 
 From the project root, you can also start the backend with:

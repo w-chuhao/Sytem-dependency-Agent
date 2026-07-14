@@ -95,6 +95,7 @@ class LangGraphWorkflowNodeMixin:
         tool_name = str(action.get("tool") or "").strip()
         tool = self.tool_map.get(tool_name)
         args = action.get("args") if isinstance(action.get("args"), dict) else {}
+        args = self._ground_incident_system_reference(context, tool_name, args)
         reason = str(action.get("reason") or "Selected by LangGraph tool loop.").strip()
 
         decision = self.execution_guard.validate(tool_name, tool, args)
@@ -279,6 +280,25 @@ class LangGraphWorkflowNodeMixin:
             "nextAction": {},
             "status": "tool_executed",
         }
+
+    def _ground_incident_system_reference(
+        self,
+        context: AgentRunContext,
+        tool_name: str,
+        args: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Use the parsed affected system for the first resolver call in an incident turn."""
+        if tool_name != "resolveSystemReference":
+            return args
+        if any(item.get("tool") == "resolveSystemReference" for item in context.tool_trace):
+            return args
+
+        system_reference = str(
+            (context.incident_frame or {}).get("affectedSystemReference") or ""
+        ).strip()
+        if not system_reference:
+            return args
+        return {**args, "rawSystemId": system_reference}
 
     # Maps tool invocation exceptions into stable frontend-facing error types.
     def _classify_tool_exception(self, error: Exception) -> str:

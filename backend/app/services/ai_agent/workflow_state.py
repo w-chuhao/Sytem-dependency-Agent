@@ -37,6 +37,7 @@ class AgentState(TypedDict, total=False):
     userId: str
     sessionId: str
     sessionState: dict[str, Any]
+    incidentFrame: dict[str, Any]
     sessionEvents: list[dict[str, Any]]
     stateUpdates: dict[str, Any]
     intent: str

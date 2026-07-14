@@ -80,11 +80,11 @@ operational learning:
   `long_term_memory_chunks`, and `long_term_memory_pipeline_evaluations`
   provide the asynchronous processing and quality layer for long-term memory.
 
-The `scope_id` columns added by `005_shared_long_term_memory_scope.sql` are
-important. Long-term operational memory is recalled by team/workspace scope,
-not by individual `user_id`. `user_id` remains useful for attribution, audit,
-and future authorization, but it is not the current visibility boundary for
-failure patterns, investigation summaries, and resolution notes.
+The `scope_id` columns in `002_long_term_memory.sql` are important. Long-term
+operational memory is recalled by team/workspace scope, not by individual
+`user_id`. `user_id` remains useful for attribution, audit, and future
+authorization, but it is not the current visibility boundary for failure
+patterns, investigation summaries, and resolution notes.
 
 This means a Telegram user, a browser user, or another future channel can all
 benefit from the same `default-team` operational memories once they are routed

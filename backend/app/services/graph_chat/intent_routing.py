@@ -225,6 +225,7 @@ class GraphToolRoutingPolicy:
 class GraphIntentClassifier:
     """Encapsulates graph intent classifier behavior."""
     ROUTES = {"graph_query", "generic_chat", "memory_curation", "needs_clarification", "unsupported"}
+    INVESTIGATION_TYPES = {"impact", "root_cause", "prior_resolution", "status"}
 
     def __init__(self, model_client: GeminiTextClient | None = None):
         """Internal helper for initialize the instance."""
@@ -275,7 +276,39 @@ class GraphIntentClassifier:
             "confidence": max(0, min(1, confidence)),
             "reason": str(parsed.get("reason") or "").strip(),
             "possibleGraphIntent": str(parsed.get("possibleGraphIntent") or "unknown").strip() or "unknown",
+            "incidentFrame": self._normalize_incident_frame(parsed.get("incidentFrame")),
         }
+
+    def _normalize_incident_frame(self, value: Any) -> dict[str, Any]:
+        """Normalize optional model output into a bounded incident frame."""
+        if not isinstance(value, dict):
+            return {}
+
+        investigation_type = str(value.get("requestedInvestigation") or "status").strip()
+        if investigation_type not in self.INVESTIGATION_TYPES:
+            investigation_type = "status"
+        try:
+            confidence = float(value.get("confidence", 0))
+        except (TypeError, ValueError):
+            confidence = 0
+
+        return {
+            "affectedSystemReference": self._optional_text(value.get("affectedSystemReference")),
+            "affectedCapability": self._optional_text(value.get("affectedCapability")),
+            "symptoms": [
+                text
+                for item in value.get("symptoms", [])
+                if (text := self._optional_text(item))
+            ][:5] if isinstance(value.get("symptoms"), list) else [],
+            "requestedInvestigation": investigation_type,
+            "confidence": max(0, min(1, confidence)),
+        }
+
+    def _optional_text(self, value: Any) -> str:
+        """Return compact classifier text without accepting nested values."""
+        if value is None or isinstance(value, (dict, list)):
+            return ""
+        return " ".join(str(value).split())[:200]
 
     # Builds a bounded JSON-only classifier prompt.
     def _build_prompt(

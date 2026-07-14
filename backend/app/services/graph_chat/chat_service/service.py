@@ -135,7 +135,12 @@ class GraphChatService:
             response = self._build_non_graph_response(normalized_question, normalized_history, route_decision)
             return response
 
-        agent_result = self._run_graph_tool_agent(normalized_question, normalized_history, memory_context)
+        agent_result = self._run_graph_tool_agent(
+            normalized_question,
+            normalized_history,
+            memory_context,
+            route_decision.get("incidentFrame"),
+        )
         if agent_result:
             response = self._verify_graph_agent_result(normalized_question, agent_result)
             response["routeDecision"] = route_decision
@@ -166,6 +171,7 @@ class GraphChatService:
         question: str,
         history: list[dict[str, Any]],
         memory_context: dict[str, Any] | None = None,
+        incident_frame: dict[str, Any] | None = None,
     ) -> dict[str, Any] | None:
         """Run the LangGraph tool loop for one graph-chat question."""
         try:
@@ -181,6 +187,7 @@ class GraphChatService:
                 long_term_memory_service=(
                     self.memory_coordinator.long_term_memory_service if memory_context else None
                 ),
+                incident_frame=incident_frame or {},
             )
             agent_result["aiExplanation"] = self._synthesize_graph_tool_explanation(
                 question,

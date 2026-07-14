@@ -19,6 +19,7 @@ class AgentRunContext:
     session_id: str = ""
     long_term_memory_service: Any = None
     session_state: dict[str, Any] = field(default_factory=dict)
+    incident_frame: dict[str, Any] = field(default_factory=dict)
     tool_trace: list[dict[str, Any]] = field(default_factory=list)
     evidence: list[dict[str, Any]] = field(default_factory=list)
     references: list[dict[str, Any]] = field(default_factory=list)

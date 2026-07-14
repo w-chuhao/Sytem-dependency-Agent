@@ -1,6 +1,6 @@
 """Tests for graph chat service behavior."""
 
-from backend.app.services.graph_chat import GraphChatService
+from backend.app.services.graph_chat import GraphChatService, GraphIntentClassifier
 from backend.app.services.memory import GraphChatMemoryCoordinator
 from backend.app.services.ai_agent import (
     DEPENDENCY_GRAPH_TOOL_METADATA,
@@ -126,12 +126,14 @@ class StubAgentRunner:
         """Internal helper for initialize the instance."""
         self.question = None
         self.history = None
+        self.kwargs = None
 
     # Returns a deterministic graph-agent response for chat-service tests.
-    def run(self, question, history, graph_service, _resolver, **_kwargs):
+    def run(self, question, history, graph_service, _resolver, **kwargs):
         """Perform run."""
         self.question = question
         self.history = history
+        self.kwargs = kwargs
         data = graph_service.list_affected_systems("AUTH-SVC")
         return {
             "status": "ok",
@@ -876,6 +878,58 @@ def test_graph_chat_service_uses_llm_classifier_for_ambiguous_graph_prompt():
     assert result["data"] == ["PAYMENTS-SVC"]
     assert agent_runner.question == "if auth dies, who gets hit?"
     assert model_client.prompts[0][0] == "graph intent classification"
+
+
+def test_graph_chat_service_passes_incident_frame_to_graph_agent():
+    """Keep a capability separate from the affected system during graph routing."""
+    agent_runner = StubAgentRunner()
+    model_client = ClassifierThenFallbackModelClient(
+        '{"route":"graph_query","confidence":0.96,"reason":"Reports an outage.",'
+        '"possibleGraphIntent":"impact_analysis","incidentFrame":{'
+        '"affectedSystemReference":"customer app","affectedCapability":"login",'
+        '"symptoms":["down"],"requestedInvestigation":"impact","confidence":0.94}}'
+    )
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        model_client=model_client,
+        verifier=StubVerifier(),
+        explanation_service=StubExplanationService(),
+        agent_runner=agent_runner,
+    )
+
+    result = service.answer_graph_query("customer app login is down", [])
+
+    assert result["routeDecision"]["incidentFrame"] == {
+        "affectedSystemReference": "customer app",
+        "affectedCapability": "login",
+        "symptoms": ["down"],
+        "requestedInvestigation": "impact",
+        "confidence": 0.94,
+    }
+    assert agent_runner.kwargs["incident_frame"] == result["routeDecision"]["incidentFrame"]
+
+
+def test_graph_intent_classifier_normalizes_incident_frame_output():
+    """Bound optional incident-frame fields returned by the routing model."""
+    model_client = ClassifierThenFallbackModelClient(
+        '{"route":"graph_query","confidence":2,"reason":"Incident report.",'
+        '"possibleGraphIntent":"impact_analysis","incidentFrame":{'
+        '"affectedSystemReference":"  customer   app ","affectedCapability":" login ",'
+        '"symptoms":[" down ",{"invalid":true}],"requestedInvestigation":"invalid",'
+        '"confidence":-1}}'
+    )
+
+    result = GraphIntentClassifier(model_client).classify("customer app login is down", [])
+
+    assert result["confidence"] == 1
+    assert result["incidentFrame"] == {
+        "affectedSystemReference": "customer app",
+        "affectedCapability": "login",
+        "symptoms": ["down"],
+        "requestedInvestigation": "status",
+        "confidence": 0,
+    }
+    assert "Do not invent a system, capability, symptom, cause, or remediation" in model_client.prompts[0][1]
 
 
 # Verifies that the LLM classifier can keep unrelated prompts out of graph tools.
@@ -1925,6 +1979,55 @@ def test_langgraph_agent_stops_when_system_reference_is_not_found():
     assert result["candidates"][0]["systemId"] == "HELIOS_AUTH"
     assert [item["tool"] for item in result["toolTrace"]] == ["resolveSystemReference"]
     assert len(model_client.prompts) == 1
+
+
+def test_langgraph_agent_resolves_incident_system_without_capability_suffix():
+    """Resolve the affected system while retaining capability context in the prompt."""
+    class RecordingResolver:
+        def __init__(self):
+            self.raw_system_ids = []
+
+        def resolve(self, _question, raw_system_id):
+            self.raw_system_ids.append(raw_system_id)
+            return {
+                "status": "resolved",
+                "resolvedSystemId": "customer-app",
+                "candidates": [],
+            }
+
+    resolver = RecordingResolver()
+    model_client = SequenceModelClient(
+        [
+            '{"type":"tool_call","tool":"resolveSystemReference",'
+            '"args":{"rawSystemId":"customer app login"},"reason":"Resolve affected system."}',
+            '{"type":"tool_call","tool":"listAffectedSystems",'
+            '"args":{"systemId":"customer-app"},"reason":"Check current impact."}',
+            '{"type":"final_answer","status":"ok","message":"Investigation complete.",'
+            '"answer":"The login capability is reported down on customer-app; no feature-level graph evidence is available.",'
+            '"followUpSuggestions":[],"intent":"graphToolAgent"}',
+        ]
+    )
+    runner = LangGraphInvestigationAgentRunner(model_client=model_client)
+
+    result = runner.run(
+        "customer app login is down",
+        [],
+        StubGraphService(),
+        resolver,
+        incident_frame={
+            "affectedSystemReference": "customer app",
+            "affectedCapability": "login",
+            "symptoms": ["down"],
+            "requestedInvestigation": "impact",
+            "confidence": 0.94,
+        },
+    )
+
+    assert result["status"] == "ok"
+    assert resolver.raw_system_ids == ["customer app"]
+    assert result["toolTrace"][0]["args"] == {"rawSystemId": "customer app"}
+    assert result["toolTrace"][1]["args"] == {"systemId": "customer-app"}
+    assert '"affectedCapability": "login"' in model_client.prompts[0][1]
 
 
 # Verifies that LangGraph is instructed to use closest tools and derive grounded answers.

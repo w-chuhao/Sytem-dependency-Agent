@@ -1,5 +1,5 @@
--- Clears all application table contents while preserving tables, indexes,
--- constraints, extensions, and other schema objects.
+-- Clears all short- and long-term memory data while preserving tables, indexes,
+-- constraints, extensions, and other schema objects. This is destructive.
 --
 -- Run with:
 --   psql "$POSTGRES_DSN" -f backend/scripts/clear_postgres_tables.sql

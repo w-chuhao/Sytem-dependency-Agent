@@ -17,8 +17,11 @@ GRAPH_INTENT_CLASSIFIER_INSTRUCTIONS = [
     "Classify explicit requests to remember, save, store, or add historic incident reports, postmortems, root causes, resolutions, impact notes, or failure patterns as memory_curation.",
     "Classify greetings, thanks, general product help, or unrelated questions as generic_chat.",
     "Classify unclear graph references without enough detail as needs_clarification.",
+    "For graph_query incident, outage, degradation, troubleshooting, or status messages, also extract an incidentFrame.",
+    "Keep affectedSystemReference separate from affectedCapability. For example, in 'customer app login is down', the system reference is 'customer app' and the capability is 'login'.",
+    "Do not invent a system, capability, symptom, cause, or remediation. Use null or an empty list when a field is not present.",
     "Never approve writes, deletes, updates, or database mutation. Those are handled by a separate safety layer.",
-    'Return JSON only in this shape: { "route": "graph_query|generic_chat|memory_curation|needs_clarification|unsupported", "confidence": 0.0, "reason": "...", "possibleGraphIntent": "impact_analysis|root_cause|inventory|protocol_filter|system_lookup|graph_summary|memory_retrieval|memory_curation|unknown" }',
+    'Return JSON only in this shape: { "route": "graph_query|generic_chat|memory_curation|needs_clarification|unsupported", "confidence": 0.0, "reason": "...", "possibleGraphIntent": "impact_analysis|root_cause|inventory|protocol_filter|system_lookup|graph_summary|memory_retrieval|memory_curation|unknown", "incidentFrame": { "affectedSystemReference": "string or null", "affectedCapability": "string or null", "symptoms": ["string"], "requestedInvestigation": "impact|root_cause|prior_resolution|status", "confidence": 0.0 } }',
 ]
 
 NEEDS_CLARIFICATION_CONTEXT = {

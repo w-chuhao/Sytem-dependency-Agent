@@ -57,6 +57,7 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
         session_state: dict[str, Any] | None = None,
         session_events: list[dict[str, Any]] | None = None,
         long_term_memory_service: Any = None,
+        incident_frame: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Perform run."""
         context = AgentRunContext(
@@ -67,6 +68,7 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
             session_id=session_id,
             long_term_memory_service=long_term_memory_service,
             session_state=session_state or {},
+            incident_frame=incident_frame or {},
         )
         # Reuse the compiled workflow and tool registry; only request data changes.
         token = set_current_run_context(context)
@@ -78,6 +80,7 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
                     "userId": user_id,
                     "sessionId": session_id,
                     "sessionState": session_state or {},
+                    "incidentFrame": incident_frame or {},
                     "sessionEvents": session_events or [],
                     "stateUpdates": {},
                     "intent": "graph_query",
@@ -224,6 +227,7 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
                 f"Evidence gathered: {json.dumps(state.get('evidence') or [])}",
                 f"References gathered: {json.dumps(state.get('references') or [])}",
                 f"Session state: {json.dumps(state.get('sessionState') or {})}",
+                f"Incident frame: {json.dumps(state.get('incidentFrame') or {})}",
                 f"Max remaining tool steps: {max(0, int(state.get('maxSteps') or 0) - int(state.get('stepCount') or 0))}",
                 f"Available tools: {json.dumps(state.get('availableTools') or [])}",
                 f"Executed tool trace: {json.dumps(state.get('toolTrace') or [])}",

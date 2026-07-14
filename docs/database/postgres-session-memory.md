@@ -3,16 +3,15 @@
 Postgres supports the AI chat and memory layer. It is not the source of truth
 for system dependencies; Neo4j remains responsible for that.
 
-The current Postgres memory schema is created by:
+For a fresh database, create the current Postgres memory schema with:
 
 ```text
-backend/migrations/001_agent_memory.sql
+backend/migrations/001_short_term_memory.sql
 backend/migrations/002_long_term_memory.sql
-backend/migrations/003_long_term_memory_hnsw_index.sql
-backend/migrations/004_long_term_memory_pipeline.sql
-backend/migrations/005_shared_long_term_memory_scope.sql
-backend/migrations/006_long_term_memory_evaluation_statuses.sql
 ```
+
+To keep the schema but clear all memory data, run
+`backend/scripts/clear_postgres_tables.sql`.
 
 SQL-side table inventory:
 
