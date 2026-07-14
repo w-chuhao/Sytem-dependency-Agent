@@ -113,6 +113,49 @@ npm run dev
 
 Open the app at the Vite dev URL (typically `http://localhost:5173`).
 
+## Local Docker
+
+The Docker stack packages the FastAPI backend, its long-term-memory worker, and
+the production React frontend. The API and worker use the same backend image
+but run as separate containers so queued ingestion and vectorisation work can
+continue independently of web requests. The stack reuses an existing
+Postgres/pgvector container exposed on the host instead of creating another
+database.
+
+Before starting the stack, update the host portion of `POSTGRES_DSN` in
+`backend/.env`. A container cannot reach a host service through `localhost`:
+
+```env
+POSTGRES_DSN=postgresql://htx:your_password@host.docker.internal:5433/system
+```
+
+Keep the existing Neo4j and AI settings in the same private environment file.
+Then build and start the application from the project root:
+
+```powershell
+docker compose up -d --build
+```
+
+Open `http://localhost:8080`. The Nginx frontend forwards `/api` requests to
+the backend over the private Compose network. The backend remains directly
+available at `http://localhost:8000`, including its `/health` endpoint and
+`/docs` API documentation.
+
+Normal lifecycle commands:
+
+```powershell
+docker compose stop
+docker compose start
+docker compose logs -f
+docker compose down
+```
+
+Both app services use the `unless-stopped` restart policy. They start again
+when Docker Desktop starts unless they were explicitly stopped. `docker compose
+down` removes only the frontend, backend, and memory-worker containers and their
+Compose network; it does not remove the separate pgvector container or its
+data.
+
 ## API
 Base URL: `http://localhost:8000`
 
