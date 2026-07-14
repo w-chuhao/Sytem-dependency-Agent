@@ -174,6 +174,7 @@ class GraphChatAnswerVerifier:
                 f"AI explanation: {input_data.get('aiExplanation') or ''}",
                 f"Tool trace: {json.dumps(input_data.get('toolTrace') or [])}",
                 f"Graph data: {json.dumps(input_data.get('graphData'))}",
+                f"Recalled memory (advisory only): {json.dumps(input_data.get('memoryReferences') or [])}",
             ]
         )
 

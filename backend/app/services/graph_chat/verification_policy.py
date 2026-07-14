@@ -19,11 +19,13 @@ class GraphAnswerVerificationPolicy:
         if not tool_names:
             return False
 
+        # Recalled memory is advisory, so validate its use together with the final
+        # answer and authoritative graph evidence in one model call.
+        if agent_result.get("memoryReferences"):
+            return True
         if len(tool_names) > 1:
             return True
         if any(tool == "listRootCauses" for tool in tool_names):
-            return True
-        if str(agent_result.get("aiExplanation") or "").strip():
             return True
         if self.has_ambiguous_resolution_signal(tool_trace, agent_result):
             return True

@@ -29,6 +29,7 @@ def verify_graph_agent_result(
             "graphData": agent_result.get("data"),
             "toolTrace": verification_tool_trace,
             "aiExplanation": agent_result.get("aiExplanation"),
+            "memoryReferences": agent_result.get("memoryReferences") or [],
         }
     )
     return verifier.apply_to_result(agent_result, verification)

@@ -54,6 +54,7 @@ GRAPH_ANSWER_VERIFIER_INSTRUCTIONS = [
     "You are a verifier for a read-only Neo4j dependency graph chatbot.",
     "Check whether the draft answer is fully grounded in the provided tool trace and graph data.",
     "The tool trace and graph data are the only source of graph truth.",
+    "Recalled memory is advisory context only: omit memory claims that are irrelevant, unsupported, or conflict with graph truth.",
     "Flag invented systems, protocols, interaction types, causes, impact, owners, operational status, or business impact.",
     "Preserve useful wording when it is grounded.",
     "If the draft is grounded, approve it.",

@@ -139,6 +139,11 @@ class FakeRecallSettings:
     long_term_memory_recall_verifier_fail_closed = False
 
 
+def enable_online_recall_verifier(service):
+    """Opt a test into the legacy live recall verification path."""
+    service.recall_evaluation_gate.settings = FakeRecallSettings()
+
+
 def test_long_term_memory_guard_accepts_failure_pattern_with_evidence():
     """Verify long term memory guard accepts failure pattern with evidence."""
     guard = LongTermMemoryWriteGuard()
@@ -415,6 +420,7 @@ def test_recall_verifier_receives_structured_memory_metadata():
     service = LongTermMemoryService(
         repository, FakeEmbeddingClient(), FakeIngestionPipelineRepository(), recall_verifier=verifier
     )
+    enable_online_recall_verifier(service)
 
     results = service.recall_memories(
         "local-user",
@@ -641,6 +647,7 @@ def test_long_term_memory_service_verifies_recalled_memories_before_returning_th
         FakeIngestionPipelineRepository(),
         recall_verifier=verifier,
     )
+    enable_online_recall_verifier(service)
 
     results = service.recall_memories("local-user", "payment app is down", system_ids=["payment-app"])
 
@@ -675,6 +682,7 @@ def test_long_term_memory_service_allows_acceptable_recall():
         FakeIngestionPipelineRepository(),
         recall_verifier=verifier,
     )
+    enable_online_recall_verifier(service)
 
     results = service.recall_memories("local-user", "checkout timeout", system_ids=["checkout-api"])
 
@@ -732,6 +740,7 @@ def test_long_term_memory_service_blocks_unknown_and_omitted_recall_judgments():
         FakeIngestionPipelineRepository(),
         recall_verifier=verifier,
     )
+    enable_online_recall_verifier(service)
 
     results = service.recall_memories("local-user", "checkout timeout", system_ids=["checkout-api"])
 
@@ -755,6 +764,7 @@ def test_long_term_memory_service_marks_recall_unverified_when_verifier_is_unava
         FakeIngestionPipelineRepository(),
         recall_verifier=verifier,
     )
+    enable_online_recall_verifier(service)
 
     results = service.recall_memories("local-user", "checkout timeout", system_ids=["checkout-api"])
 

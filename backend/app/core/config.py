@@ -47,7 +47,8 @@ class Settings(BaseSettings):
     memory_pipeline_eval_min_similarity: float = Field(default=0.65, validation_alias=AliasChoices("MEMORY_PIPELINE_EVAL_MIN_SIMILARITY"))
     long_term_memory_recall_min_similarity: float = Field(default=0.75, validation_alias=AliasChoices("LONG_TERM_MEMORY_RECALL_MIN_SIMILARITY"))
     long_term_memory_recall_min_overlap_terms: int = Field(default=2, validation_alias=AliasChoices("LONG_TERM_MEMORY_RECALL_MIN_OVERLAP_TERMS"))
-    long_term_memory_recall_verifier_enabled: bool = Field(default=True, validation_alias=AliasChoices("LONG_TERM_MEMORY_RECALL_VERIFIER_ENABLED"))
+    # Live recall is filtered deterministically; final-answer verification evaluates any recalled memory with graph evidence.
+    long_term_memory_recall_verifier_enabled: bool = Field(default=False, validation_alias=AliasChoices("LONG_TERM_MEMORY_RECALL_VERIFIER_ENABLED"))
     long_term_memory_recall_verifier_fail_closed: bool = Field(default=False, validation_alias=AliasChoices("LONG_TERM_MEMORY_RECALL_VERIFIER_FAIL_CLOSED"))
     long_term_memory_recall_debug_logging: bool = Field(default=True, validation_alias=AliasChoices("LONG_TERM_MEMORY_RECALL_DEBUG_LOGGING"))
     max_concurrent_graph_chat_requests: int = Field(default=5, validation_alias=AliasChoices("MAX_CONCURRENT_GRAPH_CHAT_REQUESTS"))

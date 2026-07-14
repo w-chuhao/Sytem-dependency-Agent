@@ -628,6 +628,27 @@ def test_graph_chat_service_skips_verifier_for_simple_lookup():
     assert verifier.input is None
 
 
+def test_graph_chat_service_verifies_recalled_memory_with_graph_evidence():
+    """Verify one final verifier sees advisory memory and authoritative graph evidence."""
+    verifier = StubVerifier()
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        verifier=verifier,
+        explanation_service=StubExplanationService(),
+        agent_runner=StubAgentRunner(),
+    )
+    agent_result = StubAgentRunner().run("What systems are affected by AUTH-SVC?", [], StubGraphService(), None)
+    agent_result["memoryReferences"] = [
+        {"memoryId": "memory-1", "title": "AUTH-SVC incident", "summary": "Historical advisory note."}
+    ]
+
+    result = service._verify_graph_agent_result("What systems are affected by AUTH-SVC?", agent_result)
+
+    assert result["verification"]["status"] == "approved"
+    assert verifier.input["graphData"] == ["PAYMENTS-SVC"]
+    assert verifier.input["memoryReferences"][0]["memoryId"] == "memory-1"
+
+
 # Verifies that risky causal wording still gets verifier coverage.
 def test_graph_chat_service_verifies_risky_wording():
     """Verify graph chat service verifies risky wording."""
