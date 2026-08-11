@@ -46,8 +46,8 @@ docs/      Architecture, chatbot, graph schema, and database notes
 - A Postgres database if you want durable graph-chat sessions and preferences
 
 Expected graph model:
-- Nodes: `(:System { systemId: "PAYMENT_APP", tier: "app", componentKind: "fastapi_service", ownerDomain: "payment" })`
-- Relationships: `(source:System)-[:AFFECTS { protocol: "HTTP", interactionType: "sync_api_call", impact: "critical", propagate: true }]->(target:System)`
+- Nodes: `(:System { systemId: "payment-app", name: "Payment Application", normalizedName: "paymentapplication", systemType: "Internal" })`
+- Relationships: `(source:System)-[:AFFECTS { propagate: true }]->(target:System)`
 - `AFFECTS` direction is failure-impact direction: if `source` is down,
   degraded, or changed, `target` may be affected.
 - In a common three-tier stack, failure-impact edges usually point
@@ -177,9 +177,6 @@ Base URL: `http://localhost:8000`
 - `GET /api/graph/downstream/:systemId`
   Returns a node and edge list for direct downstream dependencies from the selected system.
 
-- `GET /api/graph/edges/protocol/:protocol`
-  Returns direct `AFFECTS` relationships matching the given protocol.
-
 - `GET /api/graph/systems/type/:systemType`
   Returns systems whose `systemType` matches the requested value.
 
@@ -222,12 +219,18 @@ Base URL: `http://localhost:8000`
   to preview mappings first, then resend with `apply: true` to persist the rows.
   The route also accepts `text/csv` or `text/plain` request bodies.
   Recommended CSV headers are:
-  `source_system_id,source_display_name,source_system_type,source_tier,source_component_kind,source_owner_domain,target_system_id,protocol,interaction_type,impact,propagate,reason`.
-  Every row creates or updates the source node. If `target_system_id` is also
-  filled, that same row creates or updates an `AFFECTS` edge when the target
-  already exists in Neo4j or appears as a `source_system_id` elsewhere in the
-  same CSV. Edge rows require `protocol`, `interaction_type`, `impact`, and
-  `propagate`.
+  `source_node_name,source_node_type,target_node_name,target_node_type,propagate`.
+  Source name and type are required. A blank target creates or updates only the
+  source node. Existing targets are resolved by exact/normalized name or a
+  unique typo within two edits; new targets require `target_node_type`. Edge
+  rows require `propagate` to be `true` or `false`. Older 12-column CSV files
+  are accepted temporarily and previewed back in the new five-column format.
+
+- `python backend/scripts/migrate_simplified_graph_schema.py`
+  Audits existing Neo4j nodes for invalid types and normalized-name collisions.
+  Add `--apply` only after the audit reports `canApply: true`; apply backfills
+  canonical names, removes deprecated properties, and creates the uniqueness
+  constraint.
 
 - `POST /api/telegram/webhook`
   Receives Telegram webhook updates and delegates supported messages to the

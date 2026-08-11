@@ -213,11 +213,6 @@ class GraphToolRoutingPolicy:
             normalized,
         ):
             return "listSystems"
-        if re.search(r"\b(list|show|which|what are|get)\b", normalized) and re.search(
-            r"\b(protocol|protocols|interfaces|channels)\b",
-            normalized,
-        ):
-            return "listProtocols"
         return None
 
 

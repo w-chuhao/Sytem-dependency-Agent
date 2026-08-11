@@ -81,14 +81,14 @@ export function buildGraphElements({
       const degree = nodeDegrees.get(node.id) || 0;
       const isPrimary = node.id === primaryNodeId;
       const isLarge = isPrimary || (degree >= 3 && degree >= largeDegree);
-      const nodeTier = getNodeTier(node.properties?.tier, node.properties?.systemType);
+      const nodeTier = getNodeTier(undefined, node.properties?.systemType);
       const nodeSize = getNodeVisualSize(nodeTier, isPrimary, isLarge);
       const wrapLength = isPrimary ? 15 : isLarge ? 13 : nodeTier === "app" ? 12 : 10;
 
       return {
         data: {
           id: node.id,
-          label: wrapNodeLabel(node.id, wrapLength),
+          label: wrapNodeLabel(String(node.properties?.name || node.id), wrapLength),
           degree,
           nodeTier,
           nodeScope: getNodeScope(node.properties?.systemType),
@@ -114,13 +114,8 @@ export function buildGraphElements({
         id: `${edge.from}->${edge.to}`,
         source: edge.from,
         target: edge.to,
-        label: edge.protocol || "AFFECTS",
-        protocol: edge.protocol || "AFFECTS",
-        protocal: edge.protocal || "",
-        interactionType: edge.interactionType || "",
-        impact: edge.impact || "",
+        label: "AFFECTS",
         propagate: typeof edge.propagate === "boolean" ? edge.propagate : true,
-        reason: edge.reason || "",
         properties: edge.properties || {}
       }
     }))

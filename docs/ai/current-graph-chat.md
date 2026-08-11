@@ -75,8 +75,6 @@ getSystemById
 listSystems
 countSystems
 listSystemTypes
-listProtocols
-getEdgesByProtocol
 getSystemsByType
 groupSystemsByType
 getDownstreamGraph
@@ -85,11 +83,9 @@ listRootCauses
 getFullGraph
 ```
 
-These tools use the current tier-aware Neo4j graph schema. `System` nodes may
-include `displayName`, `systemType`, `tier`, `componentKind`, `ownerDomain`,
-and `ownerDomain`. Directed `AFFECTS` relationships may include `protocol`,
-`interactionType`, `impact`, `propagate`, and `reason`; the relationship
-direction is failure-impact direction.
+These tools use the simplified Neo4j schema. `System` nodes contain `systemId`,
+`name`, `normalizedName`, and `systemType`. Directed `AFFECTS` relationships
+contain only `propagate`; their direction is failure-impact direction.
 
 `SessionMemoryToolProvider` exposes an advisory same-session memory proposal
 tool:

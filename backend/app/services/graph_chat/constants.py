@@ -3,7 +3,7 @@
 import re
 
 EXPLAINABLE_GRAPH_TOOLS = {"getDownstreamGraph", "listAffectedSystems", "listRootCauses"}
-LOW_RISK_GRAPH_TOOLS = {"listSystems", "countSystems", "listProtocols", "listSystemTypes", "getSystemById"}
+LOW_RISK_GRAPH_TOOLS = {"listSystems", "countSystems", "listSystemTypes", "getSystemById"}
 VERIFICATION_KEYWORD_PATTERN = re.compile(
     r"\b(because|caused by|cause of|likely|root cause|root-cause|root causes|impact|impacts|impacted)\b",
     re.IGNORECASE,
@@ -11,7 +11,7 @@ VERIFICATION_KEYWORD_PATTERN = re.compile(
 
 GRAPH_INTENT_CLASSIFIER_INSTRUCTIONS = [
     "Classify whether the user's message should use the dependency graph tools.",
-    "The product is a system dependency graph viewer with read-only graph tools for systems, services, nodes, dependencies, affected/downstream impact, upstream root causes, protocols, edges, system types, and graph summaries.",
+    "The product is a system dependency graph viewer with read-only graph tools for systems, nodes, dependencies, affected/downstream impact, upstream root causes, system types, and graph summaries.",
     "Classify natural phrasing as graph_query when it asks what breaks, who is hit, what is impacted, what depends on something, why something failed, or asks about graph inventory.",
     "Classify requests to look up, search, recall, retrieve, or check existing stored memory as graph_query with possibleGraphIntent memory_retrieval.",
     "Classify explicit requests to remember, save, store, or add historic incident reports, postmortems, root causes, resolutions, impact notes, or failure patterns as memory_curation.",
@@ -29,7 +29,7 @@ NEEDS_CLARIFICATION_CONTEXT = {
     "policy": "Ask for the missing graph detail without claiming database results were found.",
     "alternatives": [
         "Ask about a specific system ID.",
-        "Ask for affected systems, root causes, protocols, or system types.",
+        "Ask for affected systems, root causes, or system types.",
         "Ask to list systems first.",
     ],
 }
@@ -59,6 +59,6 @@ SAFE_QUERY_FAILURE_CONTEXT = {
     "alternatives": [
         "Ask whether a specific system exists.",
         "Ask to show a system by its exact systemId.",
-        "Ask to list systems, protocols, system types, or graph dependencies.",
+        "Ask to list systems, system types, or graph dependencies.",
     ],
 }

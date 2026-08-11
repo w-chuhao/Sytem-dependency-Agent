@@ -2,3 +2,11 @@ __pycache__/
 .pytest_cache/
 *.py[cod]
 outputs/
+postgres.env
+/.codex-work/
+/tmp/
+/work/
+/*.pptx
+/*.xlsx
+/*.xls
+/*.zip

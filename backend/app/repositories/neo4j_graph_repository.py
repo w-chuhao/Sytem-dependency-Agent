@@ -1,11 +1,14 @@
 """Neo4j repository for dependency graph queries and response mapping."""
 
 from collections.abc import Callable
+import re
 from typing import Any
 
 from ..core.neo4j import get_session
 from ..utils.plain_value import to_plain_value
 from .graph_queries import (
+    APPLY_SIMPLIFIED_SCHEMA_QUERY,
+    CREATE_NORMALIZED_NAME_CONSTRAINT_QUERY,
     GET_AFFECTED_QUERY,
     GET_DOWNSTREAM_QUERY,
     GET_EDGES_BY_PROTOCOL_QUERY,
@@ -16,40 +19,35 @@ from .graph_queries import (
     GET_SYSTEM_BY_ID_QUERY,
     GET_SYSTEM_CANDIDATES_QUERY,
     GET_SYSTEMS_BY_IDS_QUERY,
+    GET_SYSTEM_RECORDS_QUERY,
     GET_SYSTEM_TYPES_QUERY,
     GET_SYSTEMS_BY_TYPE_QUERY,
     GET_SYSTEMS_QUERY,
+    INSPECT_SIMPLIFIED_SCHEMA_QUERY,
     MERGE_EDGE_QUERY,
     MERGE_SYSTEM_QUERY,
     UPSERT_DEPENDENCY_ROW_QUERY,
     UPSERT_SYSTEM_NODE_QUERY,
 )
 
-OMITTED_NODE_PROPERTIES = {"environment"}
+OMITTED_NODE_PROPERTIES = {"displayName", "tier", "componentKind", "ownerDomain", "environment"}
 GENERIC_NODE_FIELDS = {
     "systemId": "node.systemId",
-    "displayName": "node.displayName",
+    "name": "node.name",
     "systemType": "node.systemType",
-    "tier": "node.tier",
-    "componentKind": "node.componentKind",
-    "ownerDomain": "node.ownerDomain",
 }
 GENERIC_REL_FIELDS = {
-    "protocol": "coalesce(rel.protocol, rel.protocal)",
-    "interactionType": "rel.interactionType",
-    "impact": "rel.impact",
     "propagate": "coalesce(rel.propagate, true)",
-    "reason": "rel.reason",
 }
-NODE_GROUP_FIELDS = {"systemType", "tier", "componentKind", "ownerDomain"}
-EDGE_GROUP_FIELDS = {"protocol", "interactionType", "impact", "propagate"}
+NODE_GROUP_FIELDS = {"systemType"}
+EDGE_GROUP_FIELDS = {"propagate"}
 
 
 def _record_value(record: Any, key: str) -> Any:
     """Read a field from Neo4j records or test doubles."""
 
     if isinstance(record, dict):
-        return record[key]
+        return record.get(key)
 
     if hasattr(record, "get"):
         return record.get(key)
@@ -108,12 +106,6 @@ class DownstreamGraphProjection:
         relationship_properties = dict(relationship)
         source = start_properties.get("systemId")
         target = end_properties.get("systemId")
-        protocol = (
-            relationship_properties.get("protocol")
-            or relationship_properties.get("protocal")
-            or "AFFECTS"
-        )
-
         if not source or not target:
             return
 
@@ -122,16 +114,11 @@ class DownstreamGraphProjection:
         self.edges[f"{source}->{target}"] = {
             "from": source,
             "to": target,
-            "protocol": protocol,
-            "interactionType": relationship_properties.get("interactionType", ""),
-            "impact": relationship_properties.get("impact", ""),
             "propagate": relationship_properties.get("propagate", True),
-            "reason": relationship_properties.get("reason", ""),
             "properties": {
                 "source": source,
                 "target": target,
-                "protocol": protocol,
-                **to_plain_value(relationship_properties),
+                "propagate": relationship_properties.get("propagate", True),
             },
         }
 
@@ -195,7 +182,15 @@ class Neo4jGraphRepository:
         edges = payload.get("edges", [])
 
         with self._session_factory() as session:
-            session.run(MERGE_SYSTEM_QUERY, {"systemId": system_id, "systemType": system_type})
+            session.run(
+                MERGE_SYSTEM_QUERY,
+                {
+                    "systemId": system_id,
+                    "name": str(payload.get("name") or system_id).strip(),
+                    "normalizedName": _normalize_name(payload.get("name") or system_id),
+                    "systemType": system_type,
+                },
+            )
 
             for edge in edges:
                 session.run(
@@ -203,7 +198,6 @@ class Neo4jGraphRepository:
                     {
                         "systemId": system_id,
                         "targetSystemId": edge["targetSystemId"],
-                        "protocol": edge["protocol"],
                         "propagate": edge["propagate"],
                     },
                 )
@@ -225,6 +219,43 @@ class Neo4jGraphRepository:
         """Return all known system identifiers for selectors and autocomplete."""
 
         return self._run_scalar_list(GET_SYSTEMS_QUERY, "systemId")
+
+    def list_system_records(self) -> list[dict[str, Any]]:
+        """Return canonical identity fields used by import name resolution."""
+
+        return [
+            {
+                "systemId": _record_value(record, "systemId"),
+                "name": _record_value(record, "name"),
+                "normalizedName": _record_value(record, "normalizedName"),
+                "systemType": _record_value(record, "systemType"),
+            }
+            for record in self._run_records(GET_SYSTEM_RECORDS_QUERY)
+        ]
+
+    def inspect_simplified_schema(self) -> list[dict[str, Any]]:
+        """Return proposed canonical node identities without changing Neo4j."""
+
+        return [
+            {
+                "systemId": _record_value(record, "systemId"),
+                "name": _record_value(record, "name"),
+                "normalizedName": _record_value(record, "normalizedName"),
+                "systemType": _record_value(record, "systemType"),
+            }
+            for record in self._run_records(INSPECT_SIMPLIFIED_SCHEMA_QUERY)
+        ]
+
+    def apply_simplified_schema(self) -> dict[str, int]:
+        """Backfill canonical properties, remove deprecated data, and constrain names."""
+
+        records = self._run_records(APPLY_SIMPLIFIED_SCHEMA_QUERY)
+        self._run_records(CREATE_NORMALIZED_NAME_CONSTRAINT_QUERY)
+        record = records[0] if records else {}
+        return {
+            "nodeCount": int(_record_value(record, "nodeCount") or 0),
+            "relationshipCount": int(_record_value(record, "relationshipCount") or 0),
+        }
 
     def list_system_types(self) -> list[str]:
         """Return distinct system type values from the graph."""
@@ -266,13 +297,13 @@ class Neo4jGraphRepository:
         return self._group_systems_by_property(system_ids, "systemType")
 
     def group_systems_by_tier(self, system_ids: list[str]) -> dict[str, Any]:
-        return self._group_systems_by_property(system_ids, "tier")
+        return {"groups": [], "count": 0, "missingSystemIds": list(system_ids)}
 
     def group_systems_by_component_kind(self, system_ids: list[str]) -> dict[str, Any]:
-        return self._group_systems_by_property(system_ids, "componentKind")
+        return {"groups": [], "count": 0, "missingSystemIds": list(system_ids)}
 
     def group_systems_by_owner_domain(self, system_ids: list[str]) -> dict[str, Any]:
-        return self._group_systems_by_property(system_ids, "ownerDomain")
+        return {"groups": [], "count": 0, "missingSystemIds": list(system_ids)}
 
     def _group_systems_by_property(self, system_ids: list[str], property_key: str) -> dict[str, Any]:
         """Group system IDs by one allowlisted node property from the fixed query."""
@@ -321,15 +352,11 @@ class Neo4jGraphRepository:
             result = session.run(
                 UPSERT_DEPENDENCY_ROW_QUERY,
                 {
-                    **self._source_node_params(payload),
+                    "sourceSystemId": str(payload.get("sourceSystemId") or "").strip(),
                     "targetSystemId": str(payload.get("targetSystemId") or "").strip(),
-                    "protocol": str(payload.get("protocol") or "AFFECTS").strip() or "AFFECTS",
-                    "interactionType": str(payload.get("interactionType") or "").strip(),
-                    "impact": str(payload.get("impact") or "").strip(),
                     "propagate": payload.get("propagate")
                     if isinstance(payload.get("propagate"), bool)
                     else True,
-                    "reason": str(payload.get("reason") or "").strip(),
                 },
             )
             records = _result_records(result)
@@ -516,20 +543,14 @@ class Neo4jGraphRepository:
         if not source or not target:
             return
         relationship_properties = dict(relationship)
-        protocol = relationship_properties.get("protocol") or relationship_properties.get("protocal") or "AFFECTS"
         edges[f"{source}->{target}"] = {
             "from": source,
             "to": target,
-            "protocol": protocol,
-            "interactionType": relationship_properties.get("interactionType", ""),
-            "impact": relationship_properties.get("impact", ""),
             "propagate": relationship_properties.get("propagate", True),
-            "reason": relationship_properties.get("reason", ""),
             "properties": {
                 "source": source,
                 "target": target,
-                "protocol": protocol,
-                **to_plain_value(relationship_properties),
+                "propagate": relationship_properties.get("propagate", True),
             },
         }
 
@@ -585,15 +606,15 @@ class Neo4jGraphRepository:
         ]
 
     def _source_node_params(self, payload: dict[str, Any]) -> dict[str, Any]:
-        """Build non-empty-preserving source node parameters for import upserts."""
+        """Build canonical node parameters for import upserts."""
 
+        system_id = str(payload.get("systemId") or payload.get("sourceSystemId") or "").strip()
+        name = str(payload.get("name") or payload.get("sourceNodeName") or system_id).strip()
         return {
-            "sourceSystemId": str(payload.get("sourceSystemId") or "").strip(),
-            "sourceDisplayName": str(payload.get("sourceDisplayName") or "").strip(),
-            "sourceSystemType": str(payload.get("sourceSystemType") or "").strip(),
-            "sourceTier": str(payload.get("sourceTier") or "").strip(),
-            "sourceComponentKind": str(payload.get("sourceComponentKind") or "").strip(),
-            "sourceOwnerDomain": str(payload.get("sourceOwnerDomain") or "").strip(),
+            "systemId": system_id,
+            "name": name,
+            "normalizedName": _normalize_name(name),
+            "systemType": str(payload.get("systemType") or payload.get("sourceNodeType") or "").strip(),
         }
 
     def _map_system(self, record: Any) -> dict[str, Any]:
@@ -608,13 +629,12 @@ class Neo4jGraphRepository:
         """Serialize a node-only CSV import response."""
 
         return {
-            "sourceSystemId": _record_value(record, "sourceSystemId"),
+            "systemId": _record_value(record, "systemId"),
+            "sourceSystemId": _record_value(record, "systemId"),
             "targetSystemId": "",
-            "sourceDisplayName": _record_value(record, "sourceDisplayName"),
-            "sourceSystemType": _record_value(record, "sourceSystemType"),
-            "sourceTier": _record_value(record, "sourceTier"),
-            "sourceComponentKind": _record_value(record, "sourceComponentKind"),
-            "sourceOwnerDomain": _record_value(record, "sourceOwnerDomain"),
+            "name": _record_value(record, "name"),
+            "normalizedName": _record_value(record, "normalizedName"),
+            "systemType": _record_value(record, "systemType"),
         }
 
     def _map_dependency_row(self, record: Any) -> dict[str, Any]:
@@ -623,16 +643,11 @@ class Neo4jGraphRepository:
         return {
             "sourceSystemId": _record_value(record, "sourceSystemId"),
             "targetSystemId": _record_value(record, "targetSystemId"),
-            "sourceDisplayName": _record_value(record, "sourceDisplayName"),
-            "sourceSystemType": _record_value(record, "sourceSystemType"),
-            "sourceTier": _record_value(record, "sourceTier"),
-            "sourceComponentKind": _record_value(record, "sourceComponentKind"),
-            "sourceOwnerDomain": _record_value(record, "sourceOwnerDomain"),
-            "protocol": _record_value(record, "protocol"),
-            "interactionType": _record_value(record, "interactionType"),
-            "impact": _record_value(record, "impact"),
+            "sourceNodeName": _record_value(record, "sourceNodeName"),
+            "sourceNodeType": _record_value(record, "sourceNodeType"),
+            "targetNodeName": _record_value(record, "targetNodeName"),
+            "targetNodeType": _record_value(record, "targetNodeType"),
             "propagate": to_plain_value(_record_value(record, "propagate")),
-            "reason": _record_value(record, "reason"),
         }
 
     def _map_full_node(self, record: Any) -> dict[str, Any]:
@@ -653,33 +668,16 @@ class Neo4jGraphRepository:
 
         source = _record_value(record, "from")
         target = _record_value(record, "to")
-        protocol = _record_value(record, "protocol") or "AFFECTS"
-        protocal = _record_value(record, "protocal")
-        interaction_type = _record_value(record, "interactionType")
-        impact = _record_value(record, "impact")
         propagate = _record_value(record, "propagate")
-        reason = _record_value(record, "reason")
-        properties = to_plain_value(_record_value(record, "properties") or {})
 
         return {
             "from": source,
             "to": target,
-            "protocol": protocol,
-            "protocal": protocal,
-            "interactionType": interaction_type,
-            "impact": impact,
             "propagate": to_plain_value(propagate),
-            "reason": reason,
             "properties": {
                 "source": source,
                 "target": target,
-                "protocol": protocol,
-                "protocal": protocal,
-                "interactionType": interaction_type,
-                "impact": impact,
                 "propagate": to_plain_value(propagate),
-                "reason": reason,
-                **properties,
             },
         }
 
@@ -700,10 +698,18 @@ def _split_identifier_tokens(value: str) -> list[str]:
     return tokens
 
 
+def _normalize_name(value: Any) -> str:
+    """Normalize node names without importing service-layer code."""
+
+    return re.sub(r"[^a-z0-9]+", "", str(value or "").strip().lower())
+
+
 def _node_properties(properties: dict[str, Any]) -> dict[str, Any]:
     """Remove deprecated node properties before returning graph data."""
 
     plain_properties = to_plain_value(properties)
+    if not plain_properties.get("name"):
+        plain_properties["name"] = plain_properties.get("displayName") or plain_properties.get("systemId")
     return {
         key: value
         for key, value in plain_properties.items()

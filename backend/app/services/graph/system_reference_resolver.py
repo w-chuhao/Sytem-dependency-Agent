@@ -86,6 +86,10 @@ class SystemReferenceResolver:
         if not trimmed:
             return self._not_found_response(trimmed, [])
 
+        canonical_name_result = self._resolve_canonical_name(trimmed)
+        if canonical_name_result is not None:
+            return canonical_name_result
+
         db_candidates = self.graph_service.list_system_candidates(trimmed, self.candidate_limit)
         candidate_pool = db_candidates or self.graph_service.list_systems()
         exact_match = self._find_exact_or_normalized_match(trimmed, candidate_pool)
@@ -123,6 +127,44 @@ class SystemReferenceResolver:
             "closestSystemId": ranked[0]["systemId"] if ranked else None,
             "candidates": ranked,
         }
+
+    def _resolve_canonical_name(self, raw_name: str) -> dict[str, Any] | None:
+        """Resolve canonical node names before falling back to legacy ID ranking."""
+
+        if not hasattr(self.graph_service, "list_system_records"):
+            return None
+        records = self.graph_service.list_system_records()
+        normalized = normalize_identifier(raw_name)
+        exact = [
+            record for record in records
+            if normalized in {
+                normalize_identifier(record.get("name", "")),
+                normalize_identifier(record.get("systemId", "")),
+            }
+        ]
+        if len(exact) == 1:
+            return self._resolved_response(exact[0]["systemId"], "Exact or normalized node name match")
+
+        typo_matches = [
+            record for record in records
+            if edit_distance(normalized, normalize_identifier(record.get("name", "")), self.AUTO_RESOLVE_EDIT_DISTANCE)
+            <= self.AUTO_RESOLVE_EDIT_DISTANCE
+        ]
+        if len(typo_matches) == 1:
+            return self._resolved_response(typo_matches[0]["systemId"], "Unique node name typo within two edits")
+        if len(typo_matches) > 1:
+            candidates = [
+                {"systemId": record["systemId"], "name": record.get("name", ""), "score": 0, "reasons": ["Node name within two edits"]}
+                for record in typo_matches[:6]
+            ]
+            return {
+                "status": "ambiguous",
+                "message": self._build_not_found_message(raw_name, candidates),
+                "resolvedSystemId": None,
+                "closestSystemId": candidates[0]["systemId"],
+                "candidates": candidates,
+            }
+        return None
 
     # Finds an exact match after case and separator normalization.
     def _find_exact_or_normalized_match(self, raw_system_id: str, candidate_pool: list[str]) -> str | None:

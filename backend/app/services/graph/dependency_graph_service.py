@@ -5,20 +5,14 @@ from typing import Any
 from ...repositories.neo4j_graph_repository import Neo4jGraphRepository
 
 
-ALLOWED_SYSTEM_QUERY_FIELDS = {"systemId", "displayName", "systemType", "tier", "componentKind", "ownerDomain"}
-ALLOWED_DEPENDENCY_QUERY_FIELDS = {"protocol", "interactionType", "impact", "propagate", "reason"}
+ALLOWED_SYSTEM_QUERY_FIELDS = {"systemId", "name", "systemType"}
+ALLOWED_DEPENDENCY_QUERY_FIELDS = {"propagate"}
 ALLOWED_QUERY_OPERATORS = {"equals", "in", "contains", "exists"}
 ALLOWED_QUERY_SCOPES = {"source", "target", "any"}
 ALLOWED_RETURN_SHAPES = {"graph", "systems", "edges", "count", "groups"}
 ALLOWED_GROUP_BY_FIELDS = {
     "",
     "systemType",
-    "tier",
-    "componentKind",
-    "ownerDomain",
-    "protocol",
-    "interactionType",
-    "impact",
     "propagate",
 }
 MAX_GENERIC_QUERY_DEPTH = 4
@@ -39,12 +33,10 @@ class EdgeRequestMapper:
         for edge in raw_edges:
             normalized = {
                 "targetSystemId": str((edge or {}).get("targetSystemId") or "").strip(),
-                "protocol": str((edge or {}).get("protocol") or "").strip(),
                 "propagate": (edge or {}).get("propagate"),
             }
             if (
                 normalized["targetSystemId"]
-                or normalized["protocol"]
                 or normalized["propagate"] is not None
             ):
                 edges.append(normalized)
@@ -56,7 +48,6 @@ class EdgeRequestMapper:
         """Perform has invalid rows."""
         return any(
             not edge["targetSystemId"]
-            or not edge["protocol"]
             or not isinstance(edge["propagate"], bool)
             for edge in edges
         )
@@ -77,15 +68,16 @@ class DependencyGraphService:
         edges = EdgeRequestMapper.sanitize_many(payload.get("edges"))
         normalized = {
             "systemId": str(payload.get("systemId") or "").strip(),
+            "name": str(payload.get("name") or payload.get("systemId") or "").strip(),
             "systemType": str(payload.get("systemType") or "").strip(),
             "edges": edges,
         }
 
-        if not normalized["systemId"] or not normalized["systemType"]:
-            raise ValueError("systemId and systemType are required.")
+        if not normalized["systemId"] or not normalized["name"] or normalized["systemType"] not in {"Internal", "External"}:
+            raise ValueError("systemId, name, and an Internal or External systemType are required.")
 
         if EdgeRequestMapper.has_invalid_rows(edges):
-            raise ValueError("Each edge requires targetSystemId, protocol, and propagate.")
+            raise ValueError("Each edge requires targetSystemId and propagate.")
 
         return self._repository.create_system_with_dependencies(normalized)
 
@@ -98,6 +90,11 @@ class DependencyGraphService:
     def list_systems(self) -> list[str]:
         """Return systems."""
         return self._repository.list_systems()
+
+    def list_system_records(self) -> list[dict[str, Any]]:
+        """Return canonical node identity records for safe CSV matching."""
+
+        return self._repository.list_system_records()
 
     # Returns distinct system type values from the graph.
     def list_system_types(self) -> list[str]:

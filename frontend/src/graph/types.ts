@@ -11,12 +11,7 @@ export type GraphNode = {
 export type GraphEdge = {
   from: string;
   to: string;
-  protocol?: string;
-  protocal?: string;
-  interactionType?: string;
-  impact?: string;
   propagate?: boolean;
-  reason?: string;
   properties?: GraphProperties;
 };
 

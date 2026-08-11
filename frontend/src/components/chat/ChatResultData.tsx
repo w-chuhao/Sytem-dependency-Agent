@@ -59,16 +59,12 @@ function getEdgeTarget(edge) {
 function edgeLabel(edge) {
   const source = getEdgeSource(edge);
   const target = getEdgeTarget(edge);
-  const protocol = edge?.protocol || edge?.properties?.protocol || "AFFECTS";
-  return source && target ? `${source} -> ${target} via ${protocol}` : `Dependency via ${protocol}`;
+  return source && target ? `${source} -> ${target}` : "AFFECTS dependency";
 }
 
 function edgeMeta(edge) {
   return [
-    edge?.interactionType ? `interaction: ${edge.interactionType}` : "",
-    edge?.impact ? `impact: ${edge.impact}` : "",
     typeof edge?.propagate === "boolean" ? `propagate: ${edge.propagate ? "true" : "false"}` : "",
-    edge?.reason ? edge.reason : ""
   ].filter(Boolean);
 }
 

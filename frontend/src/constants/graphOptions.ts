@@ -19,12 +19,6 @@ export const QUERY_MODE_META = {
     description:
       "Inspect probable origin systems and shortest-hop failure paths."
   },
-  "edges-by-protocol": {
-    eyebrow: "Link Filter",
-    title: "Isolate relationships by protocol",
-    description:
-      "Reduce the graph to specific interaction types and inspect the connected systems."
-  },
   "systems-by-type": {
     eyebrow: "Node Filter",
     title: "Focus on systems by classification",

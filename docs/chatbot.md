@@ -126,8 +126,6 @@ Dependency graph tools:
 | `listSystems` | List all system IDs |
 | `countSystems` | Count stored systems |
 | `listSystemTypes` | List distinct system types |
-| `listProtocols` | List distinct dependency protocols |
-| `getEdgesByProtocol` | List direct edges for one protocol, including relationship metadata |
 | `getSystemsByType` | List systems matching one type |
 | `groupSystemsByType` | Group explicit or previous-result systems by `systemType` |
 | `getDownstreamGraph` | Get the direct downstream graph for one system, including node and edge metadata |
@@ -146,10 +144,9 @@ not persist by itself; the backend validates proposals before updating
 `session_state`. Durable operational learnings use shared long-term memory
 tools instead of user preference memory.
 
-Neo4j graph tools expose the tier-aware schema. `System` nodes may include
-`displayName`, `systemType`, `tier`, `componentKind`, `ownerDomain`, and
-`ownerDomain`. `AFFECTS` relationships may include `protocol`,
-`interactionType`, `impact`, `propagate`, and `reason`. `AFFECTS` direction is
+Neo4j graph tools expose the simplified schema. `System` nodes contain
+`systemId`, `name`, `normalizedName`, and `systemType`. `AFFECTS` relationships
+contain only `propagate`. `AFFECTS` direction is
 failure-impact direction: if the source node is down, degraded, or changed, the
 target node may be affected.
 
@@ -222,7 +219,7 @@ Useful future tool families:
 
 | Tool family | Example purpose |
 | --- | --- |
-| Generic graph query | Impact/root-cause traversal with direction, depth, protocol, tier, owner, and propagation filters |
+| Generic graph query | Impact/root-cause traversal with direction, depth, node name/type, and propagation filters |
 | OpenSearch evidence search | Hybrid keyword/vector retrieval across runbooks, incidents, tickets, alerts, and investigation summaries |
 | Full source fetch | Retrieve the full source document or larger context after a search hit |
 | Log search | Search recent or historical logs through the chosen log backend |

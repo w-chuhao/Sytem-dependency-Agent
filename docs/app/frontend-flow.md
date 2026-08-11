@@ -82,7 +82,6 @@ getDownstreamGraph  -> impact-analysis
 listRootCauses      -> root-cause-analysis
 getSystemById       -> select-system
 getSystemsByType    -> systems-by-type
-getEdgesByProtocol  -> edges-by-protocol
 ```
 
 The graph then reloads or highlights matching nodes/edges through normal graph

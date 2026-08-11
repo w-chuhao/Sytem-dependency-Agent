@@ -26,16 +26,14 @@ export function getImportRowStatus(row) {
  * Builds the compact relationship summary shown in each import preview row.
  */
 export function getImportRowSummary(mapped) {
-  if (!mapped.targetSystemId) {
-    return `${mapped.sourceSystemId || "-"} (node only)`;
+  if (!mapped.targetNodeName) {
+    return `${mapped.sourceNodeName || "-"} (node only)`;
   }
 
-  const details = [mapped.protocol, mapped.impact].filter(Boolean).join(", ") || "AFFECTS";
-
   return [
-    mapped.sourceSystemId || "-",
+    mapped.sourceNodeName || "-",
     "->",
-    mapped.targetSystemId || "-",
-    `(${details})`
+    mapped.targetResolution?.resolvedNodeName || mapped.targetNodeName || "-",
+    `(propagate: ${String(mapped.propagate)})`
   ].join(" ");
 }

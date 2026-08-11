@@ -39,19 +39,21 @@ apply: false -> preview rows and return validation issues
 apply: true  -> persist valid node and dependency rows to Neo4j
 ```
 
-Each CSV row creates or updates the source `System` node. If `target_system_id`
-is present, the same row also creates or updates one directed `AFFECTS` edge to
-an existing Neo4j node or a node planned as a `source_system_id` elsewhere in
-the same CSV batch. The current recommended headers are:
+Each CSV row creates or updates the source `System` node. If `target_node_name`
+is present, the row also creates or updates one directed `AFFECTS` edge. Targets
+can resolve to Neo4j nodes, nodes planned elsewhere in the batch, or new nodes
+when a target type is supplied. The canonical headers are:
 
 ```text
-source_system_id,source_display_name,source_system_type,source_tier,source_component_kind,source_owner_domain,target_system_id,protocol,interaction_type,impact,propagate,reason
+source_node_name,source_node_type,target_node_name,target_node_type,propagate
 ```
 
 Rows without a target are node-only. Rows with a target are node-plus-edge rows
-and require `protocol`, `interaction_type`, `impact`, and `propagate`. The
-source is the failure source and the target is the affected component; for a
-three-tier stack this usually means `database -> app -> web`.
+and require a strict boolean `propagate`. Existing targets may omit type; new
+targets require `Internal` or `External`. Exact/normalized names and one unique
+typo within two edits resolve automatically. Ambiguous or partial matches block
+apply and show candidates. The source is the failure source and the target is
+the affected component.
 
 After a successful apply, the frontend calls `refreshAll()` so the graph reloads
 from Neo4j.

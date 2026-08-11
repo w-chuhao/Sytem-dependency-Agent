@@ -16,9 +16,6 @@ from ..workflow_state import AgentState
 
 GROUPING_TOOLS = {
     "groupSystemsByType",
-    "groupSystemsByTier",
-    "groupSystemsByComponentKind",
-    "groupSystemsByOwnerDomain",
 }
 SYSTEM_STATUS_MEMORY_SIGNALS = re.compile(
     r"\b("

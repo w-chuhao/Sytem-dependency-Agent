@@ -10,6 +10,7 @@ from .graph_chat_support import (
 )
 from .dependency_graph_service import DependencyGraphService, GraphService
 from .system_reference_resolver import SystemReferenceResolver, normalize_identifier
+from .schema_migration_service import GraphSchemaMigrationService
 
 __all__ = [
     "DestructiveGraphRequestPolicy",
@@ -20,6 +21,7 @@ __all__ = [
     "GraphService",
     "GraphToolResultSummarizer",
     "SystemReferenceResolver",
+    "GraphSchemaMigrationService",
     "extract_json",
     "normalize_identifier",
 ]

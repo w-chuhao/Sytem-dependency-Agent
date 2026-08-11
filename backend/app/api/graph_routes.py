@@ -12,7 +12,6 @@ class EdgeInput(BaseModel):
     """Dependency edge submitted when creating or updating a system."""
 
     targetSystemId: str = ""
-    protocol: str = ""
     propagate: bool | None = None
 
 
@@ -20,6 +19,7 @@ class CreateSystemRequest(BaseModel):
     """Payload for creating a system and optional relationships."""
 
     systemId: str = ""
+    name: str = ""
     systemType: str = ""
     edges: list[EdgeInput] = Field(default_factory=list)
 

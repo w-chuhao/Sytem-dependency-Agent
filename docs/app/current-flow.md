@@ -115,10 +115,9 @@ Neo4j:
 
 - Source of truth for `System` nodes.
 - Source of truth for directed `AFFECTS` relationships.
-- Stores node metadata such as `tier`, `componentKind`, and `ownerDomain`.
-- Stores edge metadata such as `protocol`, `interactionType`, `impact`,
-  `propagate`, and `reason`.
-- Owns dependency traversal, protocol filters, type filters, and graph topology.
+- Stores stable node IDs, globally unique names, and Internal/External types.
+- Stores only `propagate` on `AFFECTS` relationships.
+- Owns dependency traversal, type filters, and graph topology.
 
 Postgres:
 

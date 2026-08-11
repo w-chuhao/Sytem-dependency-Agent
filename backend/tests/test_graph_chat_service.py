@@ -1323,12 +1323,9 @@ def test_graph_tool_metadata_registers_current_tools():
     assert GRAPH_TOOL_METADATA["listAffectedSystems"].requires_resolved_system is True
     assert GRAPH_TOOL_METADATA["groupSystemsByType"].mode == "read_only"
     assert GRAPH_TOOL_METADATA["groupSystemsByType"].requires_resolved_system is False
-    assert GRAPH_TOOL_METADATA["groupSystemsByTier"].mode == "read_only"
-    assert GRAPH_TOOL_METADATA["groupSystemsByTier"].requires_resolved_system is False
-    assert GRAPH_TOOL_METADATA["groupSystemsByComponentKind"].mode == "read_only"
-    assert GRAPH_TOOL_METADATA["groupSystemsByComponentKind"].requires_resolved_system is False
-    assert GRAPH_TOOL_METADATA["groupSystemsByOwnerDomain"].mode == "read_only"
-    assert GRAPH_TOOL_METADATA["groupSystemsByOwnerDomain"].requires_resolved_system is False
+    assert "groupSystemsByTier" not in GRAPH_TOOL_METADATA
+    assert "groupSystemsByComponentKind" not in GRAPH_TOOL_METADATA
+    assert "groupSystemsByOwnerDomain" not in GRAPH_TOOL_METADATA
     assert GRAPH_TOOL_METADATA["queryDependencyGraph"].mode == "read_only"
     assert GRAPH_TOOL_METADATA["queryDependencyGraph"].requires_resolved_system is True
     assert GRAPH_TOOL_METADATA["countSystems"].requires_resolved_system is False
@@ -1352,9 +1349,9 @@ def test_dependency_graph_tool_provider_registers_grouping_tool():
     tool_names = {tool.name for tool in DependencyGraphToolProvider().build_tools()}
 
     assert "groupSystemsByType" in tool_names
-    assert "groupSystemsByTier" in tool_names
-    assert "groupSystemsByComponentKind" in tool_names
-    assert "groupSystemsByOwnerDomain" in tool_names
+    assert "groupSystemsByTier" not in tool_names
+    assert "groupSystemsByComponentKind" not in tool_names
+    assert "groupSystemsByOwnerDomain" not in tool_names
 
 
 # Verifies the explicit LangGraph loop records a multi-step tool trace.
@@ -1723,7 +1720,7 @@ def test_langgraph_agent_blocks_stale_grouping_for_new_outage_prompt():
     model_client = SequenceModelClient(
         [
             (
-                '{"type":"tool_call","tool":"groupSystemsByOwnerDomain",'
+                '{"type":"tool_call","tool":"groupSystemsByType",'
                 '"args":{"systemIds":["order-app","payment-app"]},'
                 '"reason":"Incorrectly group previous result set."}'
             ),
@@ -1760,7 +1757,7 @@ def test_langgraph_agent_blocks_stale_grouping_for_new_outage_prompt():
     )
 
     assert [item["tool"] for item in result["toolTrace"]] == [
-        "groupSystemsByOwnerDomain",
+        "groupSystemsByType",
         "resolveSystemReference",
         "listAffectedSystems",
     ]
@@ -2055,7 +2052,7 @@ def test_langgraph_agent_resolves_incident_system_without_capability_suffix():
 def test_langgraph_prompt_includes_text_summary_for_hidden_raw_data():
     """Verify langgraph prompt includes text summary for hidden raw data."""
     assert "UI does not show raw result payloads" in INVESTIGATION_AGENT_PROMPT
-    assert "source -> target via protocol" in INVESTIGATION_AGENT_PROMPT
+    assert "source -> target" in INVESTIGATION_AGENT_PROMPT
     assert "first 10 systems/edges" in INVESTIGATION_AGENT_PROMPT
 
 

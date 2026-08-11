@@ -50,7 +50,7 @@ export function CsvImportPanel({
           className="import-textarea"
           value={csvText}
           onChange={event => setCsvText(event.target.value)}
-          placeholder={"source_system_id,source_display_name,source_system_type,source_tier,source_component_kind,source_owner_domain,target_system_id,protocol,interaction_type,impact,propagate,reason\nAUTH_WEB,Auth Web Portal,Internal,web,frontend,auth,,,,,,\nAUTH_APP,Auth Application,Internal,app,service,auth,ORDER_APP,https,sync_api_call,critical,true,Order app depends on auth app for login and session validation\nAUTH_DB,Auth Database,Internal,database,postgres,auth,AUTH_APP,jdbc,database_dependency,critical,true,Auth app requires auth database for user sessions and credentials"}
+          placeholder={"source_node_name,source_node_type,target_node_name,target_node_type,propagate\nPayment Application,Internal,Payment Web Portal,Internal,true\nPayment Database,Internal,Payment Application,,true"}
           rows={8}
         />
       </label>

@@ -168,8 +168,6 @@ getSystemById
 listSystems
 countSystems
 listSystemTypes
-listProtocols
-getEdgesByProtocol
 getSystemsByType
 groupSystemsByType
 getDownstreamGraph

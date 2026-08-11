@@ -81,3 +81,31 @@ def test_resolver_does_not_auto_resolve_partial_match_to_different_system():
     assert result["closestSystemId"] == "HELIOS_AUTH"
     assert "auth svc" in result["message"]
     assert "HELIOS_AUTH" in result["message"]
+
+
+class CanonicalNameGraphService(StubCandidateGraphService):
+    def list_system_records(self):
+        return [
+            {"systemId": "payment-app", "name": "Payment Application", "systemType": "Internal"},
+            {"systemId": "order-app", "name": "Order Application", "systemType": "Internal"},
+        ]
+
+
+def test_resolver_accepts_canonical_node_name():
+    resolver = SystemReferenceResolver(
+        graph_service=CanonicalNameGraphService(["payment-app", "order-app"]),
+        model_client=NoopModelClient(),
+    )
+    result = resolver.resolve("show payment application", "Payment Application")
+    assert result["status"] == "resolved"
+    assert result["resolvedSystemId"] == "payment-app"
+
+
+def test_resolver_accepts_unique_canonical_name_typo():
+    resolver = SystemReferenceResolver(
+        graph_service=CanonicalNameGraphService(["payment-app", "order-app"]),
+        model_client=NoopModelClient(),
+    )
+    result = resolver.resolve("show paymant application", "Paymant Application")
+    assert result["status"] == "resolved"
+    assert result["resolvedSystemId"] == "payment-app"

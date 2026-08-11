@@ -53,10 +53,10 @@ def test_graph_service_normalizes_generic_dependency_graph_query():
             "startSystemId": " AUTH-SVC ",
             "direction": "downstream",
             "maxDepth": 99,
-            "systemFilters": [{"field": "ownerDomain", "operator": "equals", "value": "payment"}],
-            "dependencyFilters": [{"field": "impact", "operator": "in", "value": ["critical", "degraded"]}],
+            "systemFilters": [{"field": "name", "operator": "contains", "value": "payment"}],
+            "dependencyFilters": [{"field": "propagate", "operator": "equals", "value": True}],
             "returnShape": "groups",
-            "groupBy": "tier",
+            "groupBy": "systemType",
             "limit": 999,
         }
     )
@@ -65,8 +65,8 @@ def test_graph_service_normalizes_generic_dependency_graph_query():
     assert repository.payload["startSystemId"] == "AUTH-SVC"
     assert repository.payload["maxDepth"] == 4
     assert repository.payload["limit"] == 200
-    assert repository.payload["systemFilters"][0]["field"] == "ownerDomain"
-    assert repository.payload["dependencyFilters"][0]["field"] == "impact"
+    assert repository.payload["systemFilters"][0]["field"] == "name"
+    assert repository.payload["dependencyFilters"][0]["field"] == "propagate"
 
 
 def test_graph_service_rejects_unsupported_generic_query_fields():

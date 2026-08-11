@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import CytoscapeComponent from "react-cytoscapejs";
-import { applyStableLayoutSeed, buildGraphLayoutOptions } from "../graph/layout.js";
+import { buildGraphLayoutOptions } from "../graph/layout.js";
 
 /**
  * Renders the Cytoscape graph canvas and viewport control buttons.
@@ -20,7 +20,6 @@ export function GraphPanel({ graph, elements, stylesheet, cyRef, fitSelected, re
 
     const runLayout = () => {
       cyInstance.resize();
-      applyStableLayoutSeed(cyInstance);
       cyInstance.layout(buildGraphLayoutOptions()).run();
     };
 

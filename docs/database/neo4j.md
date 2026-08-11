@@ -25,12 +25,11 @@ Neo4j is the source of truth for dependency graph data.
 It stores:
 
 - `System` nodes identified by stable `systemId` values.
-- Node metadata such as `displayName`, `systemType`, `tier`,
-  `componentKind`, and `ownerDomain`.
+- Canonical node properties `systemId`, `name`, `normalizedName`, and
+  `systemType` (`Internal` or `External`).
 - Directed `AFFECTS` relationships between systems.
-- Relationship properties such as `protocol`, `interactionType`, `impact`,
-  `propagate`, and `reason`.
-- System metadata used by the graph UI, filters, dependency lookup, affected
+- The `propagate` boolean on each relationship.
+- Stable IDs and names used by graph selection, dependency lookup, affected
   system lookup, and root-cause lookup.
 
 `AFFECTS` uses failure-impact direction. A relationship from source to target

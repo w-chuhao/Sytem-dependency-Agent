@@ -10,14 +10,9 @@ PRIMARY_GRAPH_RESULT_TOOLS = {
     "getFullGraph",
     "listSystems",
     "countSystems",
-    "listProtocols",
     "listSystemTypes",
-    "getEdgesByProtocol",
     "getSystemsByType",
     "groupSystemsByType",
-    "groupSystemsByTier",
-    "groupSystemsByComponentKind",
-    "groupSystemsByOwnerDomain",
 }
 
 

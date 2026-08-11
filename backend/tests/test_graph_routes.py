@@ -117,8 +117,9 @@ def test_create_system_route_returns_created_payload():
         "/api/graph/systems",
         json={
             "systemId": "source-system",
+            "name": "Source System",
             "systemType": "Internal",
-            "edges": [{"targetSystemId": "target-system", "protocol": "HTTP", "propagate": True}],
+            "edges": [{"targetSystemId": "target-system", "propagate": True}],
         },
     )
 

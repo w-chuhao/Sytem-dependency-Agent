@@ -58,12 +58,6 @@ class QueryDependencyGraphArgs(BaseModel):
     groupBy: Literal[
         "",
         "systemType",
-        "tier",
-        "componentKind",
-        "ownerDomain",
-        "protocol",
-        "interactionType",
-        "impact",
         "propagate",
     ] = ""
     limit: int = Field(default=100, ge=1, le=200)

@@ -16,8 +16,8 @@ class ToolExecutionDecision:
     message: str = ""
     metadata: ToolMetadata | None = None
 
-GRAPH_QUERY_SYSTEM_FIELDS = {"systemId", "displayName", "systemType", "tier", "componentKind", "ownerDomain"}
-GRAPH_QUERY_DEPENDENCY_FIELDS = {"protocol", "interactionType", "impact", "propagate", "reason"}
+GRAPH_QUERY_SYSTEM_FIELDS = {"systemId", "name", "systemType"}
+GRAPH_QUERY_DEPENDENCY_FIELDS = {"propagate"}
 GRAPH_QUERY_OPERATORS = {"equals", "in", "contains", "exists"}
 GRAPH_QUERY_SCOPES = {"source", "target", "any"}
 

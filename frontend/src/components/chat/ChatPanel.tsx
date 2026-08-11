@@ -129,7 +129,7 @@ export function ChatPanel({
             value={question}
             onChange={event => setQuestion(event.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Ask about affected systems, root causes, protocols, or node details..."
+            placeholder="Ask about affected systems, root causes, system types, or node details..."
             rows={1}
             disabled={loading}
           />
