@@ -23,6 +23,8 @@
 .graph-actions {
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .graph-canvas {

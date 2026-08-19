@@ -6,6 +6,34 @@ hybrid keyword/vector retrieval, strong metadata filtering, aggregations, or
 log-style search over operational evidence. It is a search database/service, not
 just a library and not a text-to-SQL engine.
 
+## Future operational-data flow
+
+This is a roadmap design, not a current implementation. OpenSearch is the fast,
+detailed search layer for high-volume operational data; it is not long-term
+memory and it does not replace Postgres or Neo4j.
+
+```text
+Kubernetes and applications
+  -> logs, events, alerts, and selected telemetry
+  -> OpenSearch indexes for fast search, filtering, and aggregation
+  -> backend typed retrieval tools with a graph-scoped system and time window
+  -> a user- or automation-proposed investigation finding with citations
+  -> Postgres long-term memory after the normal review and lifecycle checks
+```
+
+For example, OpenSearch can locate Payment Application timeout events around a
+deployment and group them by affected service. The platform may then propose a
+compact `failure_pattern` or `investigation_summary` memory that links to the
+OpenSearch query, time range, system IDs, and representative evidence. The raw
+events remain in OpenSearch; only the durable, reviewed lesson is stored in
+Postgres memory.
+
+Automation may create a memory *proposal*, but it must not silently make raw
+telemetry into trusted memory. Postgres continues to own approval status,
+validity, expiration, ownership, and audit history. A future OpenSearch
+`memory_chunks` index is only a rebuildable search projection of those approved
+Postgres records.
+
 Recommended responsibilities:
 
 - Store searchable chunks and metadata for runbooks, incident reports, tickets,

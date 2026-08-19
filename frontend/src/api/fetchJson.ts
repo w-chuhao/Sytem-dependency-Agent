@@ -9,7 +9,7 @@ export async function fetchJson<T = unknown>(url: string, options?: RequestInit)
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.error || "Request failed.");
+      throw new Error(data.error || data.detail || "Request failed.");
     }
 
     return data;

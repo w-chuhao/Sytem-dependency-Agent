@@ -6,6 +6,7 @@ import { MemoryReviewWorkspace } from "./components/MemoryReviewWorkspace.js";
 import { useCsvImport } from "./hooks/useCsvImport.js";
 import { useGraphChat } from "./hooks/useGraphChat.js";
 import { useGraphWorkspace } from "./hooks/useGraphWorkspace.js";
+import { useEvidenceImport } from "./hooks/useEvidenceImport.js";
 
 /**
  * Wires application routes to page-level state orchestration hooks.
@@ -19,6 +20,7 @@ function App() {
   } = useGraphWorkspace();
   const { chatProps } = useGraphChat({ onGraphAction: applyChatGraphAction });
   const { importProps } = useCsvImport({ refreshAll });
+  const { evidenceProps } = useEvidenceImport();
 
   return (
     <BrowserRouter>
@@ -26,7 +28,7 @@ function App() {
         <Routes>
           <Route path="/" element={<Navigate to="/graph" replace />} />
           <Route path="/graph" element={<GraphWorkspace {...graphWorkspaceProps} {...chatProps} />} />
-          <Route path="/import" element={<ImportWorkspace {...importProps} />} />
+          <Route path="/import" element={<ImportWorkspace {...importProps} evidenceProps={evidenceProps} />} />
           <Route path="/memory-review" element={<MemoryReviewWorkspace />} />
           <Route path="*" element={<Navigate to="/graph" replace />} />
         </Routes>

@@ -12,8 +12,9 @@ MERGE_EDGE_QUERY = """
   MATCH (source:System {systemId: $systemId})
   MERGE (target:System {systemId: $targetSystemId})
   MERGE (source)-[r:AFFECTS]->(target)
-  SET r.propagate = $propagate
-  REMOVE r.label, r.protocol, r.protocal, r.interactionType, r.impact, r.reason
+  SET r.propagate = $propagate,
+      r.protocol = $protocol
+  REMOVE r.label, r.protocal, r.interactionType, r.impact, r.reason
 """
 
 UPSERT_SYSTEM_NODE_QUERY = """
@@ -32,14 +33,16 @@ UPSERT_DEPENDENCY_ROW_QUERY = """
   MATCH (source:System {systemId: $sourceSystemId})
   MATCH (target:System {systemId: $targetSystemId})
   MERGE (source)-[r:AFFECTS]->(target)
-  SET r.propagate = $propagate
-  REMOVE r.label, r.protocol, r.protocal, r.interactionType, r.impact, r.reason
+  SET r.propagate = $propagate,
+      r.protocol = $protocol
+  REMOVE r.label, r.protocal, r.interactionType, r.impact, r.reason
   RETURN source.systemId AS sourceSystemId,
          target.systemId AS targetSystemId,
          source.name AS sourceNodeName,
          source.systemType AS sourceNodeType,
          target.name AS targetNodeName,
          target.systemType AS targetNodeType,
+         coalesce(r.protocol, '') AS protocol,
          coalesce(r.propagate, true) AS propagate
 """
 
@@ -72,7 +75,7 @@ GET_SYSTEM_TYPES_QUERY = """
 
 GET_PROTOCOLS_QUERY = """
   MATCH ()-[:AFFECTS]->()
-  RETURN DISTINCT 'AFFECTS' AS protocol
+  RETURN DISTINCT coalesce(nullif(trim(r.protocol), ''), 'AFFECTS') AS protocol
   ORDER BY protocol
 """
 
@@ -99,10 +102,10 @@ GET_SYSTEM_CANDIDATES_QUERY = """
 
 GET_EDGES_BY_PROTOCOL_QUERY = """
   MATCH (a:System)-[r:AFFECTS]->(b:System)
-  WHERE toLower($protocol) = 'affects'
+  WHERE toLower(coalesce(nullif(trim(r.protocol), ''), 'AFFECTS')) = toLower($protocol)
   RETURN a.systemId AS fromSystem,
          b.systemId AS toSystem,
-         'AFFECTS' AS protocol,
+         coalesce(nullif(trim(r.protocol), ''), 'AFFECTS') AS protocol,
          '' AS interactionType,
          '' AS impact,
          coalesce(r.propagate, true) AS propagate,
@@ -161,7 +164,7 @@ GET_FULL_EDGES_QUERY = """
   MATCH (a:System)-[r:AFFECTS]->(b:System)
   RETURN DISTINCT a.systemId AS from,
          b.systemId AS to,
-         'AFFECTS' AS protocol,
+         coalesce(nullif(trim(r.protocol), ''), 'AFFECTS') AS protocol,
          null AS protocal,
          '' AS interactionType,
          '' AS impact,
@@ -189,7 +192,7 @@ APPLY_SIMPLIFIED_SCHEMA_QUERY = """
   WITH count(s) AS nodeCount
   OPTIONAL MATCH ()-[r:AFFECTS]->()
   SET r.propagate = coalesce(r.propagate, true)
-  REMOVE r.label, r.protocol, r.protocal, r.interactionType, r.impact, r.reason
+  REMOVE r.label, r.protocal, r.interactionType, r.impact, r.reason
   RETURN nodeCount, count(r) AS relationshipCount
 """
 

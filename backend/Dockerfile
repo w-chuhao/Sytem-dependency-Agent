@@ -12,6 +12,7 @@ RUN python -m pip install --no-cache-dir --upgrade pip \
 COPY app ./app
 
 RUN useradd --create-home appuser \
+    && mkdir -p /app/data/evidence_uploads \
     && chown -R appuser:appuser /app
 
 USER appuser

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { CsvImportPanel } from "./import/CsvImportPanel.js";
+import { EvidenceImportPanel } from "./import/EvidenceImportPanel.js";
 
 /**
  * Renders the dedicated import workflow without mixing it into graph exploration.
@@ -13,11 +14,14 @@ export function ImportWorkspace({
   onApplyImport,
   onApplyEditedImport,
   onUpdateImportRow,
+  onSelectSourceSystem,
+  sourceSystems,
   onClearImport,
   importLoading,
   importStatus,
   importError,
-  importResult
+  importResult,
+  evidenceProps
 }) {
   return (
     <main className="import-workspace">
@@ -49,12 +53,15 @@ export function ImportWorkspace({
         onApplyImport={onApplyImport}
         onApplyEditedImport={onApplyEditedImport}
         onUpdateImportRow={onUpdateImportRow}
+        onSelectSourceSystem={onSelectSourceSystem}
+        sourceSystems={sourceSystems}
         onClearImport={onClearImport}
         importLoading={importLoading}
         importStatus={importStatus}
         importError={importError}
         importResult={importResult}
       />
+      <EvidenceImportPanel {...evidenceProps} systems={sourceSystems} />
     </main>
   );
 }

@@ -3,9 +3,15 @@ import CytoscapeComponent from "react-cytoscapejs";
 import { buildGraphLayoutOptions } from "../graph/layout.js";
 
 /**
- * Renders the Cytoscape graph canvas and viewport control buttons.
+ * Renders the Cytoscape graph canvas and its reset control.
  */
-export function GraphPanel({ graph, elements, stylesheet, cyRef, fitSelected, resetView, resetGraphState }) {
+export function GraphPanel({
+  graph,
+  elements,
+  stylesheet,
+  cyRef,
+  resetGraphState
+}) {
   const [cyInstance, setCyInstance] = useState(null);
   const layoutTimerRef = useRef(null);
   const initialLayout = useMemo(() => buildGraphLayoutOptions(), []);
@@ -45,12 +51,6 @@ export function GraphPanel({ graph, elements, stylesheet, cyRef, fitSelected, re
           <p className="panel-caption">Interactive topology with live inspection and query highlighting.</p>
         </div>
         <div className="graph-actions">
-          <button type="button" onClick={fitSelected} disabled={!graph.nodes.length}>
-            Fit selected
-          </button>
-          <button type="button" onClick={resetView} disabled={!graph.nodes.length}>
-            Reset view
-          </button>
           <button type="button" onClick={resetGraphState} disabled={!graph.nodes.length}>
             Reset graph state
           </button>

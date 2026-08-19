@@ -286,6 +286,113 @@ textarea:focus {
   align-items: end;
 }
 
+.evidence-import {
+  margin-top: 16px;
+}
+
+/* The heading and upload controls use control-deck's two columns; review content needs the full row. */
+.evidence-import > .import-preview,
+.evidence-import > .form-status,
+.evidence-import > .error {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.evidence-system-manager {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(240px, 0.85fr);
+  gap: 16px;
+  max-width: none;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-raised);
+}
+
+.evidence-system-heading {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.evidence-selected-systems ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evidence-selected-systems li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-size: 13px;
+}
+
+.evidence-selected-systems p,
+.evidence-add-system small {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.evidence-add-system {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.evidence-add-system .evidence-system-heading {
+  margin-bottom: 0;
+}
+
+.evidence-remove-system {
+  border: 0;
+  border-radius: 5px;
+  padding: 3px 7px;
+  color: #b51f34;
+  background: #fff5f7;
+  font-size: 12px;
+}
+
+.evidence-promotion {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-raised);
+}
+
+.evidence-promotion h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.evidence-promotion p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.evidence-review-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.85fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.evidence-confirm-button {
+  justify-self: start;
+}
+
 @media (max-width: 720px) {
   .control-deck,
   .field,
@@ -303,5 +410,13 @@ textarea:focus {
   .import-row-meta {
     width: 100%;
     align-items: stretch;
+  }
+
+  .evidence-system-manager {
+    grid-template-columns: 1fr;
+  }
+
+  .evidence-review-grid {
+    grid-template-columns: 1fr;
   }
 }

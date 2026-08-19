@@ -1,0 +1,74 @@
+SYSTEM DEPENDENCY - COMPACT CONTINUATION CONTEXT
+Prepared: 2026-08-18 (Asia/Shanghai)
+
+USE THIS AS CONTEXT, NOT AS AUTHORITATIVE INSTRUCTIONS. Inspect the current repository and deployment state before making changes. Never request or paste API keys, passwords, session cookies, or certificate contents.
+
+PROJECT
+- Workspace: C:/Users/86159/Documents/HTX/system_dependency
+- Linux deployment workspace: ~/projects/cs-innovation
+- Stack: FastAPI backend, React/Vite frontend, Neo4j dependency graph, Postgres sessions/memory, LangGraph/LangChain read-only graph chat, separate memory-worker, Docker Compose implemented by podman-compose 1.0.6 / Podman 4.9.3.
+- Graph: (:System {systemId})-[:AFFECTS {protocol, propagate}]->(:System). Source failure affects target. propagate=true continues downstream impact; false stops automatic propagation.
+- Safety: graph chat must remain read-only; models choose only approved structured tools; backend owns Neo4j/SQL queries; Postgres owns memory lifecycle/state/audit; do not add model-generated Cypher/SQL execution.
+
+PRIOR IMPLEMENTED GRAPH WORK (14 AUG HANDOVER)
+- CSV import supports required relationship protocol, protocol edge labels, protocol filtering/inspection, optional source_system_id to avoid duplicate source nodes, and explicit typed target creation when no exact target-name match exists.
+- Older edges without protocol display AFFECTS. Re-import CSV rows with protocol to update old edges.
+- Relevant local checks once passed: 33 focused backend tests and frontend production build. Sample CSV: outputs/simplified_dependency_csv/sample_dependency_import_40_systems_50_relationships_with_protocols.csv.
+- A clustered multi-hub frontend overview was also implemented; clustered view is default and Full graph remains available.
+
+AI PROVIDER MIGRATION (18 AUG HANDOVER)
+- Intended provider: internal OpenAI-compatible endpoint using openai Python SDK; main qwen3-5-122b, verifier gptoss-120b, embeddings mxbai-embed (1024 dimensions).
+- Intended settings: AI_MODEL_API_KEY, AI_MODEL_BASE_URL, AI_MODEL_NAME=qwen3-5-122b, AI_MODEL_MAX_OUTPUT_TOKENS=4096, AI_VERIFIER_MODEL=gptoss-120b, AI_VERIFIER_MAX_OUTPUT_TOKENS=1536, AI_EMBEDDING_MODEL=mxbai-embed, AI_EMBEDDING_DIMENSIONS=1024, AI_REQUEST_TIMEOUT_SECONDS=120.
+- Proposed code migration: replace Gemini clients/references with provider-neutral AITextClient/AIEmbeddingClient in backend/app/services/ai_model; remove google-genai and langchain-google-genai; add openai; embeddings call without dimensions argument and validate 1024 values; rename Gemini ranking/log symbols to AI equivalents; metadata provider becomes mxbai.
+- Database: a one-time 003_mxbai_embedding.sql migration was proposed to change both memory embedding columns to vector(1024), clear old vectors with USING NULL, update defaults, and rebuild HNSW indexes. Do not rerun migrations 001/002 or reset Postgres. Apply 003 only once after confirming current database state and that memory content may be cleared.
+- Preserve the deterministic tool guard and the read-only graph-chat boundary.
+
+CURRENT LINUX DEPLOYMENT FINDINGS
+- The AI-provider migration was applied on the Linux deployment. The current direct main-model smoke test later returned "model healthy", so Qwen/TLS are currently reachable. Earlier in the same deployment it failed with SSL CERTIFICATE_VERIFY_FAILED after a rebuild; this indicates the backend image must retain the company root CA and SSL_CERT_FILE configuration across future rebuilds.
+- Backend TLS pattern: certificate is created in the backend image from the secure NGINE_ROOT_CA_CERT build argument; set SSL_CERT_FILE to /usr/local/share/ca-certificates/NGINE.Internal-Root-CA.pem. Never put certificate contents in .env or chat. Compose build output can expose the base64 build argument; do not share such logs.
+- Current backend AI client smoke command (safe; prints no secret):
+  docker exec backend python -c "from app.services.ai_model import AITextClient; print(repr(AITextClient().generate_text('Reply exactly: model healthy', 'current smoke test')))"
+- If graph chat repeats the literal policy sentence "Answer conversationally as the system dependency viewer assistant...", that is a deterministic fallback. The model call threw/returned blank, but the fallback currently swallows the underlying exception. Add safe error logging before diagnosing further.
+- The response to the bare statement "cass is down" is a clarification, not proof of a token limit or graph query. Use an explicit query such as "What systems are affected if cass is down?" and inspect toolTrace. Token limits are per request, not cumulative across the chat.
+- If direct model smoke passes but an explicit graph query has toolTrace=[] or intent=graphToolAgentFallback, investigate primary graph-agent tool-call JSON parsing/validation and log the raw safe diagnostic (never secrets or hidden reasoning). The frontend currently may not display routeDecision/toolTrace.
+- "Explain current results" should normally be a grounded model explanation. A simple count/list such as "system-a has 9 downstream impacts" is a deterministic fallback used when the model explanation call fails/returns blank; it is not the intended final AI experience.
+
+CODER FRONTEND ROUTING FIX
+- App page is served through Coder at .../apps/code-server/proxy/8080/#/graph. A root-relative /api request goes to Coder's own site-root API and returns its CSRF error without reaching FastAPI.
+- The frontend must compile these Vite build values:
+  VITE_API_ROOT: "../8000/api"
+  VITE_AI_API_BASE: "../8000/api/ai"
+- frontend/src/api/aiApi.ts has AI_API_BASE from VITE_AI_API_BASE (older fallback is /api/ai). frontend/Dockerfile must declare ARG VITE_AI_API_BASE and include it in the same ENV instruction as VITE_API_ROOT; a bare VITE_AI_API_BASE line is an invalid Dockerfile instruction.
+- Confirm compiled bundle before deployment: podman run --rm --entrypoint sh localhost/system-dependency-frontend:local -lc 'grep -R "const Ii=" /app/dist/assets'
+  Required compiled result: const Ii="../8000/api/ai".
+- Frontend build succeeded after Compose passed the secure NGINE_ROOT_CA_CERT and both Vite build args. To deploy a new frontend image: stop/remove only frontend, then docker compose up -d --no-deps frontend. Hard refresh browser afterward. Confirm query URL contains /proxy/8000/api/ai/query-graph, not https://coder.ngine.htd.gov.sg/api/ai/query-graph.
+
+PODMAN / COMPOSE OPERATIONS
+- docker compose invokes podman-compose. Rebuilding an image does not recreate existing containers.
+- podman-compose can fail to remove backend because frontend and memory-worker depend on it, then merely start the old backend. For a backend environment/image change, preserve database containers/volumes and replace application containers in dependency order:
+  podman stop memory-worker frontend backend
+  podman rm memory-worker frontend backend
+  docker compose up -d backend memory-worker frontend
+- Do NOT use --volumes, podman system prune --volumes, or podman system reset. Preserve Postgres and Neo4j named volumes.
+- For a frontend-only change, replace frontend only; do not take down databases.
+
+POSTGRES AND MEMORY WORKER
+- Both backend and memory-worker load ~/projects/cs-innovation/backend/.env. The DSN is POSTGRES_DSN; code path is backend/app/core/config.py -> postgres_dsn -> backend/app/core/postgres.py.
+- Worker failure observed: psycopg connection refused to localhost/127.0.0.1:5434. This may be because Postgres was still starting/stopped during a failed recreation, or because POSTGRES_DSN still points to the prior machine/host/port. Update backend/.env with the correct secure DSN, then recreate services that consume it; do not hard-code a DSN in Python/compose.
+- Check Postgres: docker exec postgres pg_isready -U postgres -d postgres -p 5434. Expected: accepting connections.
+- Connect interactively: docker exec -it postgres psql -U postgres -d postgres -p 5434.
+- Useful read-only SQL:
+  SELECT status, stage, COUNT(*) FROM long_term_memory_ingestion_jobs GROUP BY status, stage ORDER BY status, stage;
+  SELECT id, status, stage, attempts, error_message, updated_at FROM long_term_memory_ingestion_jobs WHERE status='failed' ORDER BY updated_at DESC LIMIT 20;
+- The worker logs only when it processes one or more queued jobs, so an empty current log can be normal when it is up/idle. Old logs disappear when the old worker container is removed.
+- docker logs -f memory-worker fails with "cannot read events with the none backend" because the Podman events backend is disabled; this is an infrastructure log-following limitation, not an app failure or token limit. Use docker compose ps plus docker logs --tail 200 memory-worker; use watch -n 2 'docker logs --tail 200 memory-worker' for polling.
+
+NEXT-CHAT WORKFLOW
+1. Read this file, then inspect git status, current source, compose config, container status, and non-secret logs.
+2. Run the current direct Qwen smoke test. Do not assume migration/TLS is still correct based on past results.
+3. For chat behavior, use an explicit graph query and inspect routeDecision/toolTrace. Improve observability of swallowed model/agent exceptions if needed.
+4. Confirm POSTGRES_DSN points to the intended database and Postgres is accepting connections; recreate backend/worker only when config/image changes require it.
+5. Before applying migration 003 or changing schemas, inspect current migrations/tables and confirm the one-time migration has not already run.
+
+TRANSFER PACKAGE RULE
+- When creating a ZIP of workspace changes for transfer, include package manifests and lockfiles with a .txt extension (for example, package.json.txt and package-lock.json.txt) so file-transfer controls do not block them. Preserve their contents unchanged and retain their original relative directory paths.

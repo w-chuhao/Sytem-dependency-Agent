@@ -10,6 +10,12 @@ import type {
 } from "../graph/types.js";
 import { fetchJson } from "./fetchJson.js";
 
+export type SystemRecord = {
+  systemId: string;
+  name: string;
+  systemType: string;
+};
+
 const API_ROOT = API_BASE.replace(/\/graph$/, "");
 
 /**
@@ -76,6 +82,11 @@ export class GraphApiClient {
     );
   }
 
+  /** Fetches stable system records for CSV source-system selection. */
+  getSystemRecords(): Promise<{ systems?: SystemRecord[] }> {
+    return this.requestJson<{ systems?: SystemRecord[] }>(`${this.graphBaseUrl}/system-records`);
+  }
+
   /**
    * Sends CSV import data to the backend preview/apply endpoint.
    */
@@ -132,6 +143,11 @@ export function getEdgesByProtocol(protocol: string) {
  */
 export function getSystemsByType(systemType: string) {
   return graphApiClient.getSystemsByType(systemType);
+}
+
+/** Public helper for the source-system selector used by CSV import rows. */
+export function getSystemRecords() {
+  return graphApiClient.getSystemRecords();
 }
 
 /**

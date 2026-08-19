@@ -43,8 +43,8 @@ class CsvImportRowMapper:
     """Map canonical and transitional legacy rows to the new import contract."""
 
     def map(self, raw_row: dict[str, Any]) -> dict[str, Any]:
-        legacy_source_id = read_first_value(raw_row, CSV_FIELD_PATTERNS["legacySourceSystemId"])
-        source_name = read_first_value(raw_row, CSV_FIELD_PATTERNS["sourceNodeName"]) or legacy_source_id
+        source_id = read_first_value(raw_row, CSV_FIELD_PATTERNS["sourceSystemId"])
+        source_name = read_first_value(raw_row, CSV_FIELD_PATTERNS["sourceNodeName"]) or source_id
         propagate_text = read_first_value(raw_row, CSV_FIELD_PATTERNS["propagate"])
         return {
             "action": "upsert" if source_name else "skip",
@@ -52,10 +52,10 @@ class CsvImportRowMapper:
             "sourceNodeType": normalize_system_type(read_first_value(raw_row, CSV_FIELD_PATTERNS["sourceNodeType"])),
             "targetNodeName": read_first_value(raw_row, CSV_FIELD_PATTERNS["targetNodeName"]),
             "targetNodeType": normalize_system_type(read_first_value(raw_row, CSV_FIELD_PATTERNS["targetNodeType"])),
+            "protocol": read_first_value(raw_row, CSV_FIELD_PATTERNS["protocol"]),
             "propagate": parse_boolean(propagate_text),
             "propagateText": propagate_text,
-            "legacySourceSystemId": legacy_source_id,
-            "sourceSystemId": "",
+            "sourceSystemId": source_id,
             "targetSystemId": "",
             "targetResolution": {"status": "not_applicable", "candidates": []},
             "confidence": 1.0,
@@ -76,10 +76,12 @@ class EditableCsvBuilder:
             has_target = bool(mapped.get("targetNodeName"))
             writer.writerow(
                 [
+                    mapped.get("sourceSystemId", ""),
                     mapped.get("sourceNodeName", ""),
                     mapped.get("sourceNodeType", ""),
                     mapped.get("targetNodeName", "") if has_target else "",
                     mapped.get("targetNodeType", "") if has_target else "",
+                    mapped.get("protocol", "") if has_target else "",
                     str(mapped.get("propagate")).lower() if has_target and isinstance(mapped.get("propagate"), bool) else "",
                 ]
             )
@@ -131,11 +133,15 @@ class CsvImportService:
         issues = mapped["issues"]
         if not mapped["sourceNodeName"]:
             issues.append("Missing source node name.")
-        if mapped["sourceNodeType"] not in ALLOWED_SYSTEM_TYPES:
+        if not mapped["sourceSystemId"] and mapped["sourceNodeType"] not in ALLOWED_SYSTEM_TYPES:
             issues.append("Source node type must be Internal or External.")
         has_target = bool(mapped["targetNodeName"])
         if not has_target and mapped["targetNodeType"]:
             issues.append("Target node type requires a target node name.")
+        if not has_target and mapped["protocol"]:
+            issues.append("Protocol must be blank for a node-only row.")
+        if has_target and not mapped["protocol"]:
+            issues.append("Missing protocol value.")
         if not has_target and mapped["propagateText"]:
             issues.append("Propagate must be blank for a node-only row.")
         if has_target and not mapped["propagateText"]:
@@ -166,6 +172,16 @@ class CsvImportService:
 
     def _resolve_source(self, row: dict[str, Any], catalog: list[dict[str, str]], planned: dict[str, dict[str, str]], used_ids: set[str]) -> None:
         mapped = row["mapped"]
+        requested_id = str(mapped.get("sourceSystemId") or "").strip()
+        if requested_id:
+            existing_by_id = next((item for item in catalog if item["systemId"].lower() == requested_id.lower()), None)
+            if existing_by_id:
+                # A selected stable ID identifies an existing node unambiguously.
+                # Keep the database identity authoritative instead of guessing from a name.
+                mapped["sourceSystemId"] = existing_by_id["systemId"]
+                mapped["sourceNodeName"] = existing_by_id["name"]
+                mapped["sourceNodeType"] = existing_by_id["systemType"]
+                return
         normalized = normalize_node_name(mapped["sourceNodeName"])
         exact = next((item for item in [*catalog, *planned.values()] if item["normalizedName"] == normalized), None)
         if exact:
@@ -173,11 +189,10 @@ class CsvImportService:
             if exact["systemType"] and exact["systemType"] != mapped["sourceNodeType"]:
                 self._add_issue(row, f'Source node "{mapped["sourceNodeName"]}" already exists as {exact["systemType"]}.')
             return
-        system_id = self._allocate_id(
-            mapped["legacySourceSystemId"] or mapped["sourceNodeName"],
-            used_ids,
-            preserve=bool(mapped["legacySourceSystemId"]),
-        )
+        if mapped["sourceNodeType"] not in ALLOWED_SYSTEM_TYPES:
+            self._add_issue(row, "Source node type must be Internal or External.")
+            return
+        system_id = self._allocate_id(requested_id or mapped["sourceNodeName"], used_ids, preserve=bool(requested_id))
         item = {"systemId": system_id, "name": mapped["sourceNodeName"], "normalizedName": normalized, "systemType": mapped["sourceNodeType"]}
         planned[normalized] = item
         mapped["sourceSystemId"] = system_id
@@ -192,28 +207,32 @@ class CsvImportService:
             return
         normalized = normalize_node_name(name)
         exact = [item for item in catalog if item["normalizedName"] == normalized]
-        typo = self._rank_typo_candidates(name, catalog)
         if exact:
             self._set_target_resolution(row, exact[0], "resolved", "Exact or normalized name match")
-        elif len(typo) == 1:
-            self._set_target_resolution(row, typo[0], "resolved", "Unique name typo within two edits")
-        elif len(typo) > 1:
-            mapped["targetResolution"] = {"status": "ambiguous", "resolvedSystemId": None, "resolvedNodeName": None, "matchReason": "Multiple names are within two edits", "candidates": typo[:6]}
-            self._add_issue(row, f'Target node "{name}" is ambiguous. Candidates: {", ".join(item["name"] for item in typo[:3])}.')
+        elif mapped["targetNodeType"]:
+            # A type is required only when the CSV intends to create a target.
+            # Prefer that explicit instruction over fuzzy matching so nearby new
+            # names such as system_a and system_b never collapse into one node.
+            system_id = self._allocate_id(name, used_ids)
+            item = {"systemId": system_id, "name": name, "normalizedName": normalized, "systemType": mapped["targetNodeType"]}
+            planned[normalized] = item
+            catalog.append(item)
+            self._set_target_resolution(row, item, "created", "No exact target matched; a new target is planned")
         else:
-            partial = [item for item in catalog if normalized and (normalized in item["normalizedName"] or item["normalizedName"] in normalized)]
-            if partial:
-                mapped["targetResolution"] = {"status": "ambiguous", "resolvedSystemId": None, "resolvedNodeName": None, "matchReason": "Partial matches require confirmation", "candidates": partial[:6]}
-                self._add_issue(row, f'Target node "{name}" has partial matches that require correction: {", ".join(item["name"] for item in partial[:3])}.')
-            elif not mapped["targetNodeType"]:
-                mapped["targetResolution"] = {"status": "not_found", "resolvedSystemId": None, "resolvedNodeName": None, "matchReason": "No existing target matched", "candidates": []}
-                self._add_issue(row, "Target node type is required when creating a new target.")
+            typo = self._rank_typo_candidates(name, catalog)
+            if len(typo) == 1:
+                self._set_target_resolution(row, typo[0], "resolved", "Unique name typo within two edits")
+            elif len(typo) > 1:
+                mapped["targetResolution"] = {"status": "ambiguous", "resolvedSystemId": None, "resolvedNodeName": None, "matchReason": "Multiple names are within two edits", "candidates": typo[:6]}
+                self._add_issue(row, f'Target node "{name}" is ambiguous. Candidates: {", ".join(item["name"] for item in typo[:3])}.')
             else:
-                system_id = self._allocate_id(name, used_ids)
-                item = {"systemId": system_id, "name": name, "normalizedName": normalized, "systemType": mapped["targetNodeType"]}
-                planned[normalized] = item
-                catalog.append(item)
-                self._set_target_resolution(row, item, "created", "No existing target matched; a new target is planned")
+                partial = [item for item in catalog if normalized and (normalized in item["normalizedName"] or item["normalizedName"] in normalized)]
+                if partial:
+                    mapped["targetResolution"] = {"status": "ambiguous", "resolvedSystemId": None, "resolvedNodeName": None, "matchReason": "Partial matches require confirmation", "candidates": partial[:6]}
+                    self._add_issue(row, f'Target node "{name}" has partial matches that require correction: {", ".join(item["name"] for item in partial[:3])}.')
+                else:
+                    mapped["targetResolution"] = {"status": "not_found", "resolvedSystemId": None, "resolvedNodeName": None, "matchReason": "No existing target matched", "candidates": []}
+                    self._add_issue(row, "Target node type is required when creating a new target.")
 
     def _set_target_resolution(self, row: dict[str, Any], item: dict[str, str], status: str, reason: str) -> None:
         mapped = row["mapped"]
@@ -265,7 +284,7 @@ class CsvImportService:
         for row in rows:
             mapped = row["mapped"]
             if mapped.get("targetSystemId"):
-                row["persisted"] = self.graph_service.upsert_dependency_row({"sourceSystemId": mapped["sourceSystemId"], "targetSystemId": mapped["targetSystemId"], "propagate": mapped["propagate"]})
+                row["persisted"] = self.graph_service.upsert_dependency_row({"sourceSystemId": mapped["sourceSystemId"], "targetSystemId": mapped["targetSystemId"], "protocol": mapped["protocol"], "propagate": mapped["propagate"]})
             else:
                 row["persisted"] = {**nodes[mapped["sourceSystemId"]], "targetSystemId": ""}
 

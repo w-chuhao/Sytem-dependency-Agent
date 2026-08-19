@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     max_concurrent_memory_jobs: int = Field(default=2, validation_alias=AliasChoices("MAX_CONCURRENT_MEMORY_JOBS"))
     telegram_bot_token: str = ""
     system_candidate_pool_limit: int = 20
+    evidence_upload_dir: str = Field(default="/app/data/evidence_uploads", validation_alias=AliasChoices("EVIDENCE_UPLOAD_DIR"))
+    evidence_max_upload_bytes: int = Field(default=10_000_000, validation_alias=AliasChoices("EVIDENCE_MAX_UPLOAD_BYTES"))
 
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",

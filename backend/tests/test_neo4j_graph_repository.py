@@ -84,18 +84,19 @@ def test_repository_upserts_canonical_node_properties_only():
     assert "REMOVE source.displayName" in UPSERT_SYSTEM_NODE_QUERY
 
 
-def test_repository_upserts_propagate_only_dependency():
+def test_repository_upserts_protocol_and_propagate_on_dependency():
     def respond(_query, params):
         return [{**params, "sourceNodeName": "Payment DB", "sourceNodeType": "Internal", "targetNodeName": "Payment App", "targetNodeType": "Internal"}]
 
     session = FakeSession(respond)
     row = Neo4jGraphRepository(session_factory=lambda: session).upsert_dependency_row(
-        {"sourceSystemId": "payment-db", "targetSystemId": "payment-app", "propagate": True}
+        {"sourceSystemId": "payment-db", "targetSystemId": "payment-app", "protocol": "HTTPS", "propagate": True}
     )
     assert session.query == UPSERT_DEPENDENCY_ROW_QUERY
-    assert session.params == {"sourceSystemId": "payment-db", "targetSystemId": "payment-app", "propagate": True}
+    assert session.params == {"sourceSystemId": "payment-db", "targetSystemId": "payment-app", "protocol": "HTTPS", "propagate": True}
     assert row["propagate"] is True
-    assert "REMOVE r.label, r.protocol" in UPSERT_DEPENDENCY_ROW_QUERY
+    assert row["protocol"] == "HTTPS"
+    assert "r.protocol = $protocol" in UPSERT_DEPENDENCY_ROW_QUERY
 
 
 def test_repository_maps_full_graph_without_deprecated_storage_fields():
@@ -103,12 +104,13 @@ def test_repository_maps_full_graph_without_deprecated_storage_fields():
         if query == GET_FULL_NODES_QUERY:
             return [{"id": "source", "properties": {"systemId": "source", "name": "Source", "systemType": "Internal"}}]
         if query == GET_FULL_EDGES_QUERY:
-            return [{"from": "source", "to": "target", "protocol": "AFFECTS", "protocal": None, "interactionType": "", "impact": "", "propagate": True, "reason": "", "properties": {"propagate": True}}]
+            return [{"from": "source", "to": "target", "protocol": "HTTPS", "protocal": None, "interactionType": "", "impact": "", "propagate": True, "reason": "", "properties": {"protocol": "HTTPS", "propagate": True}}]
         return []
 
     graph = Neo4jGraphRepository(session_factory=lambda: FakeSession(respond)).get_full_graph()
     assert graph["nodes"][0]["properties"] == {"systemId": "source", "name": "Source", "systemType": "Internal"}
-    assert graph["edges"][0]["properties"] == {"source": "source", "target": "target", "propagate": True}
+    assert graph["edges"][0]["protocol"] == "HTTPS"
+    assert graph["edges"][0]["properties"] == {"source": "source", "target": "target", "protocol": "HTTPS", "propagate": True}
 
 
 def test_candidate_query_searches_canonical_name_with_legacy_fallback():

@@ -1,5 +1,5 @@
-import { useCallback, useState } from "react";
-import { importDependenciesCsv } from "../api/graphApi.js";
+import { useCallback, useEffect, useState } from "react";
+import { getSystemRecords, importDependenciesCsv, type SystemRecord } from "../api/graphApi.js";
 import type { CsvImportResult } from "../graph/types.js";
 import { buildCsvFromImportRows } from "../utils/csvImportRows.js";
 
@@ -45,6 +45,19 @@ export function useCsvImport({ refreshAll }: { refreshAll?: () => Promise<void> 
   const [importStatus, setImportStatus] = useState("");
   const [importError, setImportError] = useState("");
   const [importResult, setImportResult] = useState<CsvImportResult | null>(null);
+  const [sourceSystems, setSourceSystems] = useState<SystemRecord[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    getSystemRecords()
+      .then(result => {
+        if (active) setSourceSystems(Array.isArray(result.systems) ? result.systems : []);
+      })
+      .catch(() => {
+        if (active) setSourceSystems([]);
+      });
+    return () => { active = false; };
+  }, []);
 
   const handleCsvFileChange = useCallback(async event => {
     const file = event.target.files?.[0];
@@ -147,6 +160,28 @@ export function useCsvImport({ refreshAll }: { refreshAll?: () => Promise<void> 
     });
   }, []);
 
+  const handleSelectSourceSystem = useCallback((rowNumber, systemId) => {
+    if (!systemId) {
+      handleUpdateImportRow(rowNumber, "sourceSystemId", "");
+      return;
+    }
+    const selected = sourceSystems.find(system => system.systemId === systemId);
+    if (!selected) return;
+    setImportResult(current => {
+      if (!current?.rows) return current;
+      const rows = current.rows.map(row => row.rowNumber === rowNumber ? {
+        ...row,
+        mapped: {
+          ...row.mapped,
+          sourceSystemId: selected.systemId,
+          sourceNodeName: selected.name,
+          sourceNodeType: selected.systemType
+        }
+      } : row);
+      return { ...current, rows, editableCsv: buildCsvFromImportRows(rows) };
+    });
+  }, [handleUpdateImportRow, sourceSystems]);
+
   const handleApplyEditedImport = useCallback(async () => {
     if (!importResult?.rows?.length) {
       setImportError("Preview a CSV file before applying edited rows.");
@@ -176,6 +211,8 @@ export function useCsvImport({ refreshAll }: { refreshAll?: () => Promise<void> 
       onApplyImport: handleApplyImport,
       onApplyEditedImport: handleApplyEditedImport,
       onUpdateImportRow: handleUpdateImportRow,
+      onSelectSourceSystem: handleSelectSourceSystem,
+      sourceSystems,
       onClearImport: handleClearCsvImport,
       importLoading,
       importStatus,

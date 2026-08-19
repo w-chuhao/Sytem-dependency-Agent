@@ -13,6 +13,8 @@ export function CsvImportPanel({
   onApplyImport,
   onApplyEditedImport,
   onUpdateImportRow,
+  onSelectSourceSystem,
+  sourceSystems,
   onClearImport,
   importLoading,
   importStatus,
@@ -50,7 +52,7 @@ export function CsvImportPanel({
           className="import-textarea"
           value={csvText}
           onChange={event => setCsvText(event.target.value)}
-          placeholder={"source_node_name,source_node_type,target_node_name,target_node_type,propagate\nPayment Application,Internal,Payment Web Portal,Internal,true\nPayment Database,Internal,Payment Application,,true"}
+          placeholder={"source_system_id,source_node_name,source_node_type,target_node_name,target_node_type,protocol,propagate\n,payment Application,Internal,Payment Web Portal,Internal,HTTPS,true\n,payment Database,Internal,Payment Application,,PostgreSQL,true"}
           rows={8}
         />
       </label>
@@ -93,7 +95,7 @@ export function CsvImportPanel({
       {importStatus ? <div className="form-status">{importStatus}</div> : null}
       {importError ? <div className="error">{importError}</div> : null}
 
-      <ImportPreview importResult={importResult} onUpdateImportRow={onUpdateImportRow} />
+      <ImportPreview importResult={importResult} onUpdateImportRow={onUpdateImportRow} onSelectSourceSystem={onSelectSourceSystem} sourceSystems={sourceSystems} />
     </section>
   );
 }

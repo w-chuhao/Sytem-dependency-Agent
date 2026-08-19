@@ -34,6 +34,7 @@ export function getImportRowSummary(mapped) {
     mapped.sourceNodeName || "-",
     "->",
     mapped.targetResolution?.resolvedNodeName || mapped.targetNodeName || "-",
+    mapped.protocol ? `(${mapped.protocol})` : "",
     `(propagate: ${String(mapped.propagate)})`
-  ].join(" ");
+  ].filter(Boolean).join(" ");
 }

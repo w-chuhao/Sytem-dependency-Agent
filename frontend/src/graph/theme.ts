@@ -5,13 +5,8 @@
  * visual tokens directly inside React components.
  *
  * @returns {{
- *   nodeWebBg: string,
- *   nodeAppBg: string,
- *   nodeDatabaseBg: string,
- *   nodeQueueBg: string,
+ *   nodeInternalBg: string,
  *   nodeExternalBg: string,
- *   nodeCustomerBg: string,
- *   nodeDefaultBg: string,
  *   nodeText: string,
  *   nodeBrightText: string,
  *   nodePrimaryBorder: string,
@@ -40,13 +35,8 @@ export function readCyTheme() {
   };
 
   return {
-    nodeWebBg: get("--cy-node-web-bg", "#2F80ED"),
-    nodeAppBg: get("--cy-node-app-bg", "#16A085"),
-    nodeDatabaseBg: get("--cy-node-database-bg", "#7C3AED"),
-    nodeQueueBg: get("--cy-node-queue-bg", "#D97706"),
-    nodeExternalBg: get("--cy-node-external-bg", "#B45309"),
-    nodeCustomerBg: get("--cy-node-customer-bg", "#C2410C"),
-    nodeDefaultBg: get("--cy-node-default-bg", "#EEF0FF"),
+    nodeInternalBg: get("--cy-node-internal-bg", "#B7DDB8"),
+    nodeExternalBg: get("--cy-node-external-bg", "#E7B781"),
     nodeText: get("--cy-node-text", "#1b1b1b"),
     nodeBrightText: get("--cy-node-bright-text", "#1b1b1b"),
     nodePrimaryBorder: get("--cy-node-primary-border", "#263241"),

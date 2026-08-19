@@ -246,20 +246,8 @@
   border-radius: 50%;
 }
 
-.dot.normal {
-  background: var(--cy-node-default-bg);
-}
-
-.dot.web {
-  background: var(--cy-node-web-bg);
-}
-
-.dot.app {
-  background: var(--cy-node-app-bg);
-}
-
-.dot.database {
-  background: var(--cy-node-database-bg);
+.dot.internal {
+  background: var(--cy-node-internal-bg);
 }
 
 .dot.external {

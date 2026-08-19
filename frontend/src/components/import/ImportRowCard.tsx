@@ -36,7 +36,7 @@ function ResolutionDetails({ resolution }) {
   );
 }
 
-export function ImportRowCard({ row, onUpdateImportRow }) {
+export function ImportRowCard({ row, onUpdateImportRow, onSelectSourceSystem, sourceSystems }) {
   const mapped = row?.mapped || {};
   const status = getImportRowStatus(row);
   const hasTarget = Boolean(mapped.targetNodeName);
@@ -51,11 +51,21 @@ export function ImportRowCard({ row, onUpdateImportRow }) {
       {row.warnings?.length ? <div className="form-status">{row.warnings.join(" ")}</div> : null}
       <ResolutionDetails resolution={mapped.targetResolution} />
       <div className="import-row-editor">
+        <label className="field">
+          <span>Existing source system</span>
+          <select value={mapped.sourceSystemId || ""} onChange={event => onSelectSourceSystem(row.rowNumber, event.target.value)}>
+            <option value="">Create or edit a source below</option>
+            {(sourceSystems || []).map(system => (
+              <option key={system.systemId} value={system.systemId}>{system.name} — {system.systemId}</option>
+            ))}
+          </select>
+        </label>
         <TextField label="Source node name" field="sourceNodeName" mapped={mapped} rowNumber={row.rowNumber} onUpdateImportRow={onUpdateImportRow} />
         <TypeField label="Source node type" field="sourceNodeType" mapped={mapped} rowNumber={row.rowNumber} onUpdateImportRow={onUpdateImportRow} />
         <TextField label="Target node name" field="targetNodeName" mapped={mapped} rowNumber={row.rowNumber} onUpdateImportRow={onUpdateImportRow} />
         {hasTarget ? <>
           <TypeField label="Target node type" field="targetNodeType" mapped={mapped} rowNumber={row.rowNumber} onUpdateImportRow={onUpdateImportRow} optional />
+          <TextField label="Communication protocol" field="protocol" mapped={mapped} rowNumber={row.rowNumber} onUpdateImportRow={onUpdateImportRow} />
           <label className="field field-compact"><span>Propagate</span><select value={String(mapped.propagate)} onChange={event => onUpdateImportRow(row.rowNumber, "propagate", event.target.value === "true")}><option value="true">true</option><option value="false">false</option></select></label>
         </> : null}
       </div>

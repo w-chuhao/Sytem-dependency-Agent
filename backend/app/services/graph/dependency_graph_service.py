@@ -6,7 +6,7 @@ from ...repositories.neo4j_graph_repository import Neo4jGraphRepository
 
 
 ALLOWED_SYSTEM_QUERY_FIELDS = {"systemId", "name", "systemType"}
-ALLOWED_DEPENDENCY_QUERY_FIELDS = {"propagate"}
+ALLOWED_DEPENDENCY_QUERY_FIELDS = {"propagate", "protocol"}
 ALLOWED_QUERY_OPERATORS = {"equals", "in", "contains", "exists"}
 ALLOWED_QUERY_SCOPES = {"source", "target", "any"}
 ALLOWED_RETURN_SHAPES = {"graph", "systems", "edges", "count", "groups"}
@@ -33,6 +33,7 @@ class EdgeRequestMapper:
         for edge in raw_edges:
             normalized = {
                 "targetSystemId": str((edge or {}).get("targetSystemId") or "").strip(),
+                "protocol": str((edge or {}).get("protocol") or "").strip(),
                 "propagate": (edge or {}).get("propagate"),
             }
             if (

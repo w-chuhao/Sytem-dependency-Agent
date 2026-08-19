@@ -12,6 +12,7 @@ class EdgeInput(BaseModel):
     """Dependency edge submitted when creating or updating a system."""
 
     targetSystemId: str = ""
+    protocol: str = ""
     propagate: bool | None = None
 
 
@@ -51,6 +52,13 @@ def list_systems(service: GraphService = Depends(get_graph_service)) -> dict[str
     """Return all known system identifiers for selectors and autocomplete."""
 
     return {"systems": service.list_systems()}
+
+
+@router.get("/system-records")
+def list_system_records(service: GraphService = Depends(get_graph_service)) -> dict[str, list[dict[str, Any]]]:
+    """Return stable system IDs with names and types for import selectors."""
+
+    return {"systems": service.list_system_records()}
 
 
 @router.get("/edges/protocol/{protocol}")

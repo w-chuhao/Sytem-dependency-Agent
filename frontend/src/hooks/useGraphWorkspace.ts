@@ -3,6 +3,7 @@ import { explainGraphContext } from "../api/aiApi.js";
 import { buildChatGraphAction } from "../graph/chatGraphAction.js";
 import { buildGraphElements } from "../graph/elements.js";
 import { GraphInspectionFactory } from "../graph/inspection.js";
+import { buildClusteredPositions } from "../graph/layout.js";
 import { buildStylesheet } from "../graph/stylesheet.js";
 import { readCyTheme } from "../graph/theme.js";
 import {
@@ -70,7 +71,8 @@ export function useGraphWorkspace() {
       affectedSet,
       protocolNodeSet,
       typedSystemSet,
-      rootCauseSet
+      rootCauseSet,
+      positions: buildClusteredPositions(graph)
     }),
     [affectedSet, graph, protocolNodeSet, queryMode, rootCauseSet, selected, typedSystemSet]
   );
@@ -112,21 +114,6 @@ export function useGraphWorkspace() {
 
     cy.fit(cy.elements(), 40);
   }, []);
-
-  const fitSelected = useCallback(() => {
-    const cy = cyRef.current;
-    if (!cy) return;
-
-    if (selected) {
-      const node = cy.getElementById(selected);
-      if (node?.length) {
-        cy.fit(node.closedNeighborhood(), 90);
-        return;
-      }
-    }
-
-    cy.fit(cy.elements(), 40);
-  }, [selected]);
 
   const resetView = useCallback(() => {
     const cy = cyRef.current;
@@ -288,8 +275,6 @@ export function useGraphWorkspace() {
       elements,
       stylesheet,
       cyRef,
-      fitSelected,
-      resetView,
       resetGraphState,
       inspected,
       queryMode,

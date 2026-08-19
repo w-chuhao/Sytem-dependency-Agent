@@ -3,7 +3,7 @@ import { ImportRowCard } from "./ImportRowCard.js";
 /**
  * Renders import summary metrics and editable preview rows.
  */
-export function ImportPreview({ importResult, onUpdateImportRow }) {
+export function ImportPreview({ importResult, onUpdateImportRow, onSelectSourceSystem, sourceSystems }) {
   if (!importResult) {
     return null;
   }
@@ -28,6 +28,8 @@ export function ImportPreview({ importResult, onUpdateImportRow }) {
             key={row.rowNumber}
             row={row}
             onUpdateImportRow={onUpdateImportRow}
+            onSelectSourceSystem={onSelectSourceSystem}
+            sourceSystems={sourceSystems}
           />
         ))}
       </div>

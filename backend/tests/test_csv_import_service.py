@@ -1,4 +1,4 @@
-"""Tests for the canonical five-column dependency CSV importer."""
+"""Tests for the canonical six-column dependency CSV importer."""
 
 from backend.app.services.csv_import import CsvImportService
 
@@ -27,7 +27,12 @@ def record(system_id, name, system_type="Internal"):
 
 
 def csv(*rows):
-    return "\n".join(["source_node_name,source_node_type,target_node_name,target_node_type,propagate", *rows])
+    normalized_rows = []
+    for row in rows:
+        values = row.split(",")
+        values.insert(4, "HTTPS" if values[2] else "")
+        normalized_rows.append(",".join(values))
+    return "\n".join(["source_node_name,source_node_type,target_node_name,target_node_type,protocol,propagate", *normalized_rows])
 
 
 def test_preview_maps_canonical_node_only_row():
@@ -38,7 +43,7 @@ def test_preview_maps_canonical_node_only_row():
     assert result["hasValidationErrors"] is False
     assert mapped["sourceNodeName"] == "Payment Application"
     assert mapped["sourceSystemId"] == "payment-application"
-    assert result["editableCsv"].splitlines()[0] == "source_node_name,source_node_type,target_node_name,target_node_type,propagate"
+    assert result["editableCsv"].splitlines()[0] == "source_system_id,source_node_name,source_node_type,target_node_name,target_node_type,protocol,propagate"
 
 
 def test_preview_resolves_exact_target_and_allows_blank_type():
@@ -91,7 +96,21 @@ def test_apply_creates_new_target_before_edge():
     )
     assert result["hasValidationErrors"] is False
     assert [node["systemId"] for node in graph.persisted_nodes] == ["payment-db", "payment-application"]
-    assert graph.persisted_rows == [{"sourceSystemId": "payment-db", "targetSystemId": "payment-application", "propagate": True}]
+    assert graph.persisted_rows == [{"sourceSystemId": "payment-db", "targetSystemId": "payment-application", "protocol": "HTTPS", "propagate": True}]
+
+
+def test_typed_target_with_a_nearby_name_creates_a_distinct_node():
+    graph = SpyGraphService()
+    result = CsvImportService(graph_service=graph).import_dependencies(
+        {"csvText": csv("system_a,Internal,system_b,Internal,true"), "apply": True}
+    )
+
+    resolution = result["rows"][0]["mapped"]["targetResolution"]
+    assert result["hasValidationErrors"] is False
+    assert resolution["status"] == "created"
+    assert resolution["resolvedSystemId"] == "system-b"
+    assert [node["systemId"] for node in graph.persisted_nodes] == ["system-a", "system-b"]
+    assert graph.persisted_rows == [{"sourceSystemId": "system-a", "targetSystemId": "system-b", "protocol": "HTTPS", "propagate": True}]
 
 
 def test_target_created_as_source_in_same_batch_is_reused():
@@ -132,10 +151,33 @@ def test_target_fields_and_boolean_validation():
     assert any("Invalid propagate" in issue for issue in edge["rows"][0]["issues"])
 
 
-def test_legacy_csv_preserves_source_id_and_exports_five_columns():
+def test_source_id_is_preserved_in_the_editable_csv():
     graph = SpyGraphService()
     legacy = "source_system_id,source_display_name,source_system_type,source_tier,target_system_id,protocol,propagate\nPAYMENT_APP,Payment Application,Internal,app,,,"
     result = CsvImportService(graph_service=graph).import_dependencies({"csvText": legacy})
     assert result["hasWarnings"] is True
     assert result["rows"][0]["mapped"]["sourceSystemId"] == "PAYMENT_APP"
-    assert result["editableCsv"] == "source_node_name,source_node_type,target_node_name,target_node_type,propagate\nPayment Application,Internal,,,"
+    assert result["editableCsv"] == "source_system_id,source_node_name,source_node_type,target_node_name,target_node_type,protocol,propagate\nPAYMENT_APP,Payment Application,Internal,,,,"
+
+
+def test_existing_source_system_id_uses_the_database_identity():
+    graph = SpyGraphService([record("payment-app", "Payment Application", "Internal")])
+    csv_text = "source_system_id,source_node_name,source_node_type,target_node_name,target_node_type,protocol,propagate\npayment-app,Wrong name,External,Payment Database,Internal,PostgreSQL,true"
+
+    result = CsvImportService(graph_service=graph).import_dependencies({"csvText": csv_text, "apply": True})
+
+    mapped = result["rows"][0]["mapped"]
+    assert result["hasValidationErrors"] is False
+    assert mapped["sourceSystemId"] == "payment-app"
+    assert mapped["sourceNodeName"] == "Payment Application"
+    assert mapped["sourceNodeType"] == "Internal"
+    assert graph.persisted_rows == [{"sourceSystemId": "payment-app", "targetSystemId": "payment-database", "protocol": "PostgreSQL", "propagate": True}]
+
+
+def test_edge_row_requires_a_communication_protocol():
+    raw_csv = "source_node_name,source_node_type,target_node_name,target_node_type,protocol,propagate\nPayment App,Internal,Payment DB,Internal,,true"
+
+    result = CsvImportService(graph_service=SpyGraphService()).import_dependencies({"csvText": raw_csv})
+
+    assert result["hasValidationErrors"] is True
+    assert "Missing protocol value." in result["rows"][0]["issues"]

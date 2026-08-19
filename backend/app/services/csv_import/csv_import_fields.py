@@ -5,10 +5,12 @@ from typing import Any
 
 
 CANONICAL_IMPORT_HEADERS = [
+    "source_system_id",
     "source_node_name",
     "source_node_type",
     "target_node_name",
     "target_node_type",
+    "protocol",
     "propagate",
 ]
 
@@ -34,12 +36,15 @@ CSV_FIELD_PATTERNS = {
         re.compile(r"^target_system_type$"),
         re.compile(r"^target_type$"),
     ],
-    "legacySourceSystemId": [re.compile(r"^source_system_id$")],
+    "protocol": [
+        re.compile(r"^protocol$"),
+        re.compile(r"^communication_protocol$"),
+    ],
+    "sourceSystemId": [re.compile(r"^source_system_id$")],
     "propagate": [re.compile(r"^propagate$"), re.compile(r"^cascade$")],
 }
 
 LEGACY_HEADERS = {
-    "source_system_id",
     "source_display_name",
     "source_system_type",
     "source_tier",
@@ -51,7 +56,6 @@ LEGACY_HEADERS = {
     "target_tier",
     "target_component_kind",
     "target_owner_domain",
-    "protocol",
     "interaction_type",
     "impact",
     "reason",

@@ -79,3 +79,16 @@ def test_graph_service_rejects_unsupported_generic_query_fields():
                 "systemFilters": [{"field": "rawCypher", "operator": "equals", "value": "MATCH"}],
             }
         )
+
+
+def test_graph_service_allows_protocol_dependency_filters():
+    repository = SpyGenericQueryRepository()
+    service = GraphService(repository=repository)
+
+    service.query_dependency_graph(
+        {"dependencyFilters": [{"field": "protocol", "operator": "equals", "value": "HTTPS"}]}
+    )
+
+    assert repository.payload["dependencyFilters"] == [
+        {"field": "protocol", "operator": "equals", "value": "HTTPS", "scope": "any"}
+    ]

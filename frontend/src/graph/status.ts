@@ -1,33 +1,13 @@
 /**
- * Map stored graph metadata into the visual runtime tier used by Cytoscape styling.
- *
- * @param {string | undefined} tier
- * @param {string | undefined} systemType
- * @returns {"default" | "web" | "app" | "database" | "queue" | "external" | "customer"}
- */
-export function getNodeTier(tier, systemType) {
-  const normalizedTier = String(tier || "").trim().toLowerCase();
-  if (["web", "app", "database", "queue", "external", "customer"].includes(normalizedTier)) {
-    return normalizedTier;
-  }
-
-  const normalized = String(systemType || "").trim().toLowerCase();
-  if (normalized === "external") return "external";
-
-  return "default";
-}
-
-/**
- * Map system type into an ownership/scope style that does not compete with tier color.
+ * Map stored system metadata into the two visual classifications used by Cytoscape.
  *
  * @param {string | undefined} systemType
- * @returns {"default" | "internal" | "external"}
+ * @returns {"internal" | "external"}
  */
-export function getNodeScope(systemType) {
+export function getNodeTier(systemType) {
   const normalized = String(systemType || "").trim().toLowerCase();
-  if (normalized === "internal") return "internal";
   if (normalized === "external") return "external";
-  return "default";
+  return "internal";
 }
 
 /**

@@ -37,6 +37,7 @@ GENERIC_NODE_FIELDS = {
     "systemType": "node.systemType",
 }
 GENERIC_REL_FIELDS = {
+    "protocol": "coalesce(rel.protocol, '')",
     "propagate": "coalesce(rel.propagate, true)",
 }
 NODE_GROUP_FIELDS = {"systemType"}
@@ -114,10 +115,12 @@ class DownstreamGraphProjection:
         self.edges[f"{source}->{target}"] = {
             "from": source,
             "to": target,
+            "protocol": relationship_properties.get("protocol", ""),
             "propagate": relationship_properties.get("propagate", True),
             "properties": {
                 "source": source,
                 "target": target,
+                "protocol": relationship_properties.get("protocol", ""),
                 "propagate": relationship_properties.get("propagate", True),
             },
         }
@@ -197,8 +200,9 @@ class Neo4jGraphRepository:
                     MERGE_EDGE_QUERY,
                     {
                         "systemId": system_id,
-                        "targetSystemId": edge["targetSystemId"],
-                        "propagate": edge["propagate"],
+                    "targetSystemId": edge["targetSystemId"],
+                    "protocol": edge.get("protocol", ""),
+                    "propagate": edge["propagate"],
                     },
                 )
 
@@ -354,6 +358,7 @@ class Neo4jGraphRepository:
                 {
                     "sourceSystemId": str(payload.get("sourceSystemId") or "").strip(),
                     "targetSystemId": str(payload.get("targetSystemId") or "").strip(),
+                    "protocol": str(payload.get("protocol") or "").strip(),
                     "propagate": payload.get("propagate")
                     if isinstance(payload.get("propagate"), bool)
                     else True,
@@ -546,10 +551,12 @@ class Neo4jGraphRepository:
         edges[f"{source}->{target}"] = {
             "from": source,
             "to": target,
+            "protocol": relationship_properties.get("protocol", ""),
             "propagate": relationship_properties.get("propagate", True),
             "properties": {
                 "source": source,
                 "target": target,
+                "protocol": relationship_properties.get("protocol", ""),
                 "propagate": relationship_properties.get("propagate", True),
             },
         }
@@ -643,6 +650,7 @@ class Neo4jGraphRepository:
         return {
             "sourceSystemId": _record_value(record, "sourceSystemId"),
             "targetSystemId": _record_value(record, "targetSystemId"),
+            "protocol": _record_value(record, "protocol"),
             "sourceNodeName": _record_value(record, "sourceNodeName"),
             "sourceNodeType": _record_value(record, "sourceNodeType"),
             "targetNodeName": _record_value(record, "targetNodeName"),
@@ -673,10 +681,12 @@ class Neo4jGraphRepository:
         return {
             "from": source,
             "to": target,
+            "protocol": _record_value(record, "protocol"),
             "propagate": to_plain_value(propagate),
             "properties": {
                 "source": source,
                 "target": target,
+                "protocol": _record_value(record, "protocol"),
                 "propagate": to_plain_value(propagate),
             },
         }

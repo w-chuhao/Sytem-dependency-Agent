@@ -29,6 +29,10 @@ class StubGraphService:
         """Return systems."""
         return ["source-system", "target-system"]
 
+    def list_system_records(self):
+        """Return stable identities for the import selector."""
+        return [{"systemId": "source-system", "name": "Source System", "systemType": "Internal"}]
+
     def list_edges_by_protocol(self, protocol):
         """Return edges by protocol."""
         return [{"fromSystem": "source-system", "toSystem": "target-system", "protocol": protocol}]
@@ -90,6 +94,9 @@ def test_graph_routes_match_express_response_shapes():
     client = make_client(service)
 
     assert client.get("/api/graph/systems").json() == {"systems": ["source-system", "target-system"]}
+    assert client.get("/api/graph/system-records").json() == {
+        "systems": [{"systemId": "source-system", "name": "Source System", "systemType": "Internal"}]
+    }
     assert client.get("/api/graph/edges/protocol/HTTP").json() == {
         "edges": [{"fromSystem": "source-system", "toSystem": "target-system", "protocol": "HTTP"}]
     }
