@@ -18,6 +18,7 @@ Preserve the distinction between current implementation and roadmap features whe
 | Observability Layer | [docs/architecture/observability.md](architecture/observability.md) |
 | OpenSearch Evidence Layer | [docs/architecture/opensearch-evidence.md](architecture/opensearch-evidence.md) |
 | Ingestion And Enrichment | [docs/architecture/ingestion-enrichment.md](architecture/ingestion-enrichment.md) |
+| Document Conversion | [docs/architecture/document-conversion.md](architecture/document-conversion.md) |
 | Detection And Incidents | [docs/architecture/detection-incidents.md](architecture/detection-incidents.md) |
 | AI Layer | [docs/architecture/ai-layer.md](architecture/ai-layer.md) |
 | Long-Term Memory Layer | [docs/architecture/long-term-memory.md](architecture/long-term-memory.md) |

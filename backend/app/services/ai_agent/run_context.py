@@ -23,6 +23,7 @@ class AgentRunContext:
     tool_trace: list[dict[str, Any]] = field(default_factory=list)
     evidence: list[dict[str, Any]] = field(default_factory=list)
     references: list[dict[str, Any]] = field(default_factory=list)
+    evidence_system_ids: list[str] = field(default_factory=list)
     last_tool_data: Any = None
     primary_tool_data: Any = None
     memory_proposals: list[dict[str, Any]] = field(default_factory=list)

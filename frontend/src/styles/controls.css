@@ -134,6 +134,27 @@ textarea:focus {
   cursor: not-allowed;
 }
 
+.primary-button:disabled,
+.secondary-button:disabled {
+  opacity: 0.72;
+}
+
+.button-spinner {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-right: 8px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -2px;
+  animation: button-spin 700ms linear infinite;
+}
+
+@keyframes button-spin {
+  to { transform: rotate(360deg); }
+}
+
 .form-status {
   min-height: 20px;
   font-size: 13px;
@@ -382,11 +403,60 @@ textarea:focus {
   font-size: 13px;
 }
 
+.evidence-promotion .evidence-confidence {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .evidence-review-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.85fr);
   gap: 16px;
   align-items: start;
+}
+
+.evidence-ingestion-review {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.evidence-section-review {
+  display: grid;
+  gap: 12px;
+}
+
+.evidence-section-review h3,
+.evidence-section-review > p {
+  margin: 0;
+}
+
+.evidence-section-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-raised);
+}
+
+.evidence-section-card ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evidence-section-card li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 7px;
+  border-radius: 5px;
+  background: var(--surface);
+  font-size: 13px;
 }
 
 .evidence-confirm-button {

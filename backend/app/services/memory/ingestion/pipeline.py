@@ -8,6 +8,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from ....core.config import get_settings
+from ....repositories.evidence_repository import EvidenceRepository
 from ....repositories.ingestion_pipeline_repository import IngestionPipelineRepository
 from ..long_term import (
     DEFAULT_MEMORY_SCOPE_ID,
@@ -46,11 +47,13 @@ class IngestionPipelineService:
         repository: IngestionPipelineRepository | None = None,
         memory_service: LongTermMemoryService | None = None,
         rag_verifier: RagEvidenceVerifier | None = None,
+        evidence_repository: EvidenceRepository | None = None,
     ):
         """Internal helper for initialize the instance."""
         self.repository = repository or IngestionPipelineRepository()
         self.memory_service = memory_service or LongTermMemoryService()
         self.rag_verifier = rag_verifier or RagEvidenceVerifier()
+        self.evidence_repository = evidence_repository or EvidenceRepository()
         self.settings = get_settings()
         self._secret_patterns = [
             re.compile(r"(?i)\b(api[_ -]?key|token|password|secret|credential)\s*[:=]\s*\S+"),
@@ -172,6 +175,14 @@ class IngestionPipelineService:
             job.get("scope_id") or DEFAULT_MEMORY_SCOPE_ID,
         )
         memory_id = UUID(memory["memoryId"])
+        warnings.extend(
+            self._link_promoted_evidence(
+                memory_id,
+                job,
+                enriched["proposal"],
+                embedded_chunks[0][1],
+            )
+        )
         self.repository.insert_chunks(
             [
                 {
@@ -185,7 +196,7 @@ class IngestionPipelineService:
                     "chunk_text": chunk.text,
                     "token_count": chunk.token_count,
                     "metadata": chunk.metadata,
-                    "embedding_provider": "gemini",
+                    "embedding_provider": "ai",
                     "embedding_model": self.settings.ai_embedding_model,
                     "embedding": embedding,
                 }
@@ -217,6 +228,62 @@ class IngestionPipelineService:
             "rejectionReason": self._rejection_reason(evaluation) if memory_status == "rejected" else None,
             "evaluation": evaluation,
         }
+
+    def _link_promoted_evidence(
+        self,
+        memory_id: UUID,
+        job: dict[str, Any],
+        proposal: dict[str, Any],
+        memory_embedding: list[float],
+    ) -> list[str]:
+        """Link a promoted memory to its most relevant chunks from the selected evidence sources.
+
+        Evidence selections are user-authoritative; this method only chooses the best
+        matching chunks inside those selected sources.  Linking is audit enrichment, so
+        a transient lookup failure must not discard an otherwise valid promotion.
+        """
+        try:
+            scope_id = str(job.get("scope_id") or DEFAULT_MEMORY_SCOPE_ID)
+            promotion = self.evidence_repository.promotion_for_memory_job(job["id"], scope_id)
+            promotion_id = promotion.get("id") if promotion else None
+            source_ids = self._evidence_source_ids(proposal.get("evidenceReferences"))
+            links = []
+            for source_id in source_ids:
+                for chunk in self.evidence_repository.top_chunks_for_memory_link(
+                    scope_id,
+                    source_id,
+                    memory_embedding,
+                ):
+                    # The schema's legacy key is citation-based.  Including the chunk ID
+                    # keeps separate chunks with an identical heading distinct.
+                    citation = str(chunk.get("citation_label") or "Evidence").strip()
+                    links.append(
+                        {
+                            "memory_id": memory_id,
+                            "source_id": source_id,
+                            "chunk_id": chunk["id"],
+                            "promotion_id": promotion_id,
+                            "citation_label": f"{citation} · evidence chunk {chunk['id']}",
+                        }
+                    )
+            self.evidence_repository.insert_memory_evidence_links(links)
+            return []
+        except Exception:
+            return ["automatic_evidence_linking_failed"]
+
+    def _evidence_source_ids(self, references: Any) -> list[UUID]:
+        """Extract unique valid evidence-source IDs from untrusted proposal JSON."""
+        source_ids = []
+        for reference in references if isinstance(references, list) else []:
+            if not isinstance(reference, dict) or reference.get("type") != "evidence_source":
+                continue
+            try:
+                source_id = UUID(str(reference.get("sourceId") or ""))
+            except (TypeError, ValueError):
+                continue
+            if source_id not in source_ids:
+                source_ids.append(source_id)
+        return source_ids
 
     def _build_source_text(self, proposal: dict[str, Any]) -> tuple[str, list[str]]:
         """Internal helper for build source text."""
@@ -505,6 +572,7 @@ class IngestionPipelineService:
             "title": proposal.get("title"),
             "summary": proposal.get("summary"),
             "systemIds": proposal.get("systemIds") or [],
+            "error": job.get("error_message"),
         }
 
     def _config_snapshot(self) -> dict[str, Any]:

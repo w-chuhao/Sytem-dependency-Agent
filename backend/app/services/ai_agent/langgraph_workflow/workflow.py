@@ -11,6 +11,8 @@ from ..constants import AGENT_MAX_STEPS, INVESTIGATION_AGENT_PROMPT
 from ..run_context import AgentRunContext, reset_current_run_context, set_current_run_context
 from ..tool_execution_guard import ToolExecutionGuard
 from ..tools.dependency_graph import DependencyGraphToolProvider
+from ..tools.evidence_search import EvidenceSearchToolProvider
+from ..tools.operational_data import OperationalDataToolProvider
 from ..tools.long_term_memory import LongTermMemoryToolProvider
 from ..tools.short_term_memory import ShortTermMemoryToolProvider
 from ..tools.tool_provider_base import ToolProvider
@@ -33,6 +35,8 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
         """Internal helper for initialize the instance."""
         self.tool_providers = tool_providers or [
             DependencyGraphToolProvider(),
+            EvidenceSearchToolProvider(),
+            OperationalDataToolProvider(),
             ShortTermMemoryToolProvider(),
             LongTermMemoryToolProvider(),
         ]
@@ -58,6 +62,7 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
         session_events: list[dict[str, Any]] | None = None,
         long_term_memory_service: Any = None,
         incident_frame: dict[str, Any] | None = None,
+        evidence_first: bool = False,
     ) -> dict[str, Any]:
         """Perform run."""
         context = AgentRunContext(
@@ -84,6 +89,7 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
                     "sessionEvents": session_events or [],
                     "stateUpdates": {},
                     "intent": "graph_query",
+                    "evidenceFirst": evidence_first,
                     "plan": [],
                     "evidence": [],
                     "references": [],
@@ -140,7 +146,11 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
         workflow.add_node("finalize", self._finalize_node)
         workflow.add_node("unsupported", self._unsupported_node)
         workflow.set_entry_point("prepare_request")
-        workflow.add_edge("prepare_request", "agent")
+        workflow.add_conditional_edges(
+            "prepare_request",
+            self._should_start_with_evidence,
+            {"tools": "tools", "agent": "agent"},
+        )
         workflow.add_conditional_edges(
             "agent",
             self._should_continue_after_agent,

@@ -52,8 +52,9 @@ class MemoryWorkerService:
 def run_worker_once(
     limit: int | None = None,
 ) -> dict[str, Any]:
-    """Run one memory worker cycle."""
-    return MemoryWorkerService().run_once(limit)
+    """Run one combined memory and evidence worker cycle."""
+    from ...evidence import EvidenceService
+    return MemoryWorkerService(evidence_service=EvidenceService()).run_once(limit)
 
 
 def run_worker_loop(

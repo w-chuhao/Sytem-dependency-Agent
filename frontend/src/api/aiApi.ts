@@ -64,6 +64,14 @@ export function getChatSessionHistory(
   );
 }
 
+/** Returns the current state of one asynchronous long-term-memory job. */
+export function getMemoryJob(userId: string, jobId: string): Promise<any> {
+  const params = new URLSearchParams({ userId });
+  return fetchJson<any>(`${AI_API_BASE}/memory-jobs/${encodeURIComponent(jobId)}?${params.toString()}`, {
+    method: "GET"
+  });
+}
+
 /**
  * Lists long-term memories waiting for an explicit review decision.
  */

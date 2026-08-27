@@ -18,6 +18,13 @@ deployment notes, and investigation summaries. OCR and figure captioning should
 be added only when source documents actually require image or PDF layout
 understanding.
 
+When a source mentions both a system's purpose and its maintenance work, keep
+the original source and its chunks as the cited evidence. A later enrichment
+step may propose separate, reviewable structured facts such as a
+`system_profile` fact (what the system does) and a `maintenance_plan` fact
+(planned work). It must retain the source ID and chunk citation for each fact;
+the model must not silently update the system catalogue from an uncited guess.
+
 Long documents should be split before indexing when they risk exceeding token
 or indexing limits. Chunking should be source-specific:
 

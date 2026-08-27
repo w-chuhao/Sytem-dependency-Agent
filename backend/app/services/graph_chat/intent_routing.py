@@ -114,6 +114,19 @@ class GraphToolRoutingPolicy:
         "inventory",
     )
 
+    EVIDENCE_TERMS = (
+        "action item",
+        "action items",
+        "maintenance",
+        "mitigation",
+        "mitigations",
+        "recommendation",
+        "recommendations",
+        "report",
+        "runbook",
+        "procedure",
+    )
+
     GENERIC_PATTERNS = (
         r"^(hi|hello|hey|thanks|thank you)\b",
         r"\b(what can you do|help|how do i use|capabilities)\b",
@@ -140,6 +153,11 @@ class GraphToolRoutingPolicy:
         if any(re.search(pattern, normalized) for pattern in self.GRAPH_INTENT_PATTERNS):
             return True
         return any(term in normalized for term in self.GRAPH_TERMS)
+
+    def has_evidence_intent(self, question: str) -> bool:
+        """Return True when the user asks for operational-document knowledge."""
+        normalized = str(question or "").lower().strip()
+        return bool(normalized and self._has_any_term(normalized, self.EVIDENCE_TERMS))
 
     # Returns True when the user is submitting operational knowledge to curate
     # into long-term memory rather than asking a live graph question.

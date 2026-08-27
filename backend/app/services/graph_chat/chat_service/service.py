@@ -188,6 +188,7 @@ class GraphChatService:
                     self.memory_coordinator.long_term_memory_service if memory_context else None
                 ),
                 incident_frame=incident_frame or {},
+                evidence_first=self.routing_policy.has_evidence_intent(question),
             )
             agent_result["aiExplanation"] = self._synthesize_graph_tool_explanation(
                 question,

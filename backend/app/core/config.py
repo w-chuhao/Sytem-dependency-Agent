@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     system_candidate_pool_limit: int = 20
     evidence_upload_dir: str = Field(default="/app/data/evidence_uploads", validation_alias=AliasChoices("EVIDENCE_UPLOAD_DIR"))
     evidence_max_upload_bytes: int = Field(default=10_000_000, validation_alias=AliasChoices("EVIDENCE_MAX_UPLOAD_BYTES"))
+    evidence_chunk_token_target: int = Field(default=150, validation_alias=AliasChoices("EVIDENCE_CHUNK_TOKEN_TARGET"))
+    evidence_chunk_token_overlap: int = Field(default=20, validation_alias=AliasChoices("EVIDENCE_CHUNK_TOKEN_OVERLAP"))
+    evidence_retrieval_default_limit: int = Field(default=5, validation_alias=AliasChoices("EVIDENCE_RETRIEVAL_DEFAULT_LIMIT"))
 
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",

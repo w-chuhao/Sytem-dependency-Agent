@@ -24,6 +24,18 @@ def apply_route_safety_overrides(
     if memory_override:
         return memory_override
 
+    if routing_policy.has_evidence_intent(question):
+        return {
+            **route_decision,
+            "route": "graph_query",
+            "confidence": max(route_confidence(route_decision), 1),
+            "reason": append_route_reason(
+                route_decision,
+                "Backend override: matched deterministic operational-evidence intent.",
+            ),
+            "possibleGraphIntent": "operational_evidence",
+        }
+
     if routing_policy.has_graph_intent(question):
         return {
             **route_decision,

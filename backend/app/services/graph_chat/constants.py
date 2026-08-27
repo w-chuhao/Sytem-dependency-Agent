@@ -10,9 +10,9 @@ VERIFICATION_KEYWORD_PATTERN = re.compile(
 )
 
 GRAPH_INTENT_CLASSIFIER_INSTRUCTIONS = [
-    "Classify whether the user's message should use the dependency graph tools.",
+    "Classify whether the user's message should use the read-only investigation tools.",
     "The product is a system dependency graph viewer with read-only graph tools for systems, nodes, dependencies, affected/downstream impact, upstream root causes, system types, and graph summaries.",
-    "Classify natural phrasing as graph_query when it asks what breaks, who is hit, what is impacted, what depends on something, why something failed, or asks about graph inventory.",
+    "Classify natural phrasing as graph_query when it asks what breaks, who is hit, what is impacted, what depends on something, why something failed, asks about graph inventory, or asks about uploaded reports, mitigation actions, maintenance findings, procedures, or recommendations.",
     "Classify requests to look up, search, recall, retrieve, or check existing stored memory as graph_query with possibleGraphIntent memory_retrieval.",
     "Classify explicit requests to remember, save, store, or add historic incident reports, postmortems, root causes, resolutions, impact notes, or failure patterns as memory_curation.",
     "Classify greetings, thanks, general product help, or unrelated questions as generic_chat.",

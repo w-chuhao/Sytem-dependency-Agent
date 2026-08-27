@@ -74,6 +74,11 @@ Apply the Postgres memory schema when using durable chat memory:
 ```
 psql "$POSTGRES_DSN" -f backend/migrations/001_short_term_memory.sql
 psql "$POSTGRES_DSN" -f backend/migrations/002_long_term_memory.sql
+psql "$POSTGRES_DSN" -f backend/migrations/004_evidence_rag.sql
+psql "$POSTGRES_DSN" -f backend/migrations/005_system_profile_evidence.sql
+psql "$POSTGRES_DSN" -f backend/migrations/006_align_evidence_embeddings_768.sql
+psql "$POSTGRES_DSN" -f backend/migrations/007_prevent_duplicate_active_evidence.sql
+psql "$POSTGRES_DSN" -f backend/migrations/008_memory_metadata_and_mixed_document_evidence.sql
 ```
 
 To remove all stored memory data while retaining the schema, indexes, and
@@ -247,6 +252,10 @@ Base URL: `http://localhost:8000`
   accepted long-term memory jobs outside request handling.
 - Optional: `SYSTEM_CANDIDATE_POOL_LIMIT` controls how many Neo4j node IDs are
   shortlisted before Gemini reranks ambiguous system references.
+- Evidence DOCX and text-based PDF extraction uses `python-docx` and `pypdf`;
+  it does not download or run local models. DOCX tables are extracted as rows
+  and cells. Scanned PDFs and reliable PDF-table reconstruction are not
+  supported.
 - Graph chat uses a bounded LangGraph tool loop and predefined backend tools
   rather than arbitrary model-generated Cypher or SQL.
 - `docs/index.md` routes to the smallest relevant documentation chapter.

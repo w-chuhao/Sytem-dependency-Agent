@@ -1,6 +1,6 @@
 """Tests for graph chat service behavior."""
 
-from backend.app.services.graph_chat import GraphChatService, GraphIntentClassifier
+from backend.app.services.graph_chat import GraphChatService, GraphIntentClassifier, GraphToolRoutingPolicy
 from backend.app.services.memory import GraphChatMemoryCoordinator
 from backend.app.services.ai_agent import (
     DEPENDENCY_GRAPH_TOOL_METADATA,
@@ -13,7 +13,10 @@ from backend.app.services.ai_agent import (
     SHORT_TERM_MEMORY_TOOL_METADATA,
     SessionMemoryToolProvider,
     ShortTermMemoryToolProvider,
+    reset_current_run_context,
+    set_current_run_context,
 )
+from backend.app.services.ai_agent.langgraph_workflow.nodes import LangGraphWorkflowNodeMixin
 
 
 # Provides a test double used to isolate behavior in this test module.
@@ -505,6 +508,14 @@ class StubExplanationService:
 
 
 # Verifies that graph chat service runs tool loop and verifier.
+def test_routing_policy_recognizes_operational_evidence_questions():
+    policy = GraphToolRoutingPolicy()
+
+    assert policy.has_evidence_intent("Tell me more about mitigation actions")
+    assert policy.has_evidence_intent("What does the maintenance report recommend?")
+    assert not policy.has_evidence_intent("Hello there")
+
+
 def test_graph_chat_service_runs_tool_loop_and_verifier():
     """Verify graph chat service runs tool loop and verifier."""
     agent_runner = StubAgentRunner()
@@ -1309,6 +1320,7 @@ def test_graph_tool_provider_registers_graph_tools():
     assert "listAffectedSystems" in tool_names
     assert "getFullGraph" in tool_names
     assert "queryDependencyGraph" in tool_names
+    assert "queryOperationalData" in tool_names
     assert "recallUserPreferences" not in tool_names
     assert "saveUserPreference" not in tool_names
     assert "recallLongTermMemory" in tool_names
@@ -1319,6 +1331,8 @@ def test_graph_tool_provider_registers_graph_tools():
 def test_graph_tool_metadata_registers_current_tools():
     """Verify graph tool metadata registers current tools."""
     assert GRAPH_TOOL_METADATA["listAffectedSystems"].domain == "graph"
+    assert GRAPH_TOOL_METADATA["queryOperationalData"].domain == "evidence"
+    assert GRAPH_TOOL_METADATA["queryOperationalData"].mode == "read_only"
     assert GRAPH_TOOL_METADATA["listAffectedSystems"].mode == "read_only"
     assert GRAPH_TOOL_METADATA["listAffectedSystems"].requires_resolved_system is True
     assert GRAPH_TOOL_METADATA["groupSystemsByType"].mode == "read_only"
@@ -2087,3 +2101,71 @@ def payment_app_resolver_stub():
             return {"status": "resolved", "resolvedSystemId": "payment-app", "candidates": []}
 
     return ResolverStub()
+
+
+def test_impact_question_automatically_uses_expanded_evidence_search_terms():
+    """Impact questions should find operational actions without naming a report."""
+    class EvidenceSearchGate(LangGraphWorkflowNodeMixin):
+        tool_map = {"searchUploadedEvidence": object()}
+
+    context = AgentRunContext(
+        graph_service=StubGraphService(),
+        resolver=resolver_stub(),
+        question="What will happen if APS is down?",
+        incident_frame={"affectedSystemReference": "APS", "requestedInvestigation": "impact"},
+    )
+    token = set_current_run_context(context)
+    try:
+        action = EvidenceSearchGate()._required_evidence_search_action()
+        assert action["tool"] == "searchUploadedEvidence"
+        assert "APS" in action["args"]["query"]
+        assert "mitigation actions" in action["args"]["query"]
+
+        context.tool_trace.append({"tool": "searchUploadedEvidence", "args": action["args"]})
+        assert EvidenceSearchGate()._required_evidence_search_action() is None
+    finally:
+        reset_current_run_context(token)
+
+
+def test_operational_document_question_starts_with_evidence_search_before_model_routing():
+    """Maintenance-plan questions must query uploaded evidence before an agent can decline them."""
+    class EvidenceFirstGate(LangGraphWorkflowNodeMixin):
+        tool_map = {"searchUploadedEvidence": object()}
+
+    context = AgentRunContext(
+        graph_service=StubGraphService(),
+        resolver=resolver_stub(),
+        question="What is the maintenance plan for payment-app?",
+    )
+    token = set_current_run_context(context)
+    try:
+        state = EvidenceFirstGate()._prepare_request_node(
+            {
+                "evidenceFirst": True,
+                "status": "running",
+                "plan": [],
+                "evidence": [],
+                "references": [],
+            }
+        )
+
+        assert state["status"] == "tool_call"
+        assert state["nextAction"]["tool"] == "searchUploadedEvidence"
+        assert state["nextAction"]["args"]["query"] == "What is the maintenance plan for payment-app?"
+    finally:
+        reset_current_run_context(token)
+
+
+def test_investigation_prompt_makes_operational_documents_evidence_first():
+    """Document answers should not trigger Neo4j merely because a chunk names a system."""
+    assert "searchUploadedEvidence is the required first tool" in INVESTIGATION_AGENT_PROMPT
+    assert "A system name in an evidence chunk alone is not a reason to query the graph" in INVESTIGATION_AGENT_PROMPT
+
+
+def test_evidence_search_trace_uses_knowledge_base_source():
+    """Evidence retrieval should remain distinguishable from Neo4j graph results."""
+    class EvidenceTraceSource(LangGraphWorkflowNodeMixin):
+        pass
+
+    metadata = type("Metadata", (), {"domain": "evidence", "mode": "read_only", "risk": "low"})()
+    assert EvidenceTraceSource()._tool_trace_source("searchUploadedEvidence", metadata) == "evidence"

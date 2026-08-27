@@ -21,10 +21,20 @@ class EvidenceRepository:
 
     def create_source(self, source: dict[str, Any]) -> dict[str, Any]:
         return self._row("""
-            INSERT INTO evidence_sources (id, user_id, scope_id, category_id, title, original_filename, content_type, storage_path, checksum, metadata)
-            VALUES (%(id)s, %(user_id)s, %(scope_id)s, %(category_id)s, %(title)s, %(original_filename)s, %(content_type)s, %(storage_path)s, %(checksum)s, %(metadata)s)
+            INSERT INTO evidence_sources (id, user_id, scope_id, category_id, title, original_filename, content_type, storage_path, checksum, parent_source_id, metadata)
+            VALUES (%(id)s, %(user_id)s, %(scope_id)s, %(category_id)s, %(title)s, %(original_filename)s, %(content_type)s, %(storage_path)s, %(checksum)s, %(parent_source_id)s, %(metadata)s)
             RETURNING *
-        """, {**source, "metadata": self._json(source.get("metadata", {}))})
+        """, {**source, "parent_source_id": source.get("parent_source_id"), "metadata": self._json(source.get("metadata", {}))})
+
+    def reusable_source(self, scope_id: str, checksum: str) -> dict[str, Any] | None:
+        """Find an existing upload that can safely be reused instead of ingested again."""
+        return self._row("""
+            SELECT * FROM evidence_sources
+            WHERE scope_id = %s AND checksum = %s
+              AND status IN ('draft', 'queued', 'processing', 'active')
+            ORDER BY created_at ASC
+            LIMIT 1
+        """, (scope_id, checksum))
 
     def source(self, source_id: UUID, scope_id: str) -> dict[str, Any] | None:
         return self._row("SELECT * FROM evidence_sources WHERE id = %s AND scope_id = %s AND status <> 'deleted'", (source_id, scope_id))
@@ -43,6 +53,15 @@ class EvidenceRepository:
 
     def create_job(self, job_id: UUID, source_id: UUID) -> dict[str, Any]:
         return self._row("INSERT INTO evidence_ingestion_jobs (id, source_id) VALUES (%s, %s) RETURNING *", (job_id, source_id))
+
+    def job(self, job_id: UUID, scope_id: str) -> dict[str, Any] | None:
+        """Return one evidence job only when its source belongs to the requested scope."""
+        return self._row("""
+            SELECT job.*, source.original_filename
+            FROM evidence_ingestion_jobs job
+            JOIN evidence_sources source ON source.id = job.source_id
+            WHERE job.id = %s AND source.scope_id = %s
+        """, (job_id, scope_id))
 
     def claim_jobs(self, limit: int) -> list[dict[str, Any]]:
         return self._rows("""
@@ -71,6 +90,129 @@ class EvidenceRepository:
         self._insert_many("""INSERT INTO evidence_chunks (id, source_id, chunk_index, chunk_text, citation_label, token_count, metadata, embedding_provider, embedding_model, embedding)
             VALUES (%(id)s, %(source_id)s, %(chunk_index)s, %(chunk_text)s, %(citation_label)s, %(token_count)s, %(metadata)s, %(embedding_provider)s, %(embedding_model)s, %(embedding)s::vector)""", chunks, ("metadata",))
 
+    def top_chunks_for_memory_link(
+        self,
+        scope_id: str,
+        source_id: UUID,
+        embedding: list[float],
+        limit: int = 3,
+    ) -> list[dict[str, Any]]:
+        """Return the most relevant active chunks from one confirmed evidence source."""
+        return self._rows("""
+            SELECT chunk.id, chunk.source_id, chunk.citation_label
+            FROM evidence_chunks chunk
+            JOIN evidence_sources source ON source.id = chunk.source_id
+            WHERE source.scope_id = %(scope_id)s
+              AND source.id = %(source_id)s
+              AND source.status = 'active'
+              AND chunk.embedding IS NOT NULL
+            ORDER BY chunk.embedding <=> %(embedding)s::vector
+            LIMIT %(limit)s
+        """, {
+            "scope_id": scope_id,
+            "source_id": source_id,
+            "embedding": self._vector(embedding),
+            "limit": max(1, int(limit)),
+        })
+
+    def search_hybrid_chunks(self, *, scope_id: str, query: str, embedding: list[float], system_ids: list[str], source_id: str | None, candidate_limit: int) -> list[dict[str, Any]]:
+        """Fetch semantic and lexical candidates through one scoped SQL query."""
+        return self._rows("""
+            WITH scoped AS (
+                SELECT chunk.id, chunk.source_id, chunk.chunk_text, chunk.citation_label, chunk.metadata, source.original_filename, chunk.embedding, chunk.search_vector,
+                    ARRAY(SELECT systems.system_id FROM evidence_source_systems systems WHERE systems.source_id = source.id ORDER BY systems.system_id) AS system_ids
+                FROM evidence_chunks chunk
+                JOIN evidence_sources source ON source.id = chunk.source_id
+                WHERE source.scope_id = %(scope_id)s AND source.status = 'active'
+                  AND (%(source_id)s::uuid IS NULL OR source.id = %(source_id)s::uuid)
+                  AND (cardinality(%(system_ids)s::text[]) = 0 OR EXISTS (
+                      SELECT 1 FROM evidence_source_systems systems
+                      WHERE systems.source_id = source.id AND systems.system_id = ANY(%(system_ids)s::text[])
+                  ))
+            ), semantic AS (
+                SELECT id, 1 - (embedding <=> %(embedding)s::vector) AS semantic_score
+                FROM scoped WHERE embedding IS NOT NULL ORDER BY embedding <=> %(embedding)s::vector LIMIT %(candidate_limit)s
+            ), lexical AS (
+                SELECT id, ts_rank_cd(search_vector, websearch_to_tsquery('english', %(query)s)) AS lexical_score
+                FROM scoped WHERE search_vector @@ websearch_to_tsquery('english', %(query)s)
+                ORDER BY lexical_score DESC LIMIT %(candidate_limit)s
+            )
+            SELECT scoped.*, COALESCE(semantic.semantic_score, 0) AS semantic_score, COALESCE(lexical.lexical_score, 0) AS lexical_score
+            FROM scoped JOIN (SELECT id FROM semantic UNION SELECT id FROM lexical) candidate ON candidate.id = scoped.id
+            LEFT JOIN semantic ON semantic.id = scoped.id LEFT JOIN lexical ON lexical.id = scoped.id
+        """, {"scope_id": scope_id, "source_id": source_id or None, "system_ids": system_ids, "embedding": self._vector(embedding), "query": query, "candidate_limit": candidate_limit})
+
+    def read_operational_data(
+        self,
+        *,
+        dataset: str,
+        scope_id: str,
+        filters: list[dict[str, str]],
+        limit: int,
+    ) -> list[dict[str, Any]]:
+        """Read a safe reporting projection through fixed SQL templates only."""
+        filter_values = {str(item.get("field")): str(item.get("value")) for item in filters}
+        templates = {
+            "evidence_sources": ("""
+                SELECT source.id, source.title, source.original_filename, source.status, source.created_at, source.updated_at
+                FROM evidence_sources source
+                WHERE source.scope_id = %(scope_id)s
+                  AND (%(status)s = '' OR source.status = %(status)s)
+                  AND (%(system_id)s = '' OR EXISTS (
+                      SELECT 1 FROM evidence_source_systems systems
+                      WHERE systems.source_id = source.id AND systems.system_id = %(system_id)s
+                  ))
+                ORDER BY source.updated_at DESC LIMIT %(limit)s
+            """, {"status", "systemId"}),
+            "ingestion_jobs": ("""
+                SELECT job.id, job.source_id, source.original_filename, job.status, job.stage, job.attempts,
+                       job.record_count, job.chunk_count, job.error_count, job.error_message, job.updated_at, job.completed_at
+                FROM evidence_ingestion_jobs job
+                JOIN evidence_sources source ON source.id = job.source_id
+                WHERE source.scope_id = %(scope_id)s
+                  AND (%(source_id)s = '' OR job.source_id::text = %(source_id)s)
+                  AND (%(status)s = '' OR job.status = %(status)s)
+                ORDER BY job.updated_at DESC LIMIT %(limit)s
+            """, {"sourceId", "status"}),
+            "events": ("""
+                SELECT event.occurred_at, event.event_type, event.message, event.system_id, source.original_filename
+                FROM evidence_events event
+                JOIN evidence_sources source ON source.id = event.source_id
+                WHERE source.scope_id = %(scope_id)s
+                  AND (%(source_id)s = '' OR event.source_id::text = %(source_id)s)
+                  AND (%(system_id)s = '' OR event.system_id = %(system_id)s)
+                  AND (%(event_type)s = '' OR event.event_type = %(event_type)s)
+                ORDER BY event.occurred_at DESC LIMIT %(limit)s
+            """, {"sourceId", "systemId", "eventType"}),
+            "metrics": ("""
+                SELECT metric.observed_at, metric.metric_name, metric.metric_value, metric.system_id,
+                       metric.source_name, metric.unit, source.original_filename
+                FROM evidence_metric_samples metric
+                JOIN evidence_sources source ON source.id = metric.source_id
+                WHERE source.scope_id = %(scope_id)s
+                  AND (%(source_id)s = '' OR metric.source_id::text = %(source_id)s)
+                  AND (%(system_id)s = '' OR metric.system_id = %(system_id)s)
+                  AND (%(metric_name)s = '' OR metric.metric_name = %(metric_name)s)
+                ORDER BY metric.observed_at DESC LIMIT %(limit)s
+            """, {"sourceId", "systemId", "metricName"}),
+        }
+        template = templates.get(dataset)
+        if template is None:
+            raise ValueError("Unsupported operational data dataset.")
+        sql, allowed_filters = template
+        unsupported = set(filter_values) - allowed_filters
+        if unsupported:
+            raise ValueError(f"Unsupported filters for {dataset}: {', '.join(sorted(unsupported))}.")
+        return self._rows(sql, {
+            "scope_id": scope_id,
+            "source_id": filter_values.get("sourceId", ""),
+            "system_id": filter_values.get("systemId", ""),
+            "status": filter_values.get("status", ""),
+            "event_type": filter_values.get("eventType", ""),
+            "metric_name": filter_values.get("metricName", ""),
+            "limit": max(1, min(100, int(limit))),
+        })
+
     def insert_events(self, rows: list[dict[str, Any]]) -> None:
         self._insert_many("""INSERT INTO evidence_events (id, source_id, source_row, occurred_at, event_type, message, system_id, metadata)
             VALUES (%(id)s, %(source_id)s, %(source_row)s, %(occurred_at)s, %(event_type)s, %(message)s, %(system_id)s, %(metadata)s""", rows, ("metadata",))
@@ -85,6 +227,25 @@ class EvidenceRepository:
 
     def promotion(self, promotion_id: UUID, scope_id: str) -> dict[str, Any] | None:
         return self._row("SELECT * FROM evidence_memory_promotions WHERE id = %s AND scope_id = %s", (promotion_id, scope_id))
+
+    def promotion_for_memory_job(self, memory_job_id: UUID, scope_id: str) -> dict[str, Any] | None:
+        """Return the promotion audit row that queued a memory pipeline job."""
+        return self._row("""
+            SELECT * FROM evidence_memory_promotions
+            WHERE memory_job_id = %s AND scope_id = %s
+            ORDER BY created_at DESC
+            LIMIT 1
+        """, (memory_job_id, scope_id))
+
+    def insert_memory_evidence_links(self, links: list[dict[str, Any]]) -> None:
+        """Persist exact evidence chunk provenance for a promoted memory."""
+        self._insert_many("""
+            INSERT INTO long_term_memory_evidence_links
+                (memory_id, source_id, chunk_id, promotion_id, citation_label)
+            VALUES
+                (%(memory_id)s, %(source_id)s, %(chunk_id)s, %(promotion_id)s, %(citation_label)s)
+            ON CONFLICT (memory_id, source_id, citation_label) DO NOTHING
+        """, links, ())
 
     def _insert_many(self, sql: str, rows: list[dict[str, Any]], json_keys: tuple[str, ...]) -> None:
         if not rows:

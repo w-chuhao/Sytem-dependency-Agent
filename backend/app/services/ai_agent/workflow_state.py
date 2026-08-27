@@ -41,6 +41,7 @@ class AgentState(TypedDict, total=False):
     sessionEvents: list[dict[str, Any]]
     stateUpdates: dict[str, Any]
     intent: str
+    evidenceFirst: bool
     plan: list[dict[str, Any]]
     evidence: list[dict[str, Any]]
     references: list[dict[str, Any]]

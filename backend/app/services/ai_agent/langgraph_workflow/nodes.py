@@ -38,7 +38,7 @@ class LangGraphWorkflowNodeMixin:
     # Normalizes missing state fields before the model sees the request.
     def _prepare_request_node(self, state: AgentState) -> AgentState:
         """Internal helper for prepare request node."""
-        return {
+        prepared = {
             **state,
             "intent": state.get("intent") or "graph_query",
             "plan": state.get("plan") or [],
@@ -47,6 +47,11 @@ class LangGraphWorkflowNodeMixin:
             "answerDraft": state.get("answerDraft") or {},
             "verification": state.get("verification") or {},
         }
+        if state.get("evidenceFirst"):
+            action = self._required_evidence_search_action()
+            if action:
+                return {**prepared, "nextAction": action, "status": "tool_call"}
+        return prepared
 
     # Calls the model to choose either the next tool call or a final answer.
     def _agent_node(self, state: AgentState) -> AgentState:
@@ -64,6 +69,9 @@ class LangGraphWorkflowNodeMixin:
         if parsed.get("type") == "tool_call":
             return {**state, "stepCount": step, "nextAction": parsed, "status": "tool_call"}
         if parsed.get("type") == "final_answer":
+            required_action = self._required_evidence_search_action()
+            if required_action:
+                return {**state, "stepCount": step, "nextAction": required_action, "status": "tool_call"}
             required_action = self._required_long_term_memory_recall_action()
             if required_action:
                 return {**state, "stepCount": step, "nextAction": required_action, "status": "tool_call"}
@@ -77,6 +85,40 @@ class LangGraphWorkflowNodeMixin:
             "status": "unsupported",
             "reason": "The investigation agent returned an unsupported output shape.",
         }
+
+    def _required_evidence_search_action(self) -> dict[str, Any] | None:
+        """Ensure investigations search evidence with impact-aware terminology."""
+        context = get_current_run_context()
+        if context is None or "searchUploadedEvidence" not in self.tool_map:
+            return None
+        query = self._evidence_search_query(context)
+        searches = [
+            item for item in context.tool_trace
+            if isinstance(item, dict) and item.get("tool") == "searchUploadedEvidence"
+        ]
+        if any(str(item.get("args", {}).get("query") or "").strip() == query for item in searches):
+            return None
+        return {
+            "type": "tool_call",
+            "tool": "searchUploadedEvidence",
+            "args": {"query": query, "limit": 5},
+            "reason": "Backend-required evidence search before finalizing an investigation answer.",
+        }
+
+    def _evidence_search_query(self, context: AgentRunContext) -> str:
+        """Expand system-impact wording into stable operational-evidence terms."""
+        question = " ".join(str(context.question or "").split())
+        if not SYSTEM_STATUS_MEMORY_SIGNALS.search(question):
+            return question
+        system_reference = " ".join(str((context.incident_frame or {}).get("affectedSystemReference") or "").split())
+        terms = [question]
+        if system_reference and system_reference.lower() not in question.lower():
+            terms.append(system_reference)
+        terms.append(
+            "outage impact affected systems dependencies mitigation actions "
+            "recommendations action items follow-up actions maintenance procedures"
+        )
+        return " ".join(terms)
 
     # Calls the selected backend tool after deterministic safety validation.
     def _tools_node(
@@ -321,6 +363,8 @@ class LangGraphWorkflowNodeMixin:
             return "long_term_memory" if metadata.risk == "medium" else "session_memory"
         if metadata and metadata.domain == "memory":
             return "memory"
+        if metadata and metadata.domain == "evidence":
+            return "evidence"
         return "dependency_graph"
 
     # Blocks stale system IDs from prior turns unless the current turn grounds them.

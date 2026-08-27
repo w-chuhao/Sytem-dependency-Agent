@@ -10,6 +10,7 @@ from backend.app.repositories.ingestion_pipeline_repository import IngestionPipe
 from backend.app.repositories.long_term_memory_repository import LongTermMemoryRepository
 from backend.app.services.ai_agent.tools.memory_schemas import ProposeLongTermMemoryArgs, RecallLongTermMemoryArgs
 from backend.app.services.memory.long_term import LongTermMemoryService, LongTermMemoryWriteGuard
+from backend.app.services.memory.ingestion.pipeline import IngestionPipelineService
 from backend.app.services.memory.long_term.metadata import normalize_optional_metadata
 from backend.app.services.memory.long_term.retrieval.diagnostics import RecallDiagnostics
 
@@ -1026,3 +1027,56 @@ def test_chunk_repository_parameterizes_structured_memory_filters():
     assert "memory.resolution_labels && %(resolution_labels)s" in sql
     assert "memory.incident_class = %(incident_class)s" in sql
     assert params["resolution_labels"] == ["restart payment-api"]
+
+
+def test_pipeline_automatically_links_selected_evidence_to_matching_chunks():
+    """Promotion provenance is limited to the evidence source selected by the user."""
+    source_id = UUID("33333333-3333-3333-3333-333333333333")
+    chunk_id = UUID("44444444-4444-4444-4444-444444444444")
+    memory_id = UUID("55555555-5555-5555-5555-555555555555")
+    job_id = UUID("66666666-6666-6666-6666-666666666666")
+
+    class FakeEvidenceRepository:
+        def __init__(self):
+            self.query = None
+            self.links = None
+
+        def promotion_for_memory_job(self, requested_job_id, scope_id):
+            assert requested_job_id == job_id
+            assert scope_id == "default-team"
+            return {"id": UUID("77777777-7777-7777-7777-777777777777")}
+
+        def top_chunks_for_memory_link(self, scope_id, requested_source_id, embedding):
+            self.query = (scope_id, requested_source_id, embedding)
+            return [{"id": chunk_id, "source_id": source_id, "citation_label": "Incident > Impact"}]
+
+        def insert_memory_evidence_links(self, links):
+            self.links = links
+
+    service = IngestionPipelineService.__new__(IngestionPipelineService)
+    evidence_repository = FakeEvidenceRepository()
+    service.evidence_repository = evidence_repository
+
+    warnings = service._link_promoted_evidence(
+        memory_id,
+        {"id": job_id, "scope_id": "default-team"},
+        {
+            "evidenceReferences": [
+                {"type": "evidence_source", "sourceId": str(source_id)},
+                {"type": "tool_trace", "tool": "listAffectedSystems"},
+            ]
+        },
+        [0.1, 0.2],
+    )
+
+    assert warnings == []
+    assert evidence_repository.query == ("default-team", source_id, [0.1, 0.2])
+    assert evidence_repository.links == [
+        {
+            "memory_id": memory_id,
+            "source_id": source_id,
+            "chunk_id": chunk_id,
+            "promotion_id": UUID("77777777-7777-7777-7777-777777777777"),
+            "citation_label": f"Incident > Impact · evidence chunk {chunk_id}",
+        }
+    ]

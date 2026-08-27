@@ -37,8 +37,14 @@ LONG_TERM_MEMORY_TOOL_METADATA: dict[str, ToolMetadata] = {
     "proposeLongTermMemory": ToolMetadata(domain="memory", mode="memory_proposal", risk="medium"),
 }
 
+EVIDENCE_SEARCH_TOOL_METADATA: dict[str, ToolMetadata] = {
+    "searchUploadedEvidence": ToolMetadata(domain="evidence", mode="read_only", risk="medium"),
+    "queryOperationalData": ToolMetadata(domain="evidence", mode="read_only", risk="medium"),
+}
+
 GRAPH_TOOL_METADATA: dict[str, ToolMetadata] = {
     **DEPENDENCY_GRAPH_TOOL_METADATA,
     **SHORT_TERM_MEMORY_TOOL_METADATA,
     **LONG_TERM_MEMORY_TOOL_METADATA,
+    **EVIDENCE_SEARCH_TOOL_METADATA,
 }

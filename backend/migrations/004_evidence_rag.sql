@@ -68,7 +68,7 @@ CREATE TABLE IF NOT EXISTS evidence_chunks (
     metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
     embedding_provider TEXT NOT NULL,
     embedding_model TEXT NOT NULL,
-    embedding vector(1024),
+    embedding vector(768),
     search_vector TSVECTOR GENERATED ALWAYS AS (to_tsvector('english', chunk_text)) STORED,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (source_id, chunk_index)
