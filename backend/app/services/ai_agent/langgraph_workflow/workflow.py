@@ -5,7 +5,7 @@ import re
 import time
 from typing import Any
 
-from ...ai_model import GeminiTextClient
+from ...ai_model import AITextClient
 from ...graph import GraphService, GraphToolResultSummarizer, SystemReferenceResolver
 from ..constants import AGENT_MAX_STEPS, INVESTIGATION_AGENT_PROMPT
 from ..run_context import AgentRunContext, reset_current_run_context, set_current_run_context
@@ -28,7 +28,7 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
         self,
         tool_providers: list[ToolProvider] | None = None,
         summarizer: GraphToolResultSummarizer | None = None,
-        model_client: GeminiTextClient | None = None,
+        model_client: AITextClient | None = None,
         execution_guard: ToolExecutionGuard | None = None,
         max_steps: int = AGENT_MAX_STEPS,
     ):
@@ -41,7 +41,7 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
             LongTermMemoryToolProvider(),
         ]
         self.summarizer = summarizer or GraphToolResultSummarizer()
-        self.model_client = model_client or GeminiTextClient()
+        self.model_client = model_client or AITextClient()
         self.execution_guard = execution_guard or ToolExecutionGuard()
         self.max_steps = max_steps
         self.tools = self._build_tools()

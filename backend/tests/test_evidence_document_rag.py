@@ -55,7 +55,7 @@ def test_system_profile_uses_the_same_cited_document_chunk_path():
     assert result["chunks"][0]["metadata"]["filename"] == "payment-api.txt"
 
 
-def test_blank_upload_category_is_classified_by_gemini_for_system_profiles():
+def test_blank_upload_category_is_classified_by_ai_for_system_profiles():
     class TextClient:
         def generate_text(self, *_args):
             return '{"category": "system_profile", "confidence": 0.93}'
@@ -66,7 +66,7 @@ def test_blank_upload_category_is_classified_by_gemini_for_system_profiles():
     category, classification = service._resolve_category("", "payment-api.txt", b"The Payment API authorizes payment requests.")
 
     assert category == "system_profile"
-    assert classification == {"method": "gemini", "confidence": 0.93}
+    assert classification == {"method": "ai", "confidence": 0.93}
 
 
 def test_low_confidence_upload_classification_is_rejected():
@@ -196,7 +196,7 @@ def test_evidence_job_rejects_wrong_dimension_embeddings(tmp_path):
     service = evidence_service(FakeProcessor())
     service.repository = Repository()
     service.embedding_client = Embeddings()
-    service.settings = SimpleNamespace(ai_embedding_model="gemini-embedding-2", ai_embedding_dimensions=768)
+    service.settings = SimpleNamespace(ai_embedding_model="ai-embedding-test", ai_embedding_dimensions=768)
     result = service._process_job({"id": uuid4(), "source_id": source_id})
 
     assert result["status"] == "failed"

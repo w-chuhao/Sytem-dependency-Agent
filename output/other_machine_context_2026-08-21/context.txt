@@ -1,6 +1,30 @@
 SYSTEM DEPENDENCY - CONSOLIDATED CONTINUATION CONTEXT
 Updated: 2026-08-26 (Asia/Shanghai)
 
+2026-08-31 COMPANY HISTORICAL-MEMORY VERIFIER UPDATE
+-----------------------------------------------------
+- The company transfer is
+  `output/transfers/company_historical_memory_verifier_code_overlay_2026-08-31.zip`.
+  It is an additive code overlay for `/home/coder/projects/cs-innovation`, not
+  a replacement for the company AI client, `.env`, Compose files, certificates,
+  or migrations.
+- The recall verifier now treats `unknown` or omitted relevance judgments as
+  unverified advisory context. It blocks only an explicit `irrelevant`
+  judgment, so a verifier cannot erase a plausible successful retrieval merely
+  because the compact relevance input is incomplete.
+- The final-answer verifier receives structured recalled-memory details plus
+  source timestamps and evidence references. It may retain an incident date,
+  cause, resolution action, or observed signal only when that retrieved memory
+  directly supports the fact and the answer makes clear that it is historical.
+- Neo4j graph/tool data remain the only source of current graph truth. Do not
+  use recalled memory alone to assert a current outage, cause, impact, or
+  dependency topology.
+- Company overlay code uses `AITextClient` and the configured GPT-OSS verifier;
+  preserve the Qwen primary model and MXBAI native 1024-dimensional embedding
+  configuration. Apply after a file comparison, run its focused tests, then:
+  `docker compose build --no-cache backend` and
+  `docker compose up -d --force-recreate --no-deps backend memory-worker`.
+
 2026-08-26 AUTHORITATIVE COMPANY TRANSFER AND PROVIDER RULE
 -------------------------------------------------------------
 This section supersedes the earlier company Docling transfer folders and all

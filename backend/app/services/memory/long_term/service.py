@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 from ....core.config import get_settings
 from ....repositories.ingestion_pipeline_repository import IngestionPipelineRepository
 from ....repositories.long_term_memory_repository import LongTermMemoryRepository
-from ...ai_model import GeminiEmbeddingClient
+from ...ai_model import AIEmbeddingClient
 from .constants import (
     DEFAULT_MEMORY_SCOPE_ID,
     LONG_TERM_MEMORY_TYPES,
@@ -26,12 +26,12 @@ class LongTermMemoryService:
     def __init__(
         self,
         repository: LongTermMemoryRepository | None = None,
-        embedding_client: GeminiEmbeddingClient | None = None,
+        embedding_client: AIEmbeddingClient | None = None,
         pipeline_repository: IngestionPipelineRepository | None = None,
         recall_verifier: LongTermMemoryRecallVerifier | None = None,
     ):
         self.repository = repository or LongTermMemoryRepository()
-        self.embedding_client = embedding_client or GeminiEmbeddingClient()
+        self.embedding_client = embedding_client or AIEmbeddingClient()
         self.pipeline_repository = pipeline_repository or IngestionPipelineRepository()
         self.settings = get_settings()
         self.recall_evaluation_gate = LongTermMemoryRecallEvaluationGate(
@@ -78,7 +78,7 @@ class LongTermMemoryService:
                 "evidence_references": proposal.get("evidenceReferences") or [],
                 "confidence": proposal.get("confidence") or MIN_LONG_TERM_MEMORY_CONFIDENCE,
                 "embedding_text": embedding_text,
-                "embedding_provider": "gemini",
+                "embedding_provider": "ai",
                 "embedding_model": self.settings.ai_embedding_model,
                 "embedding": embedding,
                 "status": proposal.get("status") or "active",

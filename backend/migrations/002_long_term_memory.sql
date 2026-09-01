@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS long_term_memories (
         )
     ),
     embedding_text TEXT NOT NULL,
-    embedding_provider TEXT NOT NULL DEFAULT 'gemini',
+    embedding_provider TEXT NOT NULL DEFAULT 'ai',
     embedding_model TEXT NOT NULL DEFAULT 'text-embedding-004',
     embedding vector(768),
     embedding_updated_at TIMESTAMPTZ,
@@ -94,7 +94,7 @@ CREATE TABLE IF NOT EXISTS long_term_memory_chunks (
     chunk_text TEXT NOT NULL,
     token_count INTEGER NOT NULL DEFAULT 0,
     metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
-    embedding_provider TEXT NOT NULL DEFAULT 'gemini',
+    embedding_provider TEXT NOT NULL DEFAULT 'ai',
     embedding_model TEXT NOT NULL DEFAULT 'text-embedding-004',
     embedding vector(768),
     embedding_updated_at TIMESTAMPTZ,

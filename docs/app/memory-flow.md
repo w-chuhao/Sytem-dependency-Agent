@@ -41,6 +41,10 @@ Current memory behavior:
 - Long-term memory proposals are validated by backend guards, can be routed
   through the asynchronous memory pipeline, and become trusted recall context
   only after approval/lifecycle checks.
+- Recall evaluation blocks an explicit irrelevant result, while plausible
+  unknown or omitted relevance judgments remain unverified advisory context.
+- Structured recalled-memory details and provenance may support explicitly
+  historical incident statements, but never replace current graph/tool evidence.
 - Memory review endpoints expose pending memories to the frontend for explicit
   approve/reject decisions.
 

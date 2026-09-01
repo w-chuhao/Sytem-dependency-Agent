@@ -5,7 +5,7 @@ import re
 from typing import Any
 
 from ....core.config import get_settings
-from ...ai_model import GeminiTextClient
+from ...ai_model import AITextClient
 
 
 RAG_EVIDENCE_VERIFIER_INSTRUCTIONS = [
@@ -26,11 +26,11 @@ RAG_EVIDENCE_VERIFIER_INSTRUCTIONS = [
 # Uses the configured verifier model to judge whether indexed RAG evidence supports a memory.
 class RagEvidenceVerifier:
     """Encapsulates rag evidence verifier behavior."""
-    def __init__(self, model_client: GeminiTextClient | None = None, model: str | None = None):
+    def __init__(self, model_client: AITextClient | None = None, model: str | None = None):
         """Internal helper for initialize the instance."""
         settings = get_settings()
         self.model = model or settings.ai_verifier_model
-        self.model_client = model_client or GeminiTextClient(model=self.model)
+        self.model_client = model_client or AITextClient(model=self.model)
         self.settings = settings
 
     def is_configured(self) -> bool:

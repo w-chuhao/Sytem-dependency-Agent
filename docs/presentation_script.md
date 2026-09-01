@@ -38,6 +38,24 @@ Now you can see, the answer is enhanced with information the agent extracted fro
 
 "So the system can draw from more than one kind of knowledge. The graph provides live dependency facts, uploaded evidence provides detailed and traceable document facts, and approved long-term memory provides reusable operational summaries. "
 
+## Backend Agent Workflow
+
+"Now, I will briefly show how our agent works at the backend"
+
+"When a user submits a question, the system will use our memory tool and first loads the current chat session and short-term memory. This gives the agent context from the ongoing conversation."
+
+"Next, an AI intent classifier identifies the type of request. For example, it determines whether the user is asking about system impact, a root cause, a maintenance procedure, or another operational question."
+
+"The agent then begins selecting from its approved tools. It may first resolve a system name into the correct system ID, then use a graph-query tool to retrieve dependency information. It can also recall approved long-term memory or search the knowledge base for relevant evidence from uploaded documents."
+
+"After each tool call, the agent reviews the returned information and decides whether another tool is needed. This loop continues until it has sufficient grounded evidence to answer the user's question."
+
+"Before the answer is returned, a verifier checks it against the tools and evidence used. It confirms that the answer is supported by the retrieved results and that it addresses the original question."
+
+"Finally, the conversation, tool trace, and useful investigation context are saved into short-term memory. This allows the next question to continue naturally from the same investigation."
+
+"This is what makes the application agentic: the AI does not generate content by itself. Instead, it selects approved tools, retrieves information through controlled backend services, evaluates the results, and generates a grounded answer."
+
 ## Closing
 
 "The result is one operational workspace. We can import a dependency graph from CSV, ask grounded graph questions, ingest operational documents, and then ask grounded document-backed questions in the same Graph Chat."

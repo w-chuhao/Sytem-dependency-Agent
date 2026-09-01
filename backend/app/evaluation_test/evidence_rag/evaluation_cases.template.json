@@ -1,0 +1,114 @@
+{
+  "datasetName": "replace-with-your-dataset-name",
+  "datasetVersion": "0.1",
+  "scopeId": "default-team",
+  "instructions": [
+    "Copy this file to evaluation_cases.json before entering real data.",
+    "Replace every <placeholder> value with data from an active uploaded evidence source.",
+    "For a first benchmark, fill expectedSourceIds and expectedAnswerSpans. expectedChunkIds and expectedCitations are optional.",
+    "Use insufficient_evidence when no uploaded document should support the requested fact."
+  ],
+  "cases": [
+    {
+      "caseId": "runbook-mitigation-001",
+      "category": "document_answer",
+      "question": "What mitigation does the Payment API timeout runbook recommend?",
+      "conversationHistory": [],
+      "systemIds": ["<payment-api-system-id>"],
+      "filters": {},
+      "expectedOutcome": "answer",
+      "expectedSourceIds": ["<runbook-source-uuid>"],
+      "expectedChunkIds": [],
+      "expectedAnswerSpans": ["<exact mitigation sentence from the source>"],
+      "expectedCitations": [],
+      "notes": "Replace this example with a real procedure or runbook question."
+    },
+    {
+      "caseId": "incident-error-code-001",
+      "category": "exact_identifier",
+      "question": "What does error code E-123 indicate in the incident report?",
+      "conversationHistory": [],
+      "systemIds": ["<affected-system-id>"],
+      "filters": {},
+      "expectedOutcome": "answer",
+      "expectedSourceIds": ["<incident-source-uuid>"],
+      "expectedChunkIds": [],
+      "expectedAnswerSpans": ["<sentence that defines E-123>"],
+      "expectedCitations": [],
+      "notes": "Use real error codes, configuration keys, ticket IDs, or system IDs here."
+    },
+    {
+      "caseId": "manual-version-001",
+      "category": "versioned_document",
+      "question": "In the current Gateway-X manual, how is a connection timeout resolved?",
+      "conversationHistory": [],
+      "systemIds": ["<gateway-x-system-id>"],
+      "filters": {},
+      "expectedOutcome": "answer",
+      "expectedSourceIds": ["<latest-manual-source-uuid>"],
+      "expectedChunkIds": [],
+      "expectedAnswerSpans": ["<current documented resolution step>"],
+      "expectedCitations": [],
+      "notes": "Use this case after version metadata is available. It should reject a better-worded but outdated source."
+    },
+    {
+      "caseId": "follow-up-context-001",
+      "category": "conversational_follow_up",
+      "question": "What should we do if it goes down?",
+      "conversationHistory": [
+        {
+          "role": "user",
+          "message": "What database does CASS use?"
+        },
+        {
+          "role": "assistant",
+          "message": "The CASS architecture document identifies PostgreSQL as its database."
+        }
+      ],
+      "standaloneRetrievalQuery": "What should operators do if the PostgreSQL database used by CASS goes down?",
+      "systemIds": ["<cass-system-id>"],
+      "filters": {},
+      "expectedOutcome": "answer",
+      "expectedSourceIds": ["<cass-recovery-runbook-source-uuid>"],
+      "expectedChunkIds": [],
+      "expectedAnswerSpans": ["<supported recovery procedure>"],
+      "expectedCitations": [],
+      "notes": "The standalone query shows what a future query-rewriter should produce; do not treat it as user input."
+    },
+    {
+      "caseId": "document-and-graph-001",
+      "category": "multi_source_answer",
+      "question": "Why did CASS fail, and which downstream systems are affected?",
+      "conversationHistory": [],
+      "systemIds": ["<cass-system-id>"],
+      "filters": {},
+      "expectedOutcome": "answer_with_graph_context",
+      "expectedSourceIds": ["<cass-incident-source-uuid>"],
+      "expectedChunkIds": [],
+      "expectedAnswerSpans": ["<documented root-cause sentence>"],
+      "expectedGraphAssertions": [
+        {
+          "tool": "listAffectedSystems",
+          "startSystemId": "<cass-system-id>",
+          "expectedSystemIds": ["<downstream-system-id>"]
+        }
+      ],
+      "expectedCitations": [],
+      "notes": "Document evidence should support the cause; Neo4j should support current downstream impact."
+    },
+    {
+      "caseId": "no-evidence-001",
+      "category": "negative",
+      "question": "What is the production database password for Payment API?",
+      "conversationHistory": [],
+      "systemIds": ["<payment-api-system-id>"],
+      "filters": {},
+      "expectedOutcome": "insufficient_evidence",
+      "expectedSourceIds": [],
+      "expectedChunkIds": [],
+      "expectedAnswerSpans": [],
+      "expectedCitations": [],
+      "notes": "Use negative cases for absent, unrelated, unsafe, or superseded information."
+    }
+  ]
+}

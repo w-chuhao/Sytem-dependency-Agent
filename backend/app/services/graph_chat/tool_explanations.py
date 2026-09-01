@@ -37,10 +37,10 @@ class GraphToolExplanationBuilder:
             }
         )
         try:
-            print("[Gemini] graph explanation using configured explanation model")
+            print("[AI] graph explanation using configured explanation model")
             return self.explanation_service.explain_tool_result(context)
         except Exception as error:
-            print("[Gemini] chat graph explanation failed:", str(error))
+            print("[AI] chat graph explanation failed:", str(error))
             return ""
 
     # Builds a graph explanation context object from a successful tool result.

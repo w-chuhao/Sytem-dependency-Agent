@@ -76,7 +76,7 @@ backend/app/services/graph_chat  chat facade, routing, memory, and memory worker
 backend/app/services/ai_agent    LangGraph workflow and LangChain tools
 backend/app/services/memory      compatibility imports for graph-chat memory services
 backend/app/services/csv_import  CSV preview/apply import pipeline
-backend/app/services/ai_model    Gemini client and explanation service
+backend/app/services/ai_model    AI client boundary and explanation service
 backend/app/services/shared      concurrency and shared runtime helpers
 backend/app/services/telegram    Telegram bot adapter, client, and polling worker
 backend/migrations               Postgres schema migrations

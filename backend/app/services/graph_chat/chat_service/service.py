@@ -3,7 +3,7 @@
 from typing import Any
 
 from ...ai_agent import LangGraphInvestigationAgentRunner
-from ...ai_model import GeminiTextClient, GraphExplanationService
+from ...ai_model import AITextClient, GraphExplanationService
 from ...graph import (
     DestructiveGraphRequestPolicy,
     GraphChatAnswerVerifier,
@@ -38,7 +38,7 @@ class GraphChatService:
     def __init__(
         self,
         graph_service: GraphService | None = None,
-        model_client: GeminiTextClient | None = None,
+        model_client: AITextClient | None = None,
         verifier: GraphChatAnswerVerifier | None = None,
         prompt_builder: GraphChatPromptBuilder | None = None,
         explanation_service: GraphExplanationService | None = None,
@@ -56,7 +56,7 @@ class GraphChatService:
     ):
         """Initialize graph chat collaborators with safe defaults."""
         self.graph_service = graph_service or GraphService()
-        self.model_client = model_client or GeminiTextClient()
+        self.model_client = model_client or AITextClient()
         self.verifier = verifier or GraphChatAnswerVerifier()
         self.prompt_builder = prompt_builder or GraphChatPromptBuilder()
         self.explanation_service = explanation_service or GraphExplanationService()

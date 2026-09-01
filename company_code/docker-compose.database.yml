@@ -1,0 +1,25 @@
+# Standalone local PostgreSQL + pgvector service for this project.
+# Copy postgres.env.example to postgres.env and set a strong password before starting.
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: htx-postgres
+    restart: unless-stopped
+    env_file:
+      - postgres.env
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - htx-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  htx-postgres-data:
+    name: htx-postgres-data

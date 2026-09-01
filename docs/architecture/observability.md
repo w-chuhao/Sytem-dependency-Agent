@@ -71,7 +71,7 @@ source queries, time windows, system IDs, and evidence references for later
 full-text and `pgvector` retrieval.
 
 For incident investigation, the backend should reduce observability data before
-asking Gemini or another model to summarize it. A bounded evidence packet may
+asking the configured AI model to summarize it. A bounded evidence packet may
 include counts, top repeated error patterns, first/last occurrence timestamps,
 small representative log samples, metric trend summaries, dependency context,
 and source references. The model should use that packet to rank probable causes

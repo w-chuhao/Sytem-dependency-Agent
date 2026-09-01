@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from ..ai_model import GeminiTextClient
+from ..ai_model import AITextClient
 from ..shared.constants import CANDIDATE_RERANKING_INSTRUCTIONS
 from .graph_chat_support import extract_json
 from .dependency_graph_service import GraphService
@@ -72,12 +72,12 @@ class SystemReferenceResolver:
         self,
         graph_service: GraphService | None = None,
         candidate_limit: int = 40,
-        model_client: GeminiTextClient | None = None,
+        model_client: AITextClient | None = None,
     ):
         """Internal helper for initialize the instance."""
         self.graph_service = graph_service or GraphService()
         self.candidate_limit = candidate_limit
-        self.model_client = model_client or GeminiTextClient()
+        self.model_client = model_client or AITextClient()
 
     # Ranks candidate system IDs and returns resolved, ambiguous, or not-found status.
     def resolve(self, question: str, raw_system_id: str) -> dict[str, Any]:
@@ -114,7 +114,7 @@ class SystemReferenceResolver:
                 scored,
             )
 
-        ranked = self._apply_gemini_ranking(question, trimmed, scored)
+        ranked = self._apply_ai_ranking(question, trimmed, scored)
         if top_candidate["score"] < self.MIN_NOT_FOUND_CANDIDATE_SCORE:
             return self._not_found_response(trimmed, ranked[:1])
         if top_candidate["score"] < self.MIN_AMBIGUOUS_CANDIDATE_SCORE:
@@ -252,14 +252,14 @@ class SystemReferenceResolver:
 
         return sorted(scored, key=lambda item: (-item["score"], item["systemId"]))[:6]
 
-    # Lets Gemini rerank ambiguous candidates when model access is available.
-    def _apply_gemini_ranking(
+    # Lets the configured AI model rerank ambiguous candidates when access is available.
+    def _apply_ai_ranking(
         self,
         question: str,
         raw_system_id: str,
         scored: list[dict[str, Any]],
     ) -> list[dict[str, Any]]:
-        """Internal helper for apply gemini ranking."""
+        """Apply configured AI-model ranking to deterministic candidates."""
         if len(scored) <= 1:
             return scored
 
@@ -275,18 +275,18 @@ class SystemReferenceResolver:
             )
             parsed = extract_json(self.model_client.generate_text(prompt, "candidate reranking"))
             ranking = parsed.get("ranked") if isinstance(parsed, dict) else []
-            gemini_ranking = [candidate for candidate in ranking if candidate in candidates] if isinstance(ranking, list) else []
+            ai_ranking = [candidate for candidate in ranking if candidate in candidates] if isinstance(ranking, list) else []
         except Exception:
-            gemini_ranking = []
+            ai_ranking = []
 
         reranked = []
         for candidate in scored:
-            gemini_index = gemini_ranking.index(candidate["systemId"]) if candidate["systemId"] in gemini_ranking else -1
-            gemini_boost = 20 - gemini_index * 4 if gemini_index >= 0 else 0
+            ai_index = ai_ranking.index(candidate["systemId"]) if candidate["systemId"] in ai_ranking else -1
+            ai_boost = 20 - ai_index * 4 if ai_index >= 0 else 0
             reasons = list(candidate["reasons"])
-            if gemini_index >= 0:
-                reasons.append(f"Gemini ranked #{gemini_index + 1}")
-            reranked.append({**candidate, "score": candidate["score"] + gemini_boost, "reasons": reasons})
+            if ai_index >= 0:
+                reasons.append(f"AI ranked #{ai_index + 1}")
+            reranked.append({**candidate, "score": candidate["score"] + ai_boost, "reasons": reasons})
 
         return sorted(reranked, key=lambda item: (-item["score"], item["systemId"]))
 

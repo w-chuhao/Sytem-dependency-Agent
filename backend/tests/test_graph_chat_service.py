@@ -1,6 +1,7 @@
 """Tests for graph chat service behavior."""
 
 from backend.app.services.graph_chat import GraphChatService, GraphIntentClassifier, GraphToolRoutingPolicy
+from backend.app.services.graph import GraphChatAnswerVerifier
 from backend.app.services.memory import GraphChatMemoryCoordinator
 from backend.app.services.ai_agent import (
     DEPENDENCY_GRAPH_TOOL_METADATA,
@@ -449,6 +450,46 @@ class PurposeModelClient:
         if response is None:
             raise AssertionError(f"No response configured for purpose {purpose}.")
         return response
+
+
+def test_graph_answer_verifier_receives_historical_memory_evidence():
+    """Allow memory-supported incident facts while keeping graph truth separate."""
+    model_client = PurposeModelClient(
+        {
+            "graph answer verification": (
+                '{"status":"approved","issues":[],"correctedAnswer":"","confidence":0.9}'
+            )
+        }
+    )
+    verifier = GraphChatAnswerVerifier(model_client=model_client)
+
+    verification = verifier.verify(
+        {
+            "question": "What happened in the previous checkout outage?",
+            "answer": "In the 2026-06-29 incident, payment-api 504s caused checkout-api timeouts. The team increased the payment connection pool.",
+            "toolTrace": [{"tool": "getSystemById", "status": "ok", "result": {"systemId": "checkout-api"}}],
+            "graphData": {"systemId": "checkout-api"},
+            "memoryReferences": [
+                {
+                    "memoryId": "memory-1",
+                    "title": "Checkout timeout incident",
+                    "summary": "A prior checkout outage followed payment-api 504s.",
+                    "sourceTimestamp": "2026-06-29T10:00:00+00:00",
+                    "evidenceReferences": [{"source": "incident-2026-06-29"}],
+                    "details": {
+                        "likelyCause": "payment-api returned 504 responses",
+                        "resolution": "increased the payment connection pool",
+                    },
+                }
+            ],
+        }
+    )
+
+    assert verification["status"] == "approved"
+    prompt = model_client.prompts[0][1]
+    assert "historically scoped claim may use a recalled memory" in prompt
+    assert "payment-api returned 504 responses" in prompt
+    assert "increased the payment connection pool" in prompt
 
 
 # Provides deterministic graph-agent model decisions for LangGraph loop tests.

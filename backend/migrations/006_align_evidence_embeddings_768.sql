@@ -1,4 +1,4 @@
--- Align existing evidence storage with this deployment's Gemini 768-vector output.
+-- Align existing evidence storage with this deployment's configured 768-vector output.
 -- Stop rather than discard data if a populated database contains another dimension.
 
 DO $$

@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from ..ai_model import GeminiTextClient
+from ..ai_model import AITextClient
 from ..graph import GraphChatPromptBuilder
 from .constants import (
     GENERIC_CHAT_CONTEXT,
@@ -39,11 +39,11 @@ class GraphChatResponseFactory:
     """Encapsulates graph chat response factory behavior."""
     def __init__(
         self,
-        model_client: GeminiTextClient | None = None,
+        model_client: AITextClient | None = None,
         prompt_builder: GraphChatPromptBuilder | None = None,
     ):
         """Internal helper for initialize the instance."""
-        self.model_client = model_client or GeminiTextClient()
+        self.model_client = model_client or AITextClient()
         self.prompt_builder = prompt_builder or GraphChatPromptBuilder()
 
     # Sends non-graph questions to GenAI without exposing graph tools.

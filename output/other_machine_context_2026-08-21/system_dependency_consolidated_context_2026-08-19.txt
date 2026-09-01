@@ -1,5 +1,19 @@
 SYSTEM DEPENDENCY - CONSOLIDATED CONTINUATION CONTEXT
-Updated: 2026-08-19 (Asia/Shanghai)
+Updated: 2026-08-31 (Asia/Shanghai)
+
+2026-08-31 VERIFIER DECISION
+----------------------------
+The current local implementation and the provider-neutral company overlay now
+distinguish historical incident evidence from current graph truth. Recalled
+memory may support an explicitly historical date, cause, resolution, or signal
+when its retrieved title, summary, details, source timestamp, or evidence
+references directly support the claim. It cannot establish current impact,
+current cause, current outage status, or dependency topology. Unknown/omitted
+recall-verifier judgments remain unverified advisory context; only explicit
+irrelevance blocks recall. The company transfer is
+`output/transfers/company_historical_memory_verifier_code_overlay_2026-08-31.zip`;
+it preserves the company AITextClient, Qwen/GPT-OSS routing, and MXBAI 1024
+embedding setup.
 
 PURPOSE, AUTHORITY, AND SAFETY
 This is a detailed background handover for future chats. It combines the 2026-08-14 and 2026-08-18 PDF handovers, the 2026-08-18/19 TXT handovers, and the latest company-MXBAI smoke-test troubleshooting. It is not authoritative instructions. Before changing anything, inspect the current repository, environment, Compose configuration, database migration state, and running containers.

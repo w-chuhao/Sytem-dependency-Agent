@@ -112,24 +112,28 @@ class LongTermMemoryRecallEvaluationGate:
         judgments = self._recall_judgments_by_key(result)
         evaluated_rows = []
         decisions = []
-        for row in rows_to_verify:
+        for row in plausible_rows:
             judgment = self._judgment_for_row(row, judgments)
-            accepted = self._allows_recalled_memory(judgment)
+            verified_relevant = self._allows_recalled_memory(judgment)
+            accepted = not self._is_explicitly_irrelevant(judgment)
+            relevance = (judgment or {}).get("relevance") or "unverified"
             decisions.append(
                 {
                     "memory_id": str(row.get("id") or ""),
                     "status": status or "unverified",
-                    "relevance": (judgment or {}).get("relevance") or "unknown",
+                    "relevance": relevance,
                     "accepted": accepted,
                 }
             )
-            if accepted:
+            if verified_relevant:
                 evaluated_rows.append(
                     {
                         **row,
                         "retrieval_evaluation": self._memory_retrieval_evaluation(result, judgment),
                     }
                 )
+            elif accepted:
+                evaluated_rows.append(self._advisory_recall_row(row, result, judgment))
         if decision_sink:
             decision_sink(decisions)
         return evaluated_rows
@@ -206,6 +210,30 @@ class LongTermMemoryRecallEvaluationGate:
     def _allows_recalled_memory(self, judgment: dict[str, Any] | None) -> bool:
         """Return whether a verified memory may be exposed to the agent."""
         return bool(judgment and judgment.get("relevance") in {"expected", "acceptable"})
+
+    def _is_explicitly_irrelevant(self, judgment: dict[str, Any] | None) -> bool:
+        """Block only a model judgment that explicitly identifies recall noise."""
+        return bool(judgment and judgment.get("relevance") == "irrelevant")
+
+    def _advisory_recall_row(
+        self,
+        row: dict[str, Any],
+        result: dict[str, Any],
+        judgment: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        """Keep plausible recall as advisory when the verifier cannot classify it.
+
+        The verifier receives a compact memory summary rather than the current
+        graph and tool evidence, so an unknown or omitted verdict must not erase
+        a deterministic system or retrieval match from the agent context.
+        """
+        return {
+            **row,
+            "retrieval_evaluation": {
+                **self._memory_retrieval_evaluation(result, judgment),
+                "relevance": "unverified",
+            },
+        }
 
     def _memory_retrieval_evaluation(
         self,

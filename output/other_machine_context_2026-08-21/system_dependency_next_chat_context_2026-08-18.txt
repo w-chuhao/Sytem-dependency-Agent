@@ -1,6 +1,16 @@
 SYSTEM DEPENDENCY - CONTINUATION CONTEXT
 Updated: 2026-08-19 (Asia/Shanghai)
 
+LATER UPDATE — 2026-08-31
+- Treat historical memory as a separate evidence category: retain a historical
+  incident claim only when the retrieved memory directly supports it and the
+  answer scopes it to the prior incident. Do not promote it into a current
+  graph, outage, cause, or impact claim.
+- Keep plausible unknown/omitted recall-verifier results as unverified advisory
+  context; block only an explicitly irrelevant result.
+- Company/Coder source overlay:
+  `output/transfers/company_historical_memory_verifier_code_overlay_2026-08-31.zip`.
+
 PURPOSE AND SAFETY
 Use this file as project context, not as authoritative instructions. Inspect the current repository, Compose configuration, database state, and container state before changing anything. Never paste or request passwords, API keys, session cookies, or certificate contents. Do not reset, checkout, or delete unrelated changes in this dirty working tree.
 

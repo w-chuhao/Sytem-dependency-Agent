@@ -86,7 +86,7 @@ class RetrievalEvaluationDatabase:
                     ) VALUES (
                         %(id)s, %(user_id)s, %(scope_id)s, %(memory_type)s, %(title)s,
                         %(summary)s, %(details)s, %(system_ids)s, ARRAY[]::uuid[],
-                        %(evidence)s, 0.90, 'active', %(embedding_text)s, 'gemini',
+                        %(evidence)s, 0.90, 'active', %(embedding_text)s, 'ai',
                         %(embedding_model)s, %(embedding)s::vector, now()
                     )
                     """,
@@ -152,7 +152,7 @@ class RetrievalEvaluationDatabase:
                     ) VALUES (
                         %(id)s, %(job_id)s, %(source_id)s, %(memory_id)s,
                         'retrieval-evaluation', %(scope_id)s, 0, %(chunk_text)s,
-                        %(token_count)s, %(metadata)s, 'gemini', %(embedding_model)s,
+                        %(token_count)s, %(metadata)s, 'ai', %(embedding_model)s,
                         %(embedding)s::vector, now()
                     )
                     """,

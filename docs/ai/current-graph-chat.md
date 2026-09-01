@@ -12,7 +12,7 @@ Prometheus fallback design. For durable repo rules, see `AGENTS.md`.
 
 ## Current AI Graph Chat
 
-The current graph chat is a bounded investigation workflow backed by Gemini,
+The current graph chat is a bounded investigation workflow backed by a configured AI model,
 LangGraph, LangChain `StructuredTool` wrappers, Neo4j graph services, Postgres
 session and shared long-term memory, answer verification, and frontend-ready structured
 references.
@@ -46,6 +46,21 @@ unsupported
 The browser and model do not run database queries directly. The frontend calls
 FastAPI, the model chooses from approved tools, and backend services own query
 construction and execution.
+
+## Historical Memory Verification
+
+Higher-risk final answers are checked against the executed graph tools, graph
+data, and recalled memory references. Graph tools and graph data remain the
+only source of current dependency truth. A recalled, active memory may support
+an explicitly historical incident statement only when the retrieved record
+directly contains the claimed fact in its title, summary, structured details,
+source timestamp, or evidence references. It must not be used to assert the
+current state, cause, impact, or graph topology.
+
+The online recall verifier judges relevance, not factual truth. It preserves a
+plausible `unknown` or omitted judgment as `unverified` advisory context and
+blocks only an explicit `irrelevant` judgment. The final verifier then checks
+whether any historical wording is actually supported by the retrieved memory.
 
 Text-to-SQL is not part of the agent architecture. The model must not generate
 SQL for execution; structured-data questions should be implemented through

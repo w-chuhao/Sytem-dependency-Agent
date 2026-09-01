@@ -16,7 +16,7 @@ Current implementation:
 - Backend graph APIs for system creation and dependency updates.
 - FastAPI backend with Neo4j graph repositories, Postgres repositories, and
   service boundaries.
-- LangGraph/LangChain/Gemini graph-chat workflow with approved tools.
+- LangGraph/LangChain graph-chat workflow with a configured AI model and approved tools.
 - Postgres-backed chat sessions, session events, session state, user
   preferences, shared long-term memories, memory review state, and memory
   pipeline jobs.

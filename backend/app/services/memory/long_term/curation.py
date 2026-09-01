@@ -3,7 +3,7 @@
 import json
 from typing import Any
 
-from ...ai_model import GeminiTextClient
+from ...ai_model import AITextClient
 from ...graph import SystemReferenceResolver, extract_json
 from .constants import LONG_TERM_MEMORY_TYPES
 from .metadata import normalize_optional_metadata
@@ -32,11 +32,11 @@ class MemoryCurationService:
 
     def __init__(
         self,
-        model_client: GeminiTextClient | None = None,
+        model_client: AITextClient | None = None,
         resolver: SystemReferenceResolver | None = None,
     ):
         """Internal helper for initialize the instance."""
-        self.model_client = model_client or GeminiTextClient()
+        self.model_client = model_client or AITextClient()
         self.resolver = resolver
 
     def curate(

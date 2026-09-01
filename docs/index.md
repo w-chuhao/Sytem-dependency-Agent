@@ -13,6 +13,7 @@ Start here when a task needs project documentation. Open the smallest matching r
 | Database and storage responsibilities | [docs/database.md](database.md) |
 | Neo4j graph schema | [docs/graph-schema.md](graph-schema.md) |
 | Plan B RAG without OpenSearch | [docs/rag-plan-b-without-opensearch.md](rag-plan-b-without-opensearch.md) |
+| Company/Linux Coder context and source snapshot | [docs/company-context/README.md](company-context/README.md) |
 | User-facing chatbot behavior | [docs/chatbot.md](chatbot.md) |
 
 ## Editing Rules

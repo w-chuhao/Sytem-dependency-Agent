@@ -58,13 +58,13 @@ class LangGraphWorkflowNodeMixin:
         """Internal helper for agent node."""
         step = int(state.get("stepCount") or 0) + 1
         model = getattr(self.model_client, "model", None) or "configured model"
-        print(f"[Gemini] investigation agent step {step} using {model}")
+        print(f"[AI] investigation agent step {step} using {model}")
         text = self.model_client.generate_text(
             self._build_step_prompt(state),
             f"investigation agent step {step}",
         )
         parsed = extract_json(text)
-        print("[Gemini] investigation agent response:", parsed)
+        print("[AI] investigation agent response:", parsed)
 
         if parsed.get("type") == "tool_call":
             return {**state, "stepCount": step, "nextAction": parsed, "status": "tool_call"}

@@ -10,13 +10,21 @@ Contents
 - context.txt: consolidated history, decisions, commands, and known issues.
 - other_machine_environment.txt: current company runtime, routes, container,
   CA/Nexus, database, frontend, and build facts.
+- company-machine-readme/README.md: company-adapted project README with Coder
+  bootstrap, safe Compose, 1024-vector SQL setup, and verification guidance.
 - company_final_ai_mxbai_evidence_memory_upgrade_2026-08-26/: required base
   company transfer. Its `evidence_memory_upgrade/README.md` is the deployment
   reference; `mxbai_token_limit_probe/` contains the optional diagnostic tool.
+- company_context_update_2026-08-28_reliable_memory_drafts/: additive source
+  overlay for bounded long-document memory drafts, draft-stage repair retries,
+  focused tests, and the current prototype video script.
 - ../transfers/company_evidence_ui_status_fix_2026-08-26.zip: additive
   frontend layout and terminal-status overlay.
 - ../transfers/company_automatic_impact_evidence_retrieval_2026-08-26.zip:
   additive backend overlay for automatic graph-impact/evidence retrieval.
+- ../transfers/company_historical_memory_verifier_code_overlay_2026-08-31.zip:
+  additive provider-neutral backend overlay for advisory recall evaluation and
+  evidence-backed historical incident verification.
 
 Current verified state
 ----------------------
@@ -64,6 +72,11 @@ Current verified state
    evidence retrieval; users do not need to name the uploaded report. The
    graph answer remains primary, and report actions must be summarized with
    citations rather than returned as a generic plan referral.
+10. The historical-memory verifier fix is available in
+    `../transfers/company_historical_memory_verifier_code_overlay_2026-08-31.zip`.
+    It was verified locally against the reported rejection behavior: relevant
+    retrieved incident details may support explicitly historical claims, while
+    graph data and graph tools remain required for any current-state claim.
 
 Company-code rule: use the existing AITextClient/AIEmbeddingClient, Qwen/GPT-OSS
 text routing, and MXBai 1024-dimensional embeddings. Do not introduce Gemini

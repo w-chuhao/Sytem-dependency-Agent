@@ -118,6 +118,11 @@ def map_memory_row(row: dict[str, Any]) -> dict[str, Any]:
         "memoryType": row.get("memory_type"),
         "title": row.get("title"),
         "summary": row.get("summary"),
+        # Preserve the structured incident facts used to answer historical
+        # questions. The final answer verifier needs the same evidence that
+        # the investigating agent received; a title and summary alone are not
+        # enough to assess a date, cause, or resolution claim.
+        "details": row.get("details") if isinstance(row.get("details"), dict) else {},
         "status": row.get("status"),
         "systemIds": list(row.get("system_ids") or []),
         "symptomLabels": list(row.get("symptom_labels") or []),

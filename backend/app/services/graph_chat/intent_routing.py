@@ -4,7 +4,7 @@ import json
 import re
 from typing import Any
 
-from ..ai_model import GeminiTextClient
+from ..ai_model import AITextClient
 from ..graph import GraphChatPromptBuilder, extract_json
 from .constants import GRAPH_INTENT_CLASSIFIER_INSTRUCTIONS
 
@@ -240,9 +240,9 @@ class GraphIntentClassifier:
     ROUTES = {"graph_query", "generic_chat", "memory_curation", "needs_clarification", "unsupported"}
     INVESTIGATION_TYPES = {"impact", "root_cause", "prior_resolution", "status"}
 
-    def __init__(self, model_client: GeminiTextClient | None = None):
+    def __init__(self, model_client: AITextClient | None = None):
         """Internal helper for initialize the instance."""
-        self.model_client = model_client or GeminiTextClient()
+        self.model_client = model_client or AITextClient()
 
     # Returns a structured routing decision, falling back to generic chat when classification fails.
     def classify(

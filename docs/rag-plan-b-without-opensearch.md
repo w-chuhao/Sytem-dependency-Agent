@@ -9,7 +9,7 @@ Do not store raw logs or raw metric samples in Postgres. Loki remains the raw lo
 | Overview | [docs/rag/plan-b/overview.md](rag/plan-b/overview.md) |
 | Store Responsibilities | [docs/rag/plan-b/store-responsibilities.md](rag/plan-b/store-responsibilities.md) |
 | Continuous Monitoring | [docs/rag/plan-b/continuous-monitoring.md](rag/plan-b/continuous-monitoring.md) |
-| Gemini Human Review | [docs/rag/plan-b/gemini-human-review.md](rag/plan-b/gemini-human-review.md) |
+| AI-Assisted Human Review | [docs/rag/plan-b/ai-human-review.md](rag/plan-b/ai-human-review.md) |
 | Postgres Search Schema | [docs/rag/plan-b/postgres-search-schema.md](rag/plan-b/postgres-search-schema.md) |
 | Ingestion | [docs/rag/plan-b/ingestion.md](rag/plan-b/ingestion.md) |
 | Query Flow | [docs/rag/plan-b/query-flow.md](rag/plan-b/query-flow.md) |

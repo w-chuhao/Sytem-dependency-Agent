@@ -44,7 +44,7 @@ Detection worker tick
 -> if abnormal, retrieve similar memories and RAG chunks
 -> score similarity and dependency impact
 -> create alert candidate with evidence references
--> optionally ask Gemini to summarize the alert for humans
+-> optionally ask the configured AI model to summarize the alert for humans
 ```
 
 RAG remains useful in this path, but only for the historical comparison and

@@ -1,0 +1,45 @@
+/* Styles the graph area of the frontend. */
+.graph {
+  min-height: 72vh;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow-soft);
+  border-color: var(--border);
+}
+
+.graph-head,
+.results-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.graph-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.graph-canvas {
+  flex: 1 1 auto;
+  min-height: 660px;
+  width: 100%;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: #fafbfc;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  overflow: hidden;
+}
+
+@media (max-width: 720px) {
+  .graph-canvas {
+    min-height: 480px;
+  }
+}

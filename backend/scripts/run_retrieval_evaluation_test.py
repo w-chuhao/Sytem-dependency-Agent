@@ -22,7 +22,7 @@ from app.evaluation_test.retrieval.fixtures import build_retrieval_fixture, vali
 from app.evaluation_test.retrieval.metrics import build_retrieval_report
 from app.evaluation_test.retrieval.scoped_service import ScopedLongTermMemoryService
 from app.services.ai_agent import LangGraphInvestigationAgentRunner
-from app.services.ai_model import GeminiEmbeddingClient, GeminiTextClient
+from app.services.ai_model import AIEmbeddingClient, AITextClient
 from app.services.memory.long_term import LongTermMemoryRecallVerifier, LongTermMemoryService
 
 
@@ -110,7 +110,7 @@ class EvaluationResolver:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run the live long-term-memory retrieval benchmark.")
-    parser.add_argument("--dry-run", action="store_true", help="Validate prerequisites without writes or Gemini calls.")
+    parser.add_argument("--dry-run", action="store_true", help="Validate prerequisites without writes or AI model calls.")
     parser.add_argument(
         "--workflow-smoke-count",
         type=int,
@@ -121,13 +121,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--model-max-retries",
         type=int,
         default=6,
-        help="Maximum retries for Gemini 429/5xx responses (default: 6).",
+        help="Maximum retries for AI model 429/5xx responses (default: 6).",
     )
     parser.add_argument(
         "--rate-limit-retry-delay-seconds",
         type=float,
         default=10.0,
-        help="Initial exponential-backoff delay for Gemini rate limits (default: 10 seconds).",
+        help="Initial exponential-backoff delay for AI model rate limits (default: 10 seconds).",
     )
     parser.add_argument("--keep-scope", action="store_true", help="Keep the isolated evaluation rows for debugging.")
     parser.add_argument("--output-path", type=Path, help="Write the JSON report to this path.")
@@ -160,7 +160,7 @@ def _preflight(database: RetrievalEvaluationDatabase, fixture: dict[str, Any]) -
     }
 
 
-def _embed_memories(memories: list[dict[str, Any]], embedding_client: GeminiEmbeddingClient) -> None:
+def _embed_memories(memories: list[dict[str, Any]], embedding_client: AIEmbeddingClient) -> None:
     settings = get_settings()
     for index, memory in enumerate(memories, start=1):
         text = "\n".join(
@@ -258,7 +258,7 @@ def _run_workflow_cases(
     service: ScopedLongTermMemoryService,
     cases: list[dict[str, Any]],
     all_system_ids: list[str],
-    model_client: GeminiTextClient,
+    model_client: AITextClient,
 ) -> list[dict[str, Any]]:
     if not cases:
         return []
@@ -356,7 +356,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     print("[RetrievalEvaluation] preflight passed:", json.dumps(preflight, sort_keys=True))
     if args.dry_run:
-        print("[RetrievalEvaluation] dry run complete; no rows were written and Gemini was not called.")
+        print("[RetrievalEvaluation] dry run complete; no rows were written and the AI model was not called.")
         return 0
 
     run_id = f"{datetime.now(UTC).strftime('%Y%m%d-%H%M%S')}-{uuid4().hex[:8]}"
@@ -371,13 +371,13 @@ def main(argv: list[str] | None = None) -> int:
     try:
         max_retries = max(0, int(args.model_max_retries))
         retry_delay = max(0.5, float(args.rate_limit_retry_delay_seconds))
-        embedding_client = GeminiEmbeddingClient(
+        embedding_client = AIEmbeddingClient(
             max_retries=max_retries,
             retry_delay_seconds=retry_delay,
         )
         _embed_memories(fixture["memories"], embedding_client)
         database.seed(scope_id, fixture["memories"])
-        verifier_client = GeminiTextClient(
+        verifier_client = AITextClient(
             model=get_settings().ai_verifier_model,
             max_retries=max_retries,
             retry_delay_seconds=retry_delay,
@@ -394,7 +394,7 @@ def main(argv: list[str] | None = None) -> int:
         direct_results = _run_direct_cases(scoped_service, fixture["cases"])
         smoke_cases = _smoke_subset(fixture["cases"], workflow_count)
         system_ids = [item for memory in fixture["memories"] for item in memory.get("systemIds") or []]
-        workflow_model_client = GeminiTextClient(
+        workflow_model_client = AITextClient(
             max_retries=max_retries,
             retry_delay_seconds=retry_delay,
         )

@@ -4,7 +4,7 @@
 
 The fallback architecture can support continuous risk detection without
 OpenSearch by combining direct Loki/Prometheus polling with Postgres-backed
-memory retrieval. This should run as normal backend code, not as Gemini
+memory retrieval. This should run as normal backend code, not as an AI model
 continuously reading logs.
 
 Recommended loop:
@@ -22,7 +22,7 @@ Detection worker wakes up every 1m or 5m
 -> score risk and create an alert candidate when thresholds are crossed
 ```
 
-The worker should avoid calling RAG, embeddings, or Gemini for every healthy
+The worker should avoid calling RAG, embeddings, or an AI model for every healthy
 system on every tick. Use cheap deterministic checks first, then retrieve
 memory only when current evidence is suspicious.
 

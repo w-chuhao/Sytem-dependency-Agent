@@ -11,8 +11,31 @@ from backend.app.repositories.long_term_memory_repository import LongTermMemoryR
 from backend.app.services.ai_agent.tools.memory_schemas import ProposeLongTermMemoryArgs, RecallLongTermMemoryArgs
 from backend.app.services.memory.long_term import LongTermMemoryService, LongTermMemoryWriteGuard
 from backend.app.services.memory.ingestion.pipeline import IngestionPipelineService
-from backend.app.services.memory.long_term.metadata import normalize_optional_metadata
+from backend.app.services.memory.long_term.metadata import map_memory_row, normalize_optional_metadata
 from backend.app.services.memory.long_term.retrieval.diagnostics import RecallDiagnostics
+
+
+def test_map_memory_row_preserves_structured_historical_evidence():
+    """Expose retrieved incident facts to the answer verifier alongside provenance."""
+    mapped = map_memory_row(
+        {
+            "id": UUID("11111111-1111-1111-1111-111111111111"),
+            "memory_type": "incident",
+            "title": "Checkout outage",
+            "summary": "Checkout timed out during a prior incident.",
+            "details": {
+                "likelyCause": "payment-api returned 504 responses",
+                "resolution": "increased the payment connection pool",
+            },
+            "status": "active",
+            "system_ids": ["checkout-api", "payment-api"],
+            "evidence_references": [{"source": "incident-2026-06-29"}],
+        }
+    )
+
+    assert mapped["details"]["likelyCause"] == "payment-api returned 504 responses"
+    assert mapped["details"]["resolution"] == "increased the payment connection pool"
+    assert mapped["evidenceReferences"] == [{"source": "incident-2026-06-29"}]
 
 
 class FakeEmbeddingClient:
@@ -691,8 +714,8 @@ def test_long_term_memory_service_allows_acceptable_recall():
     assert results[0]["retrievalEvaluation"]["relevance"] == "acceptable"
 
 
-def test_long_term_memory_service_blocks_unknown_and_omitted_recall_judgments():
-    """Verify unknown and omitted verifier judgments are blocked."""
+def test_long_term_memory_service_keeps_unknown_and_omitted_recall_judgments_as_advisory():
+    """Verify uncertain verifier judgments cannot erase plausible recall context."""
     repository = FakeLongTermMemoryRepository()
     repository.search_rows = [
         {
@@ -745,7 +768,11 @@ def test_long_term_memory_service_blocks_unknown_and_omitted_recall_judgments():
 
     results = service.recall_memories("local-user", "checkout timeout", system_ids=["checkout-api"])
 
-    assert results == []
+    assert [result["memoryId"] for result in results] == [
+        "11111111-1111-1111-1111-111111111111",
+        "22222222-2222-2222-2222-222222222222",
+    ]
+    assert all(result["retrievalEvaluation"]["relevance"] == "unverified" for result in results)
 
 
 def test_long_term_memory_service_marks_recall_unverified_when_verifier_is_unavailable():
@@ -977,7 +1004,7 @@ def test_long_term_memory_repository_owns_insert_sql():
             "evidence_references": [],
             "confidence": 0.8,
             "embedding_text": "Summary",
-            "embedding_provider": "gemini",
+            "embedding_provider": "ai",
             "embedding_model": "text-embedding-004",
             "embedding": [0.1, 0.2],
             "status": "active",

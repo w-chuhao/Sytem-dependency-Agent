@@ -157,3 +157,22 @@ Automatic graph-impact evidence retrieval (2026-08-26)
   after the base company transfer, then rebuild the shared backend image and
   force-recreate `backend` and `memory-worker`. Do not overwrite the company
   AI client/configuration code while merging the overlay.
+
+Historical-memory verifier update (2026-08-31)
+----------------------------------------------
+- Transfer:
+  `../transfers/company_historical_memory_verifier_code_overlay_2026-08-31.zip`.
+- It combines the advisory recall-verifier fix with the final-answer historical
+  evidence fix. Explicitly irrelevant recall is blocked; plausible unknown or
+  omitted relevance judgments remain `unverified` advisory context.
+- Recalled memory now carries structured incident details, source timestamp,
+  and evidence references to the final verifier. A claim may be retained only
+  when it is explicitly historical and those retrieved fields directly support
+  it. Current outage, cause, impact, and dependency-topology claims still need
+  current graph/tool evidence.
+- The supplied verifier files use the existing provider-neutral `AITextClient`
+  and the configured `AI_VERIFIER_MODEL`; retain the company Qwen, GPT-OSS,
+  MXBAI, and 1024-vector setup. Do not copy the local AI client or `.env`.
+- Apply as a source overlay after comparing files, then run the targeted tests
+  and rebuild/recreate only `backend` and `memory-worker` using the safe Coder
+  commands above.

@@ -52,7 +52,7 @@ The resolver maps approximate user text to real Neo4j `systemId` values using:
 - repository-backed candidates
 - exact and normalized matching
 - token-overlap scoring
-- optional Gemini reranking over real shortlisted IDs
+- optional AI-model reranking over real shortlisted IDs
 
 Possible statuses include:
 

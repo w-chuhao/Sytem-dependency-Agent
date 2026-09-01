@@ -5,7 +5,7 @@ import re
 from typing import Any
 
 from .....core.config import get_settings
-from ....ai_model import GeminiTextClient
+from ....ai_model import AITextClient
 
 
 RECALL_VERIFIER_INSTRUCTIONS = [
@@ -13,6 +13,8 @@ RECALL_VERIFIER_INSTRUCTIONS = [
     "Judge whether each recalled memory is relevant enough to use as advisory context in the current answer.",
     "Use only the current user query, requested system IDs, requested memory type, and recalled memory summaries.",
     "Current graph/tool results remain authoritative; memory is advisory.",
+    "Do not judge whether recalled data is factually true or invalid. You only judge relevance from the supplied recall metadata.",
+    "When the supplied information is incomplete, use unknown; it marks the memory as unverified advisory context and is not a rejection.",
     "Use expected for direct, high-confidence relevance to the current system, symptom, cause, resolution, or dependency path.",
     "Use acceptable for useful adjacent context, such as the same system plus a similar symptom or the same incident class.",
     "Use irrelevant for noisy results about a different system, unrelated symptom, unrelated cause, unrelated resolution, stale context, or cosmetic/non-operational detail.",
@@ -33,12 +35,12 @@ RECALL_VERIFIER_INSTRUCTIONS = [
 class LongTermMemoryRecallVerifier:
     """Uses the verifier model to gate live long-term memory recall results."""
 
-    def __init__(self, model_client: GeminiTextClient | None = None, model: str | None = None):
+    def __init__(self, model_client: AITextClient | None = None, model: str | None = None):
         """Initialize verifier dependencies."""
         settings = get_settings()
         self.settings = settings
         self.model = model or settings.ai_verifier_model
-        self.model_client = model_client or GeminiTextClient(model=self.model)
+        self.model_client = model_client or AITextClient(model=self.model)
 
     def is_configured(self) -> bool:
         """Return whether model verification can run."""

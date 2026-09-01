@@ -102,7 +102,7 @@ summaries and references in Postgres memory, such as:
 - confirmed root cause and resolution when known
 - confidence and source incident/session IDs
 
-Gemini's role in this monitoring path should be summarization, ranking, and
+The AI model's role in this monitoring path should be summarization, ranking, and
 explanation after the backend has gathered and normalized evidence. It can help
 turn an evidence packet into probable-cause hypotheses, suggested next checks,
 or a proposed long-term memory. Human confirmation should be required before a

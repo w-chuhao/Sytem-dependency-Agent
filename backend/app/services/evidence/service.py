@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 from ...core.config import get_settings
 from ...repositories.evidence_repository import EvidenceRepository
 from ...repositories.neo4j_graph_repository import Neo4jGraphRepository
-from ..ai_model import GeminiEmbeddingClient, GeminiTextClient
+from ..ai_model import AIEmbeddingClient, AITextClient
 from ..memory.ingestion.pipeline import IngestionPipelineService
 from .document_processor import EvidenceChunk, EvidenceDocumentProcessor
 from .retrieval import EvidenceRetrievalService
@@ -34,12 +34,12 @@ DRAFT_STAGE_ATTEMPTS = 2
 class EvidenceService:
     """Coordinates evidence previews, durable jobs, and explicit promotions."""
 
-    def __init__(self, repository: EvidenceRepository | None = None, graph_repository: Neo4jGraphRepository | None = None, embedding_client: GeminiEmbeddingClient | None = None, text_client: GeminiTextClient | None = None, memory_pipeline: IngestionPipelineService | None = None, document_processor: EvidenceDocumentProcessor | None = None):
+    def __init__(self, repository: EvidenceRepository | None = None, graph_repository: Neo4jGraphRepository | None = None, embedding_client: AIEmbeddingClient | None = None, text_client: AITextClient | None = None, memory_pipeline: IngestionPipelineService | None = None, document_processor: EvidenceDocumentProcessor | None = None):
         self.settings = get_settings()
         self.repository = repository or EvidenceRepository()
         self.graph_repository = graph_repository or Neo4jGraphRepository()
-        self.embedding_client = embedding_client or GeminiEmbeddingClient()
-        self.text_client = text_client or GeminiTextClient()
+        self.embedding_client = embedding_client or AIEmbeddingClient()
+        self.text_client = text_client or AITextClient()
         self.memory_pipeline = memory_pipeline or IngestionPipelineService()
         self.document_processor = document_processor or EvidenceDocumentProcessor(
             self.settings.evidence_chunk_token_target,

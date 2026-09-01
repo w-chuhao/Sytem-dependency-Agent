@@ -42,7 +42,7 @@ def test_preview_reuses_an_existing_non_failed_checksum_source():
             return {
                 "id": source_id, "status": "active",
                 "metadata": {
-                    "categorySlug": "incident_report", "classification": {"method": "gemini", "confidence": 0.99},
+                    "categorySlug": "incident_report", "classification": {"method": "ai", "confidence": 0.99},
                     "preview": {"textCharacters": 42, "chunkCount": 1}, "candidateSystemIds": ["payment-api"],
                 },
             }

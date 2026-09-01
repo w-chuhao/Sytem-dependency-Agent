@@ -5,7 +5,7 @@ import re
 from typing import Any
 
 from ...core.config import get_settings
-from ..ai_model import GeminiTextClient
+from ..ai_model import AITextClient
 from ..shared.constants import GRAPH_ANSWER_VERIFIER_INSTRUCTIONS, PRODUCT_FALLBACK_INSTRUCTIONS
 
 
@@ -126,11 +126,11 @@ class GraphChatPromptBuilder:
 # Verifies model-written graph-chat answers against structured tool results.
 class GraphChatAnswerVerifier:
     """Encapsulates graph chat answer verifier behavior."""
-    def __init__(self, model_client: GeminiTextClient | None = None, model: str | None = None):
+    def __init__(self, model_client: AITextClient | None = None, model: str | None = None):
         """Internal helper for initialize the instance."""
         settings = get_settings()
         self.model = model or settings.ai_verifier_model
-        self.model_client = model_client or GeminiTextClient(model=self.model)
+        self.model_client = model_client or AITextClient(model=self.model)
 
     # Asks the verifier model to approve, revise, or mark an answer unverified.
     def verify(self, input_data: dict[str, Any]) -> dict[str, Any]:
@@ -174,7 +174,7 @@ class GraphChatAnswerVerifier:
                 f"AI explanation: {input_data.get('aiExplanation') or ''}",
                 f"Tool trace: {json.dumps(input_data.get('toolTrace') or [])}",
                 f"Graph data: {json.dumps(input_data.get('graphData'))}",
-                f"Recalled memory (advisory only): {json.dumps(input_data.get('memoryReferences') or [])}",
+                f"Recalled memory (historical evidence only): {json.dumps(input_data.get('memoryReferences') or [])}",
             ]
         )
 

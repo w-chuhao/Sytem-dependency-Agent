@@ -45,12 +45,17 @@ Current long-term memory includes:
   pass backend validation before persistence.
 - `recallLongTermMemory` for retrieving active, unexpired long-term memories by
   scope, query, memory type, and related `systemId` values.
-- Backend-generated Gemini embeddings stored in Postgres `pgvector` for
+- Backend-generated AI embeddings stored in Postgres `pgvector` for
   semantic long-term memory recall.
 - Online recall evaluation that filters weak candidates, verifies the top
   candidates with `expected`, `acceptable`, `irrelevant`, and `unknown`
-  judgments, and returns `retrievalEvaluation` metadata for accepted or
-  unverified fail-open memories.
+  judgments. `expected` and `acceptable` results remain verified context;
+  an explicit `irrelevant` judgment is blocked; and an `unknown` or omitted
+  judgment remains available as `unverified` advisory context rather than
+  being silently discarded.
+- Recall responses preserve structured historical details, source timestamps,
+  and evidence references so the final-answer verifier can assess an incident
+  date, cause, resolution, or observed signal against the retrieved memory.
 - Pending-review memory lifecycle endpoints for listing, inspecting,
   approving, and rejecting proposed long-term memories before they are trusted
   as reusable context.
@@ -93,3 +98,10 @@ Use this precedence when memory and current evidence interact:
 
 Memory must not silently override current graph/tool evidence. If memory
 influences an answer, return structured memory references where possible.
+
+Historical incident claims are a narrow exception to the current-graph-truth
+rule: a claim may be retained when the recalled memory directly supports it
+through its title, summary, structured details, source timestamp, or evidence
+references. The answer must make the historical scope explicit. Recalled memory
+must not establish a current outage, current cause, current impact, or current
+dependency topology.

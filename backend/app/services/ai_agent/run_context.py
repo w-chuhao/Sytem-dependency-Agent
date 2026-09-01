@@ -100,7 +100,7 @@ def record_tool_result(
         evidence_item["durationMs"] = duration_ms
     context.evidence.append(evidence_item)
     print(
-        "[Gemini] investigation tool response:",
+        "[AI] investigation tool response:",
         {"step": step, "tool": tool, "args": args, "status": status, "errorType": error_type, "result": summarized},
     )
     return result

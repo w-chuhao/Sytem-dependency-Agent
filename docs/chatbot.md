@@ -51,9 +51,9 @@ The current graph-chat path is:
    and saved user preferences when `userId` is present.
 3. Destructive graph write requests are blocked before tool execution.
 4. Deterministic routing handles obvious generic or graph prompts; ambiguous
-   prompts can use Gemini classification.
+   prompts can use configured AI-model classification.
 5. Graph prompts enter `LangGraphInvestigationAgentRunner`.
-6. The LangGraph workflow lets Gemini choose a registered tool or produce a
+6. The LangGraph workflow lets the configured AI model choose a registered tool or produce a
    final answer.
 7. Backend guards validate each tool call before execution.
 8. Tool results are summarized into `toolTrace`, evidence, and references.
@@ -157,7 +157,7 @@ reads run. `SystemReferenceResolver.resolve()`:
 
 1. Gets repository-backed candidates from Neo4j.
 2. Applies local exact, normalized, and token-overlap scoring.
-3. Optionally asks Gemini to rerank only real shortlisted system IDs.
+3. Optionally asks the configured AI model to rerank only real shortlisted system IDs.
 4. Returns `resolved`, `ambiguous`, `not_found`, or `new_node`.
 
 If a system cannot be resolved safely, the agent asks for clarification instead
@@ -196,7 +196,7 @@ references, and evidence.
 ## Safety Boundaries
 
 - Graph chat is read-only for Neo4j dependency data.
-- Gemini can invoke only backend-registered tools.
+- The configured AI model can invoke only backend-registered tools.
 - Database reads go through `GraphService` and repository/query modules.
 - CSV import and manual graph creation remain separate explicit write flows.
 - Model-generated Cypher, SQL, log queries, or metric queries are not executed.

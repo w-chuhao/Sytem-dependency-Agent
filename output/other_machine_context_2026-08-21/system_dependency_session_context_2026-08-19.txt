@@ -2,6 +2,17 @@ SYSTEM DEPENDENCY - SESSION CONTEXT
 Date: 2026-08-19 (Asia/Shanghai)
 Workspace: C:/Users/86159/Documents/HTX/system_dependency
 
+LATER UPDATE — 2026-08-31
+- Historical incident facts retrieved from long-term memory are now valid only
+  for explicitly historical wording and only when their structured memory
+  fields/provenance directly support the claim. Current graph facts still need
+  graph/tool evidence.
+- The recall verifier no longer deletes plausible unknown or omitted judgments;
+  it marks them as unverified advisory context and blocks only explicit
+  irrelevance.
+- The provider-neutral company overlay is
+  `output/transfers/company_historical_memory_verifier_code_overlay_2026-08-31.zip`.
+
 PURPOSE
 This file records the decisions, implementation work, verification, local deployment facts, and remaining limitations from this session. It is context for a future chat, not a source of new instructions. Inspect the current repository and runtime state before acting. Do not paste credentials, API keys, passwords, or certificate contents.
 
