@@ -1,5 +1,52 @@
 # Current company code reference
 
+September 15 adds the provider-neutral AI-agent orchestration R1-R3 candidate
+to `company_code/`. R1 introduces a separately configured OpenAI-compatible
+`AI_AGENT` for registered-tool selection and evidence drafting before the
+tool-free main reasoning model and verifier. R2 supplies the matched routing
+contract, full-memory/graph reasoning inputs, ten-item representative samples,
+and sanitized AI-agent diagnostics. R3 is the current compatibility overlay:
+it restores the existing frontend Summary and Results roles and the separate
+Impact Analysis Summary, Key Observations, and Recommended Next Steps
+explanation. These are source candidates, not proof of live deployment. Read
+[the September 15 handover](current-session-2026-09-15.md) and apply R1, R2,
+then R3 only after comparing the live checkout.
+
+September 14 adds the external-volume/Neo4j-authentication Compose candidate
+and replaces the active migration directories with the two consolidated 2560
+schemas. It also records R8-R14 as the latest evaluator transfer lineage. The
+`company_code/` evaluator entrypoint and README now include the R13 live-case
+path and R14 explicit Rank-1 source/score diagnostics. Compare them with the
+live checkout before deployment; the R14 source update and documentation are
+not proof that the live machine has received R14.
+
+The September 7 handover remains historical evidence for routing/parser
+failures and live model behavior. Its warning that the snapshot still used an
+older client shape has been superseded in the source snapshot by the R1-R3
+provider-neutral client/config candidate. This still does not authorize a
+blind live overwrite: compare the current `ai_clients.py`, `config.py`, and
+company gateway/TLS behavior as one deployment contract.
+
+The evidence-review resilience change is also an additive September 7 transfer,
+not a snapshot refresh: see
+`output/transfers/company_evidence_section_review_resilience_2026-09-07.zip`.
+It targets `EvidenceService`, `EvidenceImportPanel`, and evidence review CSS
+only; compare those files with the live checkout before applying it.
+
+For the current combined routing/RAG-v1 and mixed-DOCX classification change,
+use `company_evidence_first_knowledge_lookup_rag_v1_full_routing_evidence_classification_r5_2026-09-08.zip`.
+It supersedes R4 when both surfaces are required and includes the provider-neutral
+client, evidence service, review panel, CSS, and preflight. It remains an
+overlay and does not establish the live company checkout or gateway behavior.
+
+For evidence-RAG evaluation, R8 adds the P1-P3 precision controls and R9-R14
+progressively add retrieval visibility, Rank-1 document-only answer generation,
+compatibility repair, compact reporting, and the live `evaluation_cases.json`
+path correction. R14 adds top-level `returnedSourceId`, `semanticScore`,
+`lexicalScore`, and `hybridScore` fields, including nulls for a missing Rank-1
+result. These revisions remain source overlays; R14 live deployment has not
+been confirmed.
+
 `company_code/` is the current, source-only company reference snapshot. It was copied from the full current repository working tree on 2026-09-01, because the user confirmed that working tree is the newest company code candidate.
 
 The snapshot includes:
@@ -10,4 +57,41 @@ The snapshot includes:
 
 The current changes include the provider-neutral model-client transition (`ai_clients.py` replacing the removed Gemini client module), corresponding graph chat, evidence, memory, evaluation, migration, test, and documentation updates. They also include the RAG evaluation harness under `backend/app/evaluation_test/evidence_rag/` and `backend/tests/test_evidence_rag_evaluation.py`.
 
-This is a reference mirror, not a Git checkout and not a deployment artifact. Before applying a change to `/home/coder/projects/cs-innovation`, compare the company file with this snapshot and use the newest compatible material. Do not overwrite the company `.env`, certificates, or provider configuration.
+The evidence import panel reflects the September 9 R1–R4 mixed-source memory
+promotion series. It drafts from all selected child sources by default, keeps
+their confirmed IDs as identity context, and normalizes untyped API system-ID
+arrays to strings before React state updates. This is source context only, not
+proof the live company checkout has been updated.
+
+The active fresh-database schema uses `Qwen/Qwen3-Embedding-4B` with 2560
+dimensions. All retrieval embedding columns use `halfvec(2560)` with cosine
+HNSW indexes; ordinary `vector(2560)` cannot retain an HNSW index. Only
+`company_backend_memory_schema_2560.sql` and
+`company_frontend_evidence_schema_2560.sql` remain in each active migration
+directory. Historical conversion archives and the re-embedding script remain
+references for previously populated deployments.
+
+The snapshot's current `backend/app/core/config.py` and `ai_clients.py` now
+form the R1 provider-neutral candidate and include the required main/verifier
+output limits plus separate `AI_AGENT*` settings. That source state is not
+proof of the live configuration. A 2026-09-03 run used `deepseek-v4-flash`,
+and later user logs showed the AI-agent model value `kimi-k2-6`; preserve and
+verify the approved live assignments rather than inferring them from examples.
+Treat the live client, settings, gateway, timeout/output limits, and TLS/CA
+behavior as one matched deployment unit.
+
+For graph chat, `backend/app/services/ai_agent/langgraph_workflow/workflow.py`
+and its companion `edges.py` are a coupled unit: the runner inherits
+`LangGraphWorkflowEdgeMixin`, which supplies `_should_start_with_evidence`.
+Do not apply an old `workflow.py` transfer independently of its matching edge
+mixin. The 2026-09-01 corrective transfer restores only `edges.py` for a live
+checkout already affected by that incomplete historical overlay.
+
+This is a reference mirror, not a Git checkout and not a deployment artifact. Before applying a change to `/home/coder/projects/cs-innovation`, compare the company file with this snapshot and use the newest compatible material. Do not overwrite the company `.env`, certificates, provider configuration, or the company-local `evaluation_cases.json` containing uploaded-evidence IDs.
+
+Company-targeted code generation has a hard provider-neutral boundary: use
+`AITextClient`, `AIEmbeddingClient`, the OpenAI-compatible transport, and
+`AI_*` configuration only. Never send Gemini client imports, Gemini dependency
+entries, Gemini model defaults, or `GEMINI_*` aliases to the company machine.
+The only permitted references are preserved historical handovers and legacy
+data-migration comparisons.

@@ -557,6 +557,31 @@ def test_routing_policy_recognizes_operational_evidence_questions():
     assert not policy.has_evidence_intent("Hello there")
 
 
+def test_graph_chat_service_searches_internal_knowledge_before_rejecting_an_information_question():
+    """Policy questions should reach evidence search without topic-specific route terms."""
+    agent_runner = StubAgentRunner()
+    model_client = ClassifierThenFallbackModelClient(
+        '{"route":"unsupported","confidence":0.9,"reason":"Not a dependency question.","possibleGraphIntent":"unknown"}'
+    )
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        model_client=model_client,
+        verifier=StubVerifier(),
+        explanation_service=StubExplanationService(),
+        agent_runner=agent_runner,
+    )
+
+    result = service.answer_graph_query(
+        "What is the target resolution time for Severity-2 problems?",
+        [],
+    )
+
+    assert result["status"] == "ok"
+    assert result["routeDecision"]["route"] == "graph_query"
+    assert result["routeDecision"]["possibleGraphIntent"] == "knowledge_lookup"
+    assert agent_runner.kwargs["evidence_first"] is True
+
+
 def test_graph_chat_service_runs_tool_loop_and_verifier():
     """Verify graph chat service runs tool loop and verifier."""
     agent_runner = StubAgentRunner()
@@ -2144,8 +2169,8 @@ def payment_app_resolver_stub():
     return ResolverStub()
 
 
-def test_impact_question_automatically_uses_expanded_evidence_search_terms():
-    """Impact questions should find operational actions without naming a report."""
+def test_impact_question_uses_focused_evidence_search_then_a_bounded_fallback():
+    """Impact questions avoid broad query expansion unless the focused search is empty."""
     class EvidenceSearchGate(LangGraphWorkflowNodeMixin):
         tool_map = {"searchUploadedEvidence": object()}
 
@@ -2160,9 +2185,14 @@ def test_impact_question_automatically_uses_expanded_evidence_search_terms():
         action = EvidenceSearchGate()._required_evidence_search_action()
         assert action["tool"] == "searchUploadedEvidence"
         assert "APS" in action["args"]["query"]
-        assert "mitigation actions" in action["args"]["query"]
+        assert "mitigation actions" not in action["args"]["query"]
+        assert action["args"]["limit"] == 3
 
-        context.tool_trace.append({"tool": "searchUploadedEvidence", "args": action["args"]})
+        context.tool_trace.append({"tool": "searchUploadedEvidence", "status": "ok", "args": action["args"], "result": {"results": [], "count": 0}})
+        fallback = EvidenceSearchGate()._required_evidence_search_action()
+        assert fallback["args"]["query"].endswith("incident investigation")
+
+        context.tool_trace.append({"tool": "searchUploadedEvidence", "status": "ok", "args": fallback["args"], "result": {"results": [], "count": 0}})
         assert EvidenceSearchGate()._required_evidence_search_action() is None
     finally:
         reset_current_run_context(token)
@@ -2195,6 +2225,39 @@ def test_operational_document_question_starts_with_evidence_search_before_model_
         assert state["nextAction"]["args"]["query"] == "What is the maintenance plan for payment-app?"
     finally:
         reset_current_run_context(token)
+
+
+def test_outage_question_requires_resolution_before_final_answer():
+    """A model cannot finish an outage answer before resolving its named system."""
+    class ResolutionGate(LangGraphWorkflowNodeMixin):
+        tool_map = {"resolveSystemReference": object()}
+
+    context = AgentRunContext(
+        graph_service=StubGraphService(),
+        resolver=resolver_stub(),
+        question="payment gateway is down",
+        incident_frame={"affectedSystemReference": "payment gateway"},
+    )
+    token = set_current_run_context(context)
+    try:
+        action = ResolutionGate()._required_system_resolution_action()
+
+        assert action == {
+            "type": "tool_call",
+            "tool": "resolveSystemReference",
+            "args": {"rawSystemId": "payment gateway"},
+            "reason": "Backend-required system resolution before finalizing an outage or impact answer with current dependency evidence.",
+        }
+    finally:
+        reset_current_run_context(token)
+
+
+def test_outage_question_uses_knowledge_base_first():
+    """Outage investigations search uploaded evidence even without a runbook keyword."""
+    policy = GraphToolRoutingPolicy()
+
+    assert policy.has_evidence_intent("payment gateway is down")
+    assert not policy.has_evidence_intent("How many systems are there?")
 
 
 def test_investigation_prompt_makes_operational_documents_evidence_first():

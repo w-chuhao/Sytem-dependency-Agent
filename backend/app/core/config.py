@@ -30,11 +30,14 @@ class Settings(BaseSettings):
         default="gemini-2.5-flash-lite",
         validation_alias=AliasChoices("AI_VERIFIER_MODEL", "GEMINI_VERIFIER_MODEL"),
     )
+    ai_agent: str = Field(default="", validation_alias=AliasChoices("AI_AGENT"))
+    ai_agent_api_key: str = Field(default="", validation_alias=AliasChoices("AI_AGENT_API_KEY"))
+    ai_agent_base_url: str = Field(default="", validation_alias=AliasChoices("AI_AGENT_BASE_URL"))
     ai_embedding_model: str = Field(
-        default="text-embedding-004",
+        default="Qwen/Qwen3-Embedding-4B",
         validation_alias=AliasChoices("AI_EMBEDDING_MODEL", "GEMINI_EMBEDDING_MODEL"),
     )
-    ai_embedding_dimensions: int = Field(default=768, validation_alias=AliasChoices("AI_EMBEDDING_DIMENSIONS"))
+    ai_embedding_dimensions: int = Field(default=2560, validation_alias=AliasChoices("AI_EMBEDDING_DIMENSIONS"))
     vector_hnsw_ef_search: int = Field(default=40, validation_alias=AliasChoices("VECTOR_HNSW_EF_SEARCH"))
     memory_pipeline_job_batch_size: int = Field(default=5, validation_alias=AliasChoices("MEMORY_PIPELINE_JOB_BATCH_SIZE"))
     memory_pipeline_max_attempts: int = Field(default=3, validation_alias=AliasChoices("MEMORY_PIPELINE_MAX_ATTEMPTS"))

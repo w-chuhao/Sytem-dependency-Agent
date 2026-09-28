@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
 
@@ -71,10 +72,11 @@ def validate_cases(payload: Any) -> None:
 
 def evaluate_case(retrieval_service: Any, case: dict[str, Any], *, scope_id: str, limit: int = 10) -> dict[str, Any]:
     """Run one evidence-only case and return explicit diagnostics for a report."""
+    configured_system_ids = [str(item).strip() for item in case.get("systemIds") or [] if str(item).strip()]
     results = retrieval_service.search(
         query=case["question"],
         scope_id=scope_id,
-        system_ids=case.get("systemIds") or [],
+        system_ids=configured_system_ids,
         limit=limit,
     )
     results = results if isinstance(results, list) else []
@@ -85,7 +87,7 @@ def evaluate_case(retrieval_service: Any, case: dict[str, Any], *, scope_id: str
     if expected_outcome == "insufficient_evidence":
         passed = not results
         return {
-            "caseId": case["caseId"],
+            **_base_result(case, configured_system_ids),
             "passed": passed,
             "reason": "" if passed else "Expected insufficient evidence but retrieval returned results.",
             "returnedSourceIds": sorted(returned_sources),
@@ -97,12 +99,11 @@ def evaluate_case(retrieval_service: Any, case: dict[str, Any], *, scope_id: str
     expected_chunks = {str(value) for value in case.get("expectedChunkIds") or []}
     missing_sources = sorted(expected_sources - returned_sources)
     missing_chunks = sorted(expected_chunks - returned_chunks)
-    result_text = "\n".join(str(item.get("text") or "") for item in results if isinstance(item, dict)).casefold()
-    missing_spans = [
-        str(span)
-        for span in case["expectedAnswerSpans"]
-        if str(span).casefold() not in result_text
-    ]
+    result_text = _normalize_text(
+        "\n".join(str(item.get("text") or "") for item in results if isinstance(item, dict))
+    )
+    span_diagnostics = _answer_span_diagnostics(case["expectedAnswerSpans"], results, result_text)
+    missing_spans = [item["expectedSpan"] for item in span_diagnostics if not item["matched"]]
     returned_citations = {
         (str(item.get("sourceId") or ""), str(item.get("chunkId") or ""))
         for item in results
@@ -113,6 +114,15 @@ def evaluate_case(retrieval_service: Any, case: dict[str, Any], *, scope_id: str
         for item in case.get("expectedCitations") or []
         if (str(item["sourceId"]), str(item["chunkId"])) not in returned_citations
     ]
+    system_filter_diagnosis = _system_filter_diagnosis(
+        retrieval_service,
+        case,
+        scope_id=scope_id,
+        limit=limit,
+        configured_system_ids=configured_system_ids,
+        results=results,
+        expected_sources=expected_sources,
+    )
     passed = not any((missing_sources, missing_chunks, missing_spans, missing_citations))
     reasons = []
     if missing_sources:
@@ -123,13 +133,21 @@ def evaluate_case(retrieval_service: Any, case: dict[str, Any], *, scope_id: str
         reasons.append(f"Missing answer spans: {', '.join(missing_spans)}")
     if missing_citations:
         reasons.append("Missing expected citations.")
+    if system_filter_diagnosis:
+        reasons.append(system_filter_diagnosis["message"])
     return {
-        "caseId": case["caseId"],
+        **_base_result(case, configured_system_ids),
         "passed": passed,
         "reason": "; ".join(reasons),
         "returnedSourceIds": sorted(returned_sources),
         "returnedChunkIds": sorted(returned_chunks),
         "resultCount": len(results),
+        "missingSourceIds": missing_sources,
+        "missingAnswerSpans": missing_spans,
+        "expectedAnswerSpanCount": len(case["expectedAnswerSpans"]),
+        "matchedAnswerSpanCount": len(case["expectedAnswerSpans"]) - len(missing_spans),
+        "answerSpanDiagnostics": span_diagnostics,
+        "systemFilterDiagnosis": system_filter_diagnosis,
     }
 
 
@@ -148,3 +166,93 @@ def _contains_placeholder(value: Any) -> bool:
     if isinstance(value, list):
         return any(_contains_placeholder(item) for item in value)
     return False
+
+
+def _normalize_text(value: Any) -> str:
+    """Make evidence-span matching robust to extraction whitespace changes."""
+    return " ".join(str(value or "").casefold().split())
+
+
+def _answer_span_diagnostics(
+    expected_spans: list[Any], results: list[dict[str, Any]], result_text: str
+) -> list[dict[str, Any]]:
+    """Show the closest retrieved evidence when an expected answer span is absent."""
+    result_texts = [str(item.get("text") or "") for item in results if isinstance(item, dict)]
+    diagnostics = []
+    for span in expected_spans:
+        expected_span = str(span)
+        normalized_span = _normalize_text(expected_span)
+        closest_text = max(
+            result_texts,
+            key=lambda text: SequenceMatcher(None, normalized_span, _normalize_text(text)).ratio(),
+            default="",
+        )
+        similarity = SequenceMatcher(None, normalized_span, _normalize_text(closest_text)).ratio()
+        diagnostics.append({
+            "expectedSpan": expected_span,
+            "matched": normalized_span in result_text,
+            "closestSimilarity": round(similarity, 4),
+            "closestRetrievedExcerpt": _excerpt(closest_text),
+        })
+    return diagnostics
+
+
+def _excerpt(value: str, limit: int = 500) -> str:
+    """Keep a case report readable while preserving the evidence most relevant to a miss."""
+    normalized = " ".join(value.split())
+    return normalized if len(normalized) <= limit else normalized[: limit - 1] + "…"
+
+
+def _base_result(case: dict[str, Any], system_ids: list[str]) -> dict[str, Any]:
+    """Keep benchmark configuration visible in every result row."""
+    return {
+        "caseId": case["caseId"],
+        "expectedOutcome": case["expectedOutcome"],
+        "configuredSystemIds": system_ids,
+        "ignoredFilters": case.get("filters") or {},
+    }
+
+
+def _system_filter_diagnosis(
+    retrieval_service: Any,
+    case: dict[str, Any],
+    *,
+    scope_id: str,
+    limit: int,
+    configured_system_ids: list[str],
+    results: list[dict[str, Any]],
+    expected_sources: set[str],
+) -> dict[str, Any] | None:
+    """Explain a likely source-to-system association mismatch without changing scoring."""
+    if results or not configured_system_ids:
+        return None
+
+    unfiltered_results = retrieval_service.search(
+        query=case["question"],
+        scope_id=scope_id,
+        system_ids=[],
+        limit=limit,
+    )
+    unfiltered_results = unfiltered_results if isinstance(unfiltered_results, list) else []
+    unfiltered_sources = {
+        str(item.get("sourceId") or "")
+        for item in unfiltered_results
+        if isinstance(item, dict)
+    }
+    matching_sources = sorted(expected_sources & unfiltered_sources)
+    if not matching_sources:
+        return {
+            "message": "No result with the requested system filter; the expected source was also not returned without it.",
+            "unfilteredExpectedSourceIds": [],
+        }
+    matching_system_ids = sorted({
+        str(system_id)
+        for item in unfiltered_results
+        if isinstance(item, dict) and str(item.get("sourceId") or "") in matching_sources
+        for system_id in item.get("systemIds") or []
+    })
+    return {
+        "message": "The expected source is retrievable without system filtering. Confirm that the source is associated with every configured system ID.",
+        "unfilteredExpectedSourceIds": matching_sources,
+        "sourceSystemIds": matching_system_ids,
+    }

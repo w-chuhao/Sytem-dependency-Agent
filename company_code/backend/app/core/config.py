@@ -20,21 +20,28 @@ class Settings(BaseSettings):
     port: int = 8000
     ai_model_api_key: str = Field(
         default="",
-        validation_alias=AliasChoices("AI_MODEL_API_KEY", "GEMINI_API_KEY"),
+        validation_alias=AliasChoices("AI_MODEL_API_KEY"),
     )
     ai_model_name: str = Field(
-        default="gemini-3.1-flash-lite",
-        validation_alias=AliasChoices("AI_MODEL_NAME", "GEMINI_MODEL"),
+        default="",
+        validation_alias=AliasChoices("AI_MODEL_NAME"),
     )
     ai_verifier_model: str = Field(
-        default="gemini-2.5-flash-lite",
-        validation_alias=AliasChoices("AI_VERIFIER_MODEL", "GEMINI_VERIFIER_MODEL"),
+        default="",
+        validation_alias=AliasChoices("AI_VERIFIER_MODEL"),
     )
+    ai_agent: str = Field(default="", validation_alias=AliasChoices("AI_AGENT"))
+    ai_agent_api_key: str = Field(default="", validation_alias=AliasChoices("AI_AGENT_API_KEY"))
+    ai_agent_base_url: str = Field(default="", validation_alias=AliasChoices("AI_AGENT_BASE_URL"))
     ai_embedding_model: str = Field(
-        default="text-embedding-004",
-        validation_alias=AliasChoices("AI_EMBEDDING_MODEL", "GEMINI_EMBEDDING_MODEL"),
+        default="Qwen/Qwen3-Embedding-4B",
+        validation_alias=AliasChoices("AI_EMBEDDING_MODEL"),
     )
-    ai_embedding_dimensions: int = Field(default=768, validation_alias=AliasChoices("AI_EMBEDDING_DIMENSIONS"))
+    ai_model_base_url: str = Field(default="", validation_alias=AliasChoices("AI_MODEL_BASE_URL"))
+    ai_request_timeout_seconds: float = Field(default=90.0, validation_alias=AliasChoices("AI_REQUEST_TIMEOUT_SECONDS"))
+    ai_model_max_output_tokens: int = Field(default=4096, validation_alias=AliasChoices("AI_MODEL_MAX_OUTPUT_TOKENS"))
+    ai_verifier_max_output_tokens: int = Field(default=4096, validation_alias=AliasChoices("AI_VERIFIER_MAX_OUTPUT_TOKENS"))
+    ai_embedding_dimensions: int = Field(default=2560, validation_alias=AliasChoices("AI_EMBEDDING_DIMENSIONS"))
     vector_hnsw_ef_search: int = Field(default=40, validation_alias=AliasChoices("VECTOR_HNSW_EF_SEARCH"))
     memory_pipeline_job_batch_size: int = Field(default=5, validation_alias=AliasChoices("MEMORY_PIPELINE_JOB_BATCH_SIZE"))
     memory_pipeline_max_attempts: int = Field(default=3, validation_alias=AliasChoices("MEMORY_PIPELINE_MAX_ATTEMPTS"))

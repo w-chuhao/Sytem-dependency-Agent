@@ -69,7 +69,7 @@ class LongTermMemoryRepository:
                     %(embedding_text)s,
                     %(embedding_provider)s,
                     %(embedding_model)s,
-                    %(embedding)s::vector,
+                    %(embedding)s::halfvec,
                     CASE WHEN %(embedding)s IS NULL THEN NULL ELSE now() END,
                     %(status)s,
                     %(expires_at)s
@@ -272,10 +272,10 @@ class LongTermMemoryRepository:
             rows = connection.execute(
                 f"""
                 SELECT *,
-                       1 - (embedding <=> %(query_embedding)s::vector) AS similarity
+                       1 - (embedding <=> %(query_embedding)s::halfvec) AS similarity
                 FROM long_term_memories
                 WHERE {' AND '.join(filters)}
-                ORDER BY embedding <=> %(query_embedding)s::vector
+                ORDER BY embedding <=> %(query_embedding)s::halfvec
                 LIMIT %(limit)s
                 """,
                 params,

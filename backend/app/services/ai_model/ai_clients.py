@@ -15,6 +15,73 @@ from ..shared.constants import (
 RETRYABLE_STATUS_CODES = {429, 500, 503}
 
 
+# Calls the separately configured tool-orchestration model through an OpenAI-compatible API.
+class AIAgentClient:
+    """Encapsulate provider-neutral AI agent calls and configuration."""
+
+    def __init__(self, max_retries: int = 2, retry_delay_seconds: float = 0.5):
+        self.settings = get_settings()
+        self.model = self.settings.ai_agent
+        self.max_retries = max_retries
+        self.retry_delay_seconds = retry_delay_seconds
+        self._client = None
+
+    def generate_text(self, prompt: str, purpose: str = "AI agent orchestration") -> str:
+        """Return one structured AI agent action or evidence-grounded draft."""
+        if not self.settings.ai_agent_api_key:
+            raise RuntimeError("AI_AGENT_API_KEY is not configured.")
+        if not self.settings.ai_agent_base_url:
+            raise RuntimeError("AI_AGENT_BASE_URL is not configured.")
+        if not self.model:
+            raise RuntimeError("AI_AGENT is not configured.")
+
+        for attempt in range(self.max_retries + 1):
+            try:
+                print(f"[AI_AGENT] {purpose} using {self.model}")
+                client = self._get_client()
+                response = client.chat.completions.create(
+                    model=self.model,
+                    messages=[{"role": "user", "content": prompt}],
+                    response_format={"type": "json_object"},
+                )
+                choices = getattr(response, "choices", None) or []
+                message = getattr(choices[0], "message", None) if choices else None
+                content = str(getattr(message, "content", "") or "").strip()
+                if not content:
+                    raise RuntimeError("The AI agent returned no response content.")
+                finish_reason = getattr(choices[0], "finish_reason", None) if choices else None
+                print(
+                    f"[AI_AGENT] response metadata: purpose={purpose} "
+                    f"finish_reason={finish_reason} content_chars={len(content)} json_mode=True"
+                )
+                return content
+            except Exception as error:
+                status = AITextClient()._get_error_status(error)
+                print(
+                    f"[AI_AGENT] request failed: purpose={purpose} attempt={attempt + 1} "
+                    f"error_type={type(error).__name__} http_status={status} json_mode=True"
+                )
+                if status not in RETRYABLE_STATUS_CODES or attempt >= self.max_retries:
+                    raise AITextClient()._normalize_error(error) from error
+                time.sleep(self.retry_delay_seconds * (2 ** attempt))
+
+        raise RuntimeError("AI agent request failed after retries.")
+
+    def _get_client(self):
+        """Create and reuse the OpenAI-compatible client."""
+        if self._client is not None:
+            return self._client
+        try:
+            from openai import OpenAI
+        except ImportError as error:
+            raise RuntimeError("openai is not installed.") from error
+        self._client = OpenAI(
+            api_key=self.settings.ai_agent_api_key,
+            base_url=self.settings.ai_agent_base_url,
+        )
+        return self._client
+
+
 # Wraps calls to the configured text generation API.
 class AITextClient:
     """Encapsulates configured text-model client behavior."""
@@ -32,8 +99,13 @@ class AITextClient:
         self._client = None
 
     # Sends a prompt to the configured model and returns the generated text.
-    def generate_text(self, prompt: str, purpose: str = "generation") -> str:
-        """Perform generate text."""
+    def generate_text(
+        self,
+        prompt: str,
+        purpose: str = "generation",
+        max_output_tokens: int | None = None,
+    ) -> str:
+        """Generate text, requesting JSON only for workflows with a JSON response contract."""
         if not self.settings.ai_model_api_key:
             raise RuntimeError("AI_MODEL_API_KEY is not configured.")
 
@@ -41,12 +113,22 @@ class AITextClient:
 
         for attempt in range(self.max_retries + 1):
             try:
-                print(f"[AI] {purpose} using {self.model}")
-                response = client.models.generate_content(
-                    model=self.model,
-                    contents=prompt,
-                )
-                return str(getattr(response, "text", "") or "").strip()
+                structured_call = purpose in {
+                    "evidence document section classification",
+                    "evidence memory draft notes",
+                    "evidence memory draft synthesis",
+                    "graph answer verification",
+                } or purpose.startswith("graph answer reasoning pass ")
+                request = {"model": self.model, "contents": prompt}
+                config = self._text_generation_config(max_output_tokens, structured_call)
+                if config is not None:
+                    request["config"] = config
+                print(f"[AI] {purpose} using {self.model} with max_output_tokens={max_output_tokens} json_mode={structured_call}")
+                response = client.models.generate_content(**request)
+                content = str(getattr(response, "text", "") or "").strip()
+                if not content:
+                    raise RuntimeError("The AI model returned no final response content.")
+                return content
             except Exception as error:
                 status = self._get_error_status(error)
                 if status not in RETRYABLE_STATUS_CODES or attempt >= self.max_retries:
@@ -54,6 +136,21 @@ class AITextClient:
                 time.sleep(self.retry_delay_seconds * (2 ** attempt))
 
         raise RuntimeError("AI model request failed after retries.")
+
+    def _text_generation_config(self, max_output_tokens: int | None, structured_call: bool) -> Any | None:
+        """Create optional SDK configuration without affecting ordinary text-generation calls."""
+        if max_output_tokens is None and not structured_call:
+            return None
+        try:
+            from google.genai import types
+        except ImportError:
+            return None
+        options: dict[str, Any] = {}
+        if max_output_tokens is not None:
+            options["max_output_tokens"] = max_output_tokens
+        if structured_call:
+            options["response_mime_type"] = "application/json"
+        return types.GenerateContentConfig(**options)
 
     # Lazily creates the SDK client once so repeated model calls can reuse connections.
     def _get_client(self):

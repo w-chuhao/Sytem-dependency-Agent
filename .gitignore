@@ -2,6 +2,7 @@ __pycache__/
 .pytest_cache/
 *.py[cod]
 outputs/
+/backend/evaluation_reports/
 postgres.env
 /.codex-work/
 /tmp/

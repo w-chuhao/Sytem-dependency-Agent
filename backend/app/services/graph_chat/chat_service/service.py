@@ -140,8 +140,12 @@ class GraphChatService:
             normalized_history,
             memory_context,
             route_decision.get("incidentFrame"),
+            evidence_first=bool(route_decision.get("evidenceFirst")),
         )
-        if agent_result:
+        fallback_agent_result = None
+        if agent_result and agent_result.pop("_fallbackRequired", False):
+            fallback_agent_result = agent_result
+        elif agent_result:
             response = self._verify_graph_agent_result(normalized_question, agent_result)
             response["routeDecision"] = route_decision
             return self.memory_coordinator.finalize(memory_context, normalized_question, response)
@@ -149,8 +153,28 @@ class GraphChatService:
         direct_tool_response = self._run_direct_graph_tool(normalized_question, force=True)
         if direct_tool_response:
             response = self._verify_graph_agent_result(normalized_question, direct_tool_response)
+            if fallback_agent_result:
+                combined_trace = [
+                    *(fallback_agent_result.get("toolTrace") or []),
+                    *(response.get("toolTrace") or []),
+                ]
+                response["toolTrace"] = [
+                    {**item, "step": index}
+                    for index, item in enumerate(combined_trace, start=1)
+                ]
+                response["evidence"] = fallback_agent_result.get("evidence") or []
+                response["references"] = fallback_agent_result.get("references") or []
+                response["orchestrationTrace"] = fallback_agent_result.get("orchestrationTrace") or []
             response["routeDecision"] = route_decision
             return self.memory_coordinator.finalize(memory_context, normalized_question, response)
+
+        if fallback_agent_result:
+            fallback_agent_result["routeDecision"] = route_decision
+            return self.memory_coordinator.finalize(
+                memory_context,
+                normalized_question,
+                fallback_agent_result,
+            )
 
         response = {
             "status": "unsupported",
@@ -172,6 +196,7 @@ class GraphChatService:
         history: list[dict[str, Any]],
         memory_context: dict[str, Any] | None = None,
         incident_frame: dict[str, Any] | None = None,
+        evidence_first: bool = False,
     ) -> dict[str, Any] | None:
         """Run the LangGraph tool loop for one graph-chat question."""
         try:
@@ -188,15 +213,16 @@ class GraphChatService:
                     self.memory_coordinator.long_term_memory_service if memory_context else None
                 ),
                 incident_frame=incident_frame or {},
-                evidence_first=self.routing_policy.has_evidence_intent(question),
+                evidence_first=evidence_first or self.routing_policy.has_evidence_intent(question),
             )
-            agent_result["aiExplanation"] = self._synthesize_graph_tool_explanation(
-                question,
-                history,
-                agent_result.get("toolTrace") or [],
-                agent_result.get("data"),
-                agent_result.get("memoryReferences") or [],
-            )
+            if not agent_result.get("_fallbackRequired") and not agent_result.get("aiExplanation"):
+                agent_result["aiExplanation"] = self._synthesize_graph_tool_explanation(
+                    question,
+                    history,
+                    agent_result.get("toolTrace") or [],
+                    agent_result.get("data"),
+                    agent_result.get("memoryReferences") or [],
+                )
             return agent_result
         except Exception as error:
             print("[LangGraph] investigation agent failed:", str(error))

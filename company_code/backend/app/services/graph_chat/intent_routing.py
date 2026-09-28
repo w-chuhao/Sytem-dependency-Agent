@@ -9,7 +9,8 @@ from ..graph import GraphChatPromptBuilder, extract_json
 from .constants import GRAPH_INTENT_CLASSIFIER_INSTRUCTIONS
 
 
-# Decides whether a prompt should use graph tools before model-only fallback.
+# Retains legacy phrase helpers for non-chat integrations. GraphChatService itself
+# delegates route selection exclusively to GraphIntentClassifier.
 class GraphToolRoutingPolicy:
     """Encapsulates graph tool routing policy behavior."""
     QUESTION_STARTERS = (
@@ -234,17 +235,18 @@ class GraphToolRoutingPolicy:
         return None
 
 
-# Uses the configured text model to classify prompts that deterministic rules cannot route.
+# Uses the configured text model as the sole GraphChatService route selector.
 class GraphIntentClassifier:
     """Encapsulates graph intent classifier behavior."""
     ROUTES = {"graph_query", "generic_chat", "memory_curation", "needs_clarification", "unsupported"}
     INVESTIGATION_TYPES = {"impact", "root_cause", "prior_resolution", "status"}
+    MAX_ATTEMPTS = 4
 
     def __init__(self, model_client: AITextClient | None = None):
         """Internal helper for initialize the instance."""
         self.model_client = model_client or AITextClient()
 
-    # Returns a structured routing decision, falling back to generic chat when classification fails.
+    # Returns a structured routing decision, retrying malformed or transient model output.
     def classify(
         self,
         question: str,
@@ -252,45 +254,59 @@ class GraphIntentClassifier:
         session_state: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Perform classify."""
-        try:
-            parsed = extract_json(
-                self.model_client.generate_text(
-                    self._build_prompt(question, history, session_state or {}),
-                    "graph intent classification",
+        retry_reasons: list[str] = []
+        for attempt in range(1, self.MAX_ATTEMPTS + 1):
+            try:
+                parsed = extract_json(
+                    self.model_client.generate_text(
+                        self._build_prompt(question, history, session_state or {}),
+                        "graph intent classification",
+                    )
                 )
-            )
-        except Exception as error:
+            except Exception as error:
+                retry_reasons.append(self._safe_retry_reason(error, "The routing model request failed."))
+                continue
+
+            if not isinstance(parsed, dict):
+                retry_reasons.append("The routing model did not return a JSON object.")
+                continue
+
+            route = str(parsed.get("route") or "").strip()
+            if route not in self.ROUTES:
+                retry_reasons.append("The routing model returned an unsupported route.")
+                continue
+
+            try:
+                confidence = float(parsed.get("confidence", 0))
+            except (TypeError, ValueError):
+                confidence = 0
+
             return {
-                "route": "generic_chat",
-                "confidence": 0,
-                "reason": str(error) or "Intent classifier failed.",
-                "possibleGraphIntent": "unknown",
+                "route": route,
+                "confidence": max(0, min(1, confidence)),
+                "reason": str(parsed.get("reason") or "").strip(),
+                "possibleGraphIntent": str(parsed.get("possibleGraphIntent") or "unknown").strip() or "unknown",
+                "incidentFrame": self._normalize_incident_frame(parsed.get("incidentFrame")),
+                "routingAttempts": attempt,
+                "routingRetryReasons": retry_reasons,
             }
-
-        if not isinstance(parsed, dict):
-            return {
-                "route": "generic_chat",
-                "confidence": 0,
-                "reason": "Intent classifier returned a non-object response.",
-                "possibleGraphIntent": "unknown",
-            }
-
-        route = str(parsed.get("route") or "").strip()
-        if route not in self.ROUTES:
-            route = "generic_chat"
-
-        try:
-            confidence = float(parsed.get("confidence", 0))
-        except (TypeError, ValueError):
-            confidence = 0
 
         return {
-            "route": route,
-            "confidence": max(0, min(1, confidence)),
-            "reason": str(parsed.get("reason") or "").strip(),
-            "possibleGraphIntent": str(parsed.get("possibleGraphIntent") or "unknown").strip() or "unknown",
-            "incidentFrame": self._normalize_incident_frame(parsed.get("incidentFrame")),
+            "route": "unsupported",
+            "confidence": 0,
+            "reason": "The AI routing service could not classify this request after 4 attempts.",
+            "possibleGraphIntent": "unknown",
+            "incidentFrame": {},
+            "routingAttempts": self.MAX_ATTEMPTS,
+            "routingRetryReasons": retry_reasons,
+            "routingFailure": True,
         }
+
+    def _safe_retry_reason(self, error: Exception, fallback: str) -> str:
+        """Keep response diagnostics useful without exposing provider internals."""
+        if isinstance(error, json.JSONDecodeError):
+            return "The routing model response did not contain a valid JSON object."
+        return f"{fallback} ({type(error).__name__})"
 
     def _normalize_incident_frame(self, value: Any) -> dict[str, Any]:
         """Normalize optional model output into a bounded incident frame."""

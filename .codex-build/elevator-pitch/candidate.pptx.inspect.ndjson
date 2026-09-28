@@ -1,0 +1,262 @@
+{"kind":"deck","id":"pr/lwi2df","name":"Deck"}
+{"kind":"layout","layoutId":"b2867966-c528-4e4f-a932-f59f1bba2303","name":"Master","type":"master"}
+{"kind":"layout","layoutId":"9d8d7af8-c176-4f70-9960-3ab971a06409","name":"Title Slide","type":"title"}
+{"kind":"slide","id":"sl/pv6eg8","slide":1,"title":"SYSTEM DEPENDENCY & INCIDENT RESOLUTION","textShapes":6}
+{"kind":"textbox","id":"sh/1kz61gr6","slide":1,"text":"SYSTEM DEPENDENCY & INCIDENT RESOLUTION","textPreview":"SYSTEM DEPENDENCY & INCIDENT RESOLUTION","textChars":39,"textLines":1,"bbox":[64,54,560,24]}
+{"kind":"textbox","id":"sh/gj6p8bal","slide":1,"text":"System Dependency\nIntelligence Platform","textPreview":"System Dependency | Intelligence Platform","textChars":39,"textLines":2,"bbox":[64,140,610,150]}
+{"kind":"textbox","id":"sh/rexov694","slide":1,"text":"AI-guided monitoring and root cause investigation","textPreview":"AI-guided monitoring and root cause investigation","textChars":49,"textLines":1,"bbox":[66,320,540,34]}
+{"kind":"shape","id":"sh/6do721sj","slide":1,"bbox":[66,388,364,0.01]}
+{"kind":"textbox","id":"sh/tgf6xgru","slide":1,"text":"TEAM MEMBERS","textPreview":"TEAM MEMBERS","textChars":12,"textLines":1,"bbox":[66,426,180,20]}
+{"kind":"textbox","id":"sh/sf6p4bap","slide":1,"text":"[Add team member names]","textPreview":"[Add team member names]","textChars":23,"textLines":1,"bbox":[66,456,480,34]}
+{"kind":"textbox","id":"sh/baho7q98","slide":1,"text":"CS Innovation Challenge 2026","textPreview":"CS Innovation Challenge 2026","textChars":28,"textLines":1,"bbox":[66,622,420,22]}
+{"kind":"image","id":"im/ruxorqps","slide":1,"name":"","alt":"Futuristic network of interconnected enterprise systems with a central intelligence node","bbox":[0,0,1280,720]}
+{"kind":"notes","id":"nt/pv6eg8","slide":1,"text":""}
+{"kind":"slide","id":"sl/jouwrv","slide":2,"title":"SYSTEM DEPENDENCY AND INCIDENT RESOLUTION","textShapes":32}
+{"kind":"textbox","id":"sh/velwvilc","slide":2,"text":"SYSTEM DEPENDENCY AND INCIDENT RESOLUTION","textPreview":"SYSTEM DEPENDENCY AND INCIDENT RESOLUTION","textChars":41,"textLines":1,"bbox":[48,23,500,22]}
+{"kind":"textbox","id":"sh/gfuxon2x","slide":2,"name":"slide-2-title","text":"Why root cause analysis takes longer than the fix","textPreview":"Why root cause analysis takes longer than the fix","textChars":49,"textLines":1,"bbox":[48,58,1160,55]}
+{"kind":"shape","id":"sh/hg3exs3i","slide":2,"bbox":[48,116,1186,0.01]}
+{"kind":"textbox","id":"sh/69sfid4v","slide":2,"text":"02/07","textPreview":"02/07","textChars":5,"textLines":1,"bbox":[1182,682,52,16]}
+{"kind":"textbox","id":"sh/7alwrylg","slide":2,"text":"The visible failure may be several dependencies away from the trigger.","textPreview":"The visible failure may be several dependencies away from the trigger.","textChars":70,"textLines":1,"bbox":[52,130,980,28]}
+{"kind":"shape","id":"sh/8buxk321","slide":2,"bbox":[48,180,205,102]}
+{"kind":"textbox","id":"sh/tc3et83m","slide":2,"text":"⚡","textPreview":"⚡","textChars":1,"textLines":1,"bbox":[60,196,42,34]}
+{"kind":"textbox","id":"sh/ylsvet4z","slide":2,"text":"HIDDEN TRIGGER","textPreview":"HIDDEN TRIGGER","textChars":14,"textLines":1,"bbox":[101,195,140,24]}
+{"kind":"textbox","id":"sh/jm1wnylk","slide":2,"text":"A change upstream","textPreview":"A change upstream","textChars":17,"textLines":1,"bbox":[68,238,165,22]}
+{"kind":"shape","id":"sh/jitofqlo","slide":2,"bbox":[255,231,30,0.01]}
+{"kind":"shape","id":"sh/ihkn6lk3","slide":2,"bbox":[294,180,205,102]}
+{"kind":"textbox","id":"sh/5kb6h03e","slide":2,"text":"◉","textPreview":"◉","textChars":1,"textLines":1,"bbox":[306,196,42,34]}
+{"kind":"textbox","id":"sh/4j258v29","slide":2,"text":"DEPENDENCY CASCADE","textPreview":"DEPENDENCY CASCADE","textChars":18,"textLines":1,"bbox":[347,195,140,24]}
+{"kind":"textbox","id":"sh/r6tojqlk","slide":2,"text":"Failure propagates","textPreview":"Failure propagates","textChars":18,"textLines":1,"bbox":[314,238,165,22]}
+{"kind":"shape","id":"sh/65knalkz","slide":2,"bbox":[501,231,30,0.01]}
+{"kind":"shape","id":"sh/t8v6l03q","slide":2,"bbox":[540,180,205,102]}
+{"kind":"textbox","id":"sh/s7m5cv25","slide":2,"text":"!","textPreview":"!","textChars":1,"textLines":1,"bbox":[552,196,42,34]}
+{"kind":"textbox","id":"sh/na9o76lg","slide":2,"text":"VISIBLE SYMPTOMS","textPreview":"VISIBLE SYMPTOMS","textChars":16,"textLines":1,"bbox":[593,195,140,24]}
+{"kind":"textbox","id":"sh/m90ny14v","slide":2,"text":"Users feel the impact","textPreview":"Users feel the impact","textChars":21,"textLines":1,"bbox":[560,238,165,22]}
+{"kind":"shape","id":"sh/ah8z2t8v","slide":2,"bbox":[747,231,30,0.01]}
+{"kind":"shape","id":"sh/bih0vy90","slide":2,"bbox":[786,180,205,102]}
+{"kind":"textbox","id":"sh/cjah43ql","slide":2,"text":"🔔","textPreview":"🔔","textChars":2,"textLines":1,"bbox":[798,196,42,34]}
+{"kind":"textbox","id":"sh/xkjix8r6","slide":2,"text":"ALERT STORM","textPreview":"ALERT STORM","textChars":11,"textLines":1,"bbox":[839,195,140,24]}
+{"kind":"textbox","id":"sh/2d8zyt8j","slide":2,"text":"Noise multiplies","textPreview":"Noise multiplies","textChars":16,"textLines":1,"bbox":[806,238,165,22]}
+{"kind":"shape","id":"sh/neh0ry94","slide":2,"bbox":[993,231,30,0.01]}
+{"kind":"shape","id":"sh/ofqh03qp","slide":2,"bbox":[1032,180,205,102]}
+{"kind":"textbox","id":"sh/pgzit8ra","slide":2,"text":"⏱","textPreview":"⏱","textChars":1,"textLines":1,"bbox":[1044,196,42,34]}
+{"kind":"textbox","id":"sh/epozu98n","slide":2,"text":"OPS PRESSURE","textPreview":"OPS PRESSURE","textChars":12,"textLines":1,"bbox":[1085,195,140,24]}
+{"kind":"textbox","id":"sh/fax0ne9s","slide":2,"text":"Restore service fast","textPreview":"Restore service fast","textChars":20,"textLines":1,"bbox":[1052,238,165,22]}
+{"kind":"textbox","id":"sh/h4n2tcbq","slide":2,"text":"WHAT SLOWS THE INVESTIGATION","textPreview":"WHAT SLOWS THE INVESTIGATION","textChars":28,"textLines":1,"bbox":[52,325,450,24]}
+{"kind":"textbox","id":"sh/w3el0ra5","slide":2,"text":"🕸","textPreview":"🕸","textChars":2,"textLines":1,"bbox":[52,374,62,48]}
+{"kind":"textbox","id":"sh/v2lkrmtk","slide":2,"text":"Dependency blind spots","textPreview":"Dependency blind spots","textChars":22,"textLines":1,"bbox":[128,374,260,28]}
+{"kind":"textbox","id":"sh/u1c3yhsz","slide":2,"text":"No shared impact view","textPreview":"No shared impact view","textChars":21,"textLines":1,"bbox":[128,410,260,24]}
+{"kind":"textbox","id":"sh/9032pcbe","slide":2,"text":"◫","textPreview":"◫","textChars":1,"textLines":1,"bbox":[440,374,62,48]}
+{"kind":"textbox","id":"sh/8fulw7at","slide":2,"text":"Fragmented evidence","textPreview":"Fragmented evidence","textChars":19,"textLines":1,"bbox":[516,374,260,28]}
+{"kind":"textbox","id":"sh/7elkn2t8","slide":2,"text":"Signals live in different places","textPreview":"Signals live in different places","textChars":32,"textLines":1,"bbox":[516,410,260,24]}
+{"kind":"textbox","id":"sh/mdc3uxs3","slide":2,"text":"👥","textPreview":"👥","textChars":2,"textLines":1,"bbox":[828,374,62,48]}
+{"kind":"textbox","id":"sh/lc321sbi","slide":2,"text":"Ownership boundaries","textPreview":"Ownership boundaries","textChars":20,"textLines":1,"bbox":[904,374,260,28]}
+{"kind":"textbox","id":"sh/kbu1s7ax","slide":2,"text":"Each team sees one layer","textPreview":"Each team sees one layer","textChars":24,"textLines":1,"bbox":[904,410,260,24]}
+{"kind":"shape","id":"sh/0321c76h","slide":2,"bbox":[52,492,1175,126]}
+{"kind":"textbox","id":"sh/14b2lc72","slide":2,"text":"4 TO 8 HOURS","textPreview":"4 TO 8 HOURS","textChars":12,"textLines":1,"bbox":[82,521,245,44]}
+{"kind":"shape","id":"sh/e1kjaxor","slide":2,"bbox":[349,513,0.01,82]}
+{"kind":"textbox","id":"sh/z2tkj2pw","slide":2,"text":"Most of the time goes into isolating and validating the true cause.","textPreview":"Most of the time goes into isolating and validating the true cause.","textChars":67,"textLines":1,"bbox":[390,522,760,34]}
+{"kind":"textbox","id":"sh/o72lgr6t","slide":2,"text":"The fix may be quick. Finding the cause across the dependency chain is not.","textPreview":"The fix may be quick. Finding the cause across the dependency chain is not.","textChars":75,"textLines":1,"bbox":[405,568,730,24]}
+{"kind":"notes","id":"nt/jouwrv","slide":2,"text":""}
+{"kind":"slide","id":"sl/s74fbq","slide":3,"title":"TECHNICAL SOLUTION","textShapes":25}
+{"kind":"textbox","id":"sh/x4fu9ovy","slide":3,"text":"TECHNICAL SOLUTION","textPreview":"TECHNICAL SOLUTION","textChars":18,"textLines":1,"bbox":[48,23,500,22]}
+{"kind":"textbox","id":"sh/a1obe9cn","slide":3,"name":"slide-3-title","text":"One controlled agentic workflow","textPreview":"One controlled agentic workflow","textChars":31,"textLines":1,"bbox":[48,58,1160,55]}
+{"kind":"shape","id":"sh/b2xc7ed8","slide":3,"bbox":[48,116,1186,0.01]}
+{"kind":"textbox","id":"sh/ozmtcjuh","slide":3,"text":"03/07","textPreview":"03/07","textChars":5,"textLines":1,"bbox":[1182,682,52,16]}
+{"kind":"shape","id":"sh/p0vu54v2","slide":3,"bbox":[58,137,1164,34]}
+{"kind":"textbox","id":"sh/2x4ba9cb","slide":3,"text":"BUILT IN THE NGINE CODER ENVIRONMENT","textPreview":"BUILT IN THE NGINE CODER ENVIRONMENT","textChars":36,"textLines":1,"bbox":[66,145,1148,18]}
+{"kind":"textbox","id":"sh/nydc3edw","slide":3,"text":"APPROVED EVIDENCE","textPreview":"APPROVED EVIDENCE","textChars":17,"textLines":1,"bbox":[68,195,250,22]}
+{"kind":"shape","id":"sh/8vqdo3ul","slide":3,"bbox":[68,234,220,46]}
+{"kind":"textbox","id":"sh/twzuh8b6","slide":3,"text":"DEPENDENCY GRAPH","textPreview":"DEPENDENCY GRAPH","textChars":16,"textLines":1,"bbox":[76,242,204,30]}
+{"kind":"shape","id":"sh/1k7m1w7e","slide":3,"bbox":[288,257,60,80]}
+{"kind":"shape","id":"sh/0zylsr6t","slide":3,"bbox":[68,305,220,46]}
+{"kind":"textbox","id":"sh/fyp4zmp8","slide":3,"text":"RAG KNOWLEDGE","textPreview":"RAG KNOWLEDGE","textChars":13,"textLines":1,"bbox":[76,313,204,30]}
+{"kind":"shape","id":"sh/exg3qhon","slide":3,"bbox":[288,328,60,9]}
+{"kind":"shape","id":"sh/dwnmxw7i","slide":3,"bbox":[68,376,220,46]}
+{"kind":"textbox","id":"sh/svelor6x","slide":3,"text":"LIVE MELT","textPreview":"LIVE MELT","textChars":9,"textLines":1,"bbox":[76,384,204,30]}
+{"kind":"shape","id":"sh/ru54vmpc","slide":3,"bbox":[288,337,60,62]}
+{"kind":"shape","id":"sh/qtw3mhor","slide":3,"bbox":[350,211,336,278]}
+{"kind":"textbox","id":"sh/xsrm9gnm","slide":3,"text":"🤖","textPreview":"🤖","textChars":2,"textLines":1,"bbox":[473,225,90,45]}
+{"kind":"textbox","id":"sh/cri50b61","slide":3,"text":"AI INVESTIGATION AGENT","textPreview":"AI INVESTIGATION AGENT","textChars":22,"textLines":1,"bbox":[383,273,270,30]}
+{"kind":"textbox","id":"sh/w7axsji9","slide":3,"text":"LangGraph controls the workflow\nLangChain connects approved tools","textPreview":"LangGraph controls the workflow | LangChain connects approved tools","textChars":65,"textLines":2,"bbox":[392,312,252,54]}
+{"kind":"shape","id":"sh/h8jylozu","slide":3,"bbox":[372,389,126,35]}
+{"kind":"textbox","id":"sh/u58fq90j","slide":3,"text":"REASON","textPreview":"REASON","textChars":6,"textLines":1,"bbox":[380,397,110,19]}
+{"kind":"shape","id":"sh/v61wjeh4","slide":3,"bbox":[520,389,126,35]}
+{"kind":"textbox","id":"sh/83qxojid","slide":3,"text":"USE TOOL","textPreview":"USE TOOL","textChars":8,"textLines":1,"bbox":[528,397,110,19]}
+{"kind":"shape","id":"sh/94zeh4zy","slide":3,"bbox":[372,437,126,35]}
+{"kind":"textbox","id":"sh/mh8fm907","slide":3,"text":"INSPECT","textPreview":"INSPECT","textChars":7,"textLines":1,"bbox":[380,445,110,19]}
+{"kind":"shape","id":"sh/72hwfehs","slide":3,"bbox":[520,437,126,35]}
+{"kind":"textbox","id":"sh/kfqxkzih","slide":3,"text":"ADJUST","textPreview":"ADJUST","textChars":6,"textLines":1,"bbox":[528,445,110,19]}
+{"kind":"shape","id":"sh/lgzed4zm","slide":3,"bbox":[686,337,59,0.01]}
+{"kind":"textbox","id":"sh/naxg3ulo","slide":3,"text":"SPECIALISED MODEL ROLES","textPreview":"SPECIALISED MODEL ROLES","textChars":23,"textLines":1,"bbox":[754,195,330,22]}
+{"kind":"shape","id":"sh/29ofupk3","slide":3,"bbox":[752,232,345,60]}
+{"kind":"textbox","id":"sh/pcfy543u","slide":3,"text":"KIMI","textPreview":"KIMI","textChars":4,"textLines":1,"bbox":[770,242,155,22]}
+{"kind":"textbox","id":"sh/ob6xwz29","slide":3,"text":"Workflow coordination and tool routing","textPreview":"Workflow coordination and tool routing","textChars":38,"textLines":1,"bbox":[770,265,305,18]}
+{"kind":"shape","id":"sh/behg7elk","slide":3,"bbox":[752,308,345,60]}
+{"kind":"textbox","id":"sh/adofy9kf","slide":3,"text":"DEEPSEEK V4 FLASH","textPreview":"DEEPSEEK V4 FLASH","textChars":17,"textLines":1,"bbox":[770,318,155,22]}
+{"kind":"textbox","id":"sh/xgzy943q","slide":3,"text":"Investigation and reasoning","textPreview":"Investigation and reasoning","textChars":27,"textLines":1,"bbox":[770,341,305,18]}
+{"kind":"shape","id":"sh/cfqh0z25","slide":3,"bbox":[752,384,345,60]}
+{"kind":"textbox","id":"sh/z2hgbelw","slide":3,"text":"QWEN 3.5 122B","textPreview":"QWEN 3.5 122B","textChars":13,"textLines":1,"bbox":[770,394,155,22]}
+{"kind":"textbox","id":"sh/y18z29kb","slide":3,"text":"Independent verification","textPreview":"Independent verification","textChars":24,"textLines":1,"bbox":[770,417,305,18]}
+{"kind":"shape","id":"sh/ilgjydsn","slide":3,"bbox":[1097,337,36,0.01]}
+{"kind":"shape","id":"sh/jmp07i9s","slide":3,"bbox":[1135,292,90,90]}
+{"kind":"textbox","id":"sh/4ny10nad","slide":3,"text":"EVIDENCE-BACKED\nGUIDANCE","textPreview":"EVIDENCE-BACKED | GUIDANCE","textChars":24,"textLines":2,"bbox":[1143,300,74,74]}
+{"kind":"textbox","id":"sh/587i9sry","slide":3,"text":"The model chooses approved tools. Backend services control every query.","textPreview":"The model chooses approved tools. Backend services control every query.","textChars":71,"textLines":1,"bbox":[350,524,747,28]}
+{"kind":"textbox","id":"sh/69gj2xsj","slide":3,"text":"RAG: Retrieval-Augmented Generation    MELT: Metrics, Events, Logs, and Traces","textPreview":"RAG: Retrieval-Augmented Generation    MELT: Metrics, Events, Logs, and Traces","textChars":78,"textLines":1,"bbox":[48,665,1085,18]}
+{"kind":"notes","id":"nt/s74fbq","slide":3,"text":""}
+{"kind":"slide","id":"sl/hvtnay","slide":4,"title":"AGENT-LED OPERATING LOOP","textShapes":30}
+{"kind":"textbox","id":"sh/s7elgf61","slide":4,"text":"AGENT-LED OPERATING LOOP","textPreview":"AGENT-LED OPERATING LOOP","textChars":24,"textLines":1,"bbox":[48,23,500,22]}
+{"kind":"textbox","id":"sh/765k7a5g","slide":4,"name":"slide-4-title","text":"The agent runs OODA plus Learn","textPreview":"The agent runs OODA plus Learn","textChars":30,"textLines":1,"bbox":[48,58,1160,55]}
+{"kind":"shape","id":"sh/65w3e5ov","slide":4,"bbox":[48,116,1186,0.01]}
+{"kind":"textbox","id":"sh/l4n250nq","slide":4,"text":"04/07","textPreview":"04/07","textChars":5,"textLines":1,"bbox":[1182,682,52,16]}
+{"kind":"shape","id":"sh/k3ulcv65","slide":4,"bbox":[420,144,440,142]}
+{"kind":"shape","id":"sh/j2lk3q5k","slide":4,"bbox":[434,157,412,116]}
+{"kind":"textbox","id":"sh/y1cjaloz","slide":4,"text":"🤖","textPreview":"🤖","textChars":2,"textLines":1,"bbox":[456,182,70,46]}
+{"kind":"textbox","id":"sh/xg3210ne","slide":4,"text":"AI INVESTIGATION AGENT","textPreview":"AI INVESTIGATION AGENT","textChars":22,"textLines":1,"bbox":[527,176,290,32]}
+{"kind":"textbox","id":"sh/wfu18v6t","slide":4,"text":"Coordinates evidence, tools, and the next step","textPreview":"Coordinates evidence, tools, and the next step","textChars":46,"textLines":1,"bbox":[526,215,292,30]}
+{"kind":"textbox","id":"sh/i5gva1sn","slide":4,"text":"CONTROLS THE WORKFLOW","textPreview":"CONTROLS THE WORKFLOW","textChars":21,"textLines":1,"bbox":[520,251,240,18]}
+{"kind":"shape","id":"sh/jqpwj698","slide":4,"bbox":[640,286,0.01,29]}
+{"kind":"shape","id":"sh/krixcbat","slide":4,"bbox":[138,315,1004,0.01]}
+{"kind":"shape","id":"sh/5srelgre","slide":4,"bbox":[148,315,0.01,33]}
+{"kind":"shape","id":"sh/a1gv61sr","slide":4,"bbox":[48,348,200,205]}
+{"kind":"textbox","id":"sh/v2pwf69c","slide":4,"text":"01","textPreview":"01","textChars":2,"textLines":1,"bbox":[62,361,36,20]}
+{"kind":"textbox","id":"sh/w3yd8bax","slide":4,"text":"🤖","textPreview":"🤖","textChars":2,"textLines":1,"bbox":[98,363,100,34]}
+{"kind":"textbox","id":"sh/x47ehwri","slide":4,"text":"OBSERVE","textPreview":"OBSERVE","textChars":7,"textLines":1,"bbox":[66,407,164,28]}
+{"kind":"textbox","id":"sh/mxwv2hsv","slide":4,"text":"Signals and\ndependencies","textPreview":"Signals and | dependencies","textChars":24,"textLines":2,"bbox":[66,449,164,56]}
+{"kind":"shape","id":"sh/ny5wbm90","slide":4,"bbox":[248,450,38,0.01]}
+{"kind":"shape","id":"sh/b2lsjips","slide":4,"bbox":[394,315,0.01,33]}
+{"kind":"shape","id":"sh/q1cbad8n","slide":4,"bbox":[294,348,200,205]}
+{"kind":"textbox","id":"sh/d43uls7y","slide":4,"text":"02","textPreview":"02","textChars":2,"textLines":1,"bbox":[308,361,36,20]}
+{"kind":"textbox","id":"sh/c3utcnqd","slide":4,"text":"🤖","textPreview":"🤖","textChars":2,"textLines":1,"bbox":[344,363,100,34]}
+{"kind":"textbox","id":"sh/z6lcn2p4","slide":4,"text":"ORIENT","textPreview":"ORIENT","textChars":6,"textLines":1,"bbox":[312,407,164,28]}
+{"kind":"textbox","id":"sh/y5cbex8j","slide":4,"text":"Graph and\nknowledge","textPreview":"Graph and | knowledge","textChars":19,"textLines":2,"bbox":[312,449,164,56]}
+{"kind":"shape","id":"sh/l8nupc7a","slide":4,"bbox":[494,450,38,0.01]}
+{"kind":"shape","id":"sh/07utg7qp","slide":4,"bbox":[640,315,0.01,33]}
+{"kind":"shape","id":"sh/fa1sbyp0","slide":4,"bbox":[540,348,200,205]}
+{"kind":"textbox","id":"sh/u9sb2t8f","slide":4,"text":"03","textPreview":"03","textChars":2,"textLines":1,"bbox":[554,361,36,20]}
+{"kind":"textbox","id":"sh/k3mhwf21","slide":4,"text":"🤖","textPreview":"🤖","textChars":2,"textLines":1,"bbox":[590,363,100,34]}
+{"kind":"textbox","id":"sh/l4fypkj6","slide":4,"text":"DECIDE","textPreview":"DECIDE","textChars":6,"textLines":1,"bbox":[558,407,164,28]}
+{"kind":"textbox","id":"sh/y14zu5kv","slide":4,"text":"Evidence and\noptions","textPreview":"Evidence and | options","textChars":20,"textLines":2,"bbox":[558,449,164,56]}
+{"kind":"shape","id":"sh/j2dgna1g","slide":4,"bbox":[740,450,38,0.01]}
+{"kind":"shape","id":"sh/wzmhsv2p","slide":4,"bbox":[886,315,0.01,33]}
+{"kind":"shape","id":"sh/x0vyl0ja","slide":4,"bbox":[786,348,200,205]}
+{"kind":"textbox","id":"sh/ad4zqlkj","slide":4,"text":"04","textPreview":"04","textChars":2,"textLines":1,"bbox":[800,361,36,20]}
+{"kind":"textbox","id":"sh/bedgjq14","slide":4,"text":"🤖  👤","textPreview":"🤖  👤","textChars":6,"textLines":1,"bbox":[836,363,100,34]}
+{"kind":"textbox","id":"sh/gvqh4z29","slide":4,"text":"ACT","textPreview":"ACT","textChars":3,"textLines":1,"bbox":[804,407,164,28]}
+{"kind":"textbox","id":"sh/hwzix4je","slide":4,"text":"Human authorises\nlive action","textPreview":"Human authorises | live action","textChars":28,"textLines":2,"bbox":[804,449,164,56]}
+{"kind":"shape","id":"sh/dgrepwz6","slide":4,"bbox":[986,450,38,0.01]}
+{"kind":"shape","id":"sh/cfidwril","slide":4,"bbox":[1132,315,0.01,33]}
+{"kind":"shape","id":"sh/re9wnmh0","slide":4,"bbox":[1032,348,200,205]}
+{"kind":"textbox","id":"sh/qd0vuh0f","slide":4,"text":"05","textPreview":"05","textChars":2,"textLines":1,"bbox":[1046,361,36,20]}
+{"kind":"textbox","id":"sh/1kretwz2","slide":4,"text":"🤖","textPreview":"🤖","textChars":2,"textLines":1,"bbox":[1082,363,100,34]}
+{"kind":"textbox","id":"sh/0jix0rih","slide":4,"text":"LEARN","textPreview":"LEARN","textChars":5,"textLines":1,"bbox":[1050,407,164,28]}
+{"kind":"textbox","id":"sh/zi9wrmhw","slide":4,"text":"Outcomes improve\nfuture guidance","textPreview":"Outcomes improve | future guidance","textChars":32,"textLines":2,"bbox":[1050,449,164,56]}
+{"kind":"shape","id":"sh/eh0fy10b","slide":4,"bbox":[587,580,106,34]}
+{"kind":"textbox","id":"sh/98bexgzy","slide":4,"text":"AI-LED","textPreview":"AI-LED","textChars":6,"textLines":1,"bbox":[595,588,90,18]}
+{"kind":"textbox","id":"sh/o72x4bit","slide":4,"text":"Human judgement remains the boundary for operational action.","textPreview":"Human judgement remains the boundary for operational action.","textChars":60,"textLines":1,"bbox":[358,621,564,25]}
+{"kind":"textbox","id":"sh/6tcbydgb","slide":4,"text":"OODA: Observe, Orient, Decide, and Act","textPreview":"OODA: Observe, Orient, Decide, and Act","textChars":38,"textLines":1,"bbox":[48,665,1085,18]}
+{"kind":"notes","id":"nt/hvtnay","slide":4,"text":""}
+{"kind":"slide","id":"sl/fnoclb","slide":5,"title":"OPERATIONAL IMPACT","textShapes":26}
+{"kind":"textbox","id":"sh/6lcvepkz","slide":5,"text":"OPERATIONAL IMPACT","textPreview":"OPERATIONAL IMPACT","textChars":18,"textLines":1,"bbox":[48,23,500,22]}
+{"kind":"textbox","id":"sh/tonu943q","slide":5,"name":"slide-5-title","text":"More coverage without scaling manpower at the same rate","textPreview":"More coverage without scaling manpower at the same rate","textChars":55,"textLines":1,"bbox":[48,58,1160,55]}
+{"kind":"shape","id":"sh/snudgz25","slide":5,"bbox":[48,116,1186,0.01]}
+{"kind":"textbox","id":"sh/jilc3alo","slide":5,"text":"05/07","textPreview":"05/07","textChars":5,"textLines":1,"bbox":[1182,682,52,16]}
+{"kind":"textbox","id":"sh/ihcbapk3","slide":5,"text":"TODAY","textPreview":"TODAY","textChars":5,"textLines":1,"bbox":[66,155,150,22]}
+{"kind":"textbox","id":"sh/5k3u5k3u","slide":5,"text":"4 to 8","textPreview":"4 to 8","textChars":6,"textLines":1,"bbox":[66,187,270,72]}
+{"kind":"textbox","id":"sh/4judcf29","slide":5,"text":"hours to investigate a complex issue","textPreview":"hours to investigate a complex issue","textChars":36,"textLines":1,"bbox":[70,261,310,52]}
+{"kind":"textbox","id":"sh/3e5cfels","slide":5,"text":"Engineers search across dashboards, documents, and team boundaries before they can validate the cause.","textPreview":"Engineers search across dashboards, documents, and team boundaries before they can validate the cause.","textChars":102,"textLines":1,"bbox":[70,336,330,92]}
+{"kind":"shape","id":"sh/2dwvm9k7","slide":5,"bbox":[414,172,0.01,364]}
+{"kind":"textbox","id":"sh/4by94nqt","slide":5,"text":"WITH THE AGENT","textPreview":"WITH THE AGENT","textChars":14,"textLines":1,"bbox":[468,155,260,22]}
+{"kind":"textbox","id":"sh/5crads7e","slide":5,"text":"01","textPreview":"01","textChars":2,"textLines":1,"bbox":[468,199,35,22]}
+{"kind":"textbox","id":"sh/i9gr2d8n","slide":5,"text":"Earlier shared context","textPreview":"Earlier shared context","textChars":22,"textLines":1,"bbox":[512,197,310,26]}
+{"kind":"textbox","id":"sh/japsbip8","slide":5,"text":"Affected systems, likely source, and supporting evidence in one view.","textPreview":"Affected systems, likely source, and supporting evidence in one view.","textChars":69,"textLines":1,"bbox":[512,230,355,48]}
+{"kind":"textbox","id":"sh/w7y903qh","slide":5,"text":"02","textPreview":"02","textChars":2,"textLines":1,"bbox":[468,311,35,22]}
+{"kind":"textbox","id":"sh/h87a9872","slide":5,"text":"Continuous monitoring","textPreview":"Continuous monitoring","textChars":21,"textLines":1,"bbox":[512,309,310,26]}
+{"kind":"textbox","id":"sh/ulgryd8r","slide":5,"text":"Weak signals and recurring patterns can surface before escalation.","textPreview":"Weak signals and recurring patterns can surface before escalation.","textChars":66,"textLines":1,"bbox":[512,342,355,48]}
+{"kind":"textbox","id":"sh/vmps7ipw","slide":5,"text":"03","textPreview":"03","textChars":2,"textLines":1,"bbox":[468,423,35,22]}
+{"kind":"textbox","id":"sh/8je9w3ql","slide":5,"text":"Preventive improvement","textPreview":"Preventive improvement","textChars":22,"textLines":1,"bbox":[512,421,310,26]}
+{"kind":"textbox","id":"sh/9kna5876","slide":5,"text":"Confirmed outcomes inform monitoring, design, and maintenance recommendations.","textPreview":"Confirmed outcomes inform monitoring, design, and maintenance recommendations.","textChars":78,"textLines":1,"bbox":[512,454,355,48]}
+{"kind":"shape","id":"sh/90fqt4ju","slide":5,"bbox":[915,174,300,340]}
+{"kind":"textbox","id":"sh/of6p0zi9","slide":5,"text":"ROUTINE SYSTEM MONITORING","textPreview":"ROUTINE SYSTEM MONITORING","textChars":25,"textLines":1,"bbox":[944,198,242,22]}
+{"kind":"textbox","id":"sh/nex8ru1o","slide":5,"text":"MORE","textPreview":"MORE","textChars":4,"textLines":1,"bbox":[947,243,236,46]}
+{"kind":"textbox","id":"sh/mdo7yp03","slide":5,"text":"systems under monitoring","textPreview":"systems under monitoring","textChars":24,"textLines":1,"bbox":[947,287,236,26]}
+{"kind":"shape","id":"sh/1cfqpkjy","slide":5,"bbox":[947,321,236,0.01]}
+{"kind":"textbox","id":"sh/0b6pwfid","slide":5,"text":"LESS","textPreview":"LESS","textChars":4,"textLines":1,"bbox":[947,347,236,46]}
+{"kind":"textbox","id":"sh/zaxona1s","slide":5,"text":"manpower needed to monitor them","textPreview":"manpower needed to monitor them","textChars":31,"textLines":1,"bbox":[947,391,236,46]}
+{"kind":"textbox","id":"sh/e9o7u507","slide":5,"text":"AI supports monitoring. People retain incident judgement and approval.","textPreview":"AI supports monitoring. People retain incident judgement and approval.","textChars":70,"textLines":1,"bbox":[947,454,236,48]}
+{"kind":"shape","id":"sh/l8jq1oj2","slide":5,"bbox":[70,548,150,38]}
+{"kind":"textbox","id":"sh/k7qp8jih","slide":5,"text":"TARGET OUTCOME","textPreview":"TARGET OUTCOME","textChars":14,"textLines":1,"bbox":[78,556,134,22]}
+{"kind":"textbox","id":"sh/2dkn21gz","slide":5,"text":"Shorter investigations, earlier BCP activation, and fewer repeat incidents.","textPreview":"Shorter investigations, earlier BCP activation, and fewer repeat incidents.","textChars":75,"textLines":1,"bbox":[240,551,900,34]}
+{"kind":"textbox","id":"sh/3et4v6hk","slide":5,"text":"BCP: Business Continuity Plan","textPreview":"BCP: Business Continuity Plan","textChars":29,"textLines":1,"bbox":[48,665,1085,18]}
+{"kind":"notes","id":"nt/fnoclb","slide":5,"text":""}
+{"kind":"slide","id":"sl/lv6wix","slide":6,"title":"PRODUCT ROADMAP","textShapes":30}
+{"kind":"textbox","id":"sh/y1obydor","slide":6,"text":"PRODUCT ROADMAP","textPreview":"PRODUCT ROADMAP","textChars":15,"textLines":1,"bbox":[48,23,500,22]}
+{"kind":"textbox","id":"sh/l4fu9sn2","slide":6,"name":"slide-6-title","text":"Capability expands only as trust is earned","textPreview":"Capability expands only as trust is earned","textChars":42,"textLines":1,"bbox":[48,58,1160,55]}
+{"kind":"shape","id":"sh/036t0n6x","slide":6,"bbox":[48,116,1186,0.01]}
+{"kind":"textbox","id":"sh/bydc3i50","slide":6,"text":"06/07","textPreview":"06/07","textChars":5,"textLines":1,"bbox":[1182,682,52,16]}
+{"kind":"textbox","id":"sh/qd4budof","slide":6,"text":"CURRENT MVP","textPreview":"CURRENT MVP","textChars":11,"textLines":1,"bbox":[68,143,230,24]}
+{"kind":"shape","id":"sh/d0fu5sn6","slide":6,"bbox":[155,170,50,44]}
+{"kind":"shape","id":"sh/cz6twn6l","slide":6,"bbox":[118,246,1044,0.01]}
+{"kind":"shape","id":"sh/vuhcf25k","slide":6,"bbox":[162,225,42,42]}
+{"kind":"textbox","id":"sh/a98v6xoz","slide":6,"text":"01","textPreview":"01","textChars":2,"textLines":1,"bbox":[169,237,28,16]}
+{"kind":"shape","id":"sh/gbytgjy5","slide":6,"bbox":[58,290,266,270]}
+{"kind":"textbox","id":"sh/hc7apozq","slide":6,"text":"FOUNDATION","textPreview":"FOUNDATION","textChars":10,"textLines":1,"bbox":[76,312,230,28]}
+{"kind":"shape","id":"sh/u9gbetgz","slide":6,"bbox":[78,362,8,8]}
+{"kind":"textbox","id":"sh/fapsnehk","slide":6,"text":"Dependency graph","textPreview":"Dependency graph","textChars":16,"textLines":1,"bbox":[96,351,205,25]}
+{"kind":"shape","id":"sh/s7etcji9","slide":6,"bbox":[78,402,8,8]}
+{"kind":"textbox","id":"sh/t87aloze","slide":6,"text":"RAG knowledge","textPreview":"RAG knowledge","textChars":13,"textLines":1,"bbox":[96,391,205,25]}
+{"kind":"shape","id":"sh/6lwba903","slide":6,"bbox":[78,442,8,8]}
+{"kind":"textbox","id":"sh/765sjeho","slide":6,"text":"Evidence-backed Q&A","textPreview":"Evidence-backed Q&A","textChars":19,"textLines":1,"bbox":[96,431,205,25]}
+{"kind":"shape","id":"sh/kje98zix","slide":6,"bbox":[78,482,8,8]}
+{"kind":"textbox","id":"sh/5knah4zi","slide":6,"text":"Read-only verifier","textPreview":"Read-only verifier","textChars":18,"textLines":1,"bbox":[96,471,205,25]}
+{"kind":"shape","id":"sh/1ovipwnu","slide":6,"bbox":[324,425,30,0.01]}
+{"kind":"shape","id":"sh/03mhwr6p","slide":6,"bbox":[470,225,42,42]}
+{"kind":"textbox","id":"sh/z2dgn654","slide":6,"text":"02","textPreview":"02","textChars":2,"textLines":1,"bbox":[477,237,28,16]}
+{"kind":"shape","id":"sh/e14zu1oj","slide":6,"bbox":[366,290,266,270]}
+{"kind":"textbox","id":"sh/d0vylwny","slide":6,"text":"LIVE INTELLIGENCE","textPreview":"LIVE INTELLIGENCE","textChars":17,"textLines":1,"bbox":[384,312,230,28]}
+{"kind":"shape","id":"sh/czmhsr6d","slide":6,"bbox":[386,362,8,8]}
+{"kind":"textbox","id":"sh/rytgjm5s","slide":6,"text":"Live MELT","textPreview":"Live MELT","textChars":9,"textLines":1,"bbox":[404,351,205,25]}
+{"kind":"shape","id":"sh/qxkzqho7","slide":6,"bbox":[386,402,8,8]}
+{"kind":"textbox","id":"sh/xwfixgn2","slide":6,"text":"Adaptive baselines","textPreview":"Adaptive baselines","textChars":18,"textLines":1,"bbox":[404,391,205,25]}
+{"kind":"shape","id":"sh/wv6h4v6x","slide":6,"bbox":[386,442,8,8]}
+{"kind":"textbox","id":"sh/u10fyd4z","slide":6,"text":"Anomaly detection","textPreview":"Anomaly detection","textChars":17,"textLines":1,"bbox":[404,431,205,25]}
+{"kind":"shape","id":"sh/f29wrilk","slide":6,"bbox":[386,482,8,8]}
+{"kind":"textbox","id":"sh/g3ix0nm5","slide":6,"text":"Teams alerts","textPreview":"Teams alerts","textChars":12,"textLines":1,"bbox":[404,471,205,25]}
+{"kind":"shape","id":"sh/h4rets3q","slide":6,"bbox":[632,425,30,0.01]}
+{"kind":"shape","id":"sh/6dgvud43","slide":6,"bbox":[778,225,42,42]}
+{"kind":"textbox","id":"sh/7ypwnilo","slide":6,"text":"03","textPreview":"03","textChars":2,"textLines":1,"bbox":[785,237,28,16]}
+{"kind":"shape","id":"sh/szyxwnm9","slide":6,"bbox":[674,290,266,270]}
+{"kind":"textbox","id":"sh/t0rep83u","slide":6,"text":"LEARNING LOOP","textPreview":"LEARNING LOOP","textChars":13,"textLines":1,"bbox":[692,312,230,28]}
+{"kind":"shape","id":"sh/q9kf6x47","slide":6,"bbox":[694,362,8,8]}
+{"kind":"textbox","id":"sh/rutwz2ls","slide":6,"text":"Confirmed outcomes","textPreview":"Confirmed outcomes","textChars":18,"textLines":1,"bbox":[712,351,205,25]}
+{"kind":"shape","id":"sh/bm9svep8","slide":6,"bbox":[694,402,8,8]}
+{"kind":"textbox","id":"sh/a10b298n","slide":6,"text":"Pattern recognition","textPreview":"Pattern recognition","textChars":19,"textLines":1,"bbox":[712,391,205,25]}
+{"kind":"shape","id":"sh/xorax47e","slide":6,"bbox":[694,442,8,8]}
+{"kind":"textbox","id":"sh/wnit4zqt","slide":6,"text":"Preventive improvements","textPreview":"Preventive improvements","textChars":23,"textLines":1,"bbox":[712,431,205,25]}
+{"kind":"shape","id":"sh/nypsrupc","slide":6,"bbox":[694,482,8,8]}
+{"kind":"textbox","id":"sh/mxgbyp8r","slide":6,"text":"Specialist agents","textPreview":"Specialist agents","textChars":17,"textLines":1,"bbox":[712,471,205,25]}
+{"kind":"shape","id":"sh/907at472","slide":6,"bbox":[940,425,30,0.01]}
+{"kind":"shape","id":"sh/ozyt0zqx","slide":6,"bbox":[1086,225,42,42]}
+{"kind":"textbox","id":"sh/7utc3ypg","slide":6,"text":"04","textPreview":"04","textChars":2,"textLines":1,"bbox":[1093,237,28,16]}
+{"kind":"shape","id":"sh/6tkbut8v","slide":6,"bbox":[982,290,266,270]}
+{"kind":"textbox","id":"sh/4zupov6d","slide":6,"text":"CONTROLLED ACTION","textPreview":"CONTROLLED ACTION","textChars":17,"textLines":1,"bbox":[1000,312,230,28]}
+{"kind":"shape","id":"sh/503qxgny","slide":6,"bbox":[1002,362,8,8]}
+{"kind":"textbox","id":"sh/ixc7mlo7","slide":6,"text":"Approved remediation","textPreview":"Approved remediation","textChars":20,"textLines":1,"bbox":[1020,351,205,25]}
+{"kind":"shape","id":"sh/3yl8vq5s","slide":6,"bbox":[1002,402,8,8]}
+{"kind":"textbox","id":"sh/s3epsv69","slide":6,"text":"Human authorisation","textPreview":"Human authorisation","textChars":19,"textLines":1,"bbox":[1020,391,205,25]}
+{"kind":"shape","id":"sh/d4nq10nu","slide":6,"bbox":[1002,442,8,8]}
+{"kind":"textbox","id":"sh/q1c7qloj","slide":6,"text":"Full audit trail","textPreview":"Full audit trail","textChars":16,"textLines":1,"bbox":[1020,431,205,25]}
+{"kind":"shape","id":"sh/r258zq54","slide":6,"bbox":[1002,482,8,8]}
+{"kind":"textbox","id":"sh/07e9wf6l","slide":6,"text":"Bounded autonomy","textPreview":"Bounded autonomy","textChars":16,"textLines":1,"bbox":[1020,471,205,25]}
+{"kind":"textbox","id":"sh/1snq50n6","slide":6,"text":"Human control remains constant. Autonomy grows only after safety and reliability are proven.","textPreview":"Human control remains constant. Autonomy grows only after safety and reliability are proven.","textChars":92,"textLines":1,"bbox":[255,591,770,30]}
+{"kind":"textbox","id":"sh/9ojqp0fa","slide":6,"text":"MVP: Minimum Viable Product    RAG: Retrieval-Augmented Generation    MELT: Metrics, Events, Logs, and Traces","textPreview":"MVP: Minimum Viable Product    RAG: Retrieval-Augmented Generation    MELT: Metrics, Events, Logs, and Traces","textChars":109,"textLines":1,"bbox":[48,665,1085,18]}
+{"kind":"notes","id":"nt/lv6wix","slide":6,"text":""}
+{"kind":"slide","id":"sl/v7odmc","slide":7,"title":"🤖","textShapes":5}
+{"kind":"shape","id":"sh/yhc72pwv","slide":7,"bbox":[514,98,252,252]}
+{"kind":"shape","id":"sh/lk3qd4fm","slide":7,"bbox":[549,133,182,182]}
+{"kind":"textbox","id":"sh/kjup4ze1","slide":7,"text":"🤖","textPreview":"🤖","textChars":2,"textLines":1,"bbox":[581,174,118,76]}
+{"kind":"textbox","id":"sh/7ml8fexc","slide":7,"text":"THANK YOU","textPreview":"THANK YOU","textChars":9,"textLines":1,"bbox":[310,376,660,72]}
+{"kind":"shape","id":"sh/6lc769w7","slide":7,"bbox":[470,465,340,0.01]}
+{"kind":"textbox","id":"sh/to3qh4fi","slide":7,"text":"Give engineers the right context earlier.","textPreview":"Give engineers the right context earlier.","textChars":41,"textLines":1,"bbox":[250,503,780,38]}
+{"kind":"textbox","id":"sh/8nup8jex","slide":7,"text":"Let every confirmed outcome improve the next investigation.","textPreview":"Let every confirmed outcome improve the next investigation.","textChars":59,"textLines":1,"bbox":[184,551,912,42]}
+{"kind":"textbox","id":"sh/vq58jexo","slide":7,"text":"System Dependency Intelligence Platform","textPreview":"System Dependency Intelligence Platform","textChars":39,"textLines":1,"bbox":[426,636,428,22]}
+{"kind":"notes","id":"nt/v7odmc","slide":7,"text":""}

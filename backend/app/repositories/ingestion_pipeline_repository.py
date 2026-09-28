@@ -203,7 +203,7 @@ class IngestionPipelineRepository:
                         %(metadata)s,
                         %(embedding_provider)s,
                         %(embedding_model)s,
-                        %(embedding)s::vector,
+                        %(embedding)s::halfvec,
                         CASE WHEN %(embedding)s IS NULL THEN NULL ELSE now() END
                     )
                     RETURNING *
@@ -302,10 +302,10 @@ class IngestionPipelineRepository:
                         chunk.id AS chunk_id,
                         chunk.chunk_index,
                         chunk.chunk_text,
-                        1 - (chunk.embedding <=> %(query_embedding)s::vector) AS similarity,
+                        1 - (chunk.embedding <=> %(query_embedding)s::halfvec) AS similarity,
                         row_number() OVER (
                             PARTITION BY memory.id
-                            ORDER BY chunk.embedding <=> %(query_embedding)s::vector
+                            ORDER BY chunk.embedding <=> %(query_embedding)s::halfvec
                         ) AS memory_rank
                     FROM long_term_memory_chunks AS chunk
                     JOIN long_term_memories AS memory ON memory.id = chunk.memory_id

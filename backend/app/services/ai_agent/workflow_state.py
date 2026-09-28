@@ -50,9 +50,15 @@ class AgentState(TypedDict, total=False):
     lastToolData: Any
     answerDraft: dict[str, Any]
     verification: dict[str, Any]
+    evidenceRequest: list[str]
+    aiExplanation: str
+    orchestrationTrace: list[dict[str, Any]]
     stepCount: int
     maxSteps: int
+    reviewCount: int
+    maxReviewCycles: int
     nextAction: dict[str, Any]
     finalAnswer: dict[str, Any]
+    fallbackRequired: bool
     status: str
     reason: str

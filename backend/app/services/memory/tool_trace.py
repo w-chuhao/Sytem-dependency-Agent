@@ -27,7 +27,11 @@ def authoritative_verification_tool_trace(agent_result: dict[str, Any]) -> list[
     return [
         item
         for item in (agent_result.get("toolTrace") or [])
-        if isinstance(item, dict) and str(item.get("tool") or "").strip() not in MEMORY_PROPOSAL_TOOLS
+        if (
+            isinstance(item, dict)
+            and item.get("status") != "error"
+            and str(item.get("tool") or "").strip() not in MEMORY_PROPOSAL_TOOLS
+        )
     ]
 
 

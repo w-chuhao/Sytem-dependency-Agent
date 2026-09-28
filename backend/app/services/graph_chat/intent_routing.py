@@ -126,6 +126,20 @@ class GraphToolRoutingPolicy:
         "runbook",
         "procedure",
     )
+    OPERATIONAL_INVESTIGATION_TERMS = (
+        "affected",
+        "blast radius",
+        "degraded",
+        "down",
+        "failure",
+        "impact",
+        "incident",
+        "outage",
+        "root cause",
+        "status",
+        "troubleshoot",
+        "unavailable",
+    )
 
     GENERIC_PATTERNS = (
         r"^(hi|hello|hey|thanks|thank you)\b",
@@ -155,9 +169,24 @@ class GraphToolRoutingPolicy:
         return any(term in normalized for term in self.GRAPH_TERMS)
 
     def has_evidence_intent(self, question: str) -> bool:
-        """Return True when the user asks for operational-document knowledge."""
+        """Return True when an operational investigation should search the knowledge base first."""
         normalized = str(question or "").lower().strip()
-        return bool(normalized and self._has_any_term(normalized, self.EVIDENCE_TERMS))
+        return bool(
+            normalized
+            and (
+                self._has_any_term(normalized, self.EVIDENCE_TERMS)
+                or self._has_any_term(normalized, self.OPERATIONAL_INVESTIGATION_TERMS)
+            )
+        )
+
+    def has_read_only_information_request(self, question: str) -> bool:
+        """Identify questions that should search internal knowledge before an unsupported response.
+
+        This deliberately classifies by request shape rather than a fixed list of
+        operational topics, so newly ingested document subjects remain discoverable.
+        """
+        normalized = str(question or "").lower().strip()
+        return bool(normalized) and self._is_question(normalized)
 
     # Returns True when the user is submitting operational knowledge to curate
     # into long-term memory rather than asking a live graph question.

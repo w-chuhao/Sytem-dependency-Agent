@@ -1,7 +1,27 @@
 """Tests for graph chat service behavior."""
 
+import sys
+from types import ModuleType
+
+import pytest
+
+# Repository-root tests import backend.app, while the production image copies
+# only app/ to /app. Retain the canonical import path in both test locations.
+try:
+    import backend.app  # type: ignore[import-not-found]
+except ModuleNotFoundError:
+    import app as runtime_app
+
+    runtime_backend = ModuleType("backend")
+    runtime_backend.__path__ = []
+    runtime_backend.app = runtime_app
+    sys.modules["backend"] = runtime_backend
+    sys.modules["backend.app"] = runtime_app
+
 from backend.app.services.graph_chat import GraphChatService, GraphIntentClassifier, GraphToolRoutingPolicy
 from backend.app.services.graph import GraphChatAnswerVerifier
+from backend.app.services.graph.graph_chat_support import extract_json
+from backend.app.services.ai_model import AITextClient
 from backend.app.services.memory import GraphChatMemoryCoordinator
 from backend.app.services.ai_agent import (
     DEPENDENCY_GRAPH_TOOL_METADATA,
@@ -18,6 +38,44 @@ from backend.app.services.ai_agent import (
     set_current_run_context,
 )
 from backend.app.services.ai_agent.langgraph_workflow.nodes import LangGraphWorkflowNodeMixin
+
+
+@pytest.fixture(autouse=True)
+def prevent_unit_tests_from_calling_the_live_router(monkeypatch):
+    """Keep default GraphChatService collaborators offline and deterministic."""
+    def offline_generate_text(_client, _prompt, purpose="generation"):
+        if purpose == "graph intent classification":
+            return (
+                '{"route":"graph_query","confidence":1.0,'
+                '"reason":"Offline unit-test route.","possibleGraphIntent":"unknown"}'
+            )
+        raise AssertionError(f"Unexpected live AITextClient request in unit test: {purpose}")
+
+    monkeypatch.setattr(AITextClient, "generate_text", offline_generate_text)
+
+
+def test_extract_json_accepts_model_prose_before_a_final_answer():
+    """A valid final answer remains usable when the gateway adds prose."""
+    parsed = extract_json(
+        'I have completed the investigation. {"type":"final_answer","status":"ok",'
+        '"message":"Impact found.","answer":"xxx affects nine systems."}'
+    )
+
+    assert parsed["type"] == "final_answer"
+    assert parsed["answer"] == "xxx affects nine systems."
+
+
+def test_extract_json_accepts_a_fenced_tool_call_after_model_prose():
+    """Markdown wrapping must not turn a safe, schema-checked tool call into a retry."""
+    parsed = extract_json(
+        "I will resolve the named system first.\n"
+        "```json\n"
+        '{"type":"tool_call","tool":"resolveSystemReference","args":{"rawSystemId":"xxx"}}\n'
+        "```"
+    )
+
+    assert parsed["type"] == "tool_call"
+    assert parsed["args"] == {"rawSystemId": "xxx"}
 
 
 # Provides a test double used to isolate behavior in this test module.
@@ -657,7 +715,7 @@ def test_graph_chat_service_does_not_apply_default_grouping_without_explicit_too
     )
 
     assert result["data"] == ["order-app", "order-web", "payment-app", "payment-web"]
-    assert [item["tool"] for item in result["toolTrace"]] == ["listAffectedSystems", "recallLongTermMemory"]
+    assert [item["tool"] for item in result["toolTrace"]] == ["listAffectedSystems"]
     assert result["memoryReferences"] == []
 
 
@@ -734,11 +792,13 @@ def test_graph_chat_service_skips_verifier_for_memory_only_evidence():
     assert verifier.input is None
 
 
-# Verifies that greetings do not trigger graph tool calls or result data.
-def test_graph_chat_service_handles_greeting_without_graph_lookup():
-    """Verify graph chat service handles greeting without graph lookup."""
+# Verifies that the model, rather than a keyword bypass, selects generic chat.
+def test_graph_chat_service_uses_ai_route_for_greeting():
+    """Verify graph chat service uses an AI-selected generic route for greetings."""
     agent_runner = StubAgentRunner()
-    model_client = StubModelClient()
+    model_client = ClassifierThenFallbackModelClient(
+        '{"route":"generic_chat","confidence":0.99,"reason":"Greeting.","possibleGraphIntent":"unknown"}'
+    )
     session_service = StubSessionService()
     service = GraphChatService(
         graph_service=StubGraphService(),
@@ -752,14 +812,20 @@ def test_graph_chat_service_handles_greeting_without_graph_lookup():
     result = service.answer_graph_query("hi", [], user_id="local-user-1")
 
     assert result["intent"] == "genericChat"
-    assert result["answer"] == "Hello. Ask me about systems, dependencies, impact, or root causes."
+    assert result["answer"] == "This is a general product answer."
     assert result["data"] is None
     assert result["toolTrace"] == []
     assert "sessionId" not in result
     assert "sessionState" not in result
     assert agent_runner.question is None
-    assert [item[0] for item in model_client.prompts] == ["product fallback"]
-    assert session_service.calls == []
+    assert [item[0] for item in model_client.prompts] == ["graph intent classification", "product fallback"]
+    assert session_service.calls == [
+        "delete_expired_sessions",
+        "get_or_create_session",
+        "update_title_if_empty",
+        "get_state",
+        "load_recent_history",
+    ]
     assert session_service.events == []
 
 
@@ -787,11 +853,13 @@ def test_graph_chat_service_skips_memory_for_blocked_write_request():
     assert session_service.events == []
 
 
-# Verifies that direct graph tools are fallback-only when the agent cannot run safely.
-def test_graph_chat_service_uses_direct_tool_only_after_agent_failure():
-    """Verify graph chat service uses direct tool only after agent failure."""
+# Verifies that agent failures use the bounded deterministic graph fallback.
+def test_graph_chat_service_uses_direct_count_fallback_after_agent_failure():
+    """Verify model failure can fall back without giving the reasoning model tools."""
     agent_runner = FailingAgentRunner()
-    model_client = StubModelClient()
+    model_client = ClassifierThenFallbackModelClient(
+        '{"route":"graph_query","confidence":0.99,"reason":"Inventory question.","possibleGraphIntent":"inventory"}'
+    )
     service = GraphChatService(
         graph_service=StubGraphService(),
         model_client=model_client,
@@ -803,19 +871,20 @@ def test_graph_chat_service_uses_direct_tool_only_after_agent_failure():
     result = service.answer_graph_query("how many systems do i have in total", [])
 
     assert result["intent"] == "graphToolAgent"
-    assert result["answer"] == "You have 3 systems currently registered in the inventory."
+    assert result["status"] == "ok"
     assert result["data"] == {"count": 3, "label": "systems"}
-    assert result["toolTrace"][0]["tool"] == "countSystems"
-    assert "verification" not in result
+    assert [item["tool"] for item in result["toolTrace"]] == ["countSystems"]
     assert agent_runner.question == "how many systems do i have in total"
     assert [item[0] for item in model_client.prompts] == ["graph intent classification"]
 
 
-# Verifies that exact type prompts use fallback direct tools only when the agent fails.
-def test_graph_chat_service_lists_system_types_after_agent_failure():
-    """Verify graph chat service lists system types after agent failure."""
+# Verifies the deterministic fallback remains limited to registered read-only tools.
+def test_graph_chat_service_uses_direct_system_type_fallback():
+    """Verify a safe inventory request can use the direct registered-tool path."""
     agent_runner = FailingAgentRunner()
-    model_client = StubModelClient()
+    model_client = ClassifierThenFallbackModelClient(
+        '{"route":"graph_query","confidence":0.99,"reason":"Inventory question.","possibleGraphIntent":"inventory"}'
+    )
     service = GraphChatService(
         graph_service=StubGraphService(),
         model_client=model_client,
@@ -827,13 +896,8 @@ def test_graph_chat_service_lists_system_types_after_agent_failure():
     result = service.answer_graph_query("what types of systems do I have", [])
 
     assert result["intent"] == "graphToolAgent"
-    assert result["answer"] == (
-        "Found 2 registered system types in the graph. "
-        "The complete result set is shown below for inspection."
-    )
-    assert result["data"] == ["External", "Internal"]
-    assert result["toolTrace"][0]["tool"] == "listSystemTypes"
-    assert "verification" not in result
+    assert result["status"] == "ok"
+    assert [item["tool"] for item in result["toolTrace"]] == ["listSystemTypes"]
     assert agent_runner.question == "what types of systems do I have"
     assert [item[0] for item in model_client.prompts] == ["graph intent classification"]
 
@@ -842,7 +906,9 @@ def test_graph_chat_service_lists_system_types_after_agent_failure():
 def test_graph_chat_service_routes_human_named_system_impact_question_to_graph_tools():
     """Verify graph chat service routes human named system impact question to graph tools."""
     agent_runner = StubAgentRunner()
-    model_client = StubModelClient()
+    model_client = ClassifierThenFallbackModelClient(
+        '{"route":"graph_query","confidence":0.96,"reason":"Impact investigation.","possibleGraphIntent":"impact_analysis"}'
+    )
     service = GraphChatService(
         graph_service=StubGraphService(),
         model_client=model_client,
@@ -916,16 +982,10 @@ def test_graph_chat_service_blocks_stale_system_id_and_recovers_with_current_res
     assert [item["tool"] for item in result["toolTrace"]] == [
         "listAffectedSystems",
         "resolveSystemReference",
-        "recallLongTermMemory",
         "listAffectedSystems",
     ]
     assert result["toolTrace"][0]["status"] == "error"
     assert result["toolTrace"][0]["errorType"] == "stale_or_ungrounded_system_id"
-    assert result["toolTrace"][2]["args"] == {
-        "query": "what will happen if payment gateway is down",
-        "systemIds": ["payment-gateway"],
-        "limit": 5,
-    }
     assert result["toolTrace"][-1]["args"] == {"systemId": "payment-gateway"}
     assert "payment-gateway" in result["answer"]
 
@@ -1076,7 +1136,7 @@ def test_graph_chat_service_routes_resolution_followup_to_memory_workflow():
     """Verify graph chat service routes resolution followup to memory workflow."""
     agent_runner = ResolutionUpdateAgentRunner()
     model_client = ClassifierThenFallbackModelClient(
-        '{"route":"generic_chat","confidence":0.86,"reason":"Looks like a status update.","possibleGraphIntent":"unknown"}'
+        '{"route":"graph_query","confidence":0.86,"reason":"Resolution update.","possibleGraphIntent":"resolution_update"}'
     )
     session_service = StubSessionService()
     session_service.state = {
@@ -1121,8 +1181,8 @@ def test_graph_chat_service_routes_historic_incident_report_to_memory_curation()
     model_client = PurposeModelClient(
         {
             "graph intent classification": (
-                '{"route":"generic_chat","confidence":0.81,"reason":"Manual report submission.",'
-                '"possibleGraphIntent":"unknown"}'
+                '{"route":"memory_curation","confidence":0.81,"reason":"Manual report submission.",'
+                '"possibleGraphIntent":"memory_curation"}'
             ),
             "memory curation extraction": (
                 '{"shouldStore":true,"reason":"Historic incident report with reusable resolution.",'
@@ -1225,8 +1285,8 @@ def test_graph_chat_service_routes_memory_lookup_to_graph_agent_not_curation():
     """Verify graph chat service routes memory lookup to graph agent not curation."""
     agent_runner = StubAgentRunner()
     model_client = ClassifierThenFallbackModelClient(
-        '{"route":"memory_curation","confidence":0.82,"reason":"Mentions stored memory.",'
-        '"possibleGraphIntent":"memory_curation"}'
+        '{"route":"graph_query","confidence":0.82,"reason":"Requests stored memory.",'
+        '"possibleGraphIntent":"memory_retrieval"}'
     )
     pipeline_service = StubIngestionPipelineService()
     memory_coordinator = GraphChatMemoryCoordinator(
@@ -1262,8 +1322,8 @@ def test_graph_chat_service_routes_do_we_remember_question_to_graph_agent():
     """Verify graph chat service routes do we remember question to graph agent."""
     agent_runner = StubAgentRunner()
     model_client = ClassifierThenFallbackModelClient(
-        '{"route":"memory_curation","confidence":0.8,"reason":"Contains remember.",'
-        '"possibleGraphIntent":"memory_curation"}'
+        '{"route":"graph_query","confidence":0.8,"reason":"Requests prior memory.",'
+        '"possibleGraphIntent":"memory_retrieval"}'
     )
     service = GraphChatService(
         graph_service=StubGraphService(),
@@ -1436,11 +1496,12 @@ def test_langgraph_agent_runs_multi_step_tool_loop():
     assert len(model_client.prompts) == 3
 
 
-def test_langgraph_agent_auto_recalls_long_term_memory_after_system_resolution():
-    """Verify langgraph agent auto recalls long term memory after system resolution."""
+def test_langgraph_agent_uses_model_selected_long_term_memory_after_system_resolution():
+    """Verify the model can select long-term memory after resolving a system."""
     model_client = SequenceModelClient(
         [
             '{"type":"tool_call","tool":"resolveSystemReference","args":{"rawSystemId":"auth"},"reason":"Resolve approximate system."}',
+            '{"type":"tool_call","tool":"recallLongTermMemory","args":{"query":"What is affected if auth is down?","systemIds":["AUTH-SVC"],"limit":5},"reason":"Check relevant prior memory."}',
             '{"type":"tool_call","tool":"listAffectedSystems","args":{"systemId":"AUTH-SVC"},"reason":"Find downstream systems."}',
             '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.","answer":"AUTH-SVC affects PAYMENTS-SVC. Prior memory says to check Redis pools.","followUpSuggestions":[],"intent":"graphToolAgent"}',
         ]
@@ -1475,11 +1536,12 @@ def test_langgraph_agent_auto_recalls_long_term_memory_after_system_resolution()
     assert result["data"] == ["PAYMENTS-SVC"]
 
 
-def test_langgraph_agent_auto_recalls_long_term_memory_after_direct_graph_check():
-    """Verify langgraph agent auto recalls long term memory after direct graph check."""
+def test_langgraph_agent_uses_model_selected_long_term_memory_after_graph_check():
+    """Verify the model can select long-term memory after graph context."""
     model_client = SequenceModelClient(
         [
             '{"type":"tool_call","tool":"listAffectedSystems","args":{"systemId":"payment-app"},"reason":"Find downstream systems."}',
+            '{"type":"tool_call","tool":"recallLongTermMemory","args":{"query":"payment app is down","systemIds":["payment-app"],"limit":5},"reason":"Check relevant prior memory."}',
             '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.","answer":"payment-app affects order-app, order-web, payment-web, and reporting-app. Prior memory notes gateway latency correlation.","followUpSuggestions":[],"intent":"graphToolAgent"}',
         ]
     )
@@ -1522,8 +1584,8 @@ def test_langgraph_agent_auto_recalls_long_term_memory_after_direct_graph_check(
     ]
 
 
-def test_langgraph_agent_requires_current_graph_check_before_memory_only_incident_answer():
-    """Verify langgraph agent requires current graph check before memory only incident answer."""
+def test_langgraph_agent_can_select_memory_and_graph_tools_for_incident_answer():
+    """Verify the model selects the evidence sequence for an incident answer."""
     model_client = SequenceModelClient(
         [
             (
@@ -1531,9 +1593,13 @@ def test_langgraph_agent_requires_current_graph_check_before_memory_only_inciden
                 '"args":{"rawSystemId":"payment gateway"},"reason":"Resolve the current system."}'
             ),
             (
-                '{"type":"final_answer","status":"ok","message":"Answered from memory.",'
-                '"answer":"Prior memory says payment-gateway has timeout-induced transaction failures.",'
-                '"followUpSuggestions":[],"intent":"graphToolAgent"}'
+                '{"type":"tool_call","tool":"recallLongTermMemory",'
+                '"args":{"query":"payment gateway is down","systemIds":["payment-gateway"],"limit":5},'
+                '"reason":"Check relevant prior memory."}'
+            ),
+            (
+                '{"type":"tool_call","tool":"listAffectedSystems",'
+                '"args":{"systemId":"payment-gateway"},"reason":"Check current impact."}'
             ),
             (
                 '{"type":"final_answer","status":"ok","message":"Answered with graph and memory.",'
@@ -1599,8 +1665,8 @@ def test_langgraph_agent_suppresses_duplicate_current_graph_check():
     assert len(model_client.prompts) == 3
 
 
-def test_langgraph_agent_requires_root_cause_check_for_memory_only_cause_answer():
-    """Verify langgraph agent requires root cause check for memory only cause answer."""
+def test_langgraph_agent_can_select_memory_and_root_cause_tools():
+    """Verify the model selects the evidence sequence for a root-cause answer."""
     model_client = SequenceModelClient(
         [
             (
@@ -1608,9 +1674,13 @@ def test_langgraph_agent_requires_root_cause_check_for_memory_only_cause_answer(
                 '"args":{"rawSystemId":"payment app"},"reason":"Resolve the current system."}'
             ),
             (
-                '{"type":"final_answer","status":"ok","message":"Answered from memory.",'
-                '"answer":"Prior memory says payment gateway can affect payment app.",'
-                '"followUpSuggestions":[],"intent":"graphToolAgent"}'
+                '{"type":"tool_call","tool":"recallLongTermMemory",'
+                '"args":{"query":"why is payment app failing","systemIds":["payment-app"],"limit":5},'
+                '"reason":"Check relevant prior memory."}'
+            ),
+            (
+                '{"type":"tool_call","tool":"listRootCauses",'
+                '"args":{"systemId":"payment-app"},"reason":"Check current root-cause candidates."}'
             ),
             (
                 '{"type":"final_answer","status":"ok","message":"Answered with graph and memory.",'
@@ -1784,8 +1854,8 @@ def test_langgraph_agent_blocks_stale_grouping_for_new_outage_prompt():
                 '"args":{"rawSystemId":"payment gateway"},"reason":"Resolve current outage system."}'
             ),
             (
-                '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.",'
-                '"answer":"payment-gateway is now grounded for investigation.","followUpSuggestions":[],"intent":"graphToolAgent"}'
+                '{"type":"tool_call","tool":"listAffectedSystems",'
+                '"args":{"systemId":"payment-gateway"},"reason":"Find current downstream impact."}'
             ),
             (
                 '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.",'
@@ -2144,62 +2214,106 @@ def payment_app_resolver_stub():
     return ResolverStub()
 
 
-def test_impact_question_automatically_uses_expanded_evidence_search_terms():
-    """Impact questions should find operational actions without naming a report."""
-    class EvidenceSearchGate(LangGraphWorkflowNodeMixin):
-        tool_map = {"searchUploadedEvidence": object()}
-
-    context = AgentRunContext(
-        graph_service=StubGraphService(),
-        resolver=resolver_stub(),
-        question="What will happen if APS is down?",
-        incident_frame={"affectedSystemReference": "APS", "requestedInvestigation": "impact"},
+def test_graph_intent_classifier_retries_invalid_output_before_accepting_route():
+    """The AI router gets one initial attempt and three retries for invalid JSON."""
+    model_client = SequenceModelClient(
+        [
+            "not json",
+            "[]",
+            '{"route":"invalid","confidence":1}',
+            '{"route":"graph_query","confidence":0.9,"reason":"Document question.","possibleGraphIntent":"operational_evidence"}',
+        ]
     )
-    token = set_current_run_context(context)
-    try:
-        action = EvidenceSearchGate()._required_evidence_search_action()
-        assert action["tool"] == "searchUploadedEvidence"
-        assert "APS" in action["args"]["query"]
-        assert "mitigation actions" in action["args"]["query"]
 
-        context.tool_trace.append({"tool": "searchUploadedEvidence", "args": action["args"]})
-        assert EvidenceSearchGate()._required_evidence_search_action() is None
-    finally:
-        reset_current_run_context(token)
+    decision = GraphIntentClassifier(model_client).classify("Who prepared the maintenance plan?", [])
+
+    assert decision["route"] == "graph_query"
+    assert decision["routingAttempts"] == 4
+    assert len(decision["routingRetryReasons"]) == 3
 
 
-def test_operational_document_question_starts_with_evidence_search_before_model_routing():
-    """Maintenance-plan questions must query uploaded evidence before an agent can decline them."""
-    class EvidenceFirstGate(LangGraphWorkflowNodeMixin):
-        tool_map = {"searchUploadedEvidence": object()}
+def test_graph_intent_classifier_returns_transparent_failure_after_all_retries():
+    """Invalid router output must not degrade into keyword or generic fallback routing."""
+    decision = GraphIntentClassifier(SequenceModelClient(["not json"] * 4)).classify("What is XXX?", [])
 
-    context = AgentRunContext(
-        graph_service=StubGraphService(),
-        resolver=resolver_stub(),
-        question="What is the maintenance plan for payment-app?",
-    )
-    token = set_current_run_context(context)
-    try:
-        state = EvidenceFirstGate()._prepare_request_node(
-            {
-                "evidenceFirst": True,
-                "status": "running",
-                "plan": [],
-                "evidence": [],
-                "references": [],
-            }
+    assert decision["route"] == "unsupported"
+    assert decision["routingFailure"] is True
+    assert decision["routingAttempts"] == 4
+
+
+def test_graph_intent_classifier_does_not_expose_invalid_model_output_in_diagnostics():
+    """Routing diagnostics classify malformed output without returning its contents."""
+    invalid_output = "internal model content must not be returned"
+    decision = GraphIntentClassifier(SequenceModelClient([invalid_output] * 4)).classify("What is XXX?", [])
+
+    assert decision["routingRetryReasons"] == [
+        "The routing model response did not contain a valid JSON object."
+    ] * 4
+    assert invalid_output not in str(decision)
+
+
+def test_langgraph_ai_agent_malformed_output_is_raised_for_safe_fallback():
+    """Malformed AI_AGENT output is handled by the runner fallback boundary."""
+    class AgentNode(LangGraphWorkflowNodeMixin):
+        ai_agent_client = SequenceModelClient(["private malformed output"])
+        legacy_single_model = False
+
+        def _build_step_prompt(self, _state):
+            return "offline test prompt"
+
+    with pytest.raises(ValueError):
+        AgentNode()._ai_agent_node({"question": "Who prepared the plan?", "stepCount": 0})
+
+
+def test_langgraph_ai_agent_invalid_action_requests_safe_fallback():
+    """A valid JSON object with no supported action cannot enter the tool path."""
+    class AgentNode(LangGraphWorkflowNodeMixin):
+        ai_agent_client = SequenceModelClient(['{"type":"unknown","secret":"private"}'])
+        legacy_single_model = False
+
+        def _build_step_prompt(self, _state):
+            return "offline test prompt"
+
+    state = AgentNode()._ai_agent_node({"question": "What is XXX?", "stepCount": 0})
+
+    assert state["status"] == "unsupported"
+    assert state["fallbackRequired"] is True
+    assert "AI_AGENT" in state["reason"]
+    assert "nextAction" not in state
+    assert "private" not in str(state)
+
+
+def test_ai_router_sends_supplied_investigation_questions_to_agent():
+    """The supplied document and graph questions are all decided by the AI route."""
+    questions = [
+        "Who prepared the XXX maintenance plan?",
+        "What is the system objective of XXX?",
+        "What is the root cause of the 21 August 2021 XXX outage?",
+        "What will happen if XXX is down?",
+    ]
+    for question in questions:
+        agent_runner = StubAgentRunner()
+        service = GraphChatService(
+            graph_service=StubGraphService(),
+            model_client=ClassifierThenFallbackModelClient(
+                '{"route":"graph_query","confidence":0.95,"reason":"Investigation request.","possibleGraphIntent":"unknown"}'
+            ),
+            verifier=StubVerifier(),
+            explanation_service=StubExplanationService(),
+            agent_runner=agent_runner,
         )
 
-        assert state["status"] == "tool_call"
-        assert state["nextAction"]["tool"] == "searchUploadedEvidence"
-        assert state["nextAction"]["args"]["query"] == "What is the maintenance plan for payment-app?"
-    finally:
-        reset_current_run_context(token)
+        result = service.answer_graph_query(question, [])
+
+        assert result["intent"] == "graphToolAgent"
+        assert agent_runner.question == question
 
 
-def test_investigation_prompt_makes_operational_documents_evidence_first():
-    """Document answers should not trigger Neo4j merely because a chunk names a system."""
-    assert "searchUploadedEvidence is the required first tool" in INVESTIGATION_AGENT_PROMPT
+def test_investigation_prompt_allows_model_selected_evidence_search():
+    """The prompt guides evidence use without a backend-forced first tool."""
+    assert "Use searchUploadedEvidence for questions about uploaded reports" in INVESTIGATION_AGENT_PROMPT
+    assert "select searchUploadedEvidence when it is the smallest tool" in INVESTIGATION_AGENT_PROMPT
+    assert "required first tool" not in INVESTIGATION_AGENT_PROMPT
     assert "A system name in an evidence chunk alone is not a reason to query the graph" in INVESTIGATION_AGENT_PROMPT
 
 

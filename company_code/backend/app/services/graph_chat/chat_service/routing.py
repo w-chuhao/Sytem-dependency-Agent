@@ -3,11 +3,18 @@
 import re
 from typing import Any
 
+
 from ...memory.routing import append_route_reason, memory_route_override, route_confidence
 from ...memory.short_term import current_session_system_ids
 
 
-def classify_route(intent_classifier: Any, routing_policy: Any, question: str, history: list[dict[str, Any]], session_state: dict[str, Any] | None = None) -> dict[str, Any]:
+def classify_route(
+    intent_classifier: Any,
+    routing_policy: Any,
+    question: str,
+    history: list[dict[str, Any]],
+    session_state: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Classify the route, then apply deterministic backend safety overrides."""
     route_decision = intent_classifier.classify(question, history, session_state or {})
     return apply_route_safety_overrides(routing_policy, question, route_decision, session_state or {})
@@ -73,6 +80,22 @@ def apply_route_safety_overrides(
                 "Backend override: matched deterministic generic chat pattern.",
             ),
             "possibleGraphIntent": route_decision.get("possibleGraphIntent") or "unknown",
+        }
+
+    if (
+        route_decision.get("route") in {"generic_chat", "unsupported"}
+        and routing_policy.has_read_only_information_request(question)
+    ):
+        return {
+            **route_decision,
+            "route": "graph_query",
+            "confidence": max(route_confidence(route_decision), 0.8),
+            "reason": append_route_reason(
+                route_decision,
+                "Backend override: search internal knowledge before rejecting a read-only information request.",
+            ),
+            "possibleGraphIntent": "knowledge_lookup",
+            "evidenceFirst": True,
         }
 
     return route_decision

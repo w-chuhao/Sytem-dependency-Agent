@@ -1,0 +1,69 @@
+# Wait 60 seconds before connecting using these details, or login to https://console.neo4j.io to validate the Aura Instance is available
+NEO4J_URI=neo4j+s://c7d213e8.databases.neo4j.io
+NEO4J_USERNAME=neo4j
+NEO4J_PASSWORD=X7ywDkBTuqbl0WXDKSxAU59HuyWoofEPMCqWNpQnZiM
+NEO4J_DATABASE=neo4j
+AURA_INSTANCEID=c7d213e8
+AURA_INSTANCENAME=Free instance
+
+
+
+abcd1234
+
+1-2 hops, remove 2 for 1 and above hops, remove the numbers for just immediate
+
+Commands:
+
+MATCH (failed:System {systemId:"CASS"})-[r:AFFECTS*1..]->(affected:System)
+WHERE size(r) = 1
+   OR all(rel IN r WHERE coalesce(rel.propagate, true) = true)   //use rel.propagate, if not use true
+RETURN DISTINCT affected.systemId AS systemId
+ORDER BY systemId;
+
+MATCH (a:System)-[r:AFFECTS]->(b:System)
+WHERE r.protocol = "MQ"
+RETURN a.systemId AS fromSystem,
+       b.systemId AS toSystem,
+       r.protocol AS protocol
+ORDER BY fromSystem, toSystem;
+
+MATCH p = (candidate:System)-[rels:AFFECTS*]->(failed:System {systemId: "CASS"})
+WHERE size(rels) = 1
+   OR all(rel IN rels WHERE coalesce(rel.propagate, true) = true)
+RETURN candidate.systemId AS possibleRoot,
+       min(length(p)) AS minHops
+ORDER BY minHops, possibleRoot;
+
+
+MATCH (a:System)
+WHERE a.systemType = "Internal"
+RETURN DISTINCT a.systemId AS systemId
+ORDER BY systemId;
+
+
+Building:
+
+MERGE (s:System {systemId:"FASS"})
+SET s.systemType = "Internal"
+RETURN s
+
+
+MATCH (order:System {systemId:"ORDER"})
+MATCH (db:System {systemId:"DB"})
+MERGE (order)-[r:AFFECTS]->(db)
+SET r.protocol = "HTTP",
+    r.propagate = false
+RETURN order, r, db
+
+
+past records, logs, status, ai learn from the status and pass records to feed into AI to learn and process
+
+abel amerse
+
+digital.htx.gov.sg
+
+teammates ai portal 
+
+show lower level systems
+
+use ai to build the database

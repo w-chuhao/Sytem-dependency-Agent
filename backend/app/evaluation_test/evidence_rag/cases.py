@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
 
@@ -59,50 +60,105 @@ def validate_cases(payload: Any) -> None:
             for field in ("expectedSourceIds", "expectedChunkIds", "expectedAnswerSpans", "expectedCitations"):
                 if case[field]:
                     raise ValueError(f"Insufficient-evidence case {case_id} must leave {field} empty.")
-        else:
-            for field in ("expectedSourceIds", "expectedAnswerSpans"):
-                if not case[field]:
-                    raise ValueError(f"Answer case {case_id} must define at least one {field} value.")
+        elif not case["expectedAnswerSpans"]:
+            raise ValueError(f"Answer case {case_id} must define at least one expectedAnswerSpans value.")
 
         for citation in case["expectedCitations"]:
             if not isinstance(citation, dict) or not str(citation.get("sourceId") or "").strip() or not str(citation.get("chunkId") or "").strip():
                 raise ValueError(f"Evidence RAG case {case_id} has an invalid expected citation.")
 
 
-def evaluate_case(retrieval_service: Any, case: dict[str, Any], *, scope_id: str, limit: int = 10) -> dict[str, Any]:
-    """Run one evidence-only case and return explicit diagnostics for a report."""
+class DocumentOnlyAnswerGenerator:
+    """Generate a cited answer from one retrieved evidence chunk and no graph data."""
+
+    def __init__(self, model_client: Any | None = None):
+        if model_client is None:
+            try:
+                from ...services.ai_model import AITextClient
+            except ImportError:  # Repository-root pytest imports backend.app.
+                from backend.app.services.ai_model import AITextClient
+            model_client = AITextClient()
+        self.model_client = model_client
+
+    def generate(self, question: str, evidence: dict[str, Any] | None) -> str:
+        """Use the configured application model with explicit document-only grounding."""
+        citation = str((evidence or {}).get("citation") or "").strip()
+        text = str((evidence or {}).get("text") or "").strip()
+        prompt = "\n".join([
+            "You answer uploaded-document questions for an operations application.",
+            "Use only the retrieved evidence below. Do not use graph dependencies, memory,",
+            "outside knowledge, or unstated assumptions. Do not claim an action occurred.",
+            "Give a concise direct answer. If evidence is absent or does not answer the",
+            "question, say that the uploaded evidence does not contain the answer.",
+            "When evidence is used, cite its citation label exactly in parentheses.",
+            "",
+            f"User question: {question}",
+            f"Citation label: {citation or '[no evidence retrieved]'}",
+            "Retrieved evidence:",
+            text or "[no evidence retrieved]",
+        ])
+        return self.model_client.generate_text(prompt, "document-only evidence RAG evaluation")
+
+
+def evaluate_case(
+    retrieval_service: Any,
+    case: dict[str, Any],
+    *,
+    scope_id: str,
+    answer_generator: Any | None = None,
+    limit: int = 1,
+) -> dict[str, Any]:
+    """Run a top-one document retrieval and answer simulation for one evaluation case."""
+    configured_system_ids = [str(item).strip() for item in case.get("systemIds") or [] if str(item).strip()]
     results = retrieval_service.search(
         query=case["question"],
         scope_id=scope_id,
-        system_ids=case.get("systemIds") or [],
+        system_ids=configured_system_ids,
         limit=limit,
     )
-    results = results if isinstance(results, list) else []
+    results = (results if isinstance(results, list) else [])[:1]
+    generation = _generate_answer(answer_generator, case["question"], results[0] if results else None)
     returned_sources = {str(item.get("sourceId") or "") for item in results if isinstance(item, dict)}
     returned_chunks = {str(item.get("chunkId") or "") for item in results if isinstance(item, dict)}
+    returned_system_ids = sorted({
+        str(system_id)
+        for item in results
+        if isinstance(item, dict)
+        for system_id in item.get("systemIds") or []
+        if str(system_id).strip()
+    })
     expected_outcome = case["expectedOutcome"]
 
     if expected_outcome == "insufficient_evidence":
-        passed = not results
+        retrieval_passed = not results
+        generation_passed = generation["status"] == "ok" and _is_insufficient_evidence_answer(generation["answer"])
+        passed = retrieval_passed and generation_passed
         return {
-            "caseId": case["caseId"],
+            **_base_result(case, configured_system_ids),
             "passed": passed,
-            "reason": "" if passed else "Expected insufficient evidence but retrieval returned results.",
+            "reason": _insufficient_evidence_reason(results, generation),
             "returnedSourceIds": sorted(returned_sources),
             "returnedChunkIds": sorted(returned_chunks),
+            "returnedSystemIds": returned_system_ids,
             "resultCount": len(results),
+            "retrievedEvidence": _retrieved_evidence(results),
+            "retrievalDiagnostics": _retrieval_diagnostics(results),
+            "retrievalPassed": retrieval_passed,
+            "generation": generation,
+            "generationPassed": generation_passed,
         }
 
     expected_sources = {str(value) for value in case["expectedSourceIds"]}
+    source_assertion_provided = bool(expected_sources)
     expected_chunks = {str(value) for value in case.get("expectedChunkIds") or []}
     missing_sources = sorted(expected_sources - returned_sources)
     missing_chunks = sorted(expected_chunks - returned_chunks)
-    result_text = "\n".join(str(item.get("text") or "") for item in results if isinstance(item, dict)).casefold()
-    missing_spans = [
-        str(span)
-        for span in case["expectedAnswerSpans"]
-        if str(span).casefold() not in result_text
-    ]
+    result_text = _normalize_text(
+        "\n".join(str(item.get("text") or "") for item in results if isinstance(item, dict))
+    )
+    retrieved_span_diagnostics = _answer_span_diagnostics(case["expectedAnswerSpans"], results, result_text)
+    generated_span_diagnostics = _text_span_diagnostics(case["expectedAnswerSpans"], generation.get("answer") or "")
+    missing_spans = [item["expectedSpan"] for item in generated_span_diagnostics if not item["matched"]]
     returned_citations = {
         (str(item.get("sourceId") or ""), str(item.get("chunkId") or ""))
         for item in results
@@ -113,23 +169,46 @@ def evaluate_case(retrieval_service: Any, case: dict[str, Any], *, scope_id: str
         for item in case.get("expectedCitations") or []
         if (str(item["sourceId"]), str(item["chunkId"])) not in returned_citations
     ]
-    passed = not any((missing_sources, missing_chunks, missing_spans, missing_citations))
+    # Keep this mode to one retrieval call and one returned chunk. A separate
+    # diagnostic run can investigate source-to-system association problems.
+    system_filter_diagnosis = None
+    retrieval_passed = not any((missing_sources, missing_chunks, missing_citations))
+    generation_passed = generation["status"] == "ok" and not missing_spans
+    passed = retrieval_passed and generation_passed
     reasons = []
     if missing_sources:
         reasons.append(f"Missing sources: {', '.join(missing_sources)}")
     if missing_chunks:
         reasons.append(f"Missing chunks: {', '.join(missing_chunks)}")
     if missing_spans:
-        reasons.append(f"Missing answer spans: {', '.join(missing_spans)}")
+        reasons.append(f"Generated answer is missing expected spans: {', '.join(missing_spans)}")
     if missing_citations:
         reasons.append("Missing expected citations.")
+    if system_filter_diagnosis:
+        reasons.append(system_filter_diagnosis["message"])
+    if generation["status"] != "ok":
+        reasons.append(f"Answer generation failed: {generation['error']}")
     return {
-        "caseId": case["caseId"],
+        **_base_result(case, configured_system_ids),
         "passed": passed,
         "reason": "; ".join(reasons),
         "returnedSourceIds": sorted(returned_sources),
         "returnedChunkIds": sorted(returned_chunks),
+        "returnedSystemIds": returned_system_ids,
         "resultCount": len(results),
+        "retrievedEvidence": _retrieved_evidence(results),
+        "retrievalDiagnostics": _retrieval_diagnostics(results),
+        "retrievalPassed": retrieval_passed,
+        "generation": generation,
+        "generationPassed": generation_passed,
+        "missingSourceIds": missing_sources,
+        "sourceAssertionProvided": source_assertion_provided,
+        "missingAnswerSpans": missing_spans,
+        "expectedAnswerSpanCount": len(case["expectedAnswerSpans"]),
+        "matchedAnswerSpanCount": len(case["expectedAnswerSpans"]) - len(missing_spans),
+        "answerSpanDiagnostics": generated_span_diagnostics,
+        "retrievedAnswerSpanDiagnostics": retrieved_span_diagnostics,
+        "systemFilterDiagnosis": system_filter_diagnosis,
     }
 
 
@@ -140,6 +219,40 @@ def _required_text(case: dict[str, Any], field: str, index: int) -> str:
     return value
 
 
+def _generate_answer(answer_generator: Any | None, question: str, evidence: dict[str, Any] | None) -> dict[str, str]:
+    """Capture provider errors; retain compatibility for callers not yet passing a generator."""
+    if answer_generator is None:
+        text = str((evidence or {}).get("text") or "").strip()
+        answer = text or "The uploaded evidence does not contain the answer."
+        return {"status": "ok", "answer": answer, "error": "", "mode": "compatibility_fallback"}
+    try:
+        answer = str(answer_generator.generate(question, evidence) or "").strip()
+    except Exception as error:
+        return {"status": "failed", "answer": "", "error": str(error) or "Unknown model error.", "mode": "model"}
+    if not answer:
+        return {"status": "failed", "answer": "", "error": "The model returned an empty answer.", "mode": "model"}
+    return {"status": "ok", "answer": answer, "error": "", "mode": "model"}
+
+
+def _is_insufficient_evidence_answer(answer: str) -> bool:
+    """Require an explicit abstention when the top-one search finds no evidence."""
+    normalized = _normalize_text(answer)
+    return any(phrase in normalized for phrase in (
+        "does not contain the answer", "do not have enough evidence", "insufficient evidence",
+        "could not find", "cannot find", "no matching evidence",
+    ))
+
+
+def _insufficient_evidence_reason(results: list[dict[str, Any]], generation: dict[str, str]) -> str:
+    if results:
+        return "Expected insufficient evidence but retrieval returned a result."
+    if generation["status"] != "ok":
+        return f"Answer generation failed: {generation['error']}"
+    if not _is_insufficient_evidence_answer(generation["answer"]):
+        return "Retrieved no evidence, but the generated answer did not clearly abstain."
+    return ""
+
+
 def _contains_placeholder(value: Any) -> bool:
     if isinstance(value, str):
         return bool(PLACEHOLDER_PATTERN.search(value))
@@ -148,3 +261,153 @@ def _contains_placeholder(value: Any) -> bool:
     if isinstance(value, list):
         return any(_contains_placeholder(item) for item in value)
     return False
+
+
+def _retrieval_diagnostics(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Keep compact ranking diagnostics in benchmark reports without copying full evidence twice."""
+    return [
+        {
+            "chunkId": str(item.get("chunkId") or ""),
+            "sourceId": str(item.get("sourceId") or ""),
+            "chunkType": str(item.get("chunkType") or "content"),
+            "section": str(item.get("section") or ""),
+            "semanticScore": item.get("semanticScore"),
+            "lexicalScore": item.get("lexicalScore"),
+            "hybridScore": item.get("hybridScore"),
+            "ranking": item.get("retrievalDiagnostics") or {},
+        }
+        for item in results
+        if isinstance(item, dict)
+    ]
+
+
+def _retrieved_evidence(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Preserve exactly what retrieval returned for private before/after inspection."""
+    evidence = []
+    for rank, item in enumerate(results, start=1):
+        if not isinstance(item, dict):
+            continue
+        evidence.append({
+            "rank": rank,
+            "sourceId": str(item.get("sourceId") or ""),
+            "chunkId": str(item.get("chunkId") or ""),
+            "citation": str(item.get("citation") or ""),
+            "filename": str(item.get("filename") or ""),
+            "section": str(item.get("section") or ""),
+            "chunkType": str(item.get("chunkType") or "content"),
+            "pageNumbers": item.get("pageNumbers") or [],
+            "tableNumbers": item.get("tableNumbers") or [],
+            "systemIds": item.get("systemIds") or [],
+            "semanticScore": item.get("semanticScore"),
+            "lexicalScore": item.get("lexicalScore"),
+            "hybridScore": item.get("hybridScore"),
+            "ranking": item.get("retrievalDiagnostics") or {},
+            "text": str(item.get("text") or ""),
+        })
+    return evidence
+
+
+def _normalize_text(value: Any) -> str:
+    """Make evidence-span matching robust to extraction whitespace changes."""
+    return " ".join(str(value or "").casefold().split())
+
+
+def _answer_span_diagnostics(
+    expected_spans: list[Any], results: list[dict[str, Any]], result_text: str
+) -> list[dict[str, Any]]:
+    """Record whether expected facts are present in the single retrieved chunk."""
+    result_texts = [str(item.get("text") or "") for item in results if isinstance(item, dict)]
+    diagnostics = []
+    for span in expected_spans:
+        expected_span = str(span)
+        normalized_span = _normalize_text(expected_span)
+        closest_text = max(
+            result_texts,
+            key=lambda text: SequenceMatcher(None, normalized_span, _normalize_text(text)).ratio(),
+            default="",
+        )
+        similarity = SequenceMatcher(None, normalized_span, _normalize_text(closest_text)).ratio()
+        diagnostics.append({
+            "expectedSpan": expected_span,
+            "matched": normalized_span in result_text,
+            "closestSimilarity": round(similarity, 4),
+            "closestRetrievedExcerpt": _excerpt(closest_text),
+        })
+    return diagnostics
+
+
+def _text_span_diagnostics(expected_spans: list[Any], text: str) -> list[dict[str, Any]]:
+    """Evaluate expected answer phrases against the actual generated answer."""
+    normalized_text = _normalize_text(text)
+    return [
+        {
+            "expectedSpan": str(span),
+            "matched": _normalize_text(span) in normalized_text,
+            "closestSimilarity": round(SequenceMatcher(None, _normalize_text(span), normalized_text).ratio(), 4),
+            "closestGeneratedExcerpt": _excerpt(text),
+        }
+        for span in expected_spans
+    ]
+
+
+def _excerpt(value: str, limit: int = 500) -> str:
+    """Keep a case report readable while preserving the evidence most relevant to a miss."""
+    normalized = " ".join(value.split())
+    return normalized if len(normalized) <= limit else normalized[: limit - 1] + "…"
+
+
+def _base_result(case: dict[str, Any], system_ids: list[str]) -> dict[str, Any]:
+    """Keep benchmark configuration visible in every result row."""
+    return {
+        "caseId": case["caseId"],
+        "question": case["question"],
+        "retrievalQuery": case["question"],
+        "expectedOutcome": case["expectedOutcome"],
+        "configuredSystemIds": system_ids,
+        "ignoredFilters": case.get("filters") or {},
+    }
+
+
+def _system_filter_diagnosis(
+    retrieval_service: Any,
+    case: dict[str, Any],
+    *,
+    scope_id: str,
+    limit: int,
+    configured_system_ids: list[str],
+    results: list[dict[str, Any]],
+    expected_sources: set[str],
+) -> dict[str, Any] | None:
+    """Explain a likely source-to-system association mismatch without changing scoring."""
+    if results or not configured_system_ids:
+        return None
+
+    unfiltered_results = retrieval_service.search(
+        query=case["question"],
+        scope_id=scope_id,
+        system_ids=[],
+        limit=limit,
+    )
+    unfiltered_results = unfiltered_results if isinstance(unfiltered_results, list) else []
+    unfiltered_sources = {
+        str(item.get("sourceId") or "")
+        for item in unfiltered_results
+        if isinstance(item, dict)
+    }
+    matching_sources = sorted(expected_sources & unfiltered_sources)
+    if not matching_sources:
+        return {
+            "message": "No result with the requested system filter; the expected source was also not returned without it.",
+            "unfilteredExpectedSourceIds": [],
+        }
+    matching_system_ids = sorted({
+        str(system_id)
+        for item in unfiltered_results
+        if isinstance(item, dict) and str(item.get("sourceId") or "") in matching_sources
+        for system_id in item.get("systemIds") or []
+    })
+    return {
+        "message": "The expected source is retrievable without system filtering. Confirm that the source is associated with every configured system ID.",
+        "unfilteredExpectedSourceIds": matching_sources,
+        "sourceSystemIds": matching_system_ids,
+    }

@@ -17,14 +17,7 @@ from ..response_builders import GraphChatHistoryNormalizer, GraphChatResponseFac
 from ..tool_explanations import GraphToolExplanationBuilder
 from ..verification_policy import GraphAnswerVerificationPolicy
 from .direct_tools import format_list_answer, run_direct_graph_tool, summarize_direct_tool_result
-from .routing import (
-    append_route_reason,
-    apply_route_safety_overrides,
-    classify_route,
-    current_session_system_ids,
-    looks_like_resolution_update,
-    route_confidence,
-)
+from .routing import classify_route
 from .verification import (
     authoritative_verification_tool_trace,
     uses_only_memory_or_resolution_tools,
@@ -63,6 +56,8 @@ class GraphChatService:
         self.resolver = SystemReferenceResolver(self.graph_service)
         self.destructive_policy = DestructiveGraphRequestPolicy()
         self.agent_runner = agent_runner or LangGraphInvestigationAgentRunner()
+        # Model-led routing stays intact; this policy is used only by the bounded
+        # deterministic fallback after the model pipeline cannot complete safely.
         self.routing_policy = routing_policy or GraphToolRoutingPolicy()
         self.intent_classifier = intent_classifier or GraphIntentClassifier(self.model_client)
         self.response_factory = response_factory or GraphChatResponseFactory(
@@ -96,16 +91,6 @@ class GraphChatService:
         if disabled_write_request:
             return self._build_disabled_write_response(normalized_question, normalized_history, disabled_write_request)
 
-        normalized_session_id = str(session_id or "").strip()
-        if not normalized_session_id and self.routing_policy.has_generic_intent(normalized_question):
-            route_decision = {
-                "route": "generic_chat",
-                "confidence": 1,
-                "reason": "Backend override: matched deterministic generic chat pattern before session creation.",
-                "possibleGraphIntent": "unknown",
-            }
-            return self._build_non_graph_response(normalized_question, normalized_history, route_decision)
-
         memory_context = self.memory_coordinator.prepare(user_id, session_id, normalized_question)
         if memory_context:
             normalized_history = memory_context["history"]
@@ -132,6 +117,9 @@ class GraphChatService:
             if route_decision["route"] == "needs_clarification":
                 response = self._build_non_graph_response(normalized_question, normalized_history, route_decision)
                 return self.memory_coordinator.finalize(memory_context, normalized_question, response)
+            if route_decision.get("routingFailure"):
+                response = self._build_ai_unavailable_response(route_decision)
+                return self.memory_coordinator.finalize(memory_context, normalized_question, response)
             response = self._build_non_graph_response(normalized_question, normalized_history, route_decision)
             return response
 
@@ -141,7 +129,10 @@ class GraphChatService:
             memory_context,
             route_decision.get("incidentFrame"),
         )
-        if agent_result:
+        fallback_agent_result = None
+        if agent_result and agent_result.pop("_fallbackRequired", False):
+            fallback_agent_result = agent_result
+        elif agent_result:
             response = self._verify_graph_agent_result(normalized_question, agent_result)
             response["routeDecision"] = route_decision
             return self.memory_coordinator.finalize(memory_context, normalized_question, response)
@@ -149,21 +140,26 @@ class GraphChatService:
         direct_tool_response = self._run_direct_graph_tool(normalized_question, force=True)
         if direct_tool_response:
             response = self._verify_graph_agent_result(normalized_question, direct_tool_response)
+            if fallback_agent_result:
+                combined_trace = [
+                    *(fallback_agent_result.get("toolTrace") or []),
+                    *(response.get("toolTrace") or []),
+                ]
+                response["toolTrace"] = [
+                    {**item, "step": index}
+                    for index, item in enumerate(combined_trace, start=1)
+                ]
+                response["evidence"] = fallback_agent_result.get("evidence") or []
+                response["references"] = fallback_agent_result.get("references") or []
+                response["orchestrationTrace"] = fallback_agent_result.get("orchestrationTrace") or []
             response["routeDecision"] = route_decision
             return self.memory_coordinator.finalize(memory_context, normalized_question, response)
 
-        response = {
-            "status": "unsupported",
-            "intent": "graphToolAgentFallback",
-            "message": "The graph agent could not complete this request safely.",
-            "reason": "The primary read-only graph agent failed or returned invalid output.",
-            "answer": self._synthesize_safe_query_failure_answer(
-                normalized_question,
-                normalized_history,
-                "The primary read-only graph agent could not produce a safe answer for this request.",
-            ),
-            "routeDecision": route_decision,
-        }
+        if fallback_agent_result:
+            fallback_agent_result["routeDecision"] = route_decision
+            return self.memory_coordinator.finalize(memory_context, normalized_question, fallback_agent_result)
+
+        response = self._build_ai_unavailable_response(route_decision)
         return self.memory_coordinator.finalize(memory_context, normalized_question, response)
 
     def _run_graph_tool_agent(
@@ -188,22 +184,22 @@ class GraphChatService:
                     self.memory_coordinator.long_term_memory_service if memory_context else None
                 ),
                 incident_frame=incident_frame or {},
-                evidence_first=self.routing_policy.has_evidence_intent(question),
             )
-            agent_result["aiExplanation"] = self._synthesize_graph_tool_explanation(
-                question,
-                history,
-                agent_result.get("toolTrace") or [],
-                agent_result.get("data"),
-                agent_result.get("memoryReferences") or [],
-            )
+            if not agent_result.get("_fallbackRequired") and not agent_result.get("aiExplanation"):
+                agent_result["aiExplanation"] = self._synthesize_graph_tool_explanation(
+                    question,
+                    history,
+                    agent_result.get("toolTrace") or [],
+                    agent_result.get("data"),
+                    agent_result.get("memoryReferences") or [],
+                )
             return agent_result
         except Exception as error:
             print("[LangGraph] investigation agent failed:", str(error))
             return None
 
     def _run_direct_graph_tool(self, question: str, force: bool = False) -> dict[str, Any] | None:
-        """Execute a deterministic graph tool without entering the LLM tool loop."""
+        """Execute a deterministic graph tool without entering the model tool loop."""
         return run_direct_graph_tool(self.graph_service, self.routing_policy, question, force=force)
 
     def _format_list_answer(self, label: str, values: list[Any]) -> str:
@@ -223,30 +219,36 @@ class GraphChatService:
         """Classify whether the request should enter the graph-agent tool loop."""
         return classify_route(self.intent_classifier, self.routing_policy, question, history, session_state)
 
-    def _apply_route_safety_overrides(
-        self,
-        question: str,
-        route_decision: dict[str, Any],
-        session_state: dict[str, Any],
-    ) -> dict[str, Any]:
-        """Apply backend-owned routing overrides after classifier output."""
-        return apply_route_safety_overrides(self.routing_policy, question, route_decision, session_state)
+    def _build_ai_unavailable_response(self, route_decision: dict[str, Any]) -> dict[str, Any]:
+        """Return a transparent failure without substituting deterministic tools."""
+        return {
+            "status": "unsupported",
+            "intent": "agentUnavailable",
+            "message": "The AI investigation service is temporarily unavailable.",
+            "reason": route_decision.get("reason") or "The AI router could not complete this request.",
+            "answer": "I couldn't complete this investigation because the AI service did not return a valid response after 4 attempts. Please try again.",
+            "data": None,
+            "toolTrace": [],
+            "agentDiagnostics": {
+                "routingAttempts": route_decision.get("routingAttempts"),
+                "routingRetryReasons": route_decision.get("routingRetryReasons", []),
+            },
+            "followUpSuggestions": [],
+        }
 
-    def _looks_like_resolution_update(self, question: str) -> bool:
-        """Detect whether generic wording is actually a graph follow-up."""
-        return looks_like_resolution_update(question)
-
-    def _current_session_system_ids(self, session_state: dict[str, Any]) -> list[str]:
-        """Return grounded system ids from current session state."""
-        return current_session_system_ids(session_state)
-
-    def _append_route_reason(self, route_decision: dict[str, Any], reason: str) -> str:
-        """Append a backend route override reason."""
-        return append_route_reason(route_decision, reason)
-
-    def _route_confidence(self, route_decision: dict[str, Any]) -> float:
-        """Return route confidence clamped into the valid range."""
-        return route_confidence(route_decision)
+    def _build_agent_unavailable_result(self, error: Exception) -> dict[str, Any]:
+        """Normalize runner failures without exposing provider internals to users."""
+        message = " ".join(str(error or "").split())[:200]
+        return {
+            "status": "unsupported",
+            "intent": "agentUnavailable",
+            "message": "The AI investigation service is temporarily unavailable.",
+            "answer": "I couldn't complete this investigation because the AI service was unavailable. Please try again.",
+            "data": None,
+            "toolTrace": [],
+            "agentDiagnostics": {"runnerFailure": message or "The investigation runner failed."},
+            "followUpSuggestions": [],
+        }
 
     def _build_non_graph_response(
         self,

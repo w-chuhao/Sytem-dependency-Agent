@@ -70,9 +70,17 @@ docs/      Current flows, AI architecture, database, and roadmap docs
    AI_MODEL_API_KEY=your_key
    AI_MODEL_NAME=gemini-3.1-flash-lite
    AI_VERIFIER_MODEL=gemini-2.5-flash-lite
-   AI_EMBEDDING_MODEL=text-embedding-004
-   AI_EMBEDDING_DIMENSIONS=768
+   AI_AGENT=kimi-k2.6
+   AI_AGENT_API_KEY=your_agent_key
+   AI_AGENT_BASE_URL=https://api.moonshot.ai/v1
+   AI_EMBEDDING_MODEL=Qwen/Qwen3-Embedding-4B
+   AI_EMBEDDING_DIMENSIONS=2560
    ```
+
+   `AI_AGENT` selects approved tools and prepares an evidence-grounded draft.
+   `AI_MODEL_NAME` writes the final answer, and `AI_VERIFIER_MODEL` verifies it.
+   The AI agent client is OpenAI-compatible, so another deployment can replace
+   the base URL and model value with an approved gateway without code renaming.
 
 3. Apply the Postgres schema before starting features that use sessions,
    memory, or evidence. See [Database migrations](#database-migrations).
@@ -138,29 +146,21 @@ npm run dev
 
 ## Database migrations
 
-Back up and inspect a non-empty database before applying migrations. The local
-codebase currently uses 768-dimensional embeddings, so use the migration order
-below only for a local deployment configured with
-`AI_EMBEDDING_DIMENSIONS=768`.
+Back up and inspect a non-empty database before applying schemas. The current
+fresh-database schemas use 2560-dimensional Qwen3 embeddings stored as
+`halfvec(2560)`.
 
 From the repository root:
 
 ```powershell
-psql "$env:POSTGRES_DSN" -f backend/migrations/001_short_term_memory.sql
-psql "$env:POSTGRES_DSN" -f backend/migrations/002_long_term_memory.sql
-psql "$env:POSTGRES_DSN" -f backend/migrations/004_evidence_rag.sql
-psql "$env:POSTGRES_DSN" -f backend/migrations/005_system_profile_evidence.sql
-psql "$env:POSTGRES_DSN" -f backend/migrations/006_align_evidence_embeddings_768.sql
-psql "$env:POSTGRES_DSN" -f backend/migrations/007_prevent_duplicate_active_evidence.sql
-psql "$env:POSTGRES_DSN" -f backend/migrations/008_memory_metadata_and_mixed_document_evidence.sql
+psql "$env:POSTGRES_DSN" -f backend/migrations/company_backend_memory_schema_2560.sql
+psql "$env:POSTGRES_DSN" -f backend/migrations/company_frontend_evidence_schema_2560.sql
 ```
 
 On bash shells, replace `$env:POSTGRES_DSN` with `$POSTGRES_DSN`.
 
-Migration `006_align_evidence_embeddings_768.sql` is specific to the local
-768-vector configuration. Do not run it against a deployment using another
-embedding dimension. The company Coder deployment uses its separate
-1024-vector company schema scripts; see the company setup guide below.
+Apply the two files in that order. They are the only active schema files; the
+older incremental and vector-conversion migrations have been retired.
 
 The following script deletes application rows while retaining tables, indexes,
 extensions, and seeded categories. It is destructive and is not a normal setup
@@ -194,9 +194,9 @@ using the full test suite.
 ## Company Coder deployment
 
 The company/Linux Coder environment is not a drop-in copy of this local setup:
-it uses Podman through `docker compose`, a provider-neutral AI client, Qwen and
-GPT-OSS routing, and MXBAI 1024-dimensional embeddings. Do not copy this
-local `.env`, Dockerfile, or the local 768-vector migration into that machine.
+it uses Podman through `docker compose`, a provider-neutral AI client, separate
+configured text-model roles, and Qwen3 2560-dimensional embeddings. Do not copy
+the local `.env`, credentials, or TLS configuration into that machine.
 
 Use the dedicated guide instead:
 [Company Coder README](output/other_machine_context_2026-08-21/company-machine-readme/README.md).

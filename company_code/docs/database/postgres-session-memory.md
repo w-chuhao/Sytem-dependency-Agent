@@ -6,9 +6,12 @@ for system dependencies; Neo4j remains responsible for that.
 For a fresh database, create the current Postgres memory schema with:
 
 ```text
-backend/migrations/001_short_term_memory.sql
-backend/migrations/002_long_term_memory.sql
+backend/migrations/company_backend_memory_schema_2560.sql
+backend/migrations/company_frontend_evidence_schema_2560.sql
 ```
+
+Apply them in that order. The first file creates session and long-term-memory
+tables; the second adds the evidence and ingestion schema used by the full app.
 
 To keep the schema but clear all memory data, run
 `backend/scripts/clear_postgres_tables.sql`.

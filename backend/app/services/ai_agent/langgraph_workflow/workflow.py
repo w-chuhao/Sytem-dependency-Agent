@@ -5,10 +5,10 @@ import re
 import time
 from typing import Any
 
-from ...ai_model import AITextClient
-from ...graph import GraphService, GraphToolResultSummarizer, SystemReferenceResolver
-from ..constants import AGENT_MAX_STEPS, INVESTIGATION_AGENT_PROMPT
-from ..run_context import AgentRunContext, reset_current_run_context, set_current_run_context
+from ...ai_model import AIAgentClient, AITextClient
+from ...graph import GraphChatAnswerVerifier, GraphService, GraphToolResultSummarizer, SystemReferenceResolver
+from ..constants import AGENT_MAX_REVIEW_CYCLES, AGENT_MAX_STEPS, INVESTIGATION_AGENT_PROMPT, REASONING_MODEL_PROMPT
+from ..run_context import AgentRunContext, get_current_run_context, reset_current_run_context, set_current_run_context
 from ..tool_execution_guard import ToolExecutionGuard
 from ..tools.dependency_graph import DependencyGraphToolProvider
 from ..tools.evidence_search import EvidenceSearchToolProvider
@@ -31,6 +31,10 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
         model_client: AITextClient | None = None,
         execution_guard: ToolExecutionGuard | None = None,
         max_steps: int = AGENT_MAX_STEPS,
+        ai_agent_client: AIAgentClient | None = None,
+        reasoning_client: AITextClient | None = None,
+        verifier: GraphChatAnswerVerifier | None = None,
+        max_review_cycles: int = AGENT_MAX_REVIEW_CYCLES,
     ):
         """Internal helper for initialize the instance."""
         self.tool_providers = tool_providers or [
@@ -41,9 +45,20 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
             LongTermMemoryToolProvider(),
         ]
         self.summarizer = summarizer or GraphToolResultSummarizer()
-        self.model_client = model_client or AITextClient()
+        self.legacy_single_model = bool(
+            model_client is not None
+            and ai_agent_client is None
+            and reasoning_client is None
+            and verifier is None
+        )
+        self.ai_agent_client = ai_agent_client or model_client or AIAgentClient()
+        # Preserve the existing injected-model test seam while production uses strict model roles.
+        self.model_client = self.ai_agent_client
+        self.reasoning_client = reasoning_client or (None if self.legacy_single_model else AITextClient())
+        self.verifier = verifier or (None if self.legacy_single_model else GraphChatAnswerVerifier())
         self.execution_guard = execution_guard or ToolExecutionGuard()
         self.max_steps = max_steps
+        self.max_review_cycles = max_review_cycles
         self.tools = self._build_tools()
         self.tool_map = {tool.name: tool for tool in self.tools}
         self.available_tools = self._describe_tools(self.tools)
@@ -98,11 +113,34 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
                     "lastToolData": None,
                     "answerDraft": {},
                     "verification": {},
+                    "evidenceRequest": [],
+                    "aiExplanation": "",
+                    "orchestrationTrace": [],
                     "stepCount": 0,
                     "maxSteps": self.max_steps,
+                    "reviewCount": 0,
+                    "maxReviewCycles": self.max_review_cycles,
                     "status": "running",
                 }
             )
+        except Exception as error:
+            message = str(error) or "The AI agent pipeline failed."
+            result = {
+                "status": "unsupported",
+                "fallbackRequired": True,
+                "reason": message,
+                "toolTrace": context.tool_trace,
+                "evidence": context.evidence,
+                "references": context.references,
+                "orchestrationTrace": [{"stage": "pipeline", "status": "error", "reason": message}],
+                "finalAnswer": {
+                    "type": "final_answer",
+                    "status": "unsupported",
+                    "message": "The AI agent pipeline could not complete this request safely.",
+                    "answer": "The AI agent pipeline could not complete this request safely.",
+                    "followUpSuggestions": [],
+                },
+            }
         finally:
             reset_current_run_context(token)
         final_answer = self._extract_final_answer(result)
@@ -119,6 +157,10 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
             "memoryProposals": context.memory_proposals,
             "longTermMemoryProposals": context.long_term_memory_proposals,
             "followUpSuggestions": final_answer.followUpSuggestions,
+            "aiExplanation": str(result.get("aiExplanation") or ""),
+            "verification": result.get("verification") or {},
+            "orchestrationTrace": result.get("orchestrationTrace") or [],
+            "_fallbackRequired": bool(result.get("fallbackRequired")),
         }
         if context.long_term_memory_references:
             response["memoryReferences"] = [
@@ -140,8 +182,10 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
         workflow = StateGraph(AgentState)
         # LangGraph owns the agent/tools loop; backend services own validation and response shape.
         workflow.add_node("prepare_request", self._prepare_request_node)
-        workflow.add_node("agent", self._agent_node)
+        workflow.add_node("ai_agent", self._ai_agent_node)
         workflow.add_node("tools", self._tools_node)
+        workflow.add_node("reasoning", self._reasoning_node)
+        workflow.add_node("verifier", self._verifier_node)
         workflow.add_node("normalize_evidence", self._normalize_evidence_node)
         workflow.add_node("finalize", self._finalize_node)
         workflow.add_node("unsupported", self._unsupported_node)
@@ -149,13 +193,14 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
         workflow.add_conditional_edges(
             "prepare_request",
             self._should_start_with_evidence,
-            {"tools": "tools", "agent": "agent"},
+            {"tools": "tools", "ai_agent": "ai_agent"},
         )
         workflow.add_conditional_edges(
-            "agent",
-            self._should_continue_after_agent,
+            "ai_agent",
+            self._should_continue_after_ai_agent,
             {
                 "tools": "tools",
+                "reasoning": "reasoning",
                 "finalize": "normalize_evidence",
                 "unsupported": "unsupported",
             },
@@ -164,10 +209,20 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
             "tools",
             self._should_continue_after_tools,
             {
-                "agent": "agent",
+                "ai_agent": "ai_agent",
                 "finalize": "normalize_evidence",
                 "unsupported": "unsupported",
             },
+        )
+        workflow.add_conditional_edges(
+            "reasoning",
+            self._should_continue_after_reasoning,
+            {"verifier": "verifier", "finalize": "normalize_evidence", "unsupported": "unsupported"},
+        )
+        workflow.add_conditional_edges(
+            "verifier",
+            self._should_continue_after_verifier,
+            {"ai_agent": "ai_agent", "finalize": "normalize_evidence", "unsupported": "unsupported"},
         )
         workflow.add_edge("normalize_evidence", "finalize")
         workflow.add_edge("finalize", END)
@@ -241,8 +296,32 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
                 f"Max remaining tool steps: {max(0, int(state.get('maxSteps') or 0) - int(state.get('stepCount') or 0))}",
                 f"Available tools: {json.dumps(state.get('availableTools') or [])}",
                 f"Executed tool trace: {json.dumps(state.get('toolTrace') or [])}",
+                f"Verifier evidence requests: {json.dumps(state.get('evidenceRequest') or [])}",
                 f"Recent conversation: {self._serialize_history(state.get('history') or [])}",
                 f"Current user question: {state.get('question') or ''}",
+            ]
+        )
+
+    def _build_reasoning_prompt(self, state: AgentState) -> str:
+        """Build a tool-free prompt for the final answer reasoning model."""
+        context = get_current_run_context()
+        successful_evidence = [
+            item
+            for item in (state.get("evidence") or [])
+            if isinstance(item, dict) and item.get("status") == "ok"
+        ]
+        return "\n".join(
+            [
+                REASONING_MODEL_PROMPT.strip(),
+                "",
+                f"Current user question: {state.get('question') or ''}",
+                f"Recent conversation: {self._serialize_history(state.get('history') or [])}",
+                f"AI agent draft: {json.dumps(state.get('answerDraft') or {})}",
+                f"Successful evidence: {json.dumps(successful_evidence)}",
+                f"References: {json.dumps(state.get('references') or [])}",
+                f"Current authoritative graph/tool data: {json.dumps(self._response_data(context) if context else None)}",
+                f"Full recalled long-term memory (historical only): {json.dumps(context.long_term_memory_references if context else [])}",
+                f"Executed tool trace (audit context; failed entries are not evidence): {json.dumps(state.get('toolTrace') or [])}",
             ]
         )
 

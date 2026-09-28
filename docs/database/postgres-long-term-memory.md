@@ -60,7 +60,7 @@ Columns:
 | `embedding_text` | `TEXT` | Compact text sent to the embedding provider. |
 | `embedding_provider` | `TEXT` | Embedding provider name. |
 | `embedding_model` | `TEXT` | Embedding model name. |
-| `embedding` | `vector(768)` | pgvector embedding for semantic recall. |
+| `embedding` | `halfvec(2560)` | pgvector embedding for semantic recall. |
 | `embedding_updated_at` | `TIMESTAMPTZ` | Timestamp of the last embedding write. |
 | `created_at` / `updated_at` | `TIMESTAMPTZ` | Memory lifecycle timestamps. |
 | `expires_at` | `TIMESTAMPTZ` | Optional expiry timestamp. |
@@ -80,7 +80,7 @@ operational learning:
   `long_term_memory_chunks`, and `long_term_memory_pipeline_evaluations`
   provide the asynchronous processing and quality layer for long-term memory.
 
-The `scope_id` columns in `002_long_term_memory.sql` are important. Long-term
+The `scope_id` columns in `company_backend_memory_schema_2560.sql` are important. Long-term
 operational memory is recalled by team/workspace scope, not by individual
 `user_id`. `user_id` remains useful for attribution, audit, and future
 authorization, but it is not the current visibility boundary for failure

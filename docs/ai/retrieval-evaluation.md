@@ -111,6 +111,34 @@ overlap rank within that narrowed set.
 
 ## Retrieval Roadmap
 
+### Uploaded-evidence benchmark labeling
+
+The uploaded-evidence benchmark is now a Rank-1 document-only answer evaluator.
+It retrieves one chunk, gives only that chunk to the configured text model, and
+checks expected spans against the generated answer. It does not replay full
+LangGraph routing, session-context rewriting, graph-system resolution, memory,
+or multi-document synthesis. Keep those as separate integration tests.
+
+The compact report preserves the expected answer, exact Rank-1 text and source,
+semantic/lexical/hybrid scores, and generated answer. Source recall is measured
+at one and only over cases with a reviewed non-empty `expectedSourceIds` list.
+
+For source labeling, use a two-pass workflow:
+
+```text
+case with expectedSourceIds: [] and a reviewed answer span
+-> run the Rank-1 document-answer evaluation
+-> inspect the Rank-1 source ID and generated answer
+-> reviewer confirms the correct source
+-> add it as expectedSourceIds
+-> rerun as a strict source-recall case
+```
+
+Discovery-mode cases can pass on answer-span coverage but must be marked as
+source-not-asserted. Source recall must use only cases with a reviewed expected
+source. This prevents unknown labels from inflating retrieval-hit metrics while
+still making benchmark construction practical.
+
 RAG-backed retrieval should be introduced through ingestion and evaluation, not
 only through a search API. A useful future ingestion lifecycle is:
 

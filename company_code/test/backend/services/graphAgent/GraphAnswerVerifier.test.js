@@ -7,7 +7,7 @@ import { GraphAnswerVerifier } from "../../../../backend/services/graphAgent/Gra
  */
 function createVerifier(responseOrError) {
   return new GraphAnswerVerifier({
-    model: "gemini-2.5-flash-lite",
+    model: "ai-test-model",
     modelClient: {
       async generateText() {
         if (responseOrError instanceof Error) {

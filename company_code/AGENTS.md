@@ -17,7 +17,7 @@ agents do not spend tokens on long background docs unless a task needs them.
   inspection, AI chat, memory review, system creation, and CSV dependency
   import UI.
 - Backend: FastAPI under `backend/app`, with API routes, service classes, Neo4j
-  repositories, Postgres repositories, Gemini model access,
+  repositories, Postgres repositories, provider-neutral AI client access,
   LangGraph/LangChain graph chat, long-term memory pipeline services, Telegram
   adapters, and tests under `backend/tests`.
 - Graph storage: Neo4j using `System` nodes identified by `systemId` and
@@ -111,7 +111,8 @@ agents do not spend tokens on long background docs unless a task needs them.
   non-obvious control flow, side effects, or integration constraints.
 - Keep comments useful and maintainable. Explain intent, constraints, and
   reasoning; avoid restating obvious code line by line.
-- Do not replace working Neo4j, FastAPI, LangGraph, LangChain, Gemini, or React
+- Do not replace working Neo4j, FastAPI, LangGraph, LangChain, provider-neutral
+  AI client integrations, or React
   code just to match future architecture.
 - Keep secrets out of frontend code. Browser code must call backend APIs rather
   than model providers or databases directly.

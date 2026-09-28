@@ -32,6 +32,23 @@ def test_metric_csv_requires_system_reference():
         raise AssertionError("Expected metric validation to reject a missing system field.")
 
 
+def test_system_candidates_match_stable_ids_and_display_names():
+    class GraphRepository:
+        def list_system_records(self):
+            return [
+                {"systemId": "payment-api", "name": "Payment API"},
+                {"systemId": "order-api", "name": "Order API"},
+            ]
+
+    service = EvidenceService.__new__(EvidenceService)
+    service.graph_repository = GraphRepository()
+
+    assert service._system_candidates("payment-api affected the Order API") == [
+        "payment-api",
+        "order-api",
+    ]
+
+
 def test_preview_reuses_an_existing_non_failed_checksum_source():
     source_id = uuid4()
 
@@ -67,23 +84,78 @@ def test_memory_draft_is_generated_but_not_promoted(tmp_path):
         def source(self, requested_id, scope_id):
             return {"id": requested_id, "storage_path": str(report), "original_filename": "incident.txt", "metadata": {"categorySlug": "incident_report"}}
 
+        def source_systems(self, requested_source_id):
+            assert str(requested_source_id) == source_id
+            return [{"systemId": "payment-gateway"}, {"systemId": "order-app"}]
+
     class TextClient:
+        def __init__(self):
+            self.prompts = []
+
         def generate_text(self, prompt, purpose):
+            self.prompts.append(prompt)
             assert "Payment Gateway timed out" in prompt
             if purpose == "evidence memory draft notes":
-                return '{"notes":["Payment Gateway timed out.","Orders were pending."]}'
+                return '{"notes":["Payment Gateway timed out.","Order Application orders were pending.","The source identifies a payment timeout.","The source identifies pending orders.","No resolution is stated in the source."]}'
             assert purpose == "evidence memory draft synthesis"
             return '{"memoryType":"investigation_summary","title":"Payment Gateway timeout","summary":"Payment Gateway timeouts left Order Application orders pending.","confidence":0.92}'
 
     service = EvidenceService.__new__(EvidenceService)
     service.repository = Repository()
-    service.text_client = TextClient()
+    text_client = TextClient()
+    service.text_client = text_client
     service.document_processor = EvidenceDocumentProcessor()
     service.settings = SimpleNamespace(memory_pipeline_max_source_chars=12000)
 
     result = service.draft_memory(source_id, scope_id="default-team")
 
     assert result == {"memoryType": "investigation_summary", "title": "Payment Gateway timeout", "summary": "Payment Gateway timeouts left Order Application orders pending.", "confidence": 0.92}
+    assert 'Confirmed related system IDs: ["payment-gateway", "order-app"]' in text_client.prompts[-1]
+
+
+def test_memory_draft_combines_selected_sources_with_their_system_ids(tmp_path):
+    profile_id = uuid4()
+    incident_id = uuid4()
+    profile = tmp_path / "profile.txt"
+    incident = tmp_path / "incident.txt"
+    profile.write_text("Maintenance procedures are documented for the payment service.", encoding="utf-8")
+    incident.write_text("A payment-service incident required a controlled restart.", encoding="utf-8")
+
+    sources = {
+        str(profile_id): {"id": profile_id, "storage_path": str(profile), "original_filename": "profile.txt", "metadata": {"categorySlug": "system_profile"}},
+        str(incident_id): {"id": incident_id, "storage_path": str(incident), "original_filename": "incident.txt", "metadata": {"categorySlug": "incident_report"}},
+    }
+
+    class Repository:
+        def source(self, requested_id, _scope_id):
+            return sources[str(requested_id)]
+
+        def source_systems(self, requested_id):
+            return [{"systemId": "payment-service"}] if requested_id == profile_id else []
+
+    class TextClient:
+        def __init__(self):
+            self.prompts = []
+
+        def generate_text(self, prompt, purpose):
+            self.prompts.append(prompt)
+            if purpose == "evidence memory draft notes":
+                return '{"notes":["The source contains operational evidence.","The source names a payment service.","The source describes maintenance or incident facts.","The source does not establish unrelated facts.","The source can support a reviewed summary."]}'
+            return '{"memoryType":"investigation_summary","title":"Payment service evidence","summary":"The selected evidence documents payment-service maintenance and a controlled restart.","confidence":0.9}'
+
+    text_client = TextClient()
+    service = EvidenceService.__new__(EvidenceService)
+    service.repository = Repository()
+    service.text_client = text_client
+    service.document_processor = EvidenceDocumentProcessor()
+    service.settings = SimpleNamespace(memory_pipeline_max_source_chars=12000)
+
+    result = service.draft_memory([str(profile_id), str(incident_id)], scope_id="default-team")
+
+    assert result["title"] == "Payment service evidence"
+    assert '"category": "system_profile"' in text_client.prompts[-1]
+    assert '"category": "incident_report"' in text_client.prompts[-1]
+    assert 'Confirmed related system IDs: ["payment-service"]' in text_client.prompts[-1]
 
 
 def test_memory_draft_batches_a_large_document_before_synthesis(tmp_path):
@@ -94,6 +166,9 @@ def test_memory_draft_batches_a_large_document_before_synthesis(tmp_path):
     class Repository:
         def source(self, _requested_id, _scope_id):
             return {"id": source_id, "storage_path": str(report), "original_filename": "large.txt", "metadata": {"categorySlug": "incident_report"}}
+
+        def source_systems(self, _requested_source_id):
+            return []
 
     class Processor:
         def process_text(self, _text, filename):
@@ -134,6 +209,9 @@ def test_memory_draft_rejects_documents_that_exceed_twelve_batches(tmp_path):
         def source(self, _requested_id, _scope_id):
             return {"id": source_id, "storage_path": str(report), "original_filename": "too-large.txt", "metadata": {"categorySlug": "incident_report"}}
 
+        def source_systems(self, _requested_source_id):
+            return []
+
     class Processor:
         def process_text(self, _text, filename):
             return [EvidenceChunk("x" * 12_000, 4_000, {"filename": filename}) for _ in range(13)]
@@ -155,6 +233,9 @@ def test_memory_draft_repairs_invalid_notes_and_final_json_once(tmp_path):
     class Repository:
         def source(self, _requested_id, _scope_id):
             return {"id": source_id, "storage_path": str(report), "original_filename": "repair.txt", "metadata": {"categorySlug": "incident_report"}}
+
+        def source_systems(self, _requested_source_id):
+            return []
 
     class TextClient:
         def __init__(self):
@@ -193,6 +274,9 @@ def test_memory_draft_empty_model_response_retries_without_queuing_memory(tmp_pa
     class Repository:
         def source(self, _requested_id, _scope_id):
             return {"id": source_id, "storage_path": str(report), "original_filename": "empty.txt", "metadata": {"categorySlug": "incident_report"}}
+
+        def source_systems(self, _requested_source_id):
+            return []
 
     class TextClient:
         def __init__(self): self.calls = 0

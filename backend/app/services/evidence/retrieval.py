@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 from uuid import UUID
 
@@ -11,6 +12,8 @@ from ...repositories.evidence_repository import EvidenceRepository
 
 class EvidenceRetrievalService:
     """Combines semantic and full-text evidence candidates deterministically."""
+
+    MINIMUM_SEMANTIC_SCORE = 0.30
 
     def __init__(self, repository: EvidenceRepository, embedding_client: Any, default_limit: int = 5, embedding_dimensions: int | None = None):
         self.repository = repository
@@ -39,9 +42,9 @@ class EvidenceRetrievalService:
             source_id=source_id,
             candidate_limit=max(bounded_limit * 4, 20),
         )
-        return self._rank(candidates)[:bounded_limit]
+        return self._rank(candidates, normalized_query)[:bounded_limit]
 
-    def _rank(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def _rank(self, rows: list[dict[str, Any]], query: str) -> list[dict[str, Any]]:
         semantic_max = max((float(row.get("semantic_score") or 0) for row in rows), default=0.0)
         lexical_max = max((float(row.get("lexical_score") or 0) for row in rows), default=0.0)
         results = []
@@ -53,13 +56,59 @@ class EvidenceRetrievalService:
             metadata = row.get("metadata") if isinstance(row.get("metadata"), dict) else {}
             pages = metadata.get("pageNumbers") or []
             headings = metadata.get("headings") or []
+            chunk_text = str(row.get("chunk_text") or "")
+            is_profile = metadata.get("chunkType") == "document_profile"
+            if is_profile and not self._is_document_profile_question(query):
+                continue
+            if self._is_structural_only(chunk_text):
+                continue
+            if not self._has_minimum_relevance(semantic, lexical):
+                continue
+            profile_bonus = 0.25 if is_profile and self._is_document_profile_question(query) else 0.0
+            candidate_sources = []
+            if semantic > 0:
+                candidate_sources.append("semantic")
+            if lexical > 0:
+                candidate_sources.append("lexical")
             results.append({
-                "chunkId": str(row["id"]), "sourceId": str(row["source_id"]), "text": row["chunk_text"],
+                "chunkId": str(row["id"]), "sourceId": str(row["source_id"]), "text": chunk_text,
                 "citation": row["citation_label"], "filename": metadata.get("filename") or row.get("original_filename"),
                 "pageNumbers": pages, "section": " > ".join(headings),
                 "tableNumbers": metadata.get("tableNumbers") or [],
+                "chunkType": metadata.get("chunkType") or "content",
+                "documentProfile": metadata.get("documentProfile") or {},
+                "profileProvenance": metadata.get("profileProvenance") or {},
                 "systemIds": [str(item) for item in row.get("system_ids") or []],
                 "semanticScore": semantic, "lexicalScore": lexical,
-                "hybridScore": 0.6 * semantic_normalized + 0.4 * lexical_normalized,
+                "hybridScore": 0.6 * semantic_normalized + 0.4 * lexical_normalized + profile_bonus,
+                "retrievalDiagnostics": {
+                    "candidateSources": candidate_sources,
+                    "passedMinimumRelevance": True,
+                },
             })
-        return sorted(results, key=lambda item: item["hybridScore"], reverse=True)
+        ranked = sorted(results, key=lambda item: item["hybridScore"], reverse=True)
+        for index, item in enumerate(ranked):
+            next_score = ranked[index + 1]["hybridScore"] if index + 1 < len(ranked) else None
+            item["retrievalDiagnostics"]["scoreMarginToNext"] = (
+                item["hybridScore"] - next_score if next_score is not None else None
+            )
+        return ranked
+
+    def _is_document_profile_question(self, query: str) -> bool:
+        """Prefer profile chunks only for questions that explicitly request profile facts."""
+        return bool(re.search(r"\b(owner|author|preparer|prepared by|version|effective date)\b", query, re.IGNORECASE))
+
+    def _has_minimum_relevance(self, semantic: float, lexical: float) -> bool:
+        """Reject candidates with neither an exact-term match nor a usable semantic match."""
+        return lexical > 0 or semantic >= self.MINIMUM_SEMANTIC_SCORE
+
+    def _is_structural_only(self, text: str) -> bool:
+        """Filter legacy heading-only chunks that were indexed before ingestion filtering."""
+        lines = [line.strip() for line in str(text or "").splitlines() if line.strip()]
+        if not lines:
+            return True
+        return all(
+            re.fullmatch(r"#+\s+.+", line)
+            or re.fullmatch(r"Table\s+\d+:", line, re.IGNORECASE)
+            for line in lines
+        )

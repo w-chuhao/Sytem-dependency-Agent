@@ -92,8 +92,8 @@ Main responsibilities:
 - Route generic, clarification, unsupported, and graph prompts.
 - Run the LangGraph investigation workflow for graph prompts.
 - Fall back to deterministic direct tools for simple inventory questions.
-- Add graph result explanations.
-- Verify higher-risk graph answers.
+- Return the reasoning model's graph result explanation.
+- Verify every normal AI-agent answer.
 - Persist user messages, assistant messages, tool events, and session state.
 - Return memory references, memory proposals, and pipeline job references when
   long-term memory is involved.
@@ -104,16 +104,18 @@ Main responsibilities:
 Implementation:
 
 ```text
-backend/app/services/ai_agent/graph_chat_workflow.py
+backend/app/services/ai_agent/langgraph_workflow/
 ```
 
 The compiled LangGraph workflow is:
 
 ```text
 prepare_request
--> agent
--> tools
--> agent
+-> ai_agent
+<-> tools
+-> reasoning
+-> verifier
+   -> ai_agent when more evidence is required
 -> normalize_evidence
 -> finalize
 ```
@@ -124,7 +126,7 @@ Unsafe or unsupported states route to:
 unsupported
 ```
 
-The model must return either a tool call:
+`AI_AGENT` must return either a tool call:
 
 ```json
 {
@@ -135,11 +137,11 @@ The model must return either a tool call:
 }
 ```
 
-or a final answer:
+or an evidence-grounded answer draft:
 
 ```json
 {
-  "type": "final_answer",
+  "type": "answer_draft",
   "status": "ok",
   "message": "...",
   "answer": "...",
@@ -147,7 +149,21 @@ or a final answer:
 }
 ```
 
-The loop is capped by `AGENT_MAX_STEPS`.
+The reasoning model receives the draft and accumulated evidence without any
+tools. The verifier receives its generated answer and authoritative tool trace.
+An explicit `needs_more_evidence` verdict returns concise evidence requests to
+`AI_AGENT`; approved and revised answers finish. The workflow is capped at ten
+tool executions and three reasoning/verifier passes, then uses the safe
+deterministic fallback.
+
+Successful investigation answers retain the established UI contract. The UI
+labels the narrative `answer` as Summary and renders structured `data` as
+Results; the model must not duplicate those headings. The separate
+`aiExplanation` retains Impact Analysis Summary, Key Observations, and
+Recommended Next Steps. The reasoning stage receives the complete recalled
+long-term-memory objects, authoritative graph/tool data, cited uploaded-report
+evidence, and a ten-item representative sample. The verifier may revise the
+summary, the explanation, or both when grounded evidence was omitted.
 
 
 ## Registered AI Tools
@@ -155,9 +171,9 @@ The loop is capped by `AGENT_MAX_STEPS`.
 Tool provider files:
 
 ```text
-backend/app/services/ai_agent/tool_providers.py
-backend/app/services/ai_agent/session_memory_tool_provider.py
-backend/app/services/ai_agent/long_term_memory_tool_provider.py
+backend/app/services/ai_agent/tools/dependency_graph.py
+backend/app/services/ai_agent/tools/short_term_memory.py
+backend/app/services/ai_agent/tools/long_term_memory.py
 ```
 
 Dependency graph tools:

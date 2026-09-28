@@ -53,7 +53,7 @@ class GraphToolResultSummarizer:
         if result is None:
             return None
         if isinstance(result, list):
-            return {"kind": "array", "count": len(result), "sample": result[:5]}
+            return {"kind": "array", "count": len(result), "sample": result[:10]}
         if isinstance(result, dict):
             if result.get("status") and isinstance(result.get("candidates"), list):
                 return {
@@ -66,14 +66,14 @@ class GraphToolResultSummarizer:
                     "kind": "graph",
                     "nodeCount": len(result["nodes"]),
                     "edgeCount": len(result["edges"]),
-                    "nodeSample": result["nodes"][:5],
-                    "edgeSample": result["edges"][:5],
+                    "nodeSample": result["nodes"][:10],
+                    "edgeSample": result["edges"][:10],
                 }
             if isinstance(result.get("rows"), list):
                 return {
                     "columns": result.get("columns", []),
                     "rowCount": result.get("rowCount", len(result["rows"])),
-                    "sampleRows": result["rows"][:5],
+                    "sampleRows": result["rows"][:10],
                 }
             return result
         return result
@@ -140,7 +140,11 @@ class GraphChatAnswerVerifier:
                 self._build_prompt(input_data),
                 "graph answer verification",
             )
-            verification = self._normalize_verification(extract_json(text), input_data.get("answer", ""))
+            verification = self._normalize_verification(
+                extract_json(text),
+                input_data.get("answer", ""),
+                input_data.get("aiExplanation", ""),
+            )
             self._log_outcome(verification)
             return verification
         except Exception as error:
@@ -149,8 +153,11 @@ class GraphChatAnswerVerifier:
                 "model": self.model,
                 "issues": [str(error) or "Verifier failed."],
                 "correctedAnswer": "",
+                "correctedAiExplanation": "",
+                "evidenceRequests": [],
                 "confidence": 0,
                 "originalAnswerChanged": False,
+                "originalExplanationChanged": False,
             }
             self._log_outcome(verification)
             return verification
@@ -158,8 +165,13 @@ class GraphChatAnswerVerifier:
     # Applies verifier feedback to the graph-chat result payload.
     def apply_to_result(self, agent_result: dict[str, Any], verification: dict[str, Any]) -> dict[str, Any]:
         """Perform apply to result."""
-        if verification.get("status") == "revised" and verification.get("correctedAnswer"):
-            return {**agent_result, "answer": verification["correctedAnswer"], "verification": verification}
+        if verification.get("status") == "revised":
+            result = {**agent_result, "verification": verification}
+            if verification.get("correctedAnswer"):
+                result["answer"] = verification["correctedAnswer"]
+            if verification.get("correctedAiExplanation"):
+                result["aiExplanation"] = verification["correctedAiExplanation"]
+            return result
         return {**agent_result, "verification": verification}
 
     # Builds the verifier prompt from question, answer, and tool result data.
@@ -179,18 +191,32 @@ class GraphChatAnswerVerifier:
         )
 
     # Normalizes verifier model output into a stable verification object.
-    def _normalize_verification(self, parsed: Any, fallback_answer: str) -> dict[str, Any]:
+    def _normalize_verification(
+        self,
+        parsed: Any,
+        fallback_answer: str,
+        fallback_explanation: str = "",
+    ) -> dict[str, Any]:
         """Internal helper for normalize verification."""
         status = parsed.get("status") if isinstance(parsed, dict) else None
-        if status not in {"approved", "revised", "unverified"}:
+        if status not in {"approved", "revised", "needs_more_evidence", "unverified"}:
             status = "unverified"
 
         corrected_answer = str(parsed.get("correctedAnswer") or "").strip() if isinstance(parsed, dict) else ""
-        if status == "revised" and not corrected_answer:
+        corrected_explanation = str(parsed.get("correctedAiExplanation") or "").strip() if isinstance(parsed, dict) else ""
+        if status == "revised" and not corrected_answer and not corrected_explanation:
             status = "unverified"
 
         issues = parsed.get("issues") if isinstance(parsed, dict) else []
         normalized_issues = [str(issue).strip() for issue in issues if str(issue).strip()] if isinstance(issues, list) else []
+        evidence_requests = parsed.get("evidenceRequests") if isinstance(parsed, dict) else []
+        normalized_requests = (
+            [str(item).strip() for item in evidence_requests if str(item).strip()]
+            if isinstance(evidence_requests, list)
+            else []
+        )
+        if status == "needs_more_evidence" and not normalized_requests:
+            status = "unverified"
         try:
             confidence = float(parsed.get("confidence", 0)) if isinstance(parsed, dict) else 0
         except (TypeError, ValueError):
@@ -201,8 +227,15 @@ class GraphChatAnswerVerifier:
             "model": self.model,
             "issues": normalized_issues[:5],
             "correctedAnswer": corrected_answer,
+            "correctedAiExplanation": corrected_explanation,
+            "evidenceRequests": normalized_requests[:5],
             "confidence": max(0, min(1, confidence)),
             "originalAnswerChanged": bool(status == "revised" and corrected_answer and corrected_answer != fallback_answer),
+            "originalExplanationChanged": bool(
+                status == "revised"
+                and corrected_explanation
+                and corrected_explanation != fallback_explanation
+            ),
         }
 
     # Logs verifier status for operational visibility.
@@ -214,6 +247,7 @@ class GraphChatAnswerVerifier:
             f"model={verification.get('model')} "
             f"issues={len(verification.get('issues') or [])} "
             f"changed={verification.get('originalAnswerChanged')} "
+            f"explanation_changed={verification.get('originalExplanationChanged')} "
             f"confidence={verification.get('confidence')}"
         )
 

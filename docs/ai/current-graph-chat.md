@@ -12,7 +12,8 @@ Prometheus fallback design. For durable repo rules, see `AGENTS.md`.
 
 ## Current AI Graph Chat
 
-The current graph chat is a bounded investigation workflow backed by a configured AI model,
+The current graph chat is a bounded investigation workflow backed by separate
+AI agent, reasoning, and verifier model roles,
 LangGraph, LangChain `StructuredTool` wrappers, Neo4j graph services, Postgres
 session and shared long-term memory, answer verification, and frontend-ready structured
 references.
@@ -21,18 +22,20 @@ Current implementation:
 
 ```text
 backend/app/services/graph_chat/chat_service.py
--> backend/app/services/ai_agent/graph_chat_workflow.py
--> backend/app/services/ai_agent/tool_providers.py
--> backend/app/services/ai_agent/session_memory_tool_provider.py
+-> backend/app/services/ai_agent/langgraph_workflow/
+-> backend/app/services/ai_agent/tools/
+-> backend/app/services/ai_model/ai_clients.py
 ```
 
-The compiled LangGraph workflow uses these ReAct-style nodes:
+The compiled LangGraph workflow uses these staged nodes:
 
 ```text
 prepare_request
--> agent
--> tools
--> agent
+-> ai_agent
+<-> tools
+-> reasoning
+-> verifier
+   -> ai_agent when more evidence is required
 -> normalize_evidence
 -> finalize
 ```
@@ -43,8 +46,33 @@ Unsafe or unsupported states route to:
 unsupported
 ```
 
-The browser and model do not run database queries directly. The frontend calls
-FastAPI, the model chooses from approved tools, and backend services own query
+`AI_AGENT` is the model-name setting for the OpenAI-compatible tool
+orchestrator. It can request only registered tools and produces a structured
+answer draft. `AI_MODEL_NAME` receives the draft and collected evidence but no
+tools, then writes the final answer. `AI_VERIFIER_MODEL` receives that answer,
+the explanation, authoritative tool trace, graph data, and historical memory.
+It can approve, revise, or request specific additional evidence.
+
+For successful investigations, the staged pipeline preserves the established
+frontend presentation. `answer` is the detailed narrative rendered below the
+UI's existing Summary label, while authoritative structured `data` is rendered
+separately as Results. `aiExplanation` contains Impact Analysis Summary, Key
+Observations, and Recommended Next Steps. `AI_AGENT` improves tool selection
+and prepares a complete evidence brief; it does not redefine the final voice
+or layout. The writer receives full recalled-memory records and up to ten
+representative graph items. Report claims retain returned citations; recalled
+memories are named and explicitly labeled as historical advisory context. The
+verifier checks both the summary and explanation and may revise either.
+Incident and impact investigations also request a focused uploaded-evidence
+search when available, so relevant internal reports can be summarized rather
+than silently omitted.
+
+The workflow permits at most ten tool executions and three reasoning/verifier
+passes. Agent, reasoning, verifier, malformed-output, or budget failures use
+the deterministic direct graph-tool fallback when it can answer safely.
+
+The browser and models do not run database queries directly. The frontend calls
+FastAPI, `AI_AGENT` chooses from approved tools, and backend services own query
 construction and execution.
 
 ## Historical Memory Verification

@@ -99,7 +99,7 @@ Important behavior:
   uses cascade delete when the memory is deleted.
 - `UNIQUE (memory_id, chunk_index)` prevents duplicate chunk positions for one
   memory.
-- `embedding` uses `vector(768)` and has an HNSW cosine index for semantic
+- `embedding` uses `halfvec(2560)` and has an HNSW cosine index for semantic
   chunk recall.
 - `scope_id` makes chunk retrieval align with shared team/workspace memory
   visibility rather than individual `user_id` visibility.
@@ -120,7 +120,7 @@ Columns:
 | `metadata` | `JSONB` | Chunk metadata such as memory type, system IDs, and token window. |
 | `embedding_provider` | `TEXT` | Provider used to create the chunk embedding. |
 | `embedding_model` | `TEXT` | Embedding model used for the chunk. |
-| `embedding` | `vector(768)` | pgvector embedding for semantic chunk search. |
+| `embedding` | `halfvec(2560)` | pgvector embedding for semantic chunk search. |
 | `embedding_updated_at` | `TIMESTAMPTZ` | Timestamp of the last chunk embedding write. |
 | `created_at` | `TIMESTAMPTZ` | Timestamp when the chunk was inserted. |
 

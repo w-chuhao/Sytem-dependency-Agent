@@ -22,6 +22,7 @@ class EvidencePromotionRequest(BaseModel):
     title: str = ""
     summary: str = ""
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+    systemIds: list[str] = Field(default_factory=list)
     selectedReferences: list[dict[str, Any]] = Field(default_factory=list)
 
 
@@ -103,6 +104,6 @@ def search_evidence(request: EvidenceSearchRequest, service: EvidenceService = D
 @router.post("/sources/{source_id}/promote")
 def promote_source(source_id: str, request: EvidencePromotionRequest, service: EvidenceService = Depends(get_evidence_service)) -> dict[str, Any]:
     try:
-        return service.promote(source_id, user_id=request.userId, scope_id=request.scopeId, memory_type=request.memoryType, title=request.title, summary=request.summary, confidence=request.confidence, selected_references=request.selectedReferences)
+        return service.promote(source_id, user_id=request.userId, scope_id=request.scopeId, memory_type=request.memoryType, title=request.title, summary=request.summary, confidence=request.confidence, system_ids=request.systemIds, selected_references=request.selectedReferences)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error

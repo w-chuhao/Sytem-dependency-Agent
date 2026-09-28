@@ -22,6 +22,6 @@ export function generateEvidenceMemoryDraft(sourceId: string) {
   return fetchJson<any>(`${EVIDENCE_BASE}/sources/${encodeURIComponent(sourceId)}/memory-draft`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
 }
 
-export function promoteEvidenceSource(sourceId: string, payload: { userId: string; memoryType: string; title: string; summary: string; confidence: number; selectedReferences: object[] }) {
+export function promoteEvidenceSource(sourceId: string, payload: { userId: string; memoryType: string; title: string; summary: string; confidence: number; systemIds: string[]; selectedReferences: object[] }) {
   return fetchJson<any>(`${EVIDENCE_BASE}/sources/${encodeURIComponent(sourceId)}/promote`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
 }

@@ -12,8 +12,9 @@ Prometheus fallback design. For durable repo rules, see `AGENTS.md`.
 
 ## Current AI Graph Chat
 
-The current graph chat is a bounded investigation workflow backed by a configured AI model,
-LangGraph, LangChain `StructuredTool` wrappers, Neo4j graph services, Postgres
+The current graph chat is a bounded investigation workflow backed by separate
+AI-agent, reasoning, and verifier model roles, LangGraph, LangChain
+`StructuredTool` wrappers, Neo4j graph services, Postgres
 session and shared long-term memory, answer verification, and frontend-ready structured
 references.
 
@@ -26,13 +27,15 @@ backend/app/services/graph_chat/chat_service.py
 -> backend/app/services/ai_agent/session_memory_tool_provider.py
 ```
 
-The compiled LangGraph workflow uses these ReAct-style nodes:
+The compiled LangGraph workflow uses these staged nodes:
 
 ```text
 prepare_request
--> agent
--> tools
--> agent
+-> ai_agent
+<-> tools
+-> reasoning
+-> verifier
+   -> ai_agent when more evidence is required
 -> normalize_evidence
 -> finalize
 ```
@@ -43,9 +46,25 @@ Unsafe or unsupported states route to:
 unsupported
 ```
 
-The browser and model do not run database queries directly. The frontend calls
-FastAPI, the model chooses from approved tools, and backend services own query
-construction and execution.
+`AI_AGENT` chooses only registered tools and produces a grounded draft.
+`AI_MODEL_NAME` receives no tools and writes the final answer, which
+`AI_VERIFIER_MODEL` approves, revises, or sends back for more evidence. The
+browser and models do not run database queries directly; backend services own
+query construction and execution.
+
+Successful investigations preserve the established frontend presentation.
+`answer` is the detailed narrative rendered below the UI's existing Summary
+label, while authoritative structured `data` is rendered separately as
+Results. `aiExplanation` contains Impact Analysis Summary, Key Observations,
+and Recommended Next Steps. `AI_AGENT` improves tool selection and prepares a
+complete evidence brief; it does not redefine the final voice or layout. The
+writer receives full recalled-memory records and up to ten representative
+graph items. Report claims retain returned citations; memories are named and
+explicitly labeled as historical advisory context. The verifier checks both
+the summary and explanation and may revise either.
+Incident and impact investigations also request a focused uploaded-evidence
+search when available, so relevant internal reports can be summarized rather
+than silently omitted.
 
 ## Historical Memory Verification
 

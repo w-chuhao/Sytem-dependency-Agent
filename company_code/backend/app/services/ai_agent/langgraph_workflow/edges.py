@@ -9,14 +9,15 @@ class LangGraphWorkflowEdgeMixin:
 
     def _should_start_with_evidence(self, state: AgentState) -> str:
         """Start operational-document questions with the knowledge base."""
-        return "tools" if state.get("status") == "tool_call" else "agent"
+        return "tools" if state.get("status") == "tool_call" else "ai_agent"
 
-    # Decides the next LangGraph edge after the agent response.
-    def _should_continue_after_agent(self, state: AgentState) -> str:
-        """Internal helper for should continue after agent."""
+    def _should_continue_after_ai_agent(self, state: AgentState) -> str:
+        """Route an AI agent action to tools, reasoning, or a safe terminal state."""
         status = state.get("status")
         if status == "tool_call":
             return "tools"
+        if status == "answer_draft":
+            return "reasoning"
         if status == "final_answer":
             return "finalize"
         return "unsupported"
@@ -30,4 +31,23 @@ class LangGraphWorkflowEdgeMixin:
             return "finalize"
         if int(state.get("stepCount") or 0) >= int(state.get("maxSteps") or AGENT_MAX_STEPS):
             return "unsupported"
-        return "agent"
+        return "ai_agent"
+
+    def _should_continue_after_reasoning(self, state: AgentState) -> str:
+        """Always verify a normal reasoning-model answer."""
+        if state.get("status") == "final_answer":
+            return "verifier"
+        return "unsupported"
+
+    def _should_continue_after_verifier(self, state: AgentState) -> str:
+        """Accept approved/revised answers or return evidence gaps to AI_AGENT."""
+        status = state.get("status")
+        if status == "final_answer":
+            return "finalize"
+        if status == "needs_more_evidence":
+            if int(state.get("reviewCount") or 0) >= int(state.get("maxReviewCycles") or 0):
+                return "unsupported"
+            if int(state.get("stepCount") or 0) >= int(state.get("maxSteps") or AGENT_MAX_STEPS):
+                return "unsupported"
+            return "ai_agent"
+        return "unsupported"

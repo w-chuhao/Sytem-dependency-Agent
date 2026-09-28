@@ -42,6 +42,14 @@ class EvidenceRepository:
     def source_any(self, source_id: UUID) -> dict[str, Any] | None:
         return self._row("SELECT * FROM evidence_sources WHERE id = %s AND status <> 'deleted'", (source_id,))
 
+    def child_sources(self, parent_source_id: UUID, scope_id: str) -> list[dict[str, Any]]:
+        """Return active child evidence sources for one mixed-document parent in scope."""
+        return self._rows("""
+            SELECT * FROM evidence_sources
+            WHERE parent_source_id = %s AND scope_id = %s AND status <> 'deleted'
+            ORDER BY created_at ASC
+        """, (parent_source_id, scope_id))
+
     def source_systems(self, source_id: UUID) -> list[dict[str, Any]]:
         return self._rows("SELECT system_id AS \"systemId\", association_origin AS origin FROM evidence_source_systems WHERE source_id = %s ORDER BY system_id", (source_id,))
 
@@ -88,7 +96,7 @@ class EvidenceRepository:
 
     def insert_chunks(self, chunks: list[dict[str, Any]]) -> None:
         self._insert_many("""INSERT INTO evidence_chunks (id, source_id, chunk_index, chunk_text, citation_label, token_count, metadata, embedding_provider, embedding_model, embedding)
-            VALUES (%(id)s, %(source_id)s, %(chunk_index)s, %(chunk_text)s, %(citation_label)s, %(token_count)s, %(metadata)s, %(embedding_provider)s, %(embedding_model)s, %(embedding)s::vector)""", chunks, ("metadata",))
+            VALUES (%(id)s, %(source_id)s, %(chunk_index)s, %(chunk_text)s, %(citation_label)s, %(token_count)s, %(metadata)s, %(embedding_provider)s, %(embedding_model)s, %(embedding)s::halfvec)""", chunks, ("metadata",))
 
     def top_chunks_for_memory_link(
         self,
@@ -106,7 +114,7 @@ class EvidenceRepository:
               AND source.id = %(source_id)s
               AND source.status = 'active'
               AND chunk.embedding IS NOT NULL
-            ORDER BY chunk.embedding <=> %(embedding)s::vector
+            ORDER BY chunk.embedding <=> %(embedding)s::halfvec
             LIMIT %(limit)s
         """, {
             "scope_id": scope_id,
@@ -130,8 +138,8 @@ class EvidenceRepository:
                       WHERE systems.source_id = source.id AND systems.system_id = ANY(%(system_ids)s::text[])
                   ))
             ), semantic AS (
-                SELECT id, 1 - (embedding <=> %(embedding)s::vector) AS semantic_score
-                FROM scoped WHERE embedding IS NOT NULL ORDER BY embedding <=> %(embedding)s::vector LIMIT %(candidate_limit)s
+                SELECT id, 1 - (embedding <=> %(embedding)s::halfvec) AS semantic_score
+                FROM scoped WHERE embedding IS NOT NULL ORDER BY embedding <=> %(embedding)s::halfvec LIMIT %(candidate_limit)s
             ), lexical AS (
                 SELECT id, ts_rank_cd(search_vector, websearch_to_tsquery('english', %(query)s)) AS lexical_score
                 FROM scoped WHERE search_vector @@ websearch_to_tsquery('english', %(query)s)

@@ -1,0 +1,309 @@
+"""Service-layer orchestration for graph chat."""
+
+from typing import Any
+
+from ...ai_agent import LangGraphInvestigationAgentRunner
+from ...ai_model import AITextClient, GraphExplanationService
+from ...graph import (
+    DestructiveGraphRequestPolicy,
+    GraphChatAnswerVerifier,
+    GraphChatPromptBuilder,
+    GraphService,
+    SystemReferenceResolver,
+)
+from ..intent_routing import GraphIntentClassifier, GraphToolRoutingPolicy
+from ...memory import GraphChatMemoryCoordinator, LongTermMemoryService, MemoryCurationService, PostgresSessionService
+from ..response_builders import GraphChatHistoryNormalizer, GraphChatResponseFactory
+from ..tool_explanations import GraphToolExplanationBuilder
+from ..verification_policy import GraphAnswerVerificationPolicy
+from .direct_tools import format_list_answer, run_direct_graph_tool, summarize_direct_tool_result
+from .routing import (
+    append_route_reason,
+    apply_route_safety_overrides,
+    classify_route,
+    current_session_system_ids,
+    looks_like_resolution_update,
+    route_confidence,
+)
+from .verification import (
+    authoritative_verification_tool_trace,
+    uses_only_memory_or_resolution_tools,
+    verify_graph_agent_result,
+)
+
+
+class GraphChatService:
+    """Coordinate graph chat routing, tool execution, and safe responses."""
+
+    def __init__(
+        self,
+        graph_service: GraphService | None = None,
+        model_client: AITextClient | None = None,
+        verifier: GraphChatAnswerVerifier | None = None,
+        prompt_builder: GraphChatPromptBuilder | None = None,
+        explanation_service: GraphExplanationService | None = None,
+        agent_runner: LangGraphInvestigationAgentRunner | None = None,
+        routing_policy: GraphToolRoutingPolicy | None = None,
+        intent_classifier: GraphIntentClassifier | None = None,
+        response_factory: GraphChatResponseFactory | None = None,
+        history_normalizer: GraphChatHistoryNormalizer | None = None,
+        explanation_builder: GraphToolExplanationBuilder | None = None,
+        verification_policy: GraphAnswerVerificationPolicy | None = None,
+        session_service: PostgresSessionService | None = None,
+        long_term_memory_service: LongTermMemoryService | None = None,
+        memory_coordinator: GraphChatMemoryCoordinator | None = None,
+        memory_curation_service: MemoryCurationService | None = None,
+    ):
+        """Initialize graph chat collaborators with safe defaults."""
+        self.graph_service = graph_service or GraphService()
+        self.model_client = model_client or AITextClient()
+        self.verifier = verifier or GraphChatAnswerVerifier()
+        self.prompt_builder = prompt_builder or GraphChatPromptBuilder()
+        self.explanation_service = explanation_service or GraphExplanationService()
+        self.resolver = SystemReferenceResolver(self.graph_service)
+        self.destructive_policy = DestructiveGraphRequestPolicy()
+        self.agent_runner = agent_runner or LangGraphInvestigationAgentRunner()
+        self.routing_policy = routing_policy or GraphToolRoutingPolicy()
+        self.intent_classifier = intent_classifier or GraphIntentClassifier(self.model_client)
+        self.response_factory = response_factory or GraphChatResponseFactory(
+            self.model_client,
+            self.prompt_builder,
+        )
+        self.history_normalizer = history_normalizer or GraphChatHistoryNormalizer()
+        self.explanation_builder = explanation_builder or GraphToolExplanationBuilder(self.explanation_service)
+        self.verification_policy = verification_policy or GraphAnswerVerificationPolicy()
+        self.memory_coordinator = memory_coordinator or GraphChatMemoryCoordinator(
+            session_service=session_service,
+            long_term_memory_service=long_term_memory_service,
+            history_normalizer=self.history_normalizer,
+        )
+        self.memory_curation_service = memory_curation_service or MemoryCurationService(self.model_client, self.resolver)
+
+    def answer_graph_query(
+        self,
+        question: str,
+        history: list[dict[str, Any]] | None = None,
+        user_id: str = "",
+        session_id: str = "",
+    ) -> dict[str, Any]:
+        """Answer one graph-chat question with structured response metadata."""
+        normalized_question = str(question or "").strip()
+        normalized_history = self._normalize_history(history)
+        if not normalized_question:
+            raise ValueError("question is required.")
+
+        disabled_write_request = self.destructive_policy.detect(normalized_question)
+        if disabled_write_request:
+            return self._build_disabled_write_response(normalized_question, normalized_history, disabled_write_request)
+
+        normalized_session_id = str(session_id or "").strip()
+        if not normalized_session_id and self.routing_policy.has_generic_intent(normalized_question):
+            route_decision = {
+                "route": "generic_chat",
+                "confidence": 1,
+                "reason": "Backend override: matched deterministic generic chat pattern before session creation.",
+                "possibleGraphIntent": "unknown",
+            }
+            return self._build_non_graph_response(normalized_question, normalized_history, route_decision)
+
+        memory_context = self.memory_coordinator.prepare(user_id, session_id, normalized_question)
+        if memory_context:
+            normalized_history = memory_context["history"]
+        session_state = memory_context.get("sessionState", {}) if memory_context else {}
+
+        route_decision = self._classify_route(normalized_question, normalized_history, session_state)
+        if route_decision["route"] == "memory_curation":
+            if not memory_context:
+                return {
+                    "status": "unsupported",
+                    "intent": "memoryCuration",
+                    "message": "Long-term memory curation requires a userId.",
+                    "answer": "I can curate this as long-term memory only when the request includes a userId, because memory proposals need durable session attribution before they can enter the pipeline.",
+                    "data": None,
+                    "toolTrace": [],
+                    "longTermMemoryProposals": [],
+                    "routeDecision": route_decision,
+                }
+            response = self.memory_curation_service.curate(normalized_question, normalized_history, self.resolver)
+            response["routeDecision"] = route_decision
+            return self.memory_coordinator.finalize(memory_context, normalized_question, response)
+
+        if route_decision["route"] != "graph_query":
+            if route_decision["route"] == "needs_clarification":
+                response = self._build_non_graph_response(normalized_question, normalized_history, route_decision)
+                return self.memory_coordinator.finalize(memory_context, normalized_question, response)
+            response = self._build_non_graph_response(normalized_question, normalized_history, route_decision)
+            return response
+
+        agent_result = self._run_graph_tool_agent(
+            normalized_question,
+            normalized_history,
+            memory_context,
+            route_decision.get("incidentFrame"),
+            evidence_first=bool(route_decision.get("evidenceFirst")),
+        )
+        if agent_result:
+            response = self._verify_graph_agent_result(normalized_question, agent_result)
+            response["routeDecision"] = route_decision
+            return self.memory_coordinator.finalize(memory_context, normalized_question, response)
+
+        direct_tool_response = self._run_direct_graph_tool(normalized_question, force=True)
+        if direct_tool_response:
+            response = self._verify_graph_agent_result(normalized_question, direct_tool_response)
+            response["routeDecision"] = route_decision
+            return self.memory_coordinator.finalize(memory_context, normalized_question, response)
+
+        response = {
+            "status": "unsupported",
+            "intent": "graphToolAgentFallback",
+            "message": "The graph agent could not complete this request safely.",
+            "reason": "The primary read-only graph agent failed or returned invalid output.",
+            "answer": self._synthesize_safe_query_failure_answer(
+                normalized_question,
+                normalized_history,
+                "The primary read-only graph agent could not produce a safe answer for this request.",
+            ),
+            "routeDecision": route_decision,
+        }
+        return self.memory_coordinator.finalize(memory_context, normalized_question, response)
+
+    def _run_graph_tool_agent(
+        self,
+        question: str,
+        history: list[dict[str, Any]],
+        memory_context: dict[str, Any] | None = None,
+        incident_frame: dict[str, Any] | None = None,
+        evidence_first: bool = False,
+    ) -> dict[str, Any] | None:
+        """Run the LangGraph tool loop for one graph-chat question."""
+        try:
+            agent_result = self.agent_runner.run(
+                question,
+                history,
+                self.graph_service,
+                self.resolver,
+                user_id=memory_context.get("userId", "") if memory_context else "",
+                session_id=memory_context.get("sessionId", "") if memory_context else "",
+                session_state=memory_context.get("sessionState", {}) if memory_context else {},
+                session_events=memory_context.get("sessionEvents", []) if memory_context else [],
+                long_term_memory_service=(
+                    self.memory_coordinator.long_term_memory_service if memory_context else None
+                ),
+                incident_frame=incident_frame or {},
+                evidence_first=evidence_first or self.routing_policy.has_evidence_intent(question),
+            )
+            agent_result["aiExplanation"] = self._synthesize_graph_tool_explanation(
+                question,
+                history,
+                agent_result.get("toolTrace") or [],
+                agent_result.get("data"),
+                agent_result.get("memoryReferences") or [],
+            )
+            return agent_result
+        except Exception as error:
+            print("[LangGraph] investigation agent failed:", str(error))
+            return None
+
+    def _run_direct_graph_tool(self, question: str, force: bool = False) -> dict[str, Any] | None:
+        """Execute a deterministic graph tool without entering the LLM tool loop."""
+        return run_direct_graph_tool(self.graph_service, self.routing_policy, question, force=force)
+
+    def _format_list_answer(self, label: str, values: list[Any]) -> str:
+        """Format a compact list answer for deterministic tool responses."""
+        return format_list_answer(label, values)
+
+    def _summarize_direct_tool_result(self, data: Any) -> Any:
+        """Summarize deterministic tool output for traces and verification."""
+        return summarize_direct_tool_result(data)
+
+    def _classify_route(
+        self,
+        question: str,
+        history: list[dict[str, Any]],
+        session_state: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Classify whether the request should enter the graph-agent tool loop."""
+        return classify_route(self.intent_classifier, self.routing_policy, question, history, session_state)
+
+    def _apply_route_safety_overrides(
+        self,
+        question: str,
+        route_decision: dict[str, Any],
+        session_state: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Apply backend-owned routing overrides after classifier output."""
+        return apply_route_safety_overrides(self.routing_policy, question, route_decision, session_state)
+
+    def _looks_like_resolution_update(self, question: str) -> bool:
+        """Detect whether generic wording is actually a graph follow-up."""
+        return looks_like_resolution_update(question)
+
+    def _current_session_system_ids(self, session_state: dict[str, Any]) -> list[str]:
+        """Return grounded system ids from current session state."""
+        return current_session_system_ids(session_state)
+
+    def _append_route_reason(self, route_decision: dict[str, Any], reason: str) -> str:
+        """Append a backend route override reason."""
+        return append_route_reason(route_decision, reason)
+
+    def _route_confidence(self, route_decision: dict[str, Any]) -> float:
+        """Return route confidence clamped into the valid range."""
+        return route_confidence(route_decision)
+
+    def _build_non_graph_response(
+        self,
+        question: str,
+        history: list[dict[str, Any]],
+        route_decision: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Send non-graph questions to the model without exposing graph tools."""
+        return self.response_factory.build_non_graph_response(question, history, route_decision)
+
+    def _synthesize_graph_tool_explanation(
+        self,
+        question: str,
+        history: list[dict[str, Any]],
+        tool_trace: list[dict[str, Any]],
+        graph_data: Any,
+        memory_references: list[dict[str, Any]] | None = None,
+    ) -> str:
+        """Ask the explanation service to describe the graph result behind an answer."""
+        return self.explanation_builder.synthesize(question, history, tool_trace, graph_data, memory_references or [])
+
+    def _verify_graph_agent_result(self, question: str, agent_result: dict[str, Any]) -> dict[str, Any]:
+        """Run verification for graph answers that need extra grounding checks."""
+        return verify_graph_agent_result(self.verifier, self.verification_policy, question, agent_result)
+
+    def _uses_only_memory_or_resolution_tools(self, agent_result: dict[str, Any]) -> bool:
+        """Detect answers grounded only in memory or resolution helper tools."""
+        return uses_only_memory_or_resolution_tools(agent_result)
+
+    def _authoritative_verification_tool_trace(self, agent_result: dict[str, Any]) -> list[dict[str, Any]]:
+        """Strip non-authoritative tools before verifier execution."""
+        return authoritative_verification_tool_trace(agent_result)
+
+    def _should_verify_graph_answer(self, question: str, agent_result: dict[str, Any]) -> bool:
+        """Decide whether the answer needs the extra verifier model call."""
+        return self.verification_policy.should_verify(question, agent_result)
+
+    def _synthesize_safe_query_failure_answer(
+        self,
+        question: str,
+        history: list[dict[str, Any]],
+        failure_reason: str,
+    ) -> str:
+        """Build a helpful response when graph query execution cannot proceed."""
+        return self.response_factory.synthesize_safe_query_failure_answer(question, history, failure_reason)
+
+    def _build_disabled_write_response(
+        self,
+        question: str,
+        history: list[dict[str, Any]],
+        disabled_request: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Return a safe response for write or destructive graph requests."""
+        return self.response_factory.build_disabled_write_response(question, history, disabled_request)
+
+    def _normalize_history(self, history: Any) -> list[dict[str, Any]]:
+        """Normalize chat history into a compact list of recent turns."""
+        return self.history_normalizer.normalize(history)

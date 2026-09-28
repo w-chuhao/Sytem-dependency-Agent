@@ -132,6 +132,53 @@ def test_docx_table_keeps_the_heading_that_precedes_it_in_document_order(tmp_pat
     assert mitigation_chunks[0].metadata["tableNumbers"] == [1]
 
 
+def test_docx_heading_without_content_is_not_indexed_as_evidence(tmp_path):
+    Document = pytest.importorskip("docx").Document
+    path = tmp_path / "headings.docx"
+    document = Document()
+    document.add_heading("Obsolete appendix", level=1)
+    document.add_heading("Mitigation actions", level=1)
+    document.add_paragraph("Increase the retry timeout to 30 seconds.")
+    document.save(path)
+
+    _text, chunks = EvidenceDocumentProcessor().process_document(path, "headings.docx")
+
+    content_chunks = [chunk for chunk in chunks if chunk.metadata.get("chunkType") != "document_profile"]
+    assert all(chunk.text != "# Obsolete appendix" for chunk in content_chunks)
+    assert any("Increase the retry timeout" in chunk.text for chunk in content_chunks)
+
+
+def test_docx_ingestion_creates_a_citeable_document_profile_chunk(tmp_path):
+    """Explicit document properties and labelled table facts become searchable profile evidence."""
+    Document = pytest.importorskip("docx").Document
+    path = tmp_path / "maintenance.docx"
+    document = Document()
+    document.core_properties.author = "Alex Author"
+    document.add_heading("XXX Maintenance Plan", level=1)
+    table = document.add_table(rows=3, cols=2)
+    table.cell(0, 0).text = "Owner"
+    table.cell(0, 1).text = "Platform Operations"
+    table.cell(1, 0).text = "Prepared by"
+    table.cell(1, 1).text = "Jane Doe"
+    table.cell(2, 0).text = "Version"
+    table.cell(2, 1).text = "2.1"
+    document.save(path)
+
+    _text, chunks = EvidenceDocumentProcessor().process_document(path, "maintenance.docx")
+
+    profile = chunks[0]
+    assert profile.metadata["chunkType"] == "document_profile"
+    assert profile.metadata["documentProfile"] == {
+        "title": "XXX Maintenance Plan",
+        "owner": "Platform Operations",
+        "preparer": "Jane Doe",
+        "version": "2.1",
+        "author": "Alex Author",
+    }
+    assert "Owner: Platform Operations" in profile.text
+    assert profile.metadata["profileProvenance"]["owner"] == "labelled document content"
+
+
 def test_docx_sections_keep_heading_boundaries_and_selected_provenance(tmp_path):
     Document = pytest.importorskip("docx").Document
     path = tmp_path / "mixed.docx"
@@ -170,7 +217,8 @@ def test_pdf_extraction_preserves_page_numbers_without_docling(tmp_path, monkeyp
     text, chunks = EvidenceDocumentProcessor().process_document(path, "incident.pdf")
 
     assert text == "First page\n\nSecond page"
-    assert [chunk.metadata["pageNumbers"] for chunk in chunks] == [[1], [2]]
+    content_chunks = [chunk for chunk in chunks if chunk.metadata.get("chunkType") != "document_profile"]
+    assert [chunk.metadata["pageNumbers"] for chunk in content_chunks] == [[1], [2]]
 
 
 def test_document_processing_fails_without_legacy_parser_fallback():
@@ -243,6 +291,93 @@ def test_hybrid_retrieval_returns_table_and_system_context():
 
     assert result["tableNumbers"] == [2]
     assert result["systemIds"] == ["payment-api"]
+
+
+def test_hybrid_retrieval_prefers_profile_chunks_for_owner_questions():
+    class Repository:
+        def search_hybrid_chunks(self, **_kwargs):
+            return [
+                {
+                    "id": "content", "source_id": "source", "chunk_text": "Maintenance steps.",
+                    "citation_label": "maintenance.docx · Steps", "metadata": {"filename": "maintenance.docx"},
+                    "semantic_score": 0.9, "lexical_score": 0.9,
+                },
+                {
+                    "id": "profile", "source_id": "source", "chunk_text": "Document profile\nOwner: Platform Operations",
+                    "citation_label": "maintenance.docx · document profile",
+                    "metadata": {
+                        "filename": "maintenance.docx", "chunkType": "document_profile",
+                        "documentProfile": {"owner": "Platform Operations"},
+                        "profileProvenance": {"owner": "labelled document content"},
+                    },
+                    "semantic_score": 0.8, "lexical_score": 0.8,
+                },
+            ]
+
+    class Embeddings:
+        def embed_text(self, *_args): return [0.0] * 768
+
+    result = EvidenceRetrievalService(Repository(), Embeddings(), embedding_dimensions=768).search(
+        query="Who is the owner of the maintenance plan?", scope_id="team-a", limit=1,
+    )[0]
+
+    assert result["chunkId"] == "profile"
+    assert result["chunkType"] == "document_profile"
+    assert result["documentProfile"]["owner"] == "Platform Operations"
+
+
+def test_hybrid_retrieval_excludes_profiles_and_legacy_headings_for_content_questions():
+    class Repository:
+        def search_hybrid_chunks(self, **_kwargs):
+            return [
+                {
+                    "id": "profile", "source_id": "source", "chunk_text": "Document profile\nTitle: Maintenance plan",
+                    "citation_label": "maintenance.docx · document profile",
+                    "metadata": {"filename": "maintenance.docx", "chunkType": "document_profile"},
+                    "semantic_score": 0.95, "lexical_score": 0.8,
+                },
+                {
+                    "id": "heading", "source_id": "source", "chunk_text": "# Mitigation actions",
+                    "citation_label": "maintenance.docx · Mitigation actions",
+                    "metadata": {"filename": "maintenance.docx"},
+                    "semantic_score": 0.94, "lexical_score": 0.7,
+                },
+                {
+                    "id": "content", "source_id": "source", "chunk_text": "Increase the retry timeout to 30 seconds.",
+                    "citation_label": "maintenance.docx · Mitigation actions",
+                    "metadata": {"filename": "maintenance.docx"},
+                    "semantic_score": 0.70, "lexical_score": 0.4,
+                },
+            ]
+
+    class Embeddings:
+        def embed_text(self, *_args): return [0.0] * 768
+
+    results = EvidenceRetrievalService(Repository(), Embeddings(), embedding_dimensions=768).search(
+        query="What mitigation is recommended?", scope_id="team-a", limit=3,
+    )
+
+    assert [item["chunkId"] for item in results] == ["content"]
+    assert results[0]["retrievalDiagnostics"]["candidateSources"] == ["semantic", "lexical"]
+
+
+def test_hybrid_retrieval_returns_no_evidence_for_low_semantic_noise():
+    class Repository:
+        def search_hybrid_chunks(self, **_kwargs):
+            return [{
+                "id": "noise", "source_id": "source", "chunk_text": "Unrelated appendix prose.",
+                "citation_label": "report.docx · Appendix", "metadata": {"filename": "report.docx"},
+                "semantic_score": 0.29, "lexical_score": 0,
+            }]
+
+    class Embeddings:
+        def embed_text(self, *_args): return [0.0] * 768
+
+    results = EvidenceRetrievalService(Repository(), Embeddings(), embedding_dimensions=768).search(
+        query="What mitigation is recommended?", scope_id="team-a", limit=3,
+    )
+
+    assert results == []
 
 
 def test_evidence_agent_tool_is_registered_as_read_only():

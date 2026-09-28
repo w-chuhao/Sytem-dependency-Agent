@@ -1,12 +1,24 @@
 # Evidence RAG Evaluation Cases
 
-`evaluation_cases.template.json` is a fill-in template for the first evidence-RAG benchmark. Copy it to a local file such as `evaluation_cases.json`, replace every value wrapped in angle brackets, and add cases from your own uploaded evidence.
+The evaluator reads the company-local `evaluation_cases.json`. Keep this filled
+file outside source transfers and Git because it contains internal evidence
+identifiers and expected answers. `evaluation_cases.sample.json` remains an
+optional checked-in starting point, but the test suite does not require or load
+the sample file.
 
-Each case records the user question, the evidence expected to support it, and the expected answer or abstention. Start with 75 to 150 cases. Include a meaningful mix of direct document questions, exact identifiers, follow-up questions, graph-plus-document questions, and questions that should return insufficient evidence.
+Each case records the user question, the evidence expected to support it, and the
+expected answer or abstention. This runner is deliberately **document-only**:
+it retrieves one chunk (Rank 1), gives only that chunk to the configured text
+model, and saves the generated answer beside it. It does not run graph,
+dependency, memory, or other tools. Start with 75 to 150 direct-document,
+identifier, follow-up, and insufficient-evidence cases.
 
-Use `POST /api/evidence/search` with the question and source scope to find the real `sourceId` values. Do not use the template's placeholder IDs in a benchmark run.
+Use `POST /api/evidence/search` with the question to find the real `sourceId` values.
 
-For `answer` cases, `expectedAnswerSpans` should be short excerpts that occur in the expected evidence chunks. They are evaluation assertions, not the complete response that the assistant must produce.
+For `answer` cases, `expectedAnswerSpans` are the short factual phrases that
+must occur in the generated answer. Use a distinctive phrase such as `30
+seconds`, not a whole evidence paragraph: the model may safely paraphrase the
+source. Matching normalizes whitespace.
 
 For `insufficient_evidence` cases, leave `expectedSourceIds`, `expectedChunkIds`, and `expectedAnswerSpans` empty. These cases measure whether the system avoids confident but unrelated answers.
 
@@ -38,17 +50,29 @@ After the source is confirmed and processed, you can also search it through
 }
 ```
 
-Copy only `sourceId` into `expectedSourceIds` for the initial benchmark. The
-minimum fields for an answer case are `expectedSourceIds` and
-`expectedAnswerSpans`. Keep `expectedChunkIds` and `expectedCitations` empty
-unless you specifically need to measure exact-passage ranking; those values can
-change after a document is re-chunked or re-indexed.
+`expectedSourceIds` is optional for answer cases. Start with `[]` when you do
+not yet know which source should win; inspect the Rank-1 source in the report,
+then add its ID back as a strict source assertion after review.
+`expectedAnswerSpans` remains required for
+answer cases. Keep `expectedChunkIds` and `expectedCitations` empty unless you
+specifically need to measure exact-passage ranking; those values can change
+after a document is re-chunked or re-indexed.
 
 `systemIds` is passed to the current retrieval service as an optional filter.
-Use a real system ID only when the document has been associated with that
-system; otherwise use an empty list. `filters`, `conversationHistory`, and
+Leave it as `[]` to search all active evidence. Retrieved results still report
+their confirmed `systemIds` in the evaluation JSON as `returnedSystemIds`.
+`filters`, `conversationHistory`, and
 `standaloneRetrievalQuery` are recorded for future evaluation work but are not
-applied by the current evidence-only runner.
+applied by the current document-only runner.
+
+Do not treat `filters` as a retrieval constraint yet. In particular,
+`documentType` and `status` in a case do not change the query: the service
+always searches active sources and does not support document-type filtering.
+Keep them empty until corresponding retrieval filters are implemented.
+
+The evaluator intentionally makes one retrieval call only. If a case returns
+zero results with `systemIds`, investigate source-to-system associations in a
+separate search rather than adding a fallback result to this top-one comparison.
 
 ## Run it
 
@@ -62,11 +86,67 @@ After filling in `evaluation_cases.json`, run the live retrieval evaluation expl
 
 ```powershell
 $env:RUN_EVIDENCE_RAG_EVALUATION = "1"
-$env:EVIDENCE_RAG_EVALUATION_SCOPE = "default-team"
 pytest backend/tests/test_evidence_rag_evaluation.py -q -rA
 ```
+
+The runner defaults to the existing `default-team` evidence scope. Set
+`EVIDENCE_RAG_EVALUATION_SCOPE` only when evaluating a different scope; case
+files do not need a `scopeId` field.
 
 Inside a Docker/Podman backend container, the application package is rooted at
 `/app`; run the same test as `python -m pytest tests/test_evidence_rag_evaluation.py -q -rA`.
 
-The live test calls the existing `EvidenceRetrievalService` through `EvidenceService`, so it requires the normal Postgres and embedding configuration. It verifies document retrieval using expected source IDs and answer spans; chunk IDs and citations are optional stricter checks. `expectedGraphAssertions` remain a future full workflow test and are not treated as proof of current graph impact by this runner.
+The live test calls the existing `EvidenceRetrievalService` through
+`EvidenceService`, with `limit=1`, then calls the configured application text
+model using that one chunk and an evidence-grounded answer prompt. It requires
+the normal Postgres, embedding, and text-model configuration. Source IDs,
+chunk IDs, and citations remain optional strict retrieval checks;
+`expectedAnswerSpans` now validate the generated answer.
+
+For repeatable before/after comparisons, set
+`EVIDENCE_RAG_EVALUATION_REPORT` to a writable JSON path. The report records
+top-one source recall, generated-answer span coverage, and the strict
+zero-result-and-abstention accuracy for `insufficient_evidence` cases. This is
+a document-only answer benchmark; it does not measure graph dependencies or
+multi-document synthesis.
+
+The live pytest output prints one compact comparison per case: question,
+expected answer, the returned source ID, the Rank-1 chunk used for generation,
+its semantic, lexical, and hybrid scores, and the generated answer. When no
+chunk is returned, the source and all three scores are explicitly unavailable.
+A failure reason is shown only for failed cases.
+
+## Inspect a result
+
+Each saved result exposes `returnedSourceId`, `semanticScore`, `lexicalScore`,
+and `hybridScore` at the top level, including explicit `null` values when Rank
+1 is absent. It also contains `caseId`, `passed`, `question`, `expectedAnswer`,
+`retrievedRank1`, and `generatedAnswer`, plus `reason` or `generationError`
+when applicable. `retrievedRank1` preserves the exact text, source ID, chunk
+ID, filename, citation, section, and the same three scores. The hybrid score is
+relative to that query's candidate set, not a confidence percentage. Keep the
+report private because it contains internal evidence and model output.
+
+The generated answer comes from a real configured-model call, and a failed
+model call fails the case rather than being hidden. It uses no graph/dependency
+information, so do not use this report as proof of an impact-analysis answer;
+evaluate that separately when graph behavior matters.
+
+Only cases with non-empty `expectedSourceIds` count toward source recall at
+one. An answer case without a source assertion can still pass when its generated
+answer contains the expected spans; inspect `retrievedRank1.sourceId` before
+turning it into a strict source-labelled case.
+
+The live benchmark is strict: any failed case makes pytest return exit status
+`1`, even when the report was written successfully. This is a benchmark score,
+not a Docker or embedding-provider crash. The configured report path is inside
+the persistent `evidence_uploads` volume, not the Git working tree. To retain
+an ignored repository copy after a run, use:
+
+```bash
+mkdir -p backend/evaluation_reports
+docker compose exec backend cat /app/data/evidence_uploads/evaluation-reports/aps-baseline.json > backend/evaluation_reports/aps-baseline.json
+```
+
+`/backend/evaluation_reports/` is ignored by the repository because reports
+contain internal evidence IDs and retrieved text excerpts.

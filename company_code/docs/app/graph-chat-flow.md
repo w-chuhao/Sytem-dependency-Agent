@@ -104,16 +104,18 @@ Main responsibilities:
 Implementation:
 
 ```text
-backend/app/services/ai_agent/graph_chat_workflow.py
+backend/app/services/ai_agent/langgraph_workflow/
 ```
 
 The compiled LangGraph workflow is:
 
 ```text
 prepare_request
--> agent
--> tools
--> agent
+-> ai_agent
+<-> tools
+-> reasoning
+-> verifier
+   -> ai_agent when more evidence is required
 -> normalize_evidence
 -> finalize
 ```
@@ -124,7 +126,7 @@ Unsafe or unsupported states route to:
 unsupported
 ```
 
-The model must return either a tool call:
+`AI_AGENT` must return either a tool call:
 
 ```json
 {
@@ -135,11 +137,11 @@ The model must return either a tool call:
 }
 ```
 
-or a final answer:
+or an evidence-grounded answer draft:
 
 ```json
 {
-  "type": "final_answer",
+  "type": "answer_draft",
   "status": "ok",
   "message": "...",
   "answer": "...",
@@ -147,7 +149,15 @@ or a final answer:
 }
 ```
 
-The loop is capped by `AGENT_MAX_STEPS`.
+The reasoning model receives the draft, complete recalled-memory objects,
+authoritative graph/tool data, cited report evidence, and a representative
+ten-item result sample without receiving tools. It preserves the established
+UI contract: `answer` is rendered under Summary, structured data under Results,
+and `aiExplanation` contains Impact Analysis Summary, Key Observations, and
+Recommended Next Steps. The verifier checks both summary and explanation,
+may revise either, and may request more evidence from `AI_AGENT`.
+The workflow is capped at ten tool executions and three reasoning/verifier
+passes.
 
 
 ## Registered AI Tools

@@ -1,0 +1,136 @@
+{"kind":"deck","id":"pr/ym3l33","name":"Deck"}
+{"kind":"slide","id":"sl/y90nupkv","slide":1,"title":"SYSTEM DEPENDENCY & INCIDENT RESOLUTION","textShapes":6}
+{"kind":"textbox","id":"sh/547294r6","slide":1,"textChars":39,"textLines":1}
+{"kind":"textbox","id":"sh/k3yl0zql","slide":1,"textChars":39,"textLines":2}
+{"kind":"textbox","id":"sh/7qp4be9c","slide":1,"textChars":49,"textLines":1}
+{"kind":"shape","id":"sh/65g3298r","slide":1,"name":"Straight Connector 4","bbox":[66,388,364,0.01]}
+{"kind":"textbox","id":"sh/ts7md4r2","slide":1,"textChars":12,"textLines":1}
+{"kind":"textbox","id":"sh/sryl4zqx","slide":1,"textChars":23,"textLines":1}
+{"kind":"textbox","id":"sh/fu94fe98","slide":1,"textChars":28,"textLines":1}
+{"kind":"slide","id":"sl/hwbqtkby","slide":2,"title":"SYSTEM DEPENDENCY AND INCIDENT RESOLUTION","textShapes":32}
+{"kind":"textbox","id":"sh/exgvmlcv","slide":2,"textChars":41,"textLines":1}
+{"kind":"textbox","id":"sh/9072xkry","slide":2,"textChars":49,"textLines":1}
+{"kind":"shape","id":"sh/ozy1ofad","slide":2,"name":"Straight Connector 2","bbox":[48,116,1186,0.01]}
+{"kind":"textbox","id":"sh/b29kza94","slide":2,"textChars":5,"textLines":1}
+{"kind":"textbox","id":"sh/a10jqpsj","slide":2,"textChars":70,"textLines":1}
+{"kind":"shape","id":"sh/x4r21kru","slide":2,"name":"Rectangle: Rounded Corners 5","bbox":[48,180,205,102]}
+{"kind":"textbox","id":"sh/w3i1sfa9","slide":2,"textChars":1,"textLines":1}
+{"kind":"textbox","id":"sh/r65knqtk","slide":2,"textChars":14,"textLines":1}
+{"kind":"textbox","id":"sh/q5wjelsz","slide":2,"textChars":17,"textLines":1}
+{"kind":"shape","id":"sh/ove9o7yd","slide":2,"name":"Straight Connector 9","bbox":[255,231,30,0.01]}
+{"kind":"shape","id":"sh/9wnqhczy","slide":2,"name":"Rectangle: Rounded Corners 10","bbox":[294,180,205,102]}
+{"kind":"textbox","id":"sh/mtwrmxg7","slide":2,"textChars":1,"textLines":1}
+{"kind":"textbox","id":"sh/nu58f2hs","slide":2,"textChars":18,"textLines":1}
+{"kind":"textbox","id":"sh/wjy9sry9","slide":2,"textChars":18,"textLines":1}
+{"kind":"shape","id":"sh/xk7qlczu","slide":2,"name":"Straight Connector 14","bbox":[501,231,30,0.01]}
+{"kind":"shape","id":"sh/ahwrqhgj","slide":2,"name":"Rectangle: Rounded Corners 15","bbox":[540,180,205,102]}
+{"kind":"textbox","id":"sh/bip8jmho","slide":2,"textChars":1,"textLines":1}
+{"kind":"textbox","id":"sh/cnupgny5","slide":2,"textChars":16,"textLines":1}
+{"kind":"textbox","id":"sh/do3q9szq","slide":2,"textChars":21,"textLines":1}
+{"kind":"shape","id":"sh/t8byxkn2","slide":2,"name":"Straight Connector 19","bbox":[747,231,30,0.01]}
+{"kind":"shape","id":"sh/s72xofmh","slide":2,"name":"Rectangle: Rounded Corners 20","bbox":[786,180,205,102]}
+{"kind":"textbox","id":"sh/76twva5c","slide":2,"textChars":2,"textLines":1}
+{"kind":"textbox","id":"sh/65kfmpor","slide":2,"textChars":11,"textLines":1}
+{"kind":"textbox","id":"sh/hcvy14ne","slide":2,"textChars":16,"textLines":1}
+{"kind":"shape","id":"sh/gbmxszmt","slide":2,"name":"Straight Connector 24","bbox":[993,231,30,0.01]}
+{"kind":"shape","id":"sh/fadgzu58","slide":2,"name":"Rectangle: Rounded Corners 25","bbox":[1032,180,205,102]}
+{"kind":"textbox","id":"sh/u94fqp4n","slide":2,"textChars":1,"textLines":1}
+{"kind":"textbox","id":"sh/p0vy54na","slide":2,"textChars":12,"textLines":1}
+{"kind":"textbox","id":"sh/4zmxwzmp","slide":2,"textChars":20,"textLines":1}
+{"kind":"textbox","id":"sh/mlgvq147","slide":2,"textChars":28,"textLines":1}
+{"kind":"textbox","id":"sh/nmpcj6ls","slide":2,"textChars":2,"textLines":1}
+{"kind":"textbox","id":"sh/onydsbmd","slide":2,"textChars":22,"textLines":1}
+{"kind":"textbox","id":"sh/9o7ulg3y","slide":2,"textChars":21,"textLines":1}
+{"kind":"textbox","id":"sh/a9gvulkj","slide":2,"textChars":1,"textLines":1}
+{"kind":"textbox","id":"sh/ba9cn6l4","slide":2,"textChars":19,"textLines":1}
+{"kind":"textbox","id":"sh/wbidwb29","slide":2,"textChars":32,"textLines":1}
+{"kind":"textbox","id":"sh/xcrupg3u","slide":2,"textChars":2,"textLines":1}
+{"kind":"textbox","id":"sh/id0vylkf","slide":2,"textChars":20,"textLines":1}
+{"kind":"textbox","id":"sh/je9crql0","slide":2,"textChars":24,"textLines":1}
+{"kind":"shape","id":"sh/ru5cbqd4","slide":2,"name":"Rectangle: Rounded Corners 39","bbox":[52,492,1175,126]}
+{"kind":"textbox","id":"sh/69wbilcj","slide":2,"textChars":12,"textLines":1}
+{"kind":"shape","id":"sh/tw7ud0va","slide":2,"name":"Straight Connector 41","bbox":[349,513,0.01,82]}
+{"kind":"textbox","id":"sh/svedkvup","slide":2,"textChars":67,"textLines":1}
+{"kind":"textbox","id":"sh/fypcfqdg","slide":2,"textChars":75,"textLines":1}
+{"kind":"slide","id":"sl/ofy9wn61","slide":3,"title":"TECHNICAL SOLUTION","textShapes":23}
+{"kind":"textbox","id":"sh/ds3ipcvy","slide":3,"textChars":18,"textLines":1}
+{"kind":"textbox","id":"sh/cza94vmx","slide":3,"textChars":31,"textLines":1}
+{"kind":"shape","id":"sh/d0jax03i","slide":3,"name":"Straight Connector 2","bbox":[48,116,1186,0.01]}
+{"kind":"textbox","id":"sh/298ryl4v","slide":3,"textChars":5,"textLines":1}
+{"kind":"textbox","id":"sh/pcjqtg36","slide":3,"textChars":17,"textLines":1}
+{"kind":"shape","id":"sh/m5cra54z","slide":3,"name":"Rectangle: Rounded Corners 7","bbox":[70.86,268.8,220,46]}
+{"kind":"textbox","id":"sh/n6ls3alk","slide":3,"textChars":16,"textLines":1}
+{"kind":"shape","id":"sh/n2l4fq98","slide":3,"name":"Straight Connector 9","bbox":[290.86,291.8,60,80]}
+{"kind":"shape","id":"sh/m1c3mlsn","slide":3,"name":"Rectangle: Rounded Corners 10","bbox":[70.86,339.8,220,46]}
+{"kind":"textbox","id":"sh/943mhgre","slide":3,"textChars":13,"textLines":1}
+{"kind":"shape","id":"sh/83ulovat","slide":3,"name":"Straight Connector 12","bbox":[290.86,362.8,60,9]}
+{"kind":"shape","id":"sh/v6l4jq94","slide":3,"name":"Rectangle: Rounded Corners 13","bbox":[70.86,410.8,220,46]}
+{"kind":"textbox","id":"sh/a5c3ql8z","slide":3,"textChars":9,"textLines":1}
+{"kind":"shape","id":"sh/x8nml0ra","slide":3,"name":"Straight Connector 15","bbox":[290.86,371.8,60,62]}
+{"kind":"shape","id":"sh/w7ulsvqp","slide":3,"name":"Rectangle: Rounded Corners 16","bbox":[353.86,217.8,336,278]}
+{"kind":"textbox","id":"sh/ja54na9g","slide":3,"textChars":2,"textLines":1}
+{"kind":"textbox","id":"sh/i9w3u58v","slide":3,"textChars":22,"textLines":1}
+{"kind":"textbox","id":"sh/e10f2twf","slide":3,"textChars":65,"textLines":2}
+{"kind":"shape","id":"sh/f29gbyx0","slide":3,"name":"Rectangle: Rounded Corners 20","bbox":[388.86,381.8,126,35]}
+{"kind":"textbox","id":"sh/03ix43e5","slide":3,"textChars":6,"textLines":1}
+{"kind":"shape","id":"sh/14ryd8fq","slide":3,"name":"Rectangle: Rounded Corners 22","bbox":[536.86,381.8,126,35]}
+{"kind":"textbox","id":"sh/6d0fytg3","slide":3,"textChars":8,"textLines":1}
+{"kind":"shape","id":"sh/re9g7yxo","slide":3,"name":"Rectangle: Rounded Corners 24","bbox":[388.86,429.8,126,35]}
+{"kind":"textbox","id":"sh/sfix03y9","slide":3,"textChars":7,"textLines":1}
+{"kind":"shape","id":"sh/batgjixs","slide":3,"name":"Straight Connector 28","bbox":[689.86,343.8,59,0.01]}
+{"kind":"textbox","id":"sh/l4fi9cza","slide":3,"textChars":23,"textLines":1}
+{"kind":"shape","id":"sh/k3m1g7yp","slide":3,"name":"Rectangle: Rounded Corners 30","bbox":[755.86,238.8,345,60]}
+{"kind":"textbox","id":"sh/z2d07mh4","slide":3,"textChars":4,"textLines":1}
+{"kind":"textbox","id":"sh/y14jehgj","slide":3,"textChars":38,"textLines":1}
+{"kind":"shape","id":"sh/x0vi5czy","slide":3,"name":"Rectangle: Rounded Corners 33","bbox":[755.86,314.8,345,60]}
+{"kind":"textbox","id":"sh/czmhc7id","slide":3,"textChars":17,"textLines":1}
+{"kind":"textbox","id":"sh/byd032h8","slide":3,"textChars":27,"textLines":1}
+{"kind":"shape","id":"sh/ax4zax0n","slide":3,"name":"Rectangle: Rounded Corners 36","bbox":[755.86,390.8,345,60]}
+{"kind":"textbox","id":"sh/hwzihwzi","slide":3,"textChars":13,"textLines":1}
+{"kind":"textbox","id":"sh/wv61obyx","slide":3,"textChars":24,"textLines":1}
+{"kind":"shape","id":"sh/4nuhs7uh","slide":3,"name":"Straight Connector 39","bbox":[1100.86,343.8,36,0.01]}
+{"kind":"shape","id":"sh/po3ilcvm","slide":3,"name":"Rectangle: Rounded Corners 40","bbox":[1138.86,298.8,112,97.98]}
+{"kind":"textbox","id":"sh/21szqxcb","slide":3,"textChars":24,"textLines":2}
+{"kind":"shape","id":"sh/rql0nmds","slide":3,"name":"Rectangle: Rounded Corners 46","bbox":[536.86,431.29,126,35]}
+{"kind":"textbox","id":"sh/32l0j2dw","slide":3,"textChars":43,"textLines":5}
+{"kind":"textbox","id":"sh/a9kfadwn","slide":3,"textChars":6,"textLines":1}
+{"kind":"slide","id":"sl/jyx0ra1s","slide":4,"title":"AGENT-LED OPERATING LOOP","textShapes":30}
+{"kind":"textbox","id":"sh/tkjq5c3e","slide":4,"textChars":24,"textLines":1}
+{"kind":"textbox","id":"sh/1cj2d8b6","slide":4,"textChars":30,"textLines":1}
+{"kind":"shape","id":"sh/0ba143al","slide":4,"name":"Straight Connector 2","bbox":[48,116,1186,0.01]}
+{"kind":"textbox","id":"sh/rm1k7yt4","slide":4,"textChars":5,"textLines":1}
+{"kind":"shape","id":"sh/ql8jytsj","slide":4,"name":"Rectangle: Rounded Corners 4","bbox":[420,144,440,142]}
+{"kind":"shape","id":"sh/doj29oba","slide":4,"name":"Rectangle: Rounded Corners 5","bbox":[434,157,412,116]}
+{"kind":"textbox","id":"sh/sna103ap","slide":4,"textChars":2,"textLines":1}
+{"kind":"textbox","id":"sh/3ihk3et8","slide":4,"textChars":22,"textLines":1}
+{"kind":"textbox","id":"sh/ih8ju9sn","slide":4,"textChars":46,"textLines":1}
+{"kind":"textbox","id":"sh/kbm987y5","slide":4,"textChars":21,"textLines":1}
+{"kind":"shape","id":"sh/5cva1cfq","slide":4,"name":"Straight Connector 10","bbox":[640,286,0.01,29]}
+{"kind":"shape","id":"sh/i94r6xgz","slide":4,"name":"Straight Connector 11","bbox":[138,315,1004,0.01]}
+{"kind":"shape","id":"sh/jadsz2xk","slide":4,"name":"Straight Connector 12","bbox":[148,315,0.01,33]}
+{"kind":"shape","id":"sh/w72947yt","slide":4,"name":"Rectangle: Rounded Corners 13","bbox":[48,348,200,205]}
+{"kind":"textbox","id":"sh/x8vaxsfe","slide":4,"textChars":2,"textLines":1}
+{"kind":"textbox","id":"sh/a5kr2xg3","slide":4,"textChars":2,"textLines":1}
+{"kind":"textbox","id":"sh/v6tsv2xo","slide":4,"textChars":7,"textLines":1}
+{"kind":"textbox","id":"sh/g36tgryd","slide":4,"textChars":24,"textLines":2}
+{"kind":"shape","id":"sh/h4fa9wfy","slide":4,"name":"Straight Connector 18","bbox":[248,450,38,0.01]}
+{"kind":"shape","id":"sh/p0batw72","slide":4,"name":"Straight Connector 19","bbox":[394,315,0.01,33]}
+{"kind":"shape","id":"sh/oz29krqh","slide":4,"name":"Rectangle: Rounded Corners 20","bbox":[294,348,200,205]}
+{"kind":"textbox","id":"sh/3ytsrmpw","slide":4,"textChars":2,"textLines":1}
+{"kind":"textbox","id":"sh/2xkrih8b","slide":4,"textChars":2,"textLines":1}
+{"kind":"textbox","id":"sh/1wbapc7q","slide":4,"textChars":6,"textLines":1}
+{"kind":"textbox","id":"sh/gv29g7q5","slide":4,"textChars":19,"textLines":2}
+{"kind":"shape","id":"sh/fu9sn2p0","slide":4,"name":"Straight Connector 25","bbox":[494,450,38,0.01]}
+{"kind":"shape","id":"sh/et0reh8f","slide":4,"name":"Straight Connector 26","bbox":[640,315,0.01,33]}
+{"kind":"shape","id":"sh/tsrqlc7u","slide":4,"name":"Rectangle: Rounded Corners 27","bbox":[540,348,200,205]}
+{"kind":"textbox","id":"sh/sri9s7q9","slide":4,"textChars":2,"textLines":1}
+{"kind":"textbox","id":"sh/ilwf69kv","slide":4,"textChars":2,"textLines":1}
+{"kind":"textbox","id":"sh/jm5gze1g","slide":4,"textChars":6,"textLines":1}
+{"kind":"textbox","id":"sh/knex8j21","slide":4,"textChars":20,"textLines":2}
+{"kind":"shape","id":"sh/5ony1oj6","slide":4,"name":"Straight Connector 32","bbox":[740,450,38,0.01]}
+{"kind":"shape","id":"sh/axcf29kj","slide":4,"name":"Straight Connector 33","bbox":[886,315,0.01,33]}
+{"kind":"shape","id":"sh/vy5gbe14","slide":4,"name":"Rectangle: Rounded Corners 34","bbox":[786,348,200,205]}
+{"kind":"textbox","id":"sh/wzex4z2p","slide":4,"textChars":2,"textLines":1}
+{"kind":"textbox","id":"sh/xknyx4ja","slide":4,"textChars":6,"textLines":1}
+{"kind":"textbox","id":"sh/mtcfypkn","slide":4,"textChars":3,"textLines":1}
+{"kind":"notice","message":"Truncated: omitted 106 lines. Increase maxChars or narrow target."}

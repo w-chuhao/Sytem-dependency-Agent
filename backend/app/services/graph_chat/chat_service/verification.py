@@ -12,6 +12,8 @@ def verify_graph_agent_result(
     agent_result: dict[str, Any],
 ) -> dict[str, Any]:
     """Run answer verification only for graph answers with higher hallucination risk."""
+    if agent_result.get("verification"):
+        return agent_result
     if not agent_result.get("answer") or not isinstance(agent_result.get("toolTrace"), list):
         return agent_result
     if uses_only_memory_or_resolution_tools(agent_result):

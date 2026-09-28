@@ -459,6 +459,24 @@ textarea:focus {
   font-size: 13px;
 }
 
+.evidence-classification-unavailable {
+  color: var(--warning, #9a6700);
+}
+
+.evidence-section-preview {
+  color: var(--muted);
+}
+
+.evidence-section-preview summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.evidence-section-preview p {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+}
+
 .evidence-confirm-button {
   justify-self: start;
 }

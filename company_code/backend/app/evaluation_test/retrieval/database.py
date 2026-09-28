@@ -57,7 +57,7 @@ class RetrievalEvaluationDatabase:
         vector_type = str(
             dimension_row.get("vector_type") if isinstance(dimension_row, dict) else dimension_row[0]
         )
-        expected_type = f"vector({int(expected_dimensions)})"
+        expected_type = f"halfvec({int(expected_dimensions)})" if expected_dimensions > 2000 else f"vector({int(expected_dimensions)})"
         if vector_type != expected_type:
             raise RuntimeError(f"Database embedding column is {vector_type}; expected {expected_type}.")
         return {"pgvector": True, "tables": sorted(found_tables), "vectorType": vector_type}
@@ -87,7 +87,7 @@ class RetrievalEvaluationDatabase:
                         %(id)s, %(user_id)s, %(scope_id)s, %(memory_type)s, %(title)s,
                         %(summary)s, %(details)s, %(system_ids)s, ARRAY[]::uuid[],
                         %(evidence)s, 0.90, 'active', %(embedding_text)s, 'ai',
-                        %(embedding_model)s, %(embedding)s::vector, now()
+                        %(embedding_model)s, %(embedding)s::halfvec, now()
                     )
                     """,
                     {
@@ -153,7 +153,7 @@ class RetrievalEvaluationDatabase:
                         %(id)s, %(job_id)s, %(source_id)s, %(memory_id)s,
                         'retrieval-evaluation', %(scope_id)s, 0, %(chunk_text)s,
                         %(token_count)s, %(metadata)s, 'ai', %(embedding_model)s,
-                        %(embedding)s::vector, now()
+                        %(embedding)s::halfvec, now()
                     )
                     """,
                     {

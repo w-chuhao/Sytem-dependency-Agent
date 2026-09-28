@@ -75,6 +75,22 @@ def apply_route_safety_overrides(
             "possibleGraphIntent": route_decision.get("possibleGraphIntent") or "unknown",
         }
 
+    if (
+        route_decision.get("route") in {"generic_chat", "unsupported"}
+        and routing_policy.has_read_only_information_request(question)
+    ):
+        return {
+            **route_decision,
+            "route": "graph_query",
+            "confidence": max(route_confidence(route_decision), 0.8),
+            "reason": append_route_reason(
+                route_decision,
+                "Backend override: search internal knowledge before rejecting a read-only information request.",
+            ),
+            "possibleGraphIntent": "knowledge_lookup",
+            "evidenceFirst": True,
+        }
+
     return route_decision
 
 
