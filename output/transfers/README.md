@@ -16,6 +16,17 @@ older files only when the user explicitly requests a cumulative/full package or
 when a documented tightly coupled dependency makes them necessary. State every
 required earlier revision in the new archive README.
 
+## September 28 graph failure-highlighting R1 package
+
+`company_graph_failure_highlighting_r1_2026-09-28.zip` is the first and current
+revision in the graph failure-highlighting family. This narrow frontend-only
+overlay gives the investigated failed system an explicit `down` state rendered
+in strong red and changes affected systems and possible root causes to amber.
+It has no earlier revision prerequisites and leaves graph queries, stable IDs,
+API contracts, backend code, configuration, and data unchanged. The ZIP
+contains three production frontend files plus README, manifest, and preflight;
+focused tests remain in the main repository and are intentionally excluded.
+
 ## September 7 graph-chat packages
 
 Read [the session handover](../../docs/company-context/current-session-2026-09-07.md)

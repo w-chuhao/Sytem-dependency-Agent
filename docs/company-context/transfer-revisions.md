@@ -32,6 +32,16 @@ work, and explain that inclusion in the README.
 
 ## Current revision families
 
+### Graph failure highlighting
+
+- `R1` (current):
+  `company_graph_failure_highlighting_r1_2026-09-28.zip`.
+  This narrow frontend-only overlay introduces an explicit `down` node state,
+  renders the investigated failed system in strong red, and changes affected
+  systems and possible root causes to amber. It has no earlier revision
+  prerequisites and contains no tests, backend changes, configuration,
+  migrations, data, or deployment changes.
+
 ### Evidence import frontend
 
 - Pre-series: `company_evidence_section_review_resilience_2026-09-07.zip`

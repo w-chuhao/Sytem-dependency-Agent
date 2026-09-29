@@ -1,5 +1,12 @@
 # Current company code reference
 
+September 28 adds the graph failure-highlighting R1 frontend candidate to
+`company_code/`. The investigated failed system now uses an explicit `down`
+state rendered in strong red, while affected systems and possible root causes
+render in amber. The transfer is
+`company_graph_failure_highlighting_r1_2026-09-28.zip`; it is source context,
+not proof of live deployment.
+
 September 15 adds the provider-neutral AI-agent orchestration R1-R3 candidate
 to `company_code/`. R1 introduces a separately configured OpenAI-compatible
 `AI_AGENT` for registered-tool selection and evidence drafting before the

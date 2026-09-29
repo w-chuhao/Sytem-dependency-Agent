@@ -82,7 +82,7 @@ export function buildStylesheet(cyTheme) {
       }
     },
     {
-      selector: "node[status = 'selected']",
+      selector: "node[status = 'down']",
       style: {
         label: "data(label)",
         "min-zoomed-font-size": 0,

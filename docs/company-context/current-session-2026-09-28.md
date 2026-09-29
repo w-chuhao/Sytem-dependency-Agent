@@ -1,5 +1,14 @@
 # Company deployment handover — 2026-09-28
 
+## Frontend graph highlighting candidate
+
+The R1 frontend candidate gives the investigated failed system an explicit
+`down` state rendered in strong red and changes affected systems and possible
+upstream causes to amber. It does not alter graph traversal, result data,
+stable IDs, backend code, configuration, or volumes. The transfer is
+`company_graph_failure_highlighting_r1_2026-09-28.zip`; live deployment has not
+been confirmed.
+
 ## Confirmed diagnosis
 
 - Rootless Podman had been configured with

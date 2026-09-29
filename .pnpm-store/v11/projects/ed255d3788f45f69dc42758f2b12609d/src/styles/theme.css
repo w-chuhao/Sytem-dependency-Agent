@@ -32,9 +32,9 @@
   --cy-node-primary-border: #15171a;
   --cy-node-selected-bg: #dc2626;
   --cy-node-selected-border: #ffffff;
-  --cy-node-affected-bg: #fecaca;
-  --cy-node-affected-border: #ef4444;
-  --cy-node-highlight-text: #7f1d1d;
+  --cy-node-affected-bg: #fef3c7;
+  --cy-node-affected-border: #f59e0b;
+  --cy-node-highlight-text: #78350f;
   --cy-edge-color: rgba(61, 64, 70, 0.54);
   --cy-graph-border: rgba(255, 255, 255, 0.9);
   --cy-edge-text: #3f4650;

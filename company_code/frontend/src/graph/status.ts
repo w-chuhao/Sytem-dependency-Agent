@@ -22,7 +22,7 @@ export function getNodeTier(systemType) {
  *   typedSystemSet: Set<string>,
  *   rootCauseSet: Set<string>
  * }} input
- * @returns {"selected" | "affected" | "normal"}
+ * @returns {"down" | "affected" | "normal"}
  */
 export function getNodeStatus({
   id,
@@ -34,7 +34,7 @@ export function getNodeStatus({
   rootCauseSet
 }) {
   if (queryMode === "impact-analysis" || queryMode === "root-cause-analysis") {
-    if (id === selected) return "selected";
+    if (id === selected) return "down";
     if (queryMode === "impact-analysis" && affectedSet.has(id)) return "affected";
     if (queryMode === "root-cause-analysis" && rootCauseSet.has(id)) return "affected";
     return "normal";

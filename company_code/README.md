@@ -1,5 +1,12 @@
 # Company code snapshot — 2026-09-01
 
+September 28 graph failure-highlighting R1 candidate update: the graph now
+assigns the investigated failed system an explicit `down` visualization state,
+renders it in strong red, and renders affected systems or possible upstream
+root causes in amber. The source-only transfer is
+`company_graph_failure_highlighting_r1_2026-09-28.zip`; live company deployment
+has not been confirmed.
+
 September 28 persistent-storage R2 candidate update: the exact external
 Podman volume names remain unchanged, but fresh Neo4j initialization no longer
 calls `neo4j-admin dbms set-initial-password`. That launcher was confirmed to
