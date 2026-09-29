@@ -37,6 +37,7 @@ class EvidenceSearchRequest(BaseModel):
     scopeId: str = "default-team"
     systemIds: list[str] = Field(default_factory=list)
     sourceId: str | None = None
+    filters: dict[str, str] = Field(default_factory=dict)
     limit: int = Field(default=5, ge=1, le=20)
 
 
@@ -96,7 +97,7 @@ def generate_memory_draft(source_id: str, request: EvidenceDraftRequest, service
 @router.post("/search")
 def search_evidence(request: EvidenceSearchRequest, service: EvidenceService = Depends(get_evidence_service)) -> dict[str, Any]:
     try:
-        return {"results": service.search(query=request.query, scope_id=request.scopeId, system_ids=request.systemIds, source_id=request.sourceId, limit=request.limit)}
+        return {"results": service.search(query=request.query, scope_id=request.scopeId, system_ids=request.systemIds, source_id=request.sourceId, filters=request.filters, limit=request.limit)}
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
     except RuntimeError as error:

@@ -202,6 +202,18 @@ scores at the top level; no-result cases retain those fields as null values.
 Retrieval, generation, and pass/fail behavior are unchanged. The archive is
 prepared; deployment to the live company checkout has not been confirmed.
 
+`company_evidence_rag_topk_filters_r15_2026-09-29.zip` is the additive R15
+retrieval-evaluation extension requiring R5–R14. It preserves Rank-1-only
+answer generation and strict Rank-1 pass/fail while adding reviewed standalone
+retrieval queries, parameterized document type/lifecycle/source-date filters,
+Recall@1/3/5, mean reciprocal rank, compact top-K diagnostics, and a
+pytest-independent private runner. It contains only production/evaluator
+files, README, manifest, and preflight; tests and private evaluation data are
+excluded. Its `FILES_TO_COPY.txt` and README now use a file-first deployment:
+stage the transfer outside the checkout, compare each listed path, then copy or
+merge only those files into the live repository. The ZIP itself never belongs
+inside the target checkout.
+
 `company_qwen3_consolidated_schema_2560_r1_2026-09-14.zip` is the independent
 R1 fresh-database bootstrap for company Postgres. It provides two ordered,
 transactional schemas for session/long-term memory and evidence, already using

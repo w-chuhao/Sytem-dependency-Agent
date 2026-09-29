@@ -123,16 +123,23 @@ class EvidenceRepository:
             "limit": max(1, int(limit)),
         })
 
-    def search_hybrid_chunks(self, *, scope_id: str, query: str, embedding: list[float], system_ids: list[str], source_id: str | None, candidate_limit: int) -> list[dict[str, Any]]:
+    def search_hybrid_chunks(self, *, scope_id: str, query: str, embedding: list[float], system_ids: list[str], source_id: str | None, filters: dict[str, str], candidate_limit: int) -> list[dict[str, Any]]:
         """Fetch semantic and lexical candidates through one scoped SQL query."""
         return self._rows("""
             WITH scoped AS (
                 SELECT chunk.id, chunk.source_id, chunk.chunk_text, chunk.citation_label, chunk.metadata, source.original_filename, chunk.embedding, chunk.search_vector,
+                    COALESCE(NULLIF(source.metadata->>'documentType', ''), category.slug) AS document_type,
+                    COALESCE(NULLIF(source.metadata->>'lifecycleStatus', ''), source.status) AS lifecycle_status,
+                    COALESCE(source.metadata->>'sourceDate', '') AS source_date,
                     ARRAY(SELECT systems.system_id FROM evidence_source_systems systems WHERE systems.source_id = source.id ORDER BY systems.system_id) AS system_ids
                 FROM evidence_chunks chunk
                 JOIN evidence_sources source ON source.id = chunk.source_id
+                JOIN evidence_categories category ON category.id = source.category_id
                 WHERE source.scope_id = %(scope_id)s AND source.status = 'active'
                   AND (%(source_id)s::uuid IS NULL OR source.id = %(source_id)s::uuid)
+                  AND (%(document_type)s = '' OR category.slug = %(document_type)s OR source.metadata->>'documentType' = %(document_type)s)
+                  AND (%(lifecycle_status)s = '' OR COALESCE(NULLIF(source.metadata->>'lifecycleStatus', ''), source.status) = %(lifecycle_status)s)
+                  AND (%(source_date)s = '' OR source.metadata->>'sourceDate' = %(source_date)s)
                   AND (cardinality(%(system_ids)s::text[]) = 0 OR EXISTS (
                       SELECT 1 FROM evidence_source_systems systems
                       WHERE systems.source_id = source.id AND systems.system_id = ANY(%(system_ids)s::text[])
@@ -148,7 +155,17 @@ class EvidenceRepository:
             SELECT scoped.*, COALESCE(semantic.semantic_score, 0) AS semantic_score, COALESCE(lexical.lexical_score, 0) AS lexical_score
             FROM scoped JOIN (SELECT id FROM semantic UNION SELECT id FROM lexical) candidate ON candidate.id = scoped.id
             LEFT JOIN semantic ON semantic.id = scoped.id LEFT JOIN lexical ON lexical.id = scoped.id
-        """, {"scope_id": scope_id, "source_id": source_id or None, "system_ids": system_ids, "embedding": self._vector(embedding), "query": query, "candidate_limit": candidate_limit})
+        """, {
+            "scope_id": scope_id,
+            "source_id": source_id or None,
+            "system_ids": system_ids,
+            "document_type": filters.get("documentType", ""),
+            "lifecycle_status": filters.get("lifecycleStatus", ""),
+            "source_date": filters.get("sourceDate", ""),
+            "embedding": self._vector(embedding),
+            "query": query,
+            "candidate_limit": candidate_limit,
+        })
 
     def read_operational_data(
         self,

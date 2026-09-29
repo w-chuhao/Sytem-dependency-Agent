@@ -8,8 +8,8 @@ the sample file.
 
 Each case records the user question, the evidence expected to support it, and the
 expected answer or abstention. This runner is deliberately **document-only**:
-it retrieves one chunk (Rank 1), gives only that chunk to the configured text
-model, and saves the generated answer beside it. It does not run graph,
+it retrieves up to five ranked chunks for retrieval metrics, gives only Rank 1
+to the configured text model, and saves the generated answer beside it. It does not run graph,
 dependency, memory, or other tools. Start with 75 to 150 direct-document,
 identifier, follow-up, and insufficient-evidence cases.
 
@@ -61,14 +61,14 @@ after a document is re-chunked or re-indexed.
 `systemIds` is passed to the current retrieval service as an optional filter.
 Leave it as `[]` to search all active evidence. Retrieved results still report
 their confirmed `systemIds` in the evaluation JSON as `returnedSystemIds`.
-`filters`, `conversationHistory`, and
-`standaloneRetrievalQuery` are recorded for future evaluation work but are not
-applied by the current document-only runner.
-
-Do not treat `filters` as a retrieval constraint yet. In particular,
-`documentType` and `status` in a case do not change the query: the service
-always searches active sources and does not support document-type filtering.
-Keep them empty until corresponding retrieval filters are implemented.
+When `standaloneRetrievalQuery` is populated, retrieval uses that reviewed
+query while answer generation still receives the original user question.
+This makes conversational follow-up cases measurable without adding another
+live model call. The runner also applies these optional structured filters:
+`documentType`, `lifecycleStatus`, and ISO `sourceDate` (`YYYY-MM-DD`). Unknown
+filter names and malformed dates are rejected. Document type and source date
+must exist in source metadata (category slugs are also accepted as document
+types); filters do not infer missing metadata.
 
 The evaluator intentionally makes one retrieval call only. If a case returns
 zero results with `systemIds`, investigate source-to-system associations in a
@@ -89,6 +89,27 @@ $env:RUN_EVIDENCE_RAG_EVALUATION = "1"
 pytest backend/tests/test_evidence_rag_evaluation.py -q -rA
 ```
 
+The same benchmark can run without pytest. On the company Linux/Coder machine,
+run it inside the backend container so it uses the container's approved CA,
+application environment, and persistent evidence-upload volume:
+
+```bash
+docker compose exec \
+  -e EVIDENCE_RAG_EVALUATION_LIMIT=5 \
+  -e EVIDENCE_RAG_EVALUATION_REPORT=/app/data/evidence_uploads/evaluation-reports/r15-baseline.json \
+  backend python -m app.evaluation_test.evidence_rag.runner
+```
+
+Do not use PowerShell's `$env:NAME = "value"` syntax in Bash. Avoid running
+the company benchmark with host Python when `SSL_CERT_FILE` points to a
+container-only certificate path; keep TLS verification enabled and use the
+container command above. For a local Windows PowerShell checkout only, use:
+
+```powershell
+$env:EVIDENCE_RAG_EVALUATION_REPORT = "backend/evaluation_reports/baseline.json"
+python -m backend.app.evaluation_test.evidence_rag.runner
+```
+
 The runner defaults to the existing `default-team` evidence scope. Set
 `EVIDENCE_RAG_EVALUATION_SCOPE` only when evaluating a different scope; case
 files do not need a `scopeId` field.
@@ -96,16 +117,18 @@ files do not need a `scopeId` field.
 Inside a Docker/Podman backend container, the application package is rooted at
 `/app`; run the same test as `python -m pytest tests/test_evidence_rag_evaluation.py -q -rA`.
 
-The live test calls the existing `EvidenceRetrievalService` through
-`EvidenceService`, with `limit=1`, then calls the configured application text
-model using that one chunk and an evidence-grounded answer prompt. It requires
+The live runner calls the existing `EvidenceRetrievalService` through
+`EvidenceService`, with a default retrieval limit of five, then calls the
+configured application text model using Rank 1 only and an evidence-grounded
+answer prompt. Set `EVIDENCE_RAG_EVALUATION_LIMIT` from 1 to 20 when a different
+diagnostic depth is required. It requires
 the normal Postgres, embedding, and text-model configuration. Source IDs,
 chunk IDs, and citations remain optional strict retrieval checks;
 `expectedAnswerSpans` now validate the generated answer.
 
 For repeatable before/after comparisons, set
 `EVIDENCE_RAG_EVALUATION_REPORT` to a writable JSON path. The report records
-top-one source recall, generated-answer span coverage, and the strict
+source Recall@1/3/5, mean reciprocal rank, generated-answer span coverage, and the strict
 zero-result-and-abstention accuracy for `insufficient_evidence` cases. This is
 a document-only answer benchmark; it does not measure graph dependencies or
 multi-document synthesis.
@@ -145,7 +168,7 @@ an ignored repository copy after a run, use:
 
 ```bash
 mkdir -p backend/evaluation_reports
-docker compose exec backend cat /app/data/evidence_uploads/evaluation-reports/aps-baseline.json > backend/evaluation_reports/aps-baseline.json
+docker compose exec backend cat /app/data/evidence_uploads/evaluation-reports/r15-baseline.json > backend/evaluation_reports/r15-baseline.json
 ```
 
 `/backend/evaluation_reports/` is ignored by the repository because reports

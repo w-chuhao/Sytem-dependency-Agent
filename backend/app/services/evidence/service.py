@@ -69,11 +69,11 @@ class EvidenceService:
             "error": job.get("error_message"),
         }
 
-    def search(self, *, query: str, scope_id: str, system_ids: list[str] | None = None, source_id: str | None = None, limit: int | None = None) -> list[dict[str, Any]]:
+    def search(self, *, query: str, scope_id: str, system_ids: list[str] | None = None, source_id: str | None = None, filters: dict[str, str] | None = None, limit: int | None = None) -> list[dict[str, Any]]:
         """Return scoped, citeable hybrid evidence results without modifying state."""
         return EvidenceRetrievalService(
             self.repository, self.embedding_client, self.settings.evidence_retrieval_default_limit
-        ).search(query=query, scope_id=scope_id, system_ids=system_ids, source_id=source_id, limit=limit)
+        ).search(query=query, scope_id=scope_id, system_ids=system_ids, source_id=source_id, filters=filters, limit=limit)
 
     def read_operational_data(self, *, dataset: str, scope_id: str, filters: list[dict[str, str]], limit: int) -> list[dict[str, Any]]:
         """Return one fixed reporting projection without exposing SQL to callers."""

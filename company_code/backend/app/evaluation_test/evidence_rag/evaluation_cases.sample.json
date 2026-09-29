@@ -1,0 +1,113 @@
+{
+  "datasetName": "operations-evidence-rag-v2-baseline",
+  "datasetVersion": "2026-09-09.1",
+  "cases": [
+    {
+      "caseId": "runbook-owner",
+      "question": "Who owns the Payments API maintenance runbook?",
+      "expectedOutcome": "answer",
+      "systemIds": [],
+      "filters": {"documentType": "incident_report", "lifecycleStatus": "active"},
+      "conversationHistory": [],
+      "standaloneRetrievalQuery": "Payments API maintenance runbook owner",
+      "expectedSourceIds": ["<payments-runbook-source-id>"],
+      "expectedChunkIds": [],
+      "expectedAnswerSpans": ["<owner evidence excerpt>"],
+      "expectedCitations": []
+    },
+    {
+      "caseId": "runbook-version",
+      "question": "What is the current version of the Payments API maintenance runbook?",
+      "expectedOutcome": "answer",
+      "systemIds": [],
+      "filters": {"documentType": "incident_report", "lifecycleStatus": "active"},
+      "conversationHistory": [],
+      "standaloneRetrievalQuery": "Payments API maintenance runbook current version",
+      "expectedSourceIds": ["<payments-runbook-source-id>"],
+      "expectedChunkIds": [],
+      "expectedAnswerSpans": ["<version evidence excerpt>"],
+      "expectedCitations": []
+    },
+    {
+      "caseId": "error-code-mitigation",
+      "question": "What should an operator do when Payments API reports PAY-429?",
+      "expectedOutcome": "answer",
+      "systemIds": [],
+      "filters": {"documentType": "incident_report"},
+      "conversationHistory": [],
+      "standaloneRetrievalQuery": "PAY-429 mitigation Payments API",
+      "expectedSourceIds": ["<payments-runbook-source-id>"],
+      "expectedChunkIds": [],
+      "expectedAnswerSpans": ["<PAY-429 mitigation excerpt>"],
+      "expectedCitations": []
+    },
+    {
+      "caseId": "incident-root-cause",
+      "question": "What was the root cause of incident INC-2026-041?",
+      "expectedOutcome": "answer",
+      "systemIds": [],
+      "filters": {"documentType": "incident_report"},
+      "conversationHistory": [],
+      "standaloneRetrievalQuery": "INC-2026-041 root cause",
+      "expectedSourceIds": ["<incident-041-source-id>"],
+      "expectedChunkIds": [],
+      "expectedAnswerSpans": ["<root-cause evidence excerpt>"],
+      "expectedCitations": []
+    },
+    {
+      "caseId": "incident-resolution",
+      "question": "How was incident INC-2026-041 resolved?",
+      "expectedOutcome": "answer",
+      "systemIds": [],
+      "filters": {"documentType": "incident_report"},
+      "conversationHistory": [],
+      "standaloneRetrievalQuery": "INC-2026-041 resolution",
+      "expectedSourceIds": ["<incident-041-source-id>"],
+      "expectedChunkIds": [],
+      "expectedAnswerSpans": ["<resolution evidence excerpt>"],
+      "expectedCitations": []
+    },
+    {
+      "caseId": "follow-up-reference",
+      "question": "What is the first mitigation step?",
+      "expectedOutcome": "answer",
+      "systemIds": [],
+      "filters": {"documentType": "incident_report"},
+      "conversationHistory": [
+        {"role": "user", "content": "How should an operator respond to PAY-429 in the Payments API?"},
+        {"role": "assistant", "content": "The runbook lists mitigation steps for PAY-429."}
+      ],
+      "standaloneRetrievalQuery": "Payments API PAY-429 first mitigation step",
+      "expectedSourceIds": ["<payments-runbook-source-id>"],
+      "expectedChunkIds": [],
+      "expectedAnswerSpans": ["<first mitigation evidence excerpt>"],
+      "expectedCitations": []
+    },
+    {
+      "caseId": "procedure-effective-date",
+      "question": "When did the database failover procedure become effective?",
+      "expectedOutcome": "answer",
+      "systemIds": [],
+      "filters": {"documentType": "incident_report", "lifecycleStatus": "active"},
+      "conversationHistory": [],
+      "standaloneRetrievalQuery": "database failover procedure effective date",
+      "expectedSourceIds": ["<database-failover-procedure-source-id>"],
+      "expectedChunkIds": [],
+      "expectedAnswerSpans": ["<effective-date evidence excerpt>"],
+      "expectedCitations": []
+    },
+    {
+      "caseId": "strict-no-evidence-for-system",
+      "question": "What is the approved rollback procedure for the Catalog API?",
+      "expectedOutcome": "insufficient_evidence",
+      "systemIds": [],
+      "filters": {"documentType": "incident_report"},
+      "conversationHistory": [],
+      "standaloneRetrievalQuery": "Catalog API approved rollback procedure",
+      "expectedSourceIds": [],
+      "expectedChunkIds": [],
+      "expectedAnswerSpans": [],
+      "expectedCitations": []
+    }
+  ]
+}

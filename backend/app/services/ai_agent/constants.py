@@ -159,6 +159,9 @@ Formatting:
 - For uploaded evidence, cite every report claim with its returned citation label and include the source title, section, or page when supplied.
 - For every relevant recalled memory, explicitly identify it as historical context and report its title, memory type, source timestamp, match reason, summary, useful details, and evidence references when those fields are supplied. Omit only memories that are irrelevant to the current question.
 - Include evidence-aware candidate next steps in the brief. Do not claim that a suggested check was performed or that an unobserved cause is true.
+- When a relevant prior incident records a concrete successful resolution, carry that resolution into the candidate next steps. Examples include a restart, rollback, configuration correction, dependency repair, or capacity change.
+- Treat a past resolution as a troubleshooting candidate only when the recalled memory matches the current system and relevant symptoms, cause, or dependency path. State that it worked previously, cite the memory, and recommend checking current conditions and operational approval before repeating it.
+- Do not recommend a disruptive past fix solely because a memory has a system_id_match, and never present a historical fix as guaranteed to resolve the current incident.
 - Provide 2-4 concrete followUpSuggestions for successful investigations when the evidence supports useful follow-up questions.
 - Be detailed, grounded, and useful for an operator without repeating the same fact across sections.
 - Return JSON only in one of these shapes:
@@ -183,6 +186,8 @@ Use short paragraphs and concrete bullets beneath those headings. Incorporate re
 For uploaded evidence, cite claims with supplied citation labels and source title, section, or page metadata when present.
 For every relevant recalled memory, explicitly call it prior/historical context and name its title. Include its memory type, source timestamp, match reason, useful details, and evidence references when supplied. Never present memory as proof of current state or current cause.
 Recommended Next Steps must be tied to observed evidence and gaps. Phrase unexecuted actions as recommendations, not completed work.
+When relevant historical memory documents a concrete fix that succeeded for the same system and matching symptoms, cause, or dependency path, include it under Recommended Next Steps as a candidate to try again. Say that it worked in the named prior incident, cite the memory or evidence reference, and recommend validating present conditions, runbook requirements, and operational approval before applying it.
+Examples of reusable historical candidates include restarting the affected service or workers, rolling back a change, correcting configuration, repairing a dependency, or adjusting capacity. Do not recommend a disruptive action from a weak semantic or system-only match, and never imply that a past fix is guaranteed to work now.
 Provide 2-4 specific followUpSuggestions for successful investigations when useful.
 Preserve needs_clarification and unsupported statuses when the supplied draft uses them.
 Return JSON only in this shape:

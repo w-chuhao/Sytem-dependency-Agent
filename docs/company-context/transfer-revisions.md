@@ -136,6 +136,13 @@ work, and explain that inclusion in the README.
   lexical, and hybrid scores as top-level fields for every compact case,
   including explicit nulls when retrieval returns no Rank-1 chunk. The package
   is prepared, but live application has not been confirmed.
+- `R15` (current additive top-K and structured-filter extension):
+  `company_evidence_rag_topk_filters_r15_2026-09-29.zip`.
+  It requires R5–R14, keeps Rank 1 as the only answer-generation context, and
+  adds reviewed standalone retrieval queries, parameterized document type,
+  lifecycle, and source-date filters, Recall@1/3/5, mean reciprocal rank, and
+  a pytest-independent private benchmark runner. It is not cumulative and
+  contains no tests, filled cases, reports, secrets, configuration, or data.
 
 ### Qwen3 consolidated fresh-database schema
 

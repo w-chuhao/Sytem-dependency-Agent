@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from datetime import date
 from typing import Any
 from uuid import UUID
 
@@ -14,6 +15,7 @@ class EvidenceRetrievalService:
     """Combines semantic and full-text evidence candidates deterministically."""
 
     MINIMUM_SEMANTIC_SCORE = 0.30
+    FILTER_FIELDS = {"documentType", "lifecycleStatus", "sourceDate"}
 
     def __init__(self, repository: EvidenceRepository, embedding_client: Any, default_limit: int = 5, embedding_dimensions: int | None = None):
         self.repository = repository
@@ -21,7 +23,16 @@ class EvidenceRetrievalService:
         self.default_limit = max(1, int(default_limit))
         self.embedding_dimensions = int(embedding_dimensions or get_settings().ai_embedding_dimensions)
 
-    def search(self, *, query: str, scope_id: str, system_ids: list[str] | None = None, source_id: str | None = None, limit: int | None = None) -> list[dict[str, Any]]:
+    def search(
+        self,
+        *,
+        query: str,
+        scope_id: str,
+        system_ids: list[str] | None = None,
+        source_id: str | None = None,
+        filters: dict[str, str] | None = None,
+        limit: int | None = None,
+    ) -> list[dict[str, Any]]:
         normalized_query = " ".join(str(query or "").split())
         if not normalized_query:
             raise ValueError("query is required.")
@@ -30,6 +41,7 @@ class EvidenceRetrievalService:
                 UUID(str(source_id))
             except ValueError as error:
                 raise ValueError("sourceId must be a valid UUID.") from error
+        normalized_filters = self._normalize_filters(filters)
         bounded_limit = max(1, min(20, int(limit or self.default_limit)))
         embedding = self.embedding_client.embed_text(normalized_query, "evidence retrieval query")
         if len(embedding) != self.embedding_dimensions:
@@ -40,9 +52,34 @@ class EvidenceRetrievalService:
             embedding=embedding,
             system_ids=[item.strip() for item in (system_ids or []) if str(item).strip()],
             source_id=source_id,
+            filters=normalized_filters,
             candidate_limit=max(bounded_limit * 4, 20),
         )
         return self._rank(candidates, normalized_query)[:bounded_limit]
+
+    def _normalize_filters(self, filters: dict[str, str] | None) -> dict[str, str]:
+        """Validate the small, backend-owned evidence filter contract."""
+        if filters is None:
+            return {}
+        if not isinstance(filters, dict):
+            raise ValueError("filters must be an object.")
+        unsupported = set(filters) - self.FILTER_FIELDS
+        if unsupported:
+            raise ValueError(f"Unsupported evidence filters: {', '.join(sorted(unsupported))}.")
+        normalized = {
+            key: " ".join(str(value or "").split())
+            for key, value in filters.items()
+            if str(value or "").strip()
+        }
+        if any(len(value) > 100 for value in normalized.values()):
+            raise ValueError("Evidence filter values must not exceed 100 characters.")
+        source_date = normalized.get("sourceDate")
+        if source_date:
+            try:
+                date.fromisoformat(source_date)
+            except ValueError as error:
+                raise ValueError("sourceDate must use YYYY-MM-DD format.") from error
+        return normalized
 
     def _rank(self, rows: list[dict[str, Any]], query: str) -> list[dict[str, Any]]:
         semantic_max = max((float(row.get("semantic_score") or 0) for row in rows), default=0.0)
@@ -78,6 +115,9 @@ class EvidenceRetrievalService:
                 "chunkType": metadata.get("chunkType") or "content",
                 "documentProfile": metadata.get("documentProfile") or {},
                 "profileProvenance": metadata.get("profileProvenance") or {},
+                "documentType": row.get("document_type") or "",
+                "lifecycleStatus": row.get("lifecycle_status") or "",
+                "sourceDate": row.get("source_date") or "",
                 "systemIds": [str(item) for item in row.get("system_ids") or []],
                 "semanticScore": semantic, "lexicalScore": lexical,
                 "hybridScore": 0.6 * semantic_normalized + 0.4 * lexical_normalized + profile_bonus,

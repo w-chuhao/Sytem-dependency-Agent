@@ -264,12 +264,70 @@ def test_hybrid_retrieval_merges_scores_and_passes_scoped_filters():
         def embed_text(self, *_args): return [0.0] * 768
 
     repository = Repository()
-    results = EvidenceRetrievalService(repository, Embeddings(), embedding_dimensions=768).search(query="E-123", scope_id="team-a", system_ids=["payment-api"], source_id=None, limit=2)
+    results = EvidenceRetrievalService(repository, Embeddings(), embedding_dimensions=768).search(
+        query="E-123",
+        scope_id="team-a",
+        system_ids=["payment-api"],
+        source_id=None,
+        filters={"documentType": "incident_report", "lifecycleStatus": "active", "sourceDate": "2026-09-29"},
+        limit=2,
+    )
 
     assert repository.kwargs["scope_id"] == "team-a"
     assert repository.kwargs["system_ids"] == ["payment-api"]
+    assert repository.kwargs["filters"] == {
+        "documentType": "incident_report",
+        "lifecycleStatus": "active",
+        "sourceDate": "2026-09-29",
+    }
     assert {item["chunkId"] for item in results} == {"semantic", "lexical"}
     assert all(item["hybridScore"] > 0 for item in results)
+
+
+def test_hybrid_retrieval_rejects_unknown_and_invalid_filters():
+    class Repository:
+        def search_hybrid_chunks(self, **_kwargs):
+            raise AssertionError("invalid filters must be rejected before querying")
+
+    class Embeddings:
+        def embed_text(self, *_args): return [0.0] * 768
+
+    service = EvidenceRetrievalService(Repository(), Embeddings(), embedding_dimensions=768)
+
+    with pytest.raises(ValueError, match="Unsupported evidence filters"):
+        service.search(query="incident", scope_id="team-a", filters={"owner": "ops"})
+    with pytest.raises(ValueError, match="YYYY-MM-DD"):
+        service.search(query="incident", scope_id="team-a", filters={"sourceDate": "29/09/2026"})
+
+
+def test_evidence_repository_applies_metadata_filters_with_bound_parameters():
+    class Repository(EvidenceRepository):
+        def __init__(self):
+            self.sql = ""
+            self.params = {}
+
+        def _rows(self, sql, params):
+            self.sql = sql
+            self.params = params
+            return []
+
+    repository = Repository()
+    repository.search_hybrid_chunks(
+        scope_id="team-a",
+        query="PAY-429 mitigation",
+        embedding=[0.1, 0.2],
+        system_ids=["payments-api"],
+        source_id=None,
+        filters={"documentType": "incident_report", "lifecycleStatus": "active", "sourceDate": "2026-09-29"},
+        candidate_limit=20,
+    )
+
+    assert "source.metadata->>'documentType'" in repository.sql
+    assert "source.metadata->>'lifecycleStatus'" in repository.sql
+    assert "source.metadata->>'sourceDate'" in repository.sql
+    assert repository.params["document_type"] == "incident_report"
+    assert repository.params["lifecycle_status"] == "active"
+    assert repository.params["source_date"] == "2026-09-29"
 
 
 def test_hybrid_retrieval_returns_table_and_system_context():

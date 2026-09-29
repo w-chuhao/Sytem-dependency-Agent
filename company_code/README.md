@@ -1,5 +1,13 @@
 # Company code snapshot — 2026-09-01
 
+September 29 evidence-RAG R15 candidate update: the snapshot now preserves
+Rank-1-only document answer generation while measuring top-K source ranking,
+uses reviewed standalone queries for conversational cases, and supports
+parameterized document type, lifecycle, and source-date filters. A new private
+runner works without pytest. The additive transfer is
+`company_evidence_rag_topk_filters_r15_2026-09-29.zip`; live company deployment
+has not been confirmed.
+
 September 28 graph failure-highlighting R1 candidate update: the graph now
 assigns the investigated failed system an explicit `down` visualization state,
 renders it in strong red, and renders affected systems or possible upstream

@@ -1,6 +1,5 @@
 """Validation and opt-in live execution for user-authored evidence-RAG cases."""
 
-import json
 import os
 from pathlib import Path
 from datetime import datetime, timezone
@@ -9,10 +8,12 @@ from typing import Any
 import pytest
 
 try:  # Container image: /app is the Python package root.
-    from app.evaluation_test.evidence_rag import DocumentOnlyAnswerGenerator, evaluate_case, load_cases
+    from app.evaluation_test.evidence_rag import DocumentOnlyAnswerGenerator, evaluate_case, load_cases, summarize_retrieval_metrics
+    from app.evaluation_test.evidence_rag import runner as rag_runner
     from app.services.evidence import EvidenceService
 except ModuleNotFoundError:  # Repository-root pytest: backend is the package root.
-    from backend.app.evaluation_test.evidence_rag import DocumentOnlyAnswerGenerator, evaluate_case, load_cases
+    from backend.app.evaluation_test.evidence_rag import DocumentOnlyAnswerGenerator, evaluate_case, load_cases, summarize_retrieval_metrics
+    from backend.app.evaluation_test.evidence_rag import runner as rag_runner
     from backend.app.services.evidence import EvidenceService
 
 
@@ -127,6 +128,48 @@ def test_evidence_rag_answer_case_can_omit_source_assertion_and_report_returned_
     assert result["returnedSourceIds"] == ["source-discovered-during-evaluation"]
 
 
+def test_evidence_rag_uses_standalone_query_filters_and_reports_top_k_rank():
+    class RetrievalService:
+        def search(self, **kwargs):
+            self.kwargs = kwargs
+            return [
+                {"sourceId": "noise", "chunkId": "chunk-1", "text": "Adjacent context.", "systemIds": []},
+                {"sourceId": "expected", "chunkId": "chunk-2", "text": "First mitigation is drain traffic.", "systemIds": ["payments-api"]},
+            ]
+
+    case = {
+        "caseId": "follow-up", "question": "What is the first step?",
+        "standaloneRetrievalQuery": "Payments API PAY-429 first mitigation step",
+        "expectedOutcome": "answer", "systemIds": ["payments-api"],
+        "filters": {"documentType": "runbook", "lifecycleStatus": "active"},
+        "conversationHistory": [{"role": "user", "content": "How should PAY-429 be handled?"}],
+        "expectedSourceIds": ["expected"], "expectedChunkIds": [],
+        "expectedAnswerSpans": ["drain traffic"], "expectedCitations": [],
+    }
+    service = RetrievalService()
+
+    result = evaluate_case(
+        service, case, scope_id="team-a",
+        answer_generator=StaticAnswerGenerator("The first mitigation is to drain traffic."), limit=5,
+    )
+
+    assert service.kwargs["query"] == case["standaloneRetrievalQuery"]
+    assert service.kwargs["filters"] == case["filters"]
+    assert result["retrievalQuery"] == case["standaloneRetrievalQuery"]
+    assert result["appliedFilters"] == case["filters"]
+    assert result["passed"] is False
+    assert result["expectedSourceRank"] == 2
+    assert result["sourceHitAt1"] is False
+    assert result["sourceHitAt3"] is True
+    assert result["reciprocalRank"] == 0.5
+
+    metrics = summarize_retrieval_metrics([result])
+    assert metrics["answerSourceRecallAt1"] == 0.0
+    assert metrics["answerSourceRecallAt3"] == 1.0
+    assert metrics["answerSourceRecallAt5"] == 1.0
+    assert metrics["meanReciprocalRank"] == 0.5
+
+
 def test_evidence_rag_legacy_call_without_generator_remains_readable():
     class RetrievalService:
         def search(self, **_kwargs):
@@ -157,11 +200,13 @@ def test_compact_report_keeps_only_the_rank_one_comparison():
         "retrievalDiagnostics": [{"unused": True}],
     }
 
-    compact = _compact_result(result)
+    compact = rag_runner.compact_result(result)
 
     assert compact == {
         "caseId": "timeout", "passed": True, "question": "When should we retry?",
+        "retrievalQuery": "When should we retry?", "appliedFilters": {},
         "expectedAnswer": ["30 seconds"],
+        "expectedSourceRank": None, "reciprocalRank": None,
         "returnedSourceId": "source-1",
         "semanticScore": 0.8,
         "lexicalScore": 0.5,
@@ -171,10 +216,15 @@ def test_compact_report_keeps_only_the_rank_one_comparison():
             "citation": "runbook.docx · Retry", "section": "Retry", "text": "Retry after 30 seconds.",
             "scores": {"semantic": 0.8, "lexical": 0.5, "hybrid": 0.7},
         },
+        "retrievedTopK": [{
+            "rank": None, "sourceId": "source-1", "chunkId": "chunk-1",
+            "citation": "runbook.docx · Retry", "semanticScore": 0.8,
+            "lexicalScore": 0.5, "hybridScore": 0.7,
+        }],
         "generatedAnswer": "Retry after 30 seconds.",
     }
 
-    output = _format_console_report({
+    output = rag_runner.format_console_report({
         "summary": {"passedCases": 1, "totalCases": 1, "passRate": 1.0},
         "results": [compact],
     })
@@ -187,7 +237,7 @@ def test_compact_report_keeps_only_the_rank_one_comparison():
 
 
 def test_compact_report_exposes_empty_rank_one_diagnostics():
-    compact = _compact_result({
+    compact = rag_runner.compact_result({
         "caseId": "missing", "passed": False, "question": "Who owns APS?",
         "answerSpanDiagnostics": [{"expectedSpan": "Platform Team"}],
         "retrievedEvidence": [],
@@ -200,7 +250,7 @@ def test_compact_report_exposes_empty_rank_one_diagnostics():
     assert compact["lexicalScore"] is None
     assert compact["hybridScore"] is None
 
-    output = _format_console_report({
+    output = rag_runner.format_console_report({
         "summary": {"passedCases": 0, "totalCases": 1, "passRate": 0.0},
         "results": [compact],
     })
@@ -228,108 +278,17 @@ def test_filled_evidence_rag_cases_against_live_retrieval(capsys: pytest.Capture
         "datasetVersion": payload.get("datasetVersion", ""),
         "scopeId": scope_id,
         "generatedAt": datetime.now(timezone.utc).isoformat(),
-        "summary": _summarize(evaluated_results),
-        "results": [_compact_result(result) for result in evaluated_results],
+        "summary": rag_runner.summarize_results(evaluated_results),
+        "results": [rag_runner.compact_result(result) for result in evaluated_results],
     }
-    report_path = _write_report(report)
+    report_path_text = os.getenv("EVIDENCE_RAG_EVALUATION_REPORT", "").strip()
+    report_path = rag_runner.write_report(report, Path(report_path_text) if report_path_text else None)
     with capsys.disabled():
-        print(_format_console_report(report))
+        print(rag_runner.format_console_report(report))
     failures = [result for result in evaluated_results if not result["passed"]]
     capsys.readouterr()
     if failures:
         pytest.fail(_failure_message(report, report_path))
-
-
-def _summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
-    """Produce stable before/after metrics for the top-one document-answer benchmark."""
-    answer_results = [result for result in results if result["expectedOutcome"] != "insufficient_evidence"]
-    source_labeled_answers = [result for result in answer_results if result.get("sourceAssertionProvided")]
-    negative_results = [result for result in results if result["expectedOutcome"] == "insufficient_evidence"]
-    total_spans = sum(int(result.get("expectedAnswerSpanCount", 0)) for result in answer_results)
-    return {
-        "totalCases": len(results),
-        "passedCases": sum(bool(result["passed"]) for result in results),
-        "failedCases": sum(not result["passed"] for result in results),
-        "passRate": _ratio(sum(bool(result["passed"]) for result in results), len(results)),
-        "answerCaseCount": len(answer_results),
-        "sourceLabeledAnswerCaseCount": len(source_labeled_answers),
-        "answerSourceRecallAt1": _ratio(
-            sum(not result.get("missingSourceIds", []) for result in source_labeled_answers),
-            len(source_labeled_answers),
-        ),
-        "answerSpanCoverage": _ratio(
-            sum(int(result.get("matchedAnswerSpanCount", 0)) for result in answer_results),
-            total_spans,
-        ),
-        "insufficientEvidenceCaseCount": len(negative_results),
-        "insufficientEvidenceAccuracy": _ratio(
-            sum(bool(result["passed"]) for result in negative_results),
-            len(negative_results),
-        ),
-    }
-
-
-def _ratio(numerator: int, denominator: int) -> float | None:
-    return round(numerator / denominator, 4) if denominator else None
-
-
-def _compact_result(result: dict[str, Any]) -> dict[str, Any]:
-    """Keep the saved report centered on the expected-versus-actual comparison."""
-    evidence = (result.get("retrievedEvidence") or [None])[0]
-    expected_answer = [
-        diagnostic.get("expectedSpan")
-        for diagnostic in result.get("answerSpanDiagnostics") or []
-        if diagnostic.get("expectedSpan")
-    ]
-    generation = result.get("generation") or {}
-    rank_one = evidence if isinstance(evidence, dict) else {}
-    compact = {
-        "caseId": result["caseId"],
-        "passed": bool(result["passed"]),
-        "question": result.get("question") or "",
-        "expectedAnswer": expected_answer,
-        "returnedSourceId": rank_one.get("sourceId") or None,
-        "semanticScore": rank_one.get("semanticScore"),
-        "lexicalScore": rank_one.get("lexicalScore"),
-        "hybridScore": rank_one.get("hybridScore"),
-        "retrievedRank1": _compact_retrieved_evidence(evidence),
-        "generatedAnswer": generation.get("answer") or "",
-    }
-    if result.get("reason"):
-        compact["reason"] = result["reason"]
-    if generation.get("status") == "failed":
-        compact["generationError"] = generation.get("error") or "Unknown model error."
-    return compact
-
-
-def _compact_retrieved_evidence(evidence: Any) -> dict[str, Any] | None:
-    """Expose only the first chunk, its origin, and useful ranking scores."""
-    if not isinstance(evidence, dict):
-        return None
-    return {
-        "sourceId": evidence.get("sourceId") or "",
-        "chunkId": evidence.get("chunkId") or "",
-        "filename": evidence.get("filename") or "",
-        "citation": evidence.get("citation") or "",
-        "section": evidence.get("section") or "",
-        "text": evidence.get("text") or "",
-        "scores": {
-            "semantic": evidence.get("semanticScore"),
-            "lexical": evidence.get("lexicalScore"),
-            "hybrid": evidence.get("hybridScore"),
-        },
-    }
-
-
-def _write_report(report: dict[str, Any]) -> Path | None:
-    """Persist a comparison artifact only when the caller explicitly chooses a path."""
-    report_path = os.getenv("EVIDENCE_RAG_EVALUATION_REPORT", "").strip()
-    if not report_path:
-        return None
-    path = Path(report_path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    return path
 
 
 def _failure_message(report: dict[str, Any], report_path: Path | None) -> str:
@@ -348,43 +307,3 @@ def _failure_message(report: dict[str, Any], report_path: Path | None) -> str:
         f"Evidence RAG benchmark: {summary['passedCases']}/{summary['totalCases']} cases passed. "
         f"Failed: {preview}.{report_hint}"
     )
-
-
-def _format_console_report(report: dict[str, Any]) -> str:
-    """Print the expected answer beside the single chunk used for generation."""
-    summary = report["summary"]
-    lines = [
-        f"Evidence RAG benchmark: {summary['passedCases']}/{summary['totalCases']} passed "
-        f"({summary['passRate'] or 0:.1%})",
-    ]
-    for result in report["results"]:
-        status = "PASS" if result["passed"] else "FAIL"
-        expected = "; ".join(result["expectedAnswer"]) or "insufficient evidence"
-        lines.extend([f"", f"{status} {result['caseId']}", f"  Question: {result['question']}", f"  Expected: {expected}"])
-        _append_rank_one(lines, result.get("retrievedRank1"))
-        lines.append(f"  Generated: {result['generatedAnswer'] or '[no answer generated]'}")
-        if result.get("reason"):
-            lines.append(f"  Reason: {result['reason']}")
-    return "\n".join(lines)
-
-
-def _append_rank_one(lines: list[str], evidence: dict[str, Any] | None) -> None:
-    """Render the one chunk passed into answer generation."""
-    if evidence is None:
-        lines.append("  Returned source ID: none")
-        lines.append("  Scores: semantic=unavailable, lexical=unavailable, hybrid=unavailable")
-        lines.append("  Retrieved Rank 1: none")
-        return
-    source = evidence.get("citation") or evidence.get("filename") or evidence.get("sourceId") or "unknown source"
-    section = evidence.get("section") or ""
-    scores = evidence.get("scores") or {}
-    score_text = ", ".join(
-        f"{name}={value:.3f}"
-        for name, value in scores.items()
-        if isinstance(value, (float, int))
-    ) or "unavailable"
-    text = " ".join(str(evidence.get("text") or "").split()) or "[empty text]"
-    lines.append(f"  Returned source ID: {evidence.get('sourceId') or 'none'}")
-    lines.append(f"  Retrieved from: {source}{f' | {section}' if section else ''}")
-    lines.append(f"  Scores: {score_text}")
-    lines.append(f"  Retrieved Rank 1: {text}")

@@ -62,6 +62,57 @@ If a package is intentionally additive, state the exact prerequisite revisions
 and never imply it is standalone. Update both the revision ledger and
 `output/transfers/README.md` whenever a new R revision is created.
 
+### File-first deployment handoff
+
+Treat a ZIP as a transport artifact, not as something to place inside or
+extract over the live repository. Future transfer packages must support this
+workflow:
+
+1. Transfer the ZIP or loose transfer folder to a staging directory outside
+   the target checkout.
+2. Extract there when a ZIP is used.
+3. Compare the listed change files with the live checkout.
+4. Copy or manually merge only those repo-relative change files into the
+   target repository.
+5. Run rebuild and verification commands from the target repository.
+
+Do not instruct the user to copy a ZIP into the target repository. Do not use
+an archive extraction command whose destination is the target repository.
+
+Every new transfer must include `FILES_TO_COPY.txt`. It must contain only the
+repo-relative production files intended for the target checkout, one path per
+line. Do not put `README.md`, manifests, preflight helpers, tests, private case
+files, reports, secrets, or transfer-only artifacts in this list unless the
+user explicitly asked to deploy one of them.
+
+The transfer README must provide concrete commands based on its actual file
+list. Use explicit staging and target variables and show both comparison and
+copy steps. A suitable Linux/Coder pattern is:
+
+```sh
+TRANSFER_DIR=/path/to/extracted-transfer
+TARGET_REPO=/home/coder/projects/cs-innovation
+
+while IFS= read -r path; do
+  diff -u "$TARGET_REPO/$path" "$TRANSFER_DIR/$path" || true
+done < "$TRANSFER_DIR/FILES_TO_COPY.txt"
+
+while IFS= read -r path; do
+  install -D -m 0644 "$TRANSFER_DIR/$path" "$TARGET_REPO/$path"
+done < "$TRANSFER_DIR/FILES_TO_COPY.txt"
+```
+
+If a comparison shows newer or conflicting live edits, instruct the user to
+merge that file instead of running the copy loop unchanged. Tailor rebuild and
+verification commands to the copied files: backend/worker changes require the
+shared backend rebuild described below; frontend-only changes should rebuild
+and recreate only the frontend unless a documented dependency requires more.
+
+When handing off a completed transfer, link both the loose transfer directory
+and its ZIP when available. State clearly that deployment uses the individual
+paths from `FILES_TO_COPY.txt`; the ZIP is only for carrying the folder to the
+company computer.
+
 ## Required context
 
 Start with `docs/company-context/README.md`. Read only the relevant focused chapter and raw note under `docs/company-context/raw/`:

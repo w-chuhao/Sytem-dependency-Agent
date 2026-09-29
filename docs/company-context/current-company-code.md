@@ -1,5 +1,10 @@
 # Current company code reference
 
+September 29 adds the evidence-RAG R15 candidate. It measures top-K source
+ranking, applies reviewed standalone queries and bounded structured filters,
+and preserves the snapshot's newer multi-source memory-draft behavior. The
+additive R15 transfer requires R5–R14 and has not been confirmed live.
+
 September 28 adds the graph failure-highlighting R1 frontend candidate to
 `company_code/`. The investigated failed system now uses an explicit `down`
 state rendered in strong red, while affected systems and possible root causes

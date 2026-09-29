@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import date
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,7 @@ from typing import Any
 
 OUTCOMES = {"answer", "answer_with_graph_context", "insufficient_evidence"}
 PLACEHOLDER_PATTERN = re.compile(r"<[^>]+>")
+FILTER_FIELDS = {"documentType", "lifecycleStatus", "sourceDate"}
 
 
 def load_cases(path: Path, *, require_filled: bool = False) -> dict[str, Any]:
@@ -53,6 +55,17 @@ def validate_cases(payload: Any) -> None:
                 raise ValueError(f"Evidence RAG case {case_id} must define {field} as a list.")
         if not isinstance(case.get("filters"), dict):
             raise ValueError(f"Evidence RAG case {case_id} must define filters as an object.")
+        unsupported_filters = set(case["filters"]) - FILTER_FIELDS
+        if unsupported_filters:
+            raise ValueError(
+                f"Evidence RAG case {case_id} has unsupported filters: {', '.join(sorted(unsupported_filters))}."
+            )
+        source_date = str(case["filters"].get("sourceDate") or "").strip()
+        if source_date:
+            try:
+                date.fromisoformat(source_date)
+            except ValueError as error:
+                raise ValueError(f"Evidence RAG case {case_id} has an invalid sourceDate.") from error
         if not isinstance(case.get("conversationHistory"), list):
             raise ValueError(f"Evidence RAG case {case_id} must define conversationHistory as a list.")
 
@@ -106,23 +119,31 @@ def evaluate_case(
     *,
     scope_id: str,
     answer_generator: Any | None = None,
-    limit: int = 1,
+    limit: int = 5,
 ) -> dict[str, Any]:
-    """Run a top-one document retrieval and answer simulation for one evaluation case."""
+    """Evaluate top-K retrieval while generating an answer from Rank 1 only."""
     configured_system_ids = [str(item).strip() for item in case.get("systemIds") or [] if str(item).strip()]
+    retrieval_query = _retrieval_query(case)
+    configured_filters = {
+        str(key): str(value)
+        for key, value in (case.get("filters") or {}).items()
+        if str(value or "").strip()
+    }
     results = retrieval_service.search(
-        query=case["question"],
+        query=retrieval_query,
         scope_id=scope_id,
         system_ids=configured_system_ids,
+        filters=configured_filters,
         limit=limit,
     )
-    results = (results if isinstance(results, list) else [])[:1]
-    generation = _generate_answer(answer_generator, case["question"], results[0] if results else None)
-    returned_sources = {str(item.get("sourceId") or "") for item in results if isinstance(item, dict)}
-    returned_chunks = {str(item.get("chunkId") or "") for item in results if isinstance(item, dict)}
+    results = (results if isinstance(results, list) else [])[: max(1, int(limit))]
+    rank_one_results = results[:1]
+    generation = _generate_answer(answer_generator, case["question"], rank_one_results[0] if rank_one_results else None)
+    returned_sources = {str(item.get("sourceId") or "") for item in rank_one_results if isinstance(item, dict)}
+    returned_chunks = {str(item.get("chunkId") or "") for item in rank_one_results if isinstance(item, dict)}
     returned_system_ids = sorted({
         str(system_id)
-        for item in results
+        for item in rank_one_results
         if isinstance(item, dict)
         for system_id in item.get("systemIds") or []
         if str(system_id).strip()
@@ -134,13 +155,14 @@ def evaluate_case(
         generation_passed = generation["status"] == "ok" and _is_insufficient_evidence_answer(generation["answer"])
         passed = retrieval_passed and generation_passed
         return {
-            **_base_result(case, configured_system_ids),
+            **_base_result(case, configured_system_ids, retrieval_query, configured_filters),
             "passed": passed,
             "reason": _insufficient_evidence_reason(results, generation),
             "returnedSourceIds": sorted(returned_sources),
             "returnedChunkIds": sorted(returned_chunks),
             "returnedSystemIds": returned_system_ids,
-            "resultCount": len(results),
+            "resultCount": len(rank_one_results),
+            "retrievalCandidateCount": len(results),
             "retrievedEvidence": _retrieved_evidence(results),
             "retrievalDiagnostics": _retrieval_diagnostics(results),
             "retrievalPassed": retrieval_passed,
@@ -154,14 +176,14 @@ def evaluate_case(
     missing_sources = sorted(expected_sources - returned_sources)
     missing_chunks = sorted(expected_chunks - returned_chunks)
     result_text = _normalize_text(
-        "\n".join(str(item.get("text") or "") for item in results if isinstance(item, dict))
+        "\n".join(str(item.get("text") or "") for item in rank_one_results if isinstance(item, dict))
     )
-    retrieved_span_diagnostics = _answer_span_diagnostics(case["expectedAnswerSpans"], results, result_text)
+    retrieved_span_diagnostics = _answer_span_diagnostics(case["expectedAnswerSpans"], rank_one_results, result_text)
     generated_span_diagnostics = _text_span_diagnostics(case["expectedAnswerSpans"], generation.get("answer") or "")
     missing_spans = [item["expectedSpan"] for item in generated_span_diagnostics if not item["matched"]]
     returned_citations = {
         (str(item.get("sourceId") or ""), str(item.get("chunkId") or ""))
-        for item in results
+        for item in rank_one_results
         if isinstance(item, dict)
     }
     missing_citations = [
@@ -169,8 +191,8 @@ def evaluate_case(
         for item in case.get("expectedCitations") or []
         if (str(item["sourceId"]), str(item["chunkId"])) not in returned_citations
     ]
-    # Keep this mode to one retrieval call and one returned chunk. A separate
-    # diagnostic run can investigate source-to-system association problems.
+    # Keep strict scoring and generation tied to Rank 1. Lower ranks are
+    # diagnostics only and must not turn a Rank-1 miss into a passing case.
     system_filter_diagnosis = None
     retrieval_passed = not any((missing_sources, missing_chunks, missing_citations))
     generation_passed = generation["status"] == "ok" and not missing_spans
@@ -189,13 +211,14 @@ def evaluate_case(
     if generation["status"] != "ok":
         reasons.append(f"Answer generation failed: {generation['error']}")
     return {
-        **_base_result(case, configured_system_ids),
+        **_base_result(case, configured_system_ids, retrieval_query, configured_filters),
         "passed": passed,
         "reason": "; ".join(reasons),
         "returnedSourceIds": sorted(returned_sources),
         "returnedChunkIds": sorted(returned_chunks),
         "returnedSystemIds": returned_system_ids,
-        "resultCount": len(results),
+        "resultCount": len(rank_one_results),
+        "retrievalCandidateCount": len(results),
         "retrievedEvidence": _retrieved_evidence(results),
         "retrievalDiagnostics": _retrieval_diagnostics(results),
         "retrievalPassed": retrieval_passed,
@@ -209,7 +232,59 @@ def evaluate_case(
         "answerSpanDiagnostics": generated_span_diagnostics,
         "retrievedAnswerSpanDiagnostics": retrieved_span_diagnostics,
         "systemFilterDiagnosis": system_filter_diagnosis,
+        **_source_ranking(expected_sources, results),
     }
+
+
+def summarize_retrieval_metrics(results: list[dict[str, Any]]) -> dict[str, Any]:
+    """Summarize source-labelled top-K ranking without changing Rank-1 pass/fail."""
+    labelled = [
+        result for result in results
+        if result.get("expectedOutcome") != "insufficient_evidence" and result.get("sourceAssertionProvided")
+    ]
+    return {
+        "sourceLabeledAnswerCaseCount": len(labelled),
+        "answerSourceRecallAt1": _metric_ratio(sum(bool(item.get("sourceHitAt1")) for item in labelled), len(labelled)),
+        "answerSourceRecallAt3": _metric_ratio(sum(bool(item.get("sourceHitAt3")) for item in labelled), len(labelled)),
+        "answerSourceRecallAt5": _metric_ratio(sum(bool(item.get("sourceHitAt5")) for item in labelled), len(labelled)),
+        "meanReciprocalRank": _metric_ratio(
+            sum(float(item.get("reciprocalRank") or 0.0) for item in labelled), len(labelled)
+        ),
+    }
+
+
+def _retrieval_query(case: dict[str, Any]) -> str:
+    """Prefer the reviewed standalone query while preserving the original question for generation."""
+    return str(case.get("standaloneRetrievalQuery") or case["question"]).strip()
+
+
+def _source_ranking(expected_sources: set[str], results: list[dict[str, Any]]) -> dict[str, Any]:
+    if not expected_sources:
+        return {
+            "expectedSourceRank": None,
+            "sourceHitAt1": None,
+            "sourceHitAt3": None,
+            "sourceHitAt5": None,
+            "reciprocalRank": None,
+        }
+    rank = next(
+        (
+            index for index, item in enumerate(results, start=1)
+            if isinstance(item, dict) and str(item.get("sourceId") or "") in expected_sources
+        ),
+        None,
+    )
+    return {
+        "expectedSourceRank": rank,
+        "sourceHitAt1": rank is not None and rank <= 1,
+        "sourceHitAt3": rank is not None and rank <= 3,
+        "sourceHitAt5": rank is not None and rank <= 5,
+        "reciprocalRank": round(1 / rank, 4) if rank else 0.0,
+    }
+
+
+def _metric_ratio(numerator: float, denominator: int) -> float | None:
+    return round(numerator / denominator, 4) if denominator else None
 
 
 def _required_text(case: dict[str, Any], field: str, index: int) -> str:
@@ -356,15 +431,20 @@ def _excerpt(value: str, limit: int = 500) -> str:
     return normalized if len(normalized) <= limit else normalized[: limit - 1] + "…"
 
 
-def _base_result(case: dict[str, Any], system_ids: list[str]) -> dict[str, Any]:
+def _base_result(
+    case: dict[str, Any],
+    system_ids: list[str],
+    retrieval_query: str,
+    filters: dict[str, str],
+) -> dict[str, Any]:
     """Keep benchmark configuration visible in every result row."""
     return {
         "caseId": case["caseId"],
         "question": case["question"],
-        "retrievalQuery": case["question"],
+        "retrievalQuery": retrieval_query,
         "expectedOutcome": case["expectedOutcome"],
         "configuredSystemIds": system_ids,
-        "ignoredFilters": case.get("filters") or {},
+        "appliedFilters": filters,
     }
 
 

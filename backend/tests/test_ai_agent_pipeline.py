@@ -372,6 +372,10 @@ def test_detailed_report_contract_and_full_memory_reach_reasoning_prompt():
     assert "Impact Analysis Summary" in REASONING_MODEL_PROMPT
     assert "Key Observations" in REASONING_MODEL_PROMPT
     assert "Recommended Next Steps" in REASONING_MODEL_PROMPT
+    assert "include it under Recommended Next Steps as a candidate to try again" in REASONING_MODEL_PROMPT
+    assert "validating present conditions, runbook requirements, and operational approval" in REASONING_MODEL_PROMPT
+    assert "carry that resolution into the candidate next steps" in INVESTIGATION_AGENT_PROMPT
+    assert "never present a historical fix as guaranteed" in INVESTIGATION_AGENT_PROMPT
     assert "frontend already labels answer as Summary" in REASONING_MODEL_PROMPT
     assert "complete evidence brief" in INVESTIGATION_AGENT_PROMPT
 

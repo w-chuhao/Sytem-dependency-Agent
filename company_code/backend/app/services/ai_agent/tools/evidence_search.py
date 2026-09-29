@@ -15,6 +15,7 @@ class SearchEvidenceArgs(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
     systemIds: list[str] = Field(default_factory=list)
     sourceId: str | None = None
+    filters: dict[str, str] = Field(default_factory=dict)
     limit: int = Field(default=5, ge=1, le=10)
 
 
@@ -23,12 +24,12 @@ class EvidenceSearchToolProvider(ToolProvider):
 
     @override
     def build_tools(self, context: AgentRunContext | None = None) -> list[Any]:
-        def search_uploaded_evidence(query: str, systemIds: list[str] | None = None, sourceId: str | None = None, limit: int = 5) -> dict[str, Any]:
+        def search_uploaded_evidence(query: str, systemIds: list[str] | None = None, sourceId: str | None = None, filters: dict[str, str] | None = None, limit: int = 5) -> dict[str, Any]:
             run_context = require_run_context(context)
             results = EvidenceService().search(
                 query=query,
                 scope_id=str(run_context.session_state.get("scopeId") or "default-team"),
-                system_ids=systemIds or [], source_id=sourceId, limit=limit,
+                system_ids=systemIds or [], source_id=sourceId, filters=filters or {}, limit=limit,
             )
             run_context.evidence_system_ids = list(dict.fromkeys(
                 str(system_id).strip()

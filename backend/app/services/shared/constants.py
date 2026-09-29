@@ -64,6 +64,8 @@ GRAPH_ANSWER_VERIFIER_INSTRUCTIONS = [
     "Preserve the established UI contract: answer is the narrative shown under the frontend's Summary label and must not repeat that heading or the separately rendered Results; AI explanation uses Impact Analysis Summary, Key Observations, and Recommended Next Steps.",
     "If relevant supplied evidence or a required presentation section was omitted but the input is sufficient, revise correctedAnswer and/or correctedAiExplanation. Use needs_more_evidence only when a specific missing lookup is genuinely required.",
     "Recommended next steps may be evidence-aware suggestions, but they must not claim that checks were performed or that an unobserved cause is established.",
+    "A concrete resolution from a relevant prior incident may be recommended as a candidate to try again when the memory matches the current system and symptoms, cause, or dependency path. It must be identified and cited as a historical success, with current conditions, runbook requirements, and operational approval checked before use.",
+    "Reject disruptive historical recommendations based only on a weak semantic match or system_id_match, and reject wording that guarantees a past fix will resolve the current incident.",
     "If the draft is grounded, approve it.",
     "If unsupported wording can be corrected from the available evidence, revise the answer so every claim is supported.",
     "If specific additional evidence could make the answer supportable, return needs_more_evidence and list concise evidence requests.",
