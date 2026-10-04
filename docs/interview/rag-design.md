@@ -1,603 +1,63 @@
-# Interview Study Guide: System Dependency Intelligence Platform
+# RAG design: ingestion, extraction, chunking, indexing, and retrieval
 
-This is a teaching guide for explaining the system in an interview. It focuses on the ideas, workflows, and design choices behind the product rather than on individual files or implementation minutiae.
+[Interview index](README.md)
 
-The product starts as a dependency-graph application and grows into an evidence-based investigation platform. Its purpose is to help an operator answer questions such as:
-
-- What could be affected if this service fails?
-- Which upstream systems are plausible causes?
-- What does the available operational evidence say?
-- Does this resemble a previous incident, and what was learned then?
-- Which claim is supported by graph facts, current evidence, or historical memory?
+This guide consolidates the original in-depth RAG material with the newer implementation examples. It keeps the conceptual explanations, sample records, detailed design choices, and end-to-end operational pipeline. The complete pipeline combines Docling conversion and native-parser fallbacks, Silver/Gold lineage, OpenSearch hybrid retrieval, Postgres/pgvector memory and fallback retrieval, and live observability evidence. For HTTP handlers and subsequent database/model calls, see the [evidence API scenarios](api-design-and-request-flows.md#path-4-evidence-upload-ingestion-and-retrieval-api).
 
 ## Contents
 
-1. The product idea and mental model
-2. Frontend, backend, API, and storage choices
-3. How an investigation flows through the application
-4. The agentic workflow: LangGraph, tools, ReAct, reasoning, and verification
-5. RAG explained from first principles
-6. RAG pipeline at a glance: ingestion, Bronze/Silver/Gold, chunking, embeddings, retrieval, and answers
-7. The complete operational RAG pipeline: retrieval, evaluation, learning, and observability
-8. Interview-ready explanations and glossary
-
----
-
-# 1. The product idea and mental model
-
-## The problem
-
-When a service degrades, useful information is normally fragmented. One engineer knows the dependency map. Another knows a runbook. A previous incident report may contain the real fix. Logs and metrics may show the current symptom, but they do not automatically explain which systems are affected or what previous incidents teach us.
-
-This platform brings those forms of knowledge together without pretending they are the same kind of truth.
-
-```text
-Dependency graph     -> current structural truth
-Operational evidence -> documents, incident reports, runbooks, and signals
-Long-term memory     -> reviewed lessons from earlier investigations
-AI workflow          -> controlled way to gather, compare, explain, and verify
-```
-
-The key design principle is that each source has a different job.
-
-| Source | What it answers best | What it must not be used to prove |
-| --- | --- | --- |
-| Neo4j dependency graph | Current topology, blast radius, upstream candidates | Historical cause or live operational health by itself |
-| Current logs and metrics | What is happening now in a bounded time window | The whole dependency impact without graph context |
-| Documents and RAG evidence | Runbook procedure, incident facts, deployment context, system documentation | A current outage unless current evidence supports it |
-| Long-term memory | Reusable lessons, failure patterns, prior resolutions | Current state or current dependency topology |
-| AI model | Tool selection, synthesis, ranking, explanation | Database truth or unrestricted query execution |
-
-That separation is the difference between a useful operational assistant and a chatbot that sounds confident but mixes unrelated evidence.
-
-## The product in one minute
-
-> I built a dependency-intelligence platform for investigating service problems. The user sees a live dependency graph, can import and inspect systems, and can ask a governed AI assistant questions about impact, root-cause candidates, uploaded evidence, and previously reviewed incident knowledge. Neo4j owns dependency facts, Postgres owns sessions, evidence, memory, and audit state, and LangGraph coordinates a bounded tool-using workflow. The future design turns the evidence layer into a full operational RAG pipeline with staged ingestion, source-aware chunking, hybrid retrieval, evaluation, and observability integrations.
-
-## Information versus authority
-
-The system treats the graph, documents, memories, and models as evidence with different levels of authority.
-
-For example, a previous incident memory can say, “Payment API timeouts were previously caused by a connection-pool exhaustion after a deployment.” That may be extremely useful. It should guide the investigation, suggest a check, and explain a possible pattern. It cannot prove that the current Payment API timeout has the same cause. The system still needs current graph, log, metric, deployment, or incident evidence.
-
-This is why the platform is designed around grounded answers and citations instead of asking one model to “know everything.”
-
----
-
-# 2. Frontend, backend, API, and storage choices
-
-## Frontend: React, TypeScript, Vite, and Cytoscape
-
-The frontend is an interactive workspace rather than a static dashboard.
-
-React was chosen because the product has several connected but independently changing views: graph exploration, selected-node inspection, CSV import, AI chat, evidence upload, and memory review. React lets each feature remain a focused component while state changes can update the rest of the interface predictably.
-
-TypeScript provides static type checking, which is especially important for graph data. It helps ensure that nodes, edges, system IDs, evidence references, and chat responses match the expected frontend contracts, reducing errors caused by missing or incorrectly shaped data.
-
-Vite keeps development and production builds fast. It is a practical choice for a React application that benefits from rapid feedback while the graph and AI workflow evolve.
-
-Cytoscape is used because service dependencies are naturally a graph problem. A graph library gives the user abilities that a table cannot provide: follow directed edges, select a system, highlight an impact path, inspect relationships, and see the shape of a dependency cluster.
-
-The frontend is deliberately thin in its authority. It renders data and sends user intent to the API. It does not contain database credentials, construct Cypher, generate embeddings, or call model providers directly.
-
-## Backend: FastAPI as the application boundary
-
-FastAPI is a good fit because this product needs typed HTTP contracts, asynchronous request handling, validation, and clear API documentation. It also works naturally with Pydantic models, which helps make payloads predictable.
-
-The backend is organized conceptually into three layers:
-
-```text
-Route layer
-  Receives HTTP requests and returns HTTP responses.
-
-Service layer
-  Applies product rules and coordinates workflows.
-
-Repository layer
-  Owns database-specific reads and writes.
-```
-
-This separation is useful because an API route should not contain graph traversal logic, and an AI prompt should not contain database queries. It also makes the system easier to test: a service can be tested with controlled repositories and model clients, while a repository can be tested with known database results.
-
-## API design: stable contracts over clever endpoints
-
-The API uses normal REST and multipart upload patterns because the frontend needs familiar operations:
-
-- retrieve graph data;
-- preview a CSV import before applying it;
-- create or resume an investigation session;
-- submit a chat question;
-- upload and review evidence;
-- poll a long-running ingestion job;
-- review or approve durable memory.
-
-The important API idea is not the URL shape. It is that responses return stable identifiers. A graph answer can identify nodes and edges for the UI to select or highlight. An evidence result can identify a source and a precise chunk. A memory result can identify the reviewed record that influenced an answer.
-
-Stable IDs make an AI answer inspectable and actionable. “Payments may be affected” is weaker than “these three systems and these two dependency edges were returned by the graph traversal.”
-
-## Why two databases
-
-The project deliberately uses different stores for different data shapes.
-
-### Neo4j: dependency truth
-
-A dependency network is a graph. A `System` node represents an application or infrastructure component. A directed `AFFECTS` relationship describes failure-impact direction: if the source degrades, the target may be affected.
-
-Neo4j is useful because graph traversal is its natural workload. It can efficiently answer questions like “what is downstream of this system?” and “which upstream systems could contribute to this failure?”
-
-### Postgres: application state, evidence, and memory
-
-Postgres stores durable application information:
-
-- chat sessions and session state;
-- user and audit information;
-- reviewed long-term memory;
-- evidence source metadata and ingestion jobs;
-- extracted chunks, full-text indexes, and embeddings;
-- review status, lifecycle, and ownership rules.
-
-Postgres is a strong fit because those records need transactions, explicit lifecycle states, relational links, filtering, and auditability. With pgvector and full-text search, it also provides a practical RAG baseline before a separate search platform becomes necessary.
-
-## The storage boundary in one sentence
-
-> Neo4j answers how systems relate. Postgres records what the application knows, what evidence it has processed, and what humans have approved. AI models can reason over bounded results but do not become the source of truth.
-
----
-
-# 3. How an investigation flows through the application
-
-This section teaches the workflow as an operator experiences it.
-
-## Workflow A: explore a dependency graph
-
-1. The user opens the graph workspace.
-2. The frontend asks the backend for systems and directed dependency relationships.
-3. The backend reads the graph from Neo4j and returns stable nodes and edges.
-4. Cytoscape renders the topology.
-5. The user selects a system, sees its properties, and can focus on downstream impact or upstream root-cause candidates.
-
-The point is not merely visualization. The graph creates a shared operational model. It makes dependency direction explicit and prevents the assistant from treating a list of service names as if it were an impact analysis.
-
-## Workflow B: import dependency data safely
-
-Dependency data changes can alter investigations, so import is intentionally a preview-first workflow.
-
-```text
-CSV file
--> parse and validate each row
--> show systems, relationships, and row-level issues
--> user explicitly applies the valid result
--> graph is updated
-```
-
-This design avoids a common operational mistake: allowing an uploaded spreadsheet to silently rewrite the system of record. The user sees what will happen before the graph changes.
-
-## Workflow C: ask an investigation question
-
-Consider the question: “If Payment API is failing, what could be affected, and do we have any relevant previous evidence?”
-
-The system handles it as a structured investigation:
-
-```text
-question
--> resolve “Payment API” to a real system ID
--> retrieve relevant dependency facts
--> retrieve relevant uploaded evidence or reviewed memory
--> build an evidence brief
--> write a readable answer
--> verify the answer against the evidence brief
--> return answer, citations, graph actions, and limitations
-```
-
-The answer can drive UI behavior: highlight the returned systems, fit the relevant graph region, and display evidence references. This is better than an answer that exists only as text.
-
-## Workflow D: upload operational evidence and turn it into reusable knowledge
-
-Uploaded documents are handled as evidence first, not as automatic truth.
-
-```text
-upload document
--> preview and classify it
--> review possible system associations
--> confirm the intended associations
--> process it into searchable evidence
--> retrieve it with citations when relevant
--> optionally draft a reusable memory
--> human reviews the memory before it becomes trusted long-term context
-```
-
-The review step matters. An uploaded report can be incomplete, outdated, or wrong. A model-generated summary can also omit important caveats. The product therefore keeps the original source and asks for human confirmation before promoting a lesson into durable memory.
-
----
-
-# 4. The agentic workflow: LangGraph, tools, ReAct, reasoning, and verification
-
-## Interview lens: explain the design before the implementation
-
-When an interviewer asks about an agent, lead with the problem it solves rather than a framework name:
-
-> An agentic workflow is a controlled way for an AI system to turn a question into an evidence-gathering process. Instead of guessing from one prompt, it can choose a small number of safe, typed tools, observe their results, and answer only after it has enough evidence.
-
-That definition communicates four important ideas:
-
-1. **Autonomy is bounded.** The model chooses the next approved action; it does not receive unrestricted database, infrastructure, or command access.
-2. **Tools create grounding.** A good answer is assembled from authoritative observations, not merely generated from model memory.
-3. **State makes investigations coherent.** The workflow remembers what has already been resolved, retrieved, and verified so it does not start over at every step.
-4. **Stopping is a decision too.** The agent must know when it has enough evidence, when to ask a clarifying question, and when to say that the evidence is insufficient.
-
-This is a useful distinction in interviews: an *LLM application* may generate text; an *agentic system* manages a bounded cycle of deciding, acting, observing, and validating.
-
-## What “agentic workflow” means here
-
-An agentic workflow does not mean giving a model unrestricted access to systems. It means the model can decide which approved step to take next in order to answer a question.
-
-A basic chat completion receives a prompt and returns text. That works for general explanation, but it is weak for operational questions because the answer may require several observations: identify the system, traverse the graph, search evidence, check memory, and explain gaps.
-
-An agent instead follows a controlled loop:
-
-```text
-understand question
--> decide what evidence is needed
--> call an approved tool
--> observe the structured result
--> decide whether another tool is necessary
--> produce an answer only when evidence is sufficient
-```
-
-The model chooses from a small menu. Backend code defines what every tool can do, validates its input, and executes the real query. The model never writes arbitrary Cypher, SQL, PromQL, search queries, or commands.
-
-## Why LangGraph
-
-LangGraph is a framework for modeling multi-step AI work as a stateful graph. Each node has a clear responsibility, and edges decide what happens next.
-
-This is useful here because an investigation is not a fixed linear script. A simple question may need only one graph lookup. An ambiguous question may need system resolution first. A question about an uploaded report may need evidence search. A verifier may discover that the answer lacks support and request one additional evidence step.
-
-LangGraph provides three useful qualities:
-
-1. **State**: the workflow carries the question, resolved system IDs, tool outputs, citations, session context, answer draft, and verification result in one visible investigation state.
-2. **Controlled branching**: the workflow can route to a tool, reasoning, clarification, or safe fallback based on structured conditions.
-3. **Bounded loops**: an agent can use tools iteratively without running forever or repeatedly calling expensive services.
-
-The conceptual workflow is:
-
-```text
-prepare request
--> agent chooses a tool or proposes an evidence-grounded draft
--> tool execution
--> agent decides whether more evidence is needed
--> reasoning model writes the operator answer
--> verifier approves, revises, or asks for one more bounded evidence pass
--> final answer with evidence and limitations
-```
-
-### The Kimi routing agent: how the loop is coordinated
-
-It is useful to describe Kimi as the
-**routing and evidence-planning agent**, not as an unrestricted fourth agent
-with its own database access. The graph, RAG, and memory capabilities are
-approved tool families inside one LangGraph workflow; Kimi decides which of
-those tools should be requested next.
-
-Kimi receives the user question together with the current workflow state: the
-available tool schemas, evidence already collected, tool trace, session
-context, unresolved gaps, and any additional-evidence request from the
-verifier. It must return one structured action rather than arbitrary control
-flow:
-
-```text
-tool call
-  -> name one approved tool and provide typed arguments
-
-answer draft
-  -> declare that the evidence packet is ready for the reasoning model
-
-clarification or unsupported result
-  -> stop safely when the request cannot be answered with permitted evidence
-```
-
-The complete routed flow is:
-
-```text
-user question
--> LangGraph prepares state and applies any deterministic evidence-first rule
--> Kimi routing agent reads the question, available tools, and current evidence
--> Kimi requests the smallest useful next tool
--> backend guard validates the tool name and structured arguments
--> backend service executes the database or retrieval operation
--> structured observation and tool trace are added to state
--> LangGraph routes back to Kimi
--> Kimi sees what has already been tried and chooses:
-   - another approved tool for a remaining evidence gap;
-   - an evidence-grounded answer draft;
-   - clarification or a safe unsupported result
--> backend-required checks prevent premature completion when a system still
-   needs resolution, current graph evidence is missing, or required evidence
-   and memory retrieval have not happened
--> reasoning model turns the completed evidence brief into operator-facing text
--> verifier compares the claims with authoritative tool results
--> if approved or safely revised: normalize evidence and finalize
--> if specific evidence is missing: route the request back to Kimi for one
-   bounded repair loop, then reason and verify again
--> if the tool or review budget is exhausted: return a safe fallback
-```
-
-Kimi improves the agent loop in several ways:
-
-1. **Adaptive routing:** a graph-only question does not have to follow the same
-   fixed sequence as a runbook, memory, or combined incident question.
-2. **Feedback-aware planning:** every tool result returns to the router, so the
-   next choice is based on actual observations rather than the original prompt
-   alone.
-3. **Less unnecessary fan-out:** the router can choose the smallest tool that
-   closes the next evidence gap instead of querying every source.
-4. **Separation of responsibilities:** Kimi concentrates on tool selection and
-   evidence coverage; the reasoning model concentrates on clear writing; the
-   verifier concentrates on grounding.
-5. **Targeted repair:** when verification finds one unsupported claim, Kimi
-   receives that precise evidence request instead of restarting the entire
-   investigation.
-6. **Bounded safety and auditability:** Kimi may propose actions, but backend
-   code validates and executes them. Step limits, review limits, tool traces,
-   and safe terminal states keep the loop controlled.
-
-For interview accuracy, do not describe this as four independent autonomous
-agents. The implemented graph-chat path has three text-model roles: the Kimi
-routing/evidence-planning role, the answer-writing reasoning role, and the
-verifier role. Embeddings and graph, RAG, or memory tools are supporting
-capabilities, not additional decision-making agents.
-
-## ReAct: reason, act, observe, repeat
-
-ReAct is short for “Reason and Act.” In practical terms, the model alternates between deciding what it needs and observing the result of an approved action.
-
-For example:
-
-```text
-User: “Checkout is failing. What is affected, what should I check, and have we seen this pattern before?”
-
-Agent reasoning: “I need the exact checkout system first.”
-Action: graph tool resolves the system reference.
-Observation: system ID is CHECKOUT-SVC.
-
-Agent reasoning: “Now I need its downstream impact.”
-Action: graph tool retrieves the downstream graph.
-Observation: payment gateway and order service are downstream.
-
-Agent reasoning: “The graph tells me what may be affected, but not the operating procedure or cause.”
-Action: evidence-RAG database tool searches runbooks, uploaded reports, and incident evidence for CHECKOUT-SVC and the failure symptom.
-Observation: a cited runbook section recommends checking Payment API timeout rate and the checkout connection-pool setting.
-
-Agent reasoning: “The user also asked whether this happened before. I need reviewed historical context.”
-Action: long-term-memory database tool retrieves approved failure patterns related to CHECKOUT-SVC and Payment API timeouts.
-Observation: a previous incident describes a similar timeout pattern after a deployment, but it is historical evidence only.
-
-Agent reasoning: “I now have graph facts, cited procedure evidence, and a relevant historical lesson.”
-Action: build an evidence brief for the reasoning model.
-Observation: the brief keeps current graph impact, document evidence, and historical memory in separate fields.
-
-Reasoning model: “Write a clear answer that labels the downstream impact as graph-derived, cites the runbook, and presents the old incident as a pattern to investigate rather than a confirmed current cause.”
-Action: generate the answer draft.
-
-Verifier: “Check that every impact claim comes from the graph, every procedural claim has a citation, and the historical memory is not stated as the current root cause.”
-Action: approve, revise, request one more bounded lookup, or return an evidence gap.
-```
-
-The purpose of this loop is not to expose private chain-of-thought. The purpose is to make the *actions* inspectable: which graph or database tool was selected, what type of evidence it returned, and why the final answer can distinguish current impact, documented procedure, and historical context.
-
-### The decision policy behind a useful agent loop
-
-ReAct is not valuable merely because it repeats. It is valuable because every cycle reduces a specific uncertainty.
-
-| If the question is missing... | The agent should seek... | Example tool family | What it should not infer |
-| --- | --- | --- | --- |
-| Entity identity | The canonical system, document, or incident | Resolution / graph tool | That a loosely matching name is definitely the intended system |
-| Structural impact | Upstream or downstream relationships | Graph traversal tool | That a related document proves a live dependency path |
-| Procedure or explanation | Source-backed operational knowledge | Evidence-RAG tool | That the runbook proves the current root cause |
-| Historical context | Reviewed prior lessons | Long-term-memory tool | That a prior incident is happening again now |
-| Live state | A bounded time-windowed signal | Telemetry tool, when available | That static documentation describes the current condition |
-
-An interview-quality way to describe this is: **the agent plans for missing evidence, not for more text.** It chooses the tool whose output can close the most important gap in the answer.
-
-### Bounded autonomy, evidence sufficiency, and graceful stopping
-
-An agent needs explicit stopping rules. Without them, it can repeatedly retrieve similar material, grow latency and cost, and still become no more certain. A robust workflow sets a maximum number of tool rounds, a time or cost budget, and a clear evidence-sufficiency check.
-
-For example, the workflow can stop when it has a resolved entity, a graph result for impact, and cited evidence for any procedural claim. It can make one extra retrieval pass when the verifier identifies a specific gap. If the gap remains, it should return the useful partial result plus an explicit limitation: *“The dependency path is confirmed, but the available evidence does not establish the cause.”*
-
-This is safer than treating every question as something the model must answer completely. In operational systems, a transparent no-answer or partial answer is often the correct outcome.
-
-## Why tool use is better than generated queries
-
-Natural language is flexible; database queries are powerful. Allowing a model to translate one directly into the other creates a risky and hard-to-audit execution path.
-
-The platform instead defines tools such as:
-
-- resolve a system reference;
-- retrieve downstream impact;
-- retrieve upstream root-cause candidates;
-- search uploaded evidence;
-- recall reviewed long-term memory.
-
-Each tool accepts structured parameters. The backend checks the parameters, constructs the database query, applies limits, and returns a bounded result. This supports safety, predictable costs, stable tests, and future authorization rules.
-
-## Why the agent has graph tools, evidence-RAG tools, and memory tools
-
-The assistant needs several kinds of tools because no one database can answer every part of an operational question correctly. Giving it only graph tools would make it good at topology but unable to explain a runbook or prior incident. Giving it only document retrieval would make it good at finding text but unable to calculate current blast radius. Giving it only memory would make it prone to treating old lessons as current facts.
-
-The tools complement one another.
-
-| Tool family | What the agent asks for | Why it improves the answer | Authority boundary |
-| --- | --- | --- | --- |
-| Graph tools | System resolution, downstream impact, upstream candidates, relationships | Grounds the answer in the current dependency topology and turns a vague service name into stable IDs | Graph results are authoritative for current dependency structure |
-| Evidence-RAG tools | Relevant runbook sections, uploaded reports, incident evidence, deployment notes, and later operational summaries | Adds the explanation that topology alone cannot provide: procedures, symptoms, known changes, and cited source material | Evidence supports document and historical claims; it does not prove live health by itself |
-| Long-term-memory tools | Reviewed failure patterns, prior resolutions, and reusable investigation summaries | Lets the agent recognize useful historical context without forcing the user to rediscover past lessons | Memory is advisory historical knowledge, never proof of current state |
-| Session-context tools | Recent question context, selected systems, user preferences, and prior tool results | Makes follow-up questions coherent without repeatedly asking the user to restate the investigation | Session context is convenience state, not operational evidence |
-| Future observability tools | Bounded log, metric, alert, incident, and deployment evidence | Adds direct evidence about what is happening now when Prometheus, Loki, and related systems are connected | Current telemetry is authoritative for the observed time window, with source status and limits shown |
-
-Think of the agent as an investigator assembling an evidence packet. The graph gives it a map. RAG gives it the documents. Long-term memory gives it past lessons. Current telemetry, when added, gives it present symptoms. The reasoning model then turns that packet into an explanation, while the verifier makes sure the final answer did not confuse one type of evidence with another.
-
-### How the Kimi routing agent chooses the right tool
-
-Kimi should request the smallest number of tools needed to answer the question safely. It does not search every database for every prompt, and the list below is a routing policy rather than a fixed pipeline. After every structured observation, LangGraph returns the updated state to Kimi so it can reassess the remaining evidence gap.
-
-```text
-Question about current impact?
--> Kimi checks whether the system is resolved
--> request system resolution if needed
--> request graph traversal
-
-Question about what a runbook or uploaded report says?
--> Kimi requests evidence-RAG search
--> return a citation
-
-Question about a similar earlier incident or previous fix?
--> Kimi requests reviewed long-term-memory recall
--> label it as historical context
-
-Question that combines these ideas?
--> Kimi chooses the next tool from the most important remaining gap
--> observe the result and route back to Kimi
--> repeat only while another evidence type is necessary
--> keep their roles separate in the final answer
-```
-
-For example, consider: “Payment API has timeouts. What may be affected, and have we seen this before?”
-
-```text
-1. Kimi inspects the question and state.
-   Decision: Payment API must be resolved before impact can be checked.
-
-2. System-resolution tool executes through the backend.
-   Observation: returns the stable system ID for Payment API.
-
-3. LangGraph routes the updated state back to Kimi.
-   Decision: request downstream graph traversal for the resolved system.
-
-4. Graph tool executes through the backend.
-   Observation: identifies the services that may be affected according to the
-   current dependency topology.
-
-5. LangGraph routes back to Kimi.
-   Decision: the user also asked about previous occurrences, so request a
-   focused evidence-RAG search next rather than stopping.
-
-6. Evidence-RAG tool searches incident reports or runbooks for Payment API
-   timeouts.
-   Observation: returns cited procedures, deployment notes, or incident facts.
-
-7. LangGraph routes back to Kimi.
-   Decision: current topology and cited evidence are present, but the requested
-   historical comparison still needs reviewed memory.
-
-8. Long-term-memory tool retrieves approved failure patterns involving the same
-   system or symptom.
-   Observation: returns a reviewed historical lesson, such as a prior resolution.
-
-9. LangGraph routes the combined observations back to Kimi.
-   Decision: the important evidence requirements are covered, so produce a
-   structured evidence-grounded draft and route to the reasoning model.
-
-10. Reasoning model writes one operator-facing answer that says:
-   - which systems the current graph identifies as potentially affected;
-   - what the cited evidence recommends checking;
-   - which past pattern is relevant but still unproven for this incident;
-   - what evidence is missing.
-
-11. Verifier checks that historical memory was not presented as the current root
-    cause and that graph claims match the traversal result.
-    - If grounded, approve or safely revise and finalize.
-    - If one fact is missing, send a precise evidence request back to Kimi for a
-      bounded repair loop.
-    - If the limits are reached, return a transparent partial answer or fallback.
-```
-
-This combination improves answer quality in four ways:
-
-1. **Coverage**: the answer can include structure, procedure, and history instead of only one view.
-2. **Grounding**: every claim can point to the evidence type that supports it.
-3. **Precision**: graph scope narrows document and memory search, reducing irrelevant retrieval.
-4. **Honesty**: the assistant can say “the graph shows possible impact” and “the memory suggests a previous pattern” without pretending either proves the live cause.
-
-### Why graph scoping should happen early
-
-In a large platform, a broad search for “timeout” can return thousands of unrelated documents. Resolving a system and using the graph early narrows the search to the affected service, its neighborhood, relevant owner domain, and relevant evidence sources. This improves retrieval quality and avoids expensive blind fan-out across logs, documents, and memory.
-
-The future workflow extends the same idea to observability:
-
-```text
-resolve system and graph scope
--> collect only the relevant log, metric, incident, and document evidence
--> normalize partial results
--> reason and verify
-```
-
-This is why graph tools are not just a feature next to RAG. They are the structural context that makes RAG and future telemetry retrieval more precise and useful.
-
-## Why use separate routing-agent, reasoning, and verifier roles
-
-The workflow separates three cognitive jobs so that one model is not asked to plan, investigate, write, and judge its own answer all at once. The work begins as an **agent-and-tool loop**. Kimi, configured through `AI_AGENT`, repeatedly examines the current evidence, routes to the next approved tool when needed, and updates the evidence brief. The reasoning model is called once the routing agent judges that it has a ready answer; it is called again only if a verifier-requested evidence pass changes the brief.
-
-The complete interaction is therefore a short feedback loop, not three unrelated steps:
-
-```text
-user question
--> agent identifies the most important missing evidence
--> approved tool call and structured observation
--> agent decides: gather another fact, ask for clarification, or draft an answer
--> repeat the agent-and-tool loop only while a meaningful evidence gap remains
--> ready evidence brief: graph facts, retrieved documents, memory, and gaps
--> reasoning model writes a useful, evidence-labelled draft
--> verifier compares draft claims with the evidence brief
--> approve final answer
-   OR send one specific missing-evidence request back to the agent
-   -> agent gathers the requested evidence, reasoning creates a revised draft, verifier checks again
-   OR return a transparent partial / insufficient-evidence answer
-```
-
-The handoffs are intentional. The agent passes **evidence, not an answer** to the reasoning model. The reasoning model passes a **draft plus claim-to-evidence links** to the verifier. The verifier does not freely redo the investigation; it either accepts the draft or identifies a narrow, actionable gap for one bounded additional pass.
-
-### The Kimi agent model: router and evidence planner
-
-The Kimi agent decides which approved tool to use next. Its job is routing and coverage: make sure the workflow has the facts needed to answer. It begins with the question and the current workflow state, then asks: *What important evidence is still missing, and which permitted tool can close that gap most directly?*
-
-For example, it may resolve a system first, traverse its dependencies next, and only then search the evidence corpus using that graph scope. It produces a structured evidence brief containing tool results, citations, source status, and unresolved questions. It should not be responsible for beautiful prose or unconstrained execution.
-
-### How the agent decides that the evidence loop can end
-
-The loop should end when the question’s important evidence requirements have been met, not simply because a tool has returned something. For a dependency investigation, that may mean the system reference is resolved, the relevant graph relationship has been checked, and any procedural or historical claim has a source-backed result. The agent can then form a ready evidence brief and hand it to the reasoning model.
-
-The loop should also end safely when more retrieval is unlikely to help. Examples are an unresolved or ambiguous system name, no permitted evidence matching the question, a repeated result, or the configured tool-step/time budget being reached. In those cases, the correct outcome is a clarification request or a partial answer that states the evidence gap. This prevents the agent from retrieving indefinitely just to produce a more confident-sounding answer.
-
-### The reasoning model: operator-facing communicator
-
-The reasoning model receives the ready evidence brief rather than raw unrestricted tool access. Its job is to turn that packet into a clear answer: distinguish facts from hypotheses, state uncertainty, recommend sensible next checks, and attach the right citations or evidence labels. It does not decide which database query to run; it communicates from the evidence the agent gathered.
-
-This separation is useful because it gives answer writing a deliberate boundary. The reasoning model cannot quietly gather unrelated information while writing, and it cannot turn a historical memory into current proof without that distinction being visible in the brief.
-
-### The verifier model: grounding and quality control
-
-The verifier compares the draft with the authoritative evidence and the workflow rules. It checks questions such as:
-
-- Did the answer claim an affected system that the graph did not return?
-- Did it state a previous incident as if it proves the current cause?
-- Did it cite the uploaded document accurately?
-- Is a key claim unsupported or missing a limitation?
-
-If the draft is grounded, the verifier approves it for delivery. If not, it sends the agent a specific request such as “retrieve the parent runbook section for this procedure” or “confirm whether this claimed system is in the graph result.” The agent performs at most a bounded additional evidence pass, the reasoning model creates a revised draft from the updated brief, and the verifier checks that revised draft.
-
-If the workflow cannot complete safely within its limits, it returns a concise fallback instead of inventing certainty. This creates a practical control loop: the agent gathers, the reasoning model explains, and the verifier ensures the explanation stays within what was actually found.
-
-## Why this workflow fits a dependency platform
-
-An operational assistant must balance flexibility with safety. A fully scripted workflow becomes brittle because questions vary. A fully autonomous agent becomes hard to trust because it can take too many actions or mix evidence sources carelessly.
-
-LangGraph plus typed tools sits between those extremes. The model can adapt its next step, but the product still controls the data sources, query construction, limits, output contract, and audit trail.
-
----
-
-# 5. RAG explained from first principles
-
-## Interview lens: RAG is a knowledge lifecycle, not a vector database
+- [RAG explained from first principles](#rag-explained-from-first-principles)
+  - [Interview lens: RAG is a knowledge lifecycle, not a vector database](#interview-lens-rag-is-a-knowledge-lifecycle-not-a-vector-database)
+  - [What RAG is](#what-rag-is)
+  - [RAG is more than embeddings](#rag-is-more-than-embeddings)
+  - [Two knowledge paths in the product](#two-knowledge-paths-in-the-product)
+- [RAG pipeline at a glance](#rag-pipeline-at-a-glance)
+  - [Ingestion strategy](#ingestion-strategy)
+  - [Bronze, Silver, and Gold](#bronze-silver-and-gold)
+  - [Extraction strategy: create faithful Silver evidence](#extraction-strategy-create-faithful-silver-evidence)
+    - [Docling conversion layer](#docling-conversion-layer)
+      - [Native parser limitations](#why-the-earlier-native-converters-were-not-enough)
+      - [What Docling is](#what-docling-actually-is)
+      - [How it addresses extraction problems](#how-docling-addresses-the-extraction-problems)
+      - [Python library example](#option-a-call-docling-as-a-python-library)
+      - [Hugging Face: weights versus remote inference](#how-hugging-face-fits-model-storage-is-not-remote-inference)
+      - [Offline model bundle](#option-b-prefetch-weights-and-run-the-library-offline)
+      - [Self-hosted Docling Serve and HTTP client](#option-c-self-host-docling-serve-and-call-its-http-api)
+      - [Deployment choice and interview answer](#choosing-the-deployment-boundary-and-explaining-it-in-an-interview)
+  - [Enrichment strategy: create retrieval-ready Gold knowledge](#enrichment-strategy-create-retrieval-ready-gold-knowledge)
+  - [Chunking strategy](#chunking-strategy)
+  - [Embedding strategy](#embedding-strategy)
+  - [Indexing strategy](#indexing-strategy)
+  - [Hybrid retrieval strategy](#hybrid-retrieval-strategy)
+  - [Answer generation, citations, and verification](#answer-generation-citations-and-verification)
+  - [From evidence to long-term memory](#from-evidence-to-long-term-memory)
+- [The complete operational RAG pipeline](#the-complete-operational-rag-pipeline)
+  - [Step 1: collect trustworthy sources](#step-1-collect-trustworthy-sources)
+  - [Step 2: preserve Bronze evidence](#step-2-preserve-bronze-evidence)
+  - [Step 3: create Silver evidence](#step-3-create-silver-evidence)
+  - [Step 4: create Gold retrieval knowledge](#step-4-create-gold-retrieval-knowledge)
+  - [Step 5: extract and enrich without losing trust](#step-5-extract-and-enrich-without-losing-trust)
+  - [Step 6: use source-aware chunking](#step-6-use-source-aware-chunking)
+  - [Step 7: generate embeddings and indexes](#step-7-generate-embeddings-and-indexes)
+  - [Step 8: retrieve evidence with graph-scoped hybrid search](#step-8-retrieve-evidence-with-graph-scoped-hybrid-search)
+  - [Step 9: let the agent gather evidence, not guess](#step-9-let-the-agent-gather-evidence-not-guess)
+  - [Step 10: compose a grounded answer](#step-10-compose-a-grounded-answer)
+  - [Step 11: promote durable learning carefully](#step-11-promote-durable-learning-carefully)
+  - [Step 12: evaluate, monitor, and improve the whole pipeline](#step-12-evaluate-monitor-and-improve-the-whole-pipeline)
+  - [Step 13: use current observability signals responsibly](#step-13-use-current-observability-signals-responsibly)
+  - [The core RAG philosophy](#the-core-rag-philosophy)
+- [Interview-ready explanations and glossary](#interview-ready-explanations-and-glossary)
+  - [Why use RAG instead of only model memory?](#why-use-rag-instead-of-only-model-memory)
+  - [What is hybrid retrieval?](#what-is-hybrid-retrieval)
+  - [How do you make a multi-turn RAG conversation reliable?](#how-do-you-make-a-multi-turn-rag-conversation-reliable)
+  - [How do you know whether RAG is improving?](#how-do-you-know-whether-rag-is-improving)
+  - [What are Bronze, Silver, and Gold?](#what-are-bronze-silver-and-gold)
+  - [Why do chunks need overlap?](#why-do-chunks-need-overlap)
+- [Continue reading](#continue-reading)
+
+## RAG explained from first principles
+
+### Interview lens: RAG is a knowledge lifecycle, not a vector database
 
 The clearest interview explanation is:
 
@@ -617,7 +77,7 @@ source governance
 -> verification, evaluation, and human feedback
 ```
 
-## What RAG is
+### What RAG is
 
 RAG means Retrieval-Augmented Generation.
 
@@ -632,7 +92,7 @@ question
 
 RAG is valuable for this platform because operational knowledge changes. Runbooks change, services are renamed, incident reports accumulate, and a current investigation needs references that the user can inspect.
 
-## RAG is more than embeddings
+### RAG is more than embeddings
 
 An embedding is a numerical representation of meaning. It helps find text that is semantically similar to a question. But embeddings alone do not solve the product problem.
 
@@ -649,27 +109,27 @@ A reliable RAG system also needs:
 - evaluation to prove that a change helped;
 - human review before raw evidence becomes trusted institutional memory.
 
-The target architecture treats RAG as an evidence pipeline, not as “put documents into a vector database.”
+The architecture treats RAG as an evidence pipeline, not as “put documents into a vector database.”
 
-## Two knowledge paths in the product
+### Two knowledge paths in the product
 
 The platform uses two related but distinct retrieval paths.
 
-### Evidence RAG
+#### Evidence RAG
 
-Evidence RAG retrieves original or extracted operational material: uploaded reports, runbooks, incident summaries, deployment notes, tickets, and later log or metric summaries. It should return citations because the source itself matters.
+Evidence RAG retrieves original or extracted operational material: uploaded reports, runbooks, incident summaries, deployment notes, tickets, and bounded log or metric summaries. It should return citations because the source itself matters.
 
-### Long-term memory retrieval
+#### Long-term memory retrieval
 
 Long-term memory stores compact, reviewed lessons such as a failure pattern, resolution note, or investigation summary. It is faster to reuse than a whole report, but it remains historical context. It should point back to supporting evidence where possible.
 
 The distinction prevents an accidental shortcut: a compact memory can guide the investigation, while original evidence remains available for verification.
 
----
-
-# 6. RAG pipeline at a glance
+## RAG pipeline at a glance
 
 This section introduces the complete RAG pipeline before the next chapter explains each stage in depth.
+
+The RAG pipeline combines staged Bronze/Silver/Gold ingestion, source-specific chunking, hybrid retrieval, measured evaluation, and observability evidence.
 
 ```text
 Operational documents, incident reports, tickets, logs, metrics, deployments
@@ -682,7 +142,7 @@ Operational documents, incident reports, tickets, logs, metrics, deployments
 -> approved long-term memory for future investigations
 ```
 
-## Ingestion strategy
+### Ingestion strategy
 
 Ingestion means turning external knowledge into trustworthy, searchable application evidence.
 
@@ -700,9 +160,56 @@ validate source
 -> mark source active, partially processed, or failed
 ```
 
-For future large documents, processing should be asynchronous. A user should receive a job ID and see progress rather than waiting for OCR, embeddings, or summaries in a single HTTP request.
+The evidence path records a durable ingestion job. Workers perform Docling/OCR conversion, native-parser fallback, extraction, enrichment, embedding, and indexing outside the upload request. All conversion paths use the same job contract rather than making the browser wait for model-heavy document processing.
 
-## Bronze, Silver, and Gold
+Large documents are processed asynchronously. The user receives a job ID and sees progress rather than waiting for OCR, embeddings, or summaries in a single HTTP request.
+
+#### Ingestion workflow and storage code
+
+The ingestion job coordinates document conversion, traceable extraction, retrieval preparation, and search projection. Native extraction is a lightweight branch of the same pipeline, not a separate evidence lifecycle.
+
+```text
+upload + source metadata
+-> persisted evidence source and queued job
+-> worker reads the stored file
+-> Docling/OCR/layout conversion or pypdf/python-docx fallback
+-> explicit Silver elements, structure, locations, and warnings
+-> source-aware parent-child Gold chunks and element lineage
+-> backend embedding call
+-> Postgres source/chunk records and governed lifecycle
+-> generated tsvector + GIN full-text fallback index
+-> halfvec embedding + HNSW cosine fallback index
+-> rebuildable OpenSearch lexical/vector/metadata projection
+-> active source available to graph-scoped hybrid retrieval
+```
+
+The following repository excerpt from `backend/app/services/evidence/service.py` illustrates the chunk embedding and Postgres persistence branch. Conversion and enrichment adapters retain Silver elements, parent-child links, and the rebuildable OpenSearch projection; this excerpt focuses on the embedding and storage boundary:
+
+```python
+extracted = self._extract(category, suffix, content, filename, selected_sections)
+self.repository.update_job(job["id"], "embedding")
+
+for index, record in enumerate(extracted["chunks"]):
+    embedding = self.embedding_client.embed_text(
+        record["text"],
+        "evidence chunk embedding",
+    )
+    chunks.append({
+        "source_id": source["id"],
+        "chunk_index": index,
+        "chunk_text": record["text"],
+        "metadata": record["metadata"],
+        "embedding": embedding,
+    })
+
+self.repository.insert_chunks(chunks)
+self.repository.update_job(job["id"], "indexing", status="completed")
+self.repository.set_source_status(source["id"], "active")
+```
+
+The ingestion service validates vector dimensions, builds citation labels, records counts, and moves failures into explicit failed job/source states. That is the production lesson: ingestion is not just “split text and call an embedding model”; it is a governed state machine with lineage and failure handling.
+
+### Bronze, Silver, and Gold
 
 Bronze/Silver/Gold is a way to manage data quality and lineage. It does not mean “three copies of the same document.” Each layer has a different purpose.
 
@@ -720,7 +227,7 @@ Suppose someone uploads `payment-outage.pdf`:
 | Silver | Extracted text such as “Payment API returned 504 errors,” with page 3, the heading `Root Cause`, incident time, and system ID `payment-api`. |
 | Gold | A searchable chunk such as “The outage was caused by database connection-pool exhaustion,” with lexical and vector representations and a citation back to page 3 of the PDF. |
 
-### Bronze: raw, original, reproducible
+#### Bronze: raw, original, reproducible
 
 Bronze stores the original source or an immutable reference to it. Examples include an uploaded runbook, incident export, deployment note, log-query reference, or metrics-query reference.
 
@@ -734,7 +241,7 @@ Bronze should preserve:
 
 Why it matters: if extraction improves later, the system can reprocess the source. If an answer is challenged, the team can inspect what the source originally said. If a parser fails, the raw source has not been lost.
 
-### Silver: extracted, normalized, traceable
+#### Silver: extracted, normalized, traceable
 
 Silver converts raw input into consistent, model-independent information. It may contain extracted text, headings, pages, tables, timestamps, system IDs, document type, environment, severity, and source references.
 
@@ -742,7 +249,7 @@ For a PDF, Silver can preserve page numbers and layout structure. For a DOCX, it
 
 Why it matters: Silver creates stable provenance. Later enrichment can change, but the extracted evidence remains inspectable.
 
-### Gold: retrieval-ready knowledge
+#### Gold: retrieval-ready knowledge
 
 Gold contains records optimized for finding and using information:
 
@@ -757,7 +264,7 @@ Gold contains records optimized for finding and using information:
 
 Gold is where retrieval becomes fast and precise. However, Gold should never sever its link to Bronze and Silver. A retrieved chunk must still lead the user back to a source and location.
 
-### Sample records for one incident report
+#### Sample records for one incident report
 
 These shortened records show the conceptual data shape. Production records may use different field names, and an embedding contains many more numbers than the abbreviated example.
 
@@ -815,9 +322,9 @@ Gold turns that traceable extraction into a retrieval unit optimized for search 
 }
 ```
 
-### How the layers fan out
+#### How the layers fan out
 
-The complete RAG plan uses one-to-many lineage. One Bronze source can produce several Silver extraction records, and each Silver page or section can produce several Gold retrieval chunks:
+The complete RAG pipeline uses one-to-many lineage. One Bronze source can produce several Silver extraction records, and each Silver page or section can produce several Gold retrieval chunks:
 
 ```text
 1 Bronze source
@@ -893,11 +400,11 @@ Gold also does not need more database columns than Silver. The layers keep diffe
 
 Gold is therefore not automatically more accurate than Silver. Silver stays closer to the extracted evidence, while Gold is more focused and optimized for finding that evidence. A Gold chunk is trustworthy only when it can be traced back through Silver to the Bronze source.
 
-## Extraction strategy: create faithful Silver evidence
+### Extraction strategy: create faithful Silver evidence
 
 Extraction answers a narrow question: **what information is actually present in the source, and where is it located?** Its output should be model-independent Silver evidence that can be inspected, reprocessed, and cited before optional AI interpretation is added.
 
-### Extraction flow
+#### Extraction flow
 
 The architecture uses the least expensive reliable extraction path for each source, then escalates only when the source requires richer understanding:
 
@@ -914,7 +421,7 @@ inspect file type and source metadata
 
 This staged approach avoids sending every clean DOCX or searchable PDF through an expensive vision model. It also avoids the opposite failure: treating a scanned or visually complex document as if plain text extraction were sufficient.
 
-### Recognizing different forms of information
+#### Recognizing different forms of information
 
 The extractor should not treat a page as one undifferentiated string. It should recognize typed elements while retaining their relationship to the original page or document structure.
 
@@ -977,7 +484,7 @@ The search representation is allowed to differ from the visual representation. F
     - **Make searchable in Gold:** Use the hierarchy to build parent and child chunks. Retrieve the focused child first, then fetch its parent section or adjacent window when more context is needed, while keeping the child's precise citation.
     - Produce explicit warnings for empty pages, uncertain ordering, failed OCR regions, and partially reconstructed tables rather than allowing them to disappear silently.
 
-#### Common searchable record produced from the elements
+##### Common searchable record produced from the elements
 
 Regardless of element type, Gold records follow one retrieval contract:
 
@@ -995,21 +502,330 @@ parent_chunk_id              -> bounded context expansion
 visibility_scope             -> access control before ranking
 ```
 
-In the Postgres plan, these representations are stored in source/chunk records with full-text and `pgvector` indexes. If the platform later uses OpenSearch for larger evidence collections, the same logical contract becomes a rebuildable search projection with lexical fields, vector fields, metadata filters, and source pointers. The retrieval service remains the stable backend boundary, so LangGraph asks for operational evidence without depending on which search engine stores the Gold projection.
+Postgres stores authoritative source/chunk records with full-text and `pgvector` indexes. OpenSearch stores a rebuildable search projection of the same logical contract with lexical fields, vector fields, metadata filters, and source pointers. The retrieval service remains the stable backend boundary, so LangGraph asks for operational evidence without depending on which search engine stores the Gold projection.
 
-### Docling conversion layer
+#### Docling conversion layer
 
-[Docling](https://github.com/docling-project/docling) provides the document-understanding layer because it can represent text, tables, pictures, document hierarchy, layout bounding boxes, reading order, and provenance in a unified `DoclingDocument`. Its PDF pipeline also offers OCR, layout detection, table-structure recognition, picture classification or description, and structured exports. It improves the pipeline in several concrete ways:
+[Docling](https://github.com/docling-project/docling) is the document-understanding layer. Native `pypdf` and `python-docx` extraction remains available as a lightweight fallback for text-based PDF pages and DOCX paragraphs, headings, and native tables. Docling was chosen because it represents text, tables, pictures, document hierarchy, layout bounding boxes, reading order, and provenance in a unified `DoclingDocument`. Its PDF pipeline also offers OCR, layout detection, table-structure recognition, picture classification or description, and structured exports. It improves the pipeline in several concrete ways:
 
 - replace separate ad hoc outputs with one typed representation across PDF, DOCX, images, and other supported formats;
 - recover text from scanned PDFs and image-only regions through OCR;
 - preserve page layout and reading order instead of relying only on raw PDF text order;
 - reconstruct table structure so rows, columns, headers, captions, and cells remain searchable as a table;
 - identify and crop pictures, charts, and diagrams while retaining their page coordinates and surrounding context;
-- export lossless structured JSON for Silver storage and create hierarchy-aware chunks for Gold indexing;
+- export structured JSON for Silver storage without flattening element types, and create hierarchy-aware chunks for Gold indexing;
 - retain provenance so a retrieved paragraph, table cell, or figure description can lead back to the exact page region.
 
-#### Intended database shape after Docling conversion
+##### Why the earlier native converters were not enough
+
+The accurate explanation is not "Python cannot read PDFs or Word files." Both libraries are useful. The limitation is that extracting strings is not the same as reconstructing a document's meaning and structure. For operational RAG, an instruction, table value, warning, and source location need to stay connected.
+
+The native adapter is in [document_processor.py](../../backend/app/services/evidence/document_processor.py). Its PDF path, shortened from `EvidenceDocumentProcessor._process_pdf`, does this:
+
+```python
+reader = PdfReader(path)
+for page_number, page in enumerate(reader.pages, start=1):
+    text = str(page.extract_text() or "").strip()
+    if not text:
+        continue
+    page_texts.append(text)
+    chunks.extend(self._conservative_chunks(text, filename, self._metadata(
+        filename,
+        page_numbers=[page_number],
+        provenance=[{"page": page_number}],
+    )))
+```
+
+Read that as: "Ask each page for its text, skip empty results, and split the extracted text into retrieval chunks." It preserves page-level provenance, but this path does not run OCR, classify page regions, reconstruct PDF table cells, or retain their bounding boxes.
+
+That creates two different failure types:
+
+- **Missing evidence:** a scanned page is an image, so a text-only operation cannot recover its words. In a mixed document, a page with no extracted text is skipped while other pages still produce output. An ingestion can therefore have useful text and still miss an important scanned procedure.
+- **Damaged evidence:** text is returned, but the surrounding structure is lost. On a complex page, the relationship between a heading, its paragraphs, a warning, or table columns may be unclear. This is a risk to evaluate on real documents, not proof that every PDF is extracted incorrectly.
+
+PDFs often encode positioned visual content rather than a semantic document tree. `pypdf` distinguishes text extraction from OCR and explains why tables and document structure are difficult to recover. [pypdf extraction documentation](https://pypdf.readthedocs.io/en/stable/user/extract-text.html)
+
+The DOCX adapter is more structure-aware: `_document_blocks` walks paragraphs and tables in body order, `_heading_level` recognizes Word heading styles, and `_docx_sections` groups content under those headings. It is not simply throwing away every heading or table. However, its table conversion reduces rows to strings:
+
+```python
+rows = [" | ".join(" ".join(cell.text.split()) for cell in row.cells).strip()
+        for row in block.rows]
+current["parts"].append(f"Table {table_number}:\n" + "\n".join(rows))
+```
+
+That representation is convenient for embedding, but does not retain a typed table object with explicit cell spans, row/column relationships, or layout coordinates. The adapter also does not interpret text inside screenshots or architecture diagrams.
+
+Finally, `_conservative_chunks` normalizes whitespace and uses `token_target * 3` as a character budget with overlap. This is a deliberately lightweight estimate, not tokenizer-based, hierarchy-aware document chunking. Even when extraction works, a procedure or table can be cut at an inconvenient boundary.
+
+Consider an illustrative runbook table:
+
+| System | Timeout | Required action |
+| --- | --- | --- |
+| PAYMENT-API | 30 seconds | Check the connection pool before rollback |
+| CHECKOUT-SVC | 5 seconds | Check Payment API first |
+
+If retrieval loses which value belongs to which system, the answer can recommend the wrong timeout or action. A good embedding cannot reconstruct a relationship that the extraction pipeline discarded.
+
+The design motivation is therefore: **preserve better evidence before searching it**, rather than trying to fix malformed evidence with a more powerful answer model. These limitations are observable in the adapter's control flow and data shape; they are not invented benchmark results or claims of measured failure rates.
+
+##### What Docling actually is
+
+Docling is a document conversion toolkit, not an embedding model, vector database, or general chat agent. Its converter chooses a backend and processing pipeline for the input format and returns a common document object. [Docling architecture](https://docling-project.github.io/docling/concepts/architecture/)
+
+Think of the difference as:
+
+```text
+Text-only extraction:
+file -> strings -> character windows
+
+Structure-aware conversion:
+file -> ordered document elements -> structured document
+     -> source-aware retrieval units
+```
+
+The common output, `DoclingDocument`, represents text, tables, pictures, hierarchy, body versus page furniture, and provenance. Layout coordinates are available where the source and conversion support them; do not assume a DOCX has the same stable page geometry as a rendered PDF. [Docling document model](https://docling-project.github.io/docling/concepts/docling_document/)
+
+Docling's standard PDF processing combines specialized stages rather than asking one chat model to perform every task. Layout detection identifies regions, an OCR engine recovers image text when needed, and table-structure recognition reconstructs table relationships. Its model catalog describes these as separate model families. [Docling model catalog](https://docling-project.github.io/docling/usage/model_catalog/)
+
+##### How Docling addresses the extraction problems
+
+| Problem in the native extraction path | Docling capability | Why it matters to this RAG design |
+| --- | --- | --- |
+| Scanned content has no usable text layer | OCR stage | Recover text before making chunks; record OCR method and warnings |
+| Positioned PDF text has weak structural meaning | Layout detection and ordered document representation | Keep a procedure's content in a usable sequence |
+| Tables become flattened prose | Table-structure recognition and typed table output | Associate a value with the correct row and column |
+| Figures are missing from the searchable representation | Picture elements; optional description enrichment | Keep the original visual and its location, not just derived text |
+| Formats produce incompatible extraction shapes | Unified document representation | Normalize PDF and DOCX evidence through one adapter contract |
+| Retrieval needs inspectable source references | Element provenance and available layout coordinates | Connect a result to its source region or structure |
+
+This mapping is the architectural reason for selecting Docling, not a guarantee that every document will be interpreted correctly. A table can still have incorrectly merged cells, OCR can misread an identifier, and figure descriptions can contain model errors. The platform retains warnings, original evidence, native-parser fallback, and a reviewed evaluation set.
+
+Docling does not automatically create the application's entire Bronze/Silver/Gold pipeline. The backend still owns IDs, access scope, database mapping, extraction-run versioning, job lifecycle, embeddings, search projection, and human review. A `DoclingDocument` is an input to that governed process.
+
+##### Option A: call Docling as a Python library
+
+Install the library into the conversion worker's environment:
+
+```powershell
+python -m pip install docling
+```
+
+OCR and VLM choices can require extra packages or system dependencies. Pin a tested Docling/PyTorch/OCR dependency set in the deployment rather than treating an unpinned installation command as a production build. [Docling installation](https://docling-project.github.io/docling/getting_started/installation/)
+
+The following is an **illustrative adapter**, not an existing repository class. It demonstrates the conversion boundary:
+
+```python
+from pathlib import Path
+
+from docling.datamodel.base_models import InputFormat
+from docling.datamodel.pipeline_options import PdfPipelineOptions
+from docling.document_converter import DocumentConverter, PdfFormatOption
+
+
+class DoclingConversionAdapter:
+    def __init__(self, artifacts_path: Path | None = None):
+        options = PdfPipelineOptions(artifacts_path=artifacts_path)
+        options.do_ocr = True
+        options.do_table_structure = True
+
+        self.converter = DocumentConverter(
+            format_options={
+                InputFormat.PDF: PdfFormatOption(pipeline_options=options),
+            }
+        )
+
+    def convert(self, source_path: Path) -> dict:
+        result = self.converter.convert(source_path)
+        if result.status.value != "success":
+            raise ValueError(f"Conversion requires review: {result.status.value}")
+
+        document = result.document
+        return {
+            "structured": document.export_to_dict(),
+            "readable": document.export_to_markdown(),
+        }
+```
+
+The PDF options enable OCR and table processing. DOCX conversion uses the converter's format-specific defaults rather than being sent through PDF OCR. These configuration concepts follow Docling's official conversion examples. [Custom conversion example](https://github.com/docling-project/docling/blob/main/docs/examples/custom_convert.py)
+
+A worker can reuse the adapter instead of loading models for every file:
+
+```python
+adapter = DoclingConversionAdapter()
+converted = adapter.convert(Path("payment-runbook.pdf"))
+
+silver_payload = converted["structured"]
+preview_markdown = converted["readable"]
+```
+
+`convert` performs document conversion; `export_to_dict` provides structured output; `export_to_markdown` provides a readable export. Neither export generates the application's embeddings or inserts its database rows. [Docling Python usage](https://docling-project.github.io/docling/usage/)
+
+The adapter above rejects partial conversion for simplicity. A production job can instead retain successful pages, record missing elements, and require review. A successful HTTP response or nonempty Markdown alone is not a completeness check.
+
+Store structured output as extraction evidence, then map elements and locations into Silver records. Use Markdown for preview and searchable text where useful. Keeping only Markdown would lose some of the structure that motivated the conversion layer.
+
+##### How Hugging Face fits: model storage is not remote inference
+
+There are two separate questions:
+
+1. **Where do the model weights come from?**
+2. **Where does the model run on the document?**
+
+A model hosted on the Hugging Face Hub can be downloaded and executed in your own worker. That is not the same as uploading the document to Hugging Face for inference. Docling documents automatic first-use downloads and model prefetching for offline execution. [Model prefetching and offline usage](https://docling-project.github.io/docling/usage/advanced_options/)
+
+| Arrangement | What happens to the document | What you operate |
+| --- | --- | --- |
+| Download weights, call the library locally | The file is processed in your worker | Python dependencies, model files, worker capacity |
+| Run your own Docling Serve service | The backend sends the file to your internal service | Conversion API, workers, storage, security |
+| Use a remote model/inference endpoint | Selected document content is sent to that endpoint | Approved provider contract, adapter, credentials, data policy |
+
+Do not treat "Docling" as a single model ID for an arbitrary Hugging Face inference client. Its standard pipeline contains multiple components. Docling also supports an optional vision-language-model pipeline; examples include GraniteDocling and SmolDocling models distributed through Hugging Face. A VLM can run locally, while remote VLM use requires a compatible serving interface and explicit configuration. [Docling vision models](https://docling-project.github.io/docling/usage/vision_models/)
+
+For a local GraniteDocling VLM experiment, the documented CLI pattern is:
+
+```powershell
+python -m pip install "docling[vlm]"
+docling --pipeline vlm --vlm-model granite_docling payment-runbook.pdf
+```
+
+This is an alternative conversion pipeline, not a requirement for the standard layout/OCR/table pipeline. "Available on Hugging Face" does not imply a ready-made managed endpoint. Choose the pipeline using document-quality, latency, memory, and hardware measurements, not because a VLM sounds more advanced.
+
+To select the Hugging Face-backed GraniteDocling model through the Python library, the same choice can be expressed as:
+
+```python
+from pathlib import Path
+
+from docling.datamodel.base_models import InputFormat
+from docling.datamodel.pipeline_options import VlmConvertOptions, VlmPipelineOptions
+from docling.document_converter import DocumentConverter, PdfFormatOption
+from docling.pipeline.vlm_pipeline import VlmPipeline
+
+vlm_options = VlmPipelineOptions(
+    vlm_options=VlmConvertOptions.from_preset("granite_docling")
+)
+vlm_converter = DocumentConverter(
+    format_options={
+        InputFormat.PDF: PdfFormatOption(
+            pipeline_cls=VlmPipeline,
+            pipeline_options=vlm_options,
+        )
+    }
+)
+vlm_document = vlm_converter.convert(Path("payment-runbook.pdf")).document
+```
+
+This selects a local VLM pipeline; it is not an HTTP request to Hugging Face. Prefetch its additional artifacts and test the complete dependency set before offline deployment. [Official VLM pipeline example](https://github.com/docling-project/docling/blob/main/docs/examples/minimal_vlm_pipeline.py)
+
+##### Option B: prefetch weights and run the library offline
+
+On an approved machine with network access, download the model bundle:
+
+```powershell
+docling-tools models download --output-dir ./docling-models
+```
+
+The model-download utility supports an output directory; available model selections depend on the pinned release. [Docling CLI reference](https://github.com/docling-project/docling/blob/main/docs/reference/cli.md)
+
+Transfer the bundle and matching dependency/image build through the approved internal process. Point the adapter at the bundle root:
+
+```python
+adapter = DoclingConversionAdapter(
+    artifacts_path=Path("/opt/docling-models")
+)
+converted = adapter.convert(Path("/shared/uploads/payment-runbook.pdf"))
+```
+
+`/opt/docling-models` is an example container path, not a path assumed to exist in this workspace. `artifacts_path` directs the pipeline to prefetched artifacts. Remote-service opt-in controls sending document data to external services; it does not itself prevent model-weight downloads. [Advanced configuration](https://docling-project.github.io/docling/usage/advanced_options/)
+
+Operationally, "offline" means more than copying one model file. Package the exact layout/table models, OCR assets and languages, tokenizer/processor files for any selected VLM, and Python/system dependencies required by the configuration. Test the final image with egress disabled. Missing assets should cause a visible job error rather than public runtime downloads.
+
+This deployment fits a restricted platform because conversion stays inside the worker boundary. Model artifacts are release assets, not files fetched unpredictably during an incident.
+
+##### Option C: self-host Docling Serve and call its HTTP API
+
+Docling Serve packages conversion behind an API. For a local demonstration:
+
+```powershell
+python -m pip install docling-serve
+docling-serve run
+```
+
+Alternatively, run the official container locally:
+
+```powershell
+docker run --rm -p 127.0.0.1:5001:5001 quay.io/docling-project/docling-serve
+```
+
+Its official container distribution supports Docker/Podman deployment. Use a tested immutable image reference in production; keep the service private and add approved authentication, TLS, and network controls. The local API documentation is at `http://127.0.0.1:5001/docs`. [Docling Serve project](https://github.com/docling-project/docling-serve)
+
+The hosted-service boundary is:
+
+```text
+Evidence ingestion worker
+-> authenticated internal HTTP request with file bytes
+-> Docling Serve converts on its CPU/GPU workers
+-> structured conversion response
+-> backend validates and maps Silver evidence
+-> Gold preparation, embeddings, and indexing
+```
+
+An illustrative synchronous client is:
+
+```python
+from pathlib import Path
+
+import httpx
+
+
+class DoclingServeClient:
+    def __init__(self, base_url: str):
+        self.base_url = base_url.rstrip("/")
+
+    def convert_pdf(self, source_path: Path) -> dict:
+        with source_path.open("rb") as uploaded_file:
+            response = httpx.post(
+                f"{self.base_url}/v1/convert/file",
+                files={
+                    "files": (
+                        source_path.name,
+                        uploaded_file,
+                        "application/pdf",
+                    )
+                },
+                data={
+                    "to_formats": ["json", "md"],
+                    "do_ocr": "true",
+                    "do_table_structure": "true",
+                },
+                timeout=120.0,
+            )
+
+        response.raise_for_status()
+        payload = response.json()
+        if payload.get("status") != "success":
+            raise ValueError("Document conversion did not complete successfully.")
+        return payload["document"]
+```
+
+The file endpoint accepts multipart uploads; `files` is the upload field. Check HTTP and conversion status. For large jobs use `POST /v1/convert/file/async`, `GET /v1/status/poll/{task_id}`, and `GET /v1/result/{task_id}`. Check parameters against the pinned service's OpenAPI schema. [Docling Serve API usage](https://github.com/docling-project/docling-serve/blob/main/docs/usage.md)
+
+This small client omits deployment-specific authentication, retry policy, response-schema validation, and tracing. Those belong in the production adapter. Do not blindly retry a timed-out submission and create duplicate work. The application ingestion job ID and Docling task ID differ; persist their mapping.
+
+For mounted prefetched models, set `DOCLING_SERVE_ARTIFACTS_PATH` to the directory visible **inside the service container**. This is the Serve setting, not the Python constructor argument. [Docling Serve configuration](https://github.com/docling-project/docling-serve/blob/main/docs/configuration.md)
+
+Hosting the conversion service is clearer than exposing each layout, OCR, and table model separately. It preserves one conversion contract while isolating heavy dependencies from FastAPI. CPU/GPU sizing, concurrency, and file/page limits still need measurements on representative documents.
+
+##### Choosing the deployment boundary and explaining it in an interview
+
+Use the library when a controlled worker image can carry the models and conversion load is modest. Use an internal service when workers share the capability, the platform team owns model deployment, or independent scaling and resource isolation matter. Neither changes authority: the converter returns evidence; application services own identity, lifecycle, indexing, and review.
+
+A concise interview answer is:
+
+> The native extraction path was lightweight and useful for clean text documents, but lacked OCR and richer layout understanding, flattened table relationships, and used character-based chunks. I selected Docling so extraction produces structured elements and provenance before retrieval preparation. The worker calls it as a library using locally downloaded weights or through an internal Docling Serve API. Hugging Face distributes model artifacts; it does not have to receive documents. The backend maps evidence into Silver, creates source-aware Gold chunks, and keeps the original source available for citation and verification.
+
+Before calling a conversion strategy better, compare both paths on the same reviewed documents. Check scanned-page coverage, reading order, table-cell associations, exact system IDs, procedure completeness, citation precision, latency, peak memory, and partial failures. Docling addresses the extraction gap; evaluation demonstrates whether a particular configuration improves answers.
+
+##### Database shape after Docling conversion
 
 ```text
 rag_sources                         Bronze source identity
@@ -1046,7 +862,7 @@ provenance         -> extraction method, source region, model/version, warnings
 
 For example, a `Root Cause` heading may have `reading_order = 11`, followed by its paragraph with `reading_order = 12` and a supporting table with `reading_order = 13`. Their shared `parent_element_id` and `section_path` preserve the hierarchy. When chunking creates a Gold record, `rag_chunk_elements` retains those element IDs in order, while the chunk citation retains the page number and bounding region.
 
-This produces the intended retrieval behavior:
+This produces the retrieval behavior:
 
 ```text
 retrieve a focused Gold child chunk
@@ -1056,22 +872,22 @@ retrieve a focused Gold child chunk
 -> display or open the original Bronze document at that location
 ```
 
-The conversion adapter should validate page ranges, parent references, bounding boxes, and reading-order continuity before committing an extraction. Uncertain reading order or partial page conversion should be stored as warnings so later processing does not silently treat an unreliable sequence as authoritative.
+The conversion adapter validates page ranges, parent references, bounding boxes, and reading-order continuity before committing an extraction. Uncertain reading order and partial page conversion are stored as warnings so downstream processing does not silently treat an unreliable sequence as authoritative.
 
-The restricted company platform does not provide the required Docling runtime and model artifacts directly, so the integration requires collaboration with the platform team. The architecture supports either of these approved deployment shapes:
+Docling runtime dependencies and model artifacts are supplied through approved platform-team infrastructure, avoiding public downloads during production processing. The deployment boundary supports either of these approved shapes:
 
 1. an internally hosted, authenticated Docling Serve endpoint reachable only by the backend; or
 2. a versioned offline model and dependency bundle installed in the backend/worker environment without public runtime downloads.
 
-That work must cover model-artifact hosting, private-registry packages, CPU/GPU and memory requirements, conversion timeouts, file-size limits, authentication, malware/untrusted-file handling, audit logging, and persistent model storage. Browser code should never call Docling directly; a backend-owned conversion client should submit the file, validate the structured response, and translate it into the application's Silver contract.
+The deployment covers model-artifact hosting, private-registry packages, CPU/GPU and memory requirements, conversion timeouts, file-size limits, authentication, malware/untrusted-file handling, audit logging, and persistent model storage. Browser code never calls Docling directly; a backend-owned conversion client submits the file, validates the structured response, and translates it into the application's Silver contract.
 
-Docling should remain replaceable and evidence-tested. It can improve extraction, but it is not guaranteed to interpret every complex table, diagram, or reading order correctly. The conversion boundary therefore retains a lightweight native-parser fallback, enables Docling through configuration, compares conversion paths on a representative evaluation set, and selects defaults based on answer-span coverage, table fidelity, reading order, citation quality, latency, and failure rates.
+Docling remains replaceable and evidence-tested. It can improve extraction, but it is not guaranteed to interpret every complex table, diagram, or reading order correctly. The conversion boundary therefore retains a lightweight native-parser fallback, enables Docling through configuration, compares conversion paths on a representative evaluation set, and selects defaults based on answer-span coverage, table fidelity, reading order, citation quality, latency, and failure rates.
 
-## Enrichment strategy: create retrieval-ready Gold knowledge
+### Enrichment strategy: create retrieval-ready Gold knowledge
 
 Enrichment begins only after extraction has produced traceable Silver evidence. It answers a different question: **what additional representations will help the system find and use this evidence safely?** Enrichment must not overwrite the extracted source or turn a model inference into an uncited fact.
 
-### Silver to Gold example
+#### Silver to Gold example
 
 Silver contains the faithful extracted element:
 
@@ -1123,7 +939,7 @@ It is understandable to describe this as “changing Silver into Gold,” but th
 
 > Enrichment reads Silver evidence and creates Gold retrieval records from it while preserving the original Silver records and lineage.
 
-### What enrichment adds
+#### What enrichment adds
 
 The enrichment pipeline can derive:
 
@@ -1139,7 +955,7 @@ The enrichment pipeline can derive:
 
 Different sources need different enrichment. A runbook should preserve ordered procedures and heading parents. An incident report should expose summary, symptoms, impact, cause, and resolution as separately searchable facets. An FAQ should keep its question paired with its answer. A table should support retrieval through its caption, headers, relevant rows, and surrounding section without losing the original grid. A diagram description should help discovery but remain labelled as model-derived evidence rather than graph truth.
 
-### Governed enrichment flow
+#### Governed enrichment flow
 
 ```text
 validated Silver elements
@@ -1155,7 +971,7 @@ validated Silver elements
 
 Deterministic transformations should be preferred when possible. Heading paths, page numbers, table coordinates, checksums, and exact identifiers should come from backend code. Models are useful for bounded tasks such as classification, summarization, candidate system detection, or figure description, but their outputs should retain the model/version, source IDs, supporting Silver element IDs, and review status. A generated summary must never become more authoritative than the evidence from which it was derived.
 
-### Asynchronous and bounded processing
+#### Asynchronous and bounded processing
 
 Enrichment should run as durable background work because a large document may produce hundreds of chunks, tables, and figures. The API should return a job ID while a worker advances through explicit stages such as classification, chunking, captioning, embedding, indexing, and evaluation.
 
@@ -1163,19 +979,19 @@ Independent tasks may run concurrently, but concurrency must be bounded globally
 
 Each stage should be idempotent and record input identity, configuration/model version, attempted count, succeeded count, skipped count, failure details, and retry state. A failed figure description should not force successful text extraction to run again. Because Bronze and Silver remain intact, the system can re-run only the affected enrichment when a chunking strategy, embedding model, classifier, or captioning model changes.
 
-### Quality and trust boundary
+#### Quality and trust boundary
 
 Gold is optimized for retrieval, not automatically more truthful than Silver. Before a new enrichment strategy becomes the default, evaluate it on representative documents and questions. Useful checks include extraction coverage, table-cell fidelity, figure-caption usefulness, answer-span coverage, retrieval precision/noise, expected-source rank, citation specificity, unsupported-claim rate, latency, and partial-failure behavior.
 
 The final trust rule is simple: every Gold record must identify the Bronze source and the Silver element or location that supports it. If an enrichment cannot provide that lineage, it should not be used as evidence in a generated answer.
 
-## Chunking strategy
+### Chunking strategy
 
-### Why chunk documents
+#### Why chunk documents
 
 Models and vector indexes work better with bounded units of text. A whole 100-page report is too broad for precise retrieval. A single sentence may be too small to explain context. Chunking chooses the useful unit between those extremes.
 
-### The central trade-off: coverage versus precision
+#### The central trade-off: coverage versus precision
 
 Small chunks tend to improve precision: a returned passage contains less unrelated text, so citations are focused.
 
@@ -1185,7 +1001,7 @@ Overlap helps preserve meaning near boundaries. If one chunk ends halfway throug
 
 The correct chunk size is therefore an evaluation decision, not a universal rule.
 
-### Source-specific chunking
+#### Source-specific chunking
 
 Different source types need different structures.
 
@@ -1197,7 +1013,7 @@ Different source types need different structures.
 | Long architecture document | Document and chapter summaries with detailed child chunks | Supports broad orientation and precise citations |
 | Logs and metrics | Store compact time-bounded findings, not raw streams | Keeps retrieval useful and avoids treating telemetry as prose |
 
-### Adaptive retrieval: use the right amount of context for the question
+#### Adaptive retrieval: use the right amount of context for the question
 
 “Dynamic chunking” is often used loosely. The useful idea is not to randomly re-split a document for every question. It is to store a sensible hierarchy during ingestion, then retrieve different levels of that hierarchy according to the question.
 
@@ -1207,9 +1023,9 @@ Different source types need different structures.
 
 This gives the system both global meaning and local precision without putting an entire document into every prompt. Chunk size and overlap remain tunable evaluation parameters: increase context when answer coverage is poor; reduce it when retrieval becomes noisy.
 
-### Parent-child chunking and context expansion
+#### Parent-child chunking and context expansion
 
-The most useful future strategy is **hierarchical retrieval**: store a document at more than one useful level of detail, then retrieve the smallest useful piece first and expand only when the answer needs broader context.
+The chunking strategy is **hierarchical retrieval**: store a document at more than one useful level of detail, then retrieve the smallest useful piece first and expand only when the answer needs broader context.
 
 This parent-child hierarchy is created within Gold, not by treating Silver as
 the parent layer. Silver sections and elements are the traceable inputs from
@@ -1247,7 +1063,7 @@ It is better than indexing only very large chunks, where a good sentence can be 
 
 The design still needs guardrails. Expansion should remain bounded: fetch the direct parent and a small adjacent window, not an entire document by default. The evaluation set should test whether the answer span is found, whether required context is preserved, whether citations remain easy to inspect, and whether expansion improves answer quality enough to justify the extra latency and token cost.
 
-## Embedding strategy
+### Embedding strategy
 
 Embeddings convert text into vectors so semantically related ideas can be found even when the words differ.
 
@@ -1265,7 +1081,9 @@ This makes later model changes manageable. If the embedding model changes, the s
 
 Embedding text should be meaningful and compact. For an incident record, it can include the summary, symptoms, affected systems, cause status, and resolution notes. For a raw log stream, it should use a backend-generated finding instead of embedding thousands of repetitive lines.
 
-## Indexing strategy
+In the Postgres/pgvector storage branch, the configured embedding model must return exactly the configured dimension—2560 in the active schema. Postgres stores it as `halfvec(2560)`, which reduces storage compared with full-precision vectors and permits the configured HNSW index. The model name and provider are stored with each chunk so a re-embedding migration can identify incompatible vectors instead of silently mixing them.
+
+### Indexing strategy
 
 An index is a purpose-built lookup structure that helps the system find relevant evidence without reading every document from beginning to end. In the same way that a book can have a table of contents, a keyword index, and page numbers, a RAG system keeps several representations of the same evidence because users ask different kinds of questions.
 
@@ -1284,9 +1102,9 @@ one source chunk
 -> filtered and combined candidates for the final retrieval step
 ```
 
-### Lexical index
+#### Lexical index
 
-The lexical index is the “find these words or identifiers” view of the corpus. It should not be described as another copy of the chunk table sorted differently. An index is a separate lookup structure that points to matching rows or search documents. The fuller design has three related but distinct parts:
+The lexical index is the “find these words or identifiers” view of the corpus. It should not be described as another copy of the chunk table sorted differently. An index is a separate lookup structure that points to matching rows or search documents. The lexical-search design has three related but distinct parts:
 
 1. **Search representation:** normalized searchable content derived from the chunk text, headings, visible table or figure labels, and selected identifiers.
 2. **Access index:** a structure such as a Postgres GIN index or an OpenSearch inverted index that locates matching candidates without scanning every chunk.
@@ -1294,7 +1112,7 @@ The lexical index is the “find these words or identifiers” view of the corpu
 
 In the Postgres path, each Gold chunk has a generated `tsvector`. PostgreSQL tokenizes and normalizes the chosen text, and a **GIN (Generalized Inverted Index)** maps tokens back to the chunks that contain them. GIN is effective for containment-style questions such as “which chunks contain these terms?” It accelerates candidate lookup; it is not itself the relevance-scoring algorithm. A query is converted into a `tsquery`, matching rows are found through the GIN index, and the matching candidates can be ranked with `ts_rank_cd`.
 
-The fuller OpenSearch evidence projection uses an inverted text index with **BM25 (Best Matching 25)** ranking. BM25 gives a chunk more credit when it contains distinctive query terms, gives less additional credit for excessive repetition, and compensates for chunk length. This usually gives stronger corpus-aware lexical ordering than a simple term-match score as the evidence collection grows.
+The OpenSearch evidence projection uses an inverted text index with **BM25 (Best Matching 25)** ranking. BM25 gives a chunk more credit when it contains distinctive query terms, gives less additional credit for excessive repetition, and compensates for chunk length. This usually gives stronger corpus-aware lexical ordering than a simple term-match score as the evidence collection grows.
 
 ```text
 Gold chunk text and selected searchable fields
@@ -1306,7 +1124,7 @@ Gold chunk text and selected searchable fields
 
 The OpenSearch index is a rebuildable Gold projection, not the authority for the source or its lifecycle. Postgres retains source identity, lineage, access and lifecycle state. If OpenSearch is unavailable, Postgres full-text search remains a practical retrieval path over the same logical Gold chunks.
 
-#### Exact operational terms
+##### Exact operational terms
 
 Ordinary language analysis can split, stem, lowercase, or discard characters in ways that are undesirable for identifiers such as `PAYMENT-API`, `ERR_CONNECTION_RESET`, `INC-1042`, Kubernetes resource names, commands, and configuration keys. The Gold design therefore keeps a separate normalized `exact_terms` field in addition to analyzed prose.
 
@@ -1336,7 +1154,7 @@ For example, a query containing `ERR_CONNECTION_RESET` should strongly favour ch
 
 Its limitation is vocabulary mismatch. A user may ask about “requests getting stuck,” while the source calls the same issue “queue backlog.” Because the literal words differ, lexical search can miss a relevant passage. That is the gap the vector index fills.
 
-### Vector index
+#### Vector index
 
 The vector index is the “find similar meaning” view of the corpus. During ingestion, an embedding model converts each chunk into a vector: a list of numbers representing aspects of the chunk’s meaning. At query time, the system embeds the user’s question in the same way and finds vectors that are close to it in this meaning space.
 
@@ -1352,13 +1170,13 @@ HNSW builds a multi-layer graph of vector neighbours. A query begins in the spar
 
 The index has deliberate quality, memory, build-time, and latency trade-offs. More graph connections and broader search improve recall but require more memory and work. The project should choose HNSW construction and query settings through retrieval evaluation rather than copying arbitrary defaults. It should also record the embedding provider, model, dimensions, purpose, and version on every vector-bearing record. Vectors from incompatible models or dimensions must not be silently mixed.
 
-The Postgres plan stores embeddings with `pgvector` and creates an HNSW index using cosine-distance operator semantics. The OpenSearch Gold projection can hold the corresponding vector field for unified hybrid evidence retrieval. These are rebuildable search representations: the source text, Silver extraction, model identity, and citation remain sufficient to regenerate them.
+The Postgres storage branch stores embeddings with `pgvector` and creates an HNSW index using cosine-distance operator semantics. The OpenSearch Gold projection holds the corresponding vector field for unified hybrid evidence retrieval. These are rebuildable search representations: the source text, Silver extraction, model identity, and citation remain sufficient to regenerate them.
 
 Vector similarity is not the same as truth or exact matching. It can return a passage that is topically plausible but operationally wrong for the relevant system, environment, version, or error code. For that reason, the system constrains the search with mandatory scope and access filters, keeps exact identifiers as a separate signal, and lets a reranker and verifier inspect the final evidence. A vector hit is a candidate to examine, not proof to state in an answer.
 
 An interview-friendly summary is: *“Embeddings turn meaning into a searchable numeric representation. They solve the wording-mismatch problem, while lexical search protects exact operational language.”*
 
-### Metadata filters
+#### Metadata filters
 
 Metadata filters are the “search only the correct and permitted shelf” part of retrieval. They are structured constraints, not vague relevance hints. Mandatory access fields are applied before evidence can become a candidate; relevance filters are applied as early as the search backend permits.
 
@@ -1379,9 +1197,9 @@ Filtering and ranking must remain conceptually separate. A document from another
 
 Filtering first matters for both quality and security. A highly similar chunk from the wrong environment, an expired runbook, or an inaccessible workspace should not become an answer candidate. In an interview, the concise explanation is: *“Lexical search finds the exact term, vector search finds the same idea expressed differently, and metadata makes sure we search only the correct, current, and permitted evidence.”*
 
-### How the indexes work together
+#### How the indexes work together
 
-The target Gold retrieval layout can be summarized as follows:
+The Gold retrieval layout can be summarized as follows:
 
 | Need | Stored representation | Access/index strategy | Retrieval role |
 | --- | --- | --- | --- |
@@ -1394,9 +1212,51 @@ The target Gold retrieval layout can be summarized as follows:
 
 GIN, HNSW and BM25 are therefore not competing choices. GIN accelerates token or array membership lookups in Postgres, HNSW accelerates approximate vector-neighbour search, and BM25 ranks lexical matches in the OpenSearch path. They solve different parts of the retrieval problem.
 
-## Hybrid retrieval strategy
+### Hybrid retrieval strategy
 
-The target retrieval process is intentionally staged.
+The hybrid retrieval service supports OpenSearch evidence search and the Postgres retrieval fallback behind one typed contract. The full retrieval path combines exact-term, BM25 lexical, and vector candidates, then applies rank fusion, authority/freshness rules, bounded reranking, and parent expansion. The Postgres fallback combines normalized semantic and full-text scores, preserving scope and citations.
+
+Postgres fallback flow:
+
+```text
+validate query, source UUID, filters, and result limit
+-> embed the query through the backend embedding client
+-> pre-filter by scope, active source, system IDs, document type/status/date
+-> retrieve vector candidates with halfvec cosine distance
+-> retrieve lexical candidates with tsvector/websearch_to_tsquery
+-> union the candidate IDs
+-> normalize semantic and lexical scores
+-> hybridScore = 0.6 * semantic + 0.4 * lexical
+-> remove weak or structural-only chunks
+-> return bounded cited results
+```
+
+The key SQL in `backend/app/repositories/evidence_repository.py` uses two common table expressions over the same authorized scope:
+
+```sql
+semantic AS (
+  SELECT id, 1 - (embedding <=> %(embedding)s::halfvec) AS semantic_score
+  FROM scoped
+  WHERE embedding IS NOT NULL
+  ORDER BY embedding <=> %(embedding)s::halfvec
+  LIMIT %(candidate_limit)s
+),
+lexical AS (
+  SELECT id,
+         ts_rank_cd(search_vector,
+                    websearch_to_tsquery('english', %(query)s)) AS lexical_score
+  FROM scoped
+  WHERE search_vector @@ websearch_to_tsquery('english', %(query)s)
+  ORDER BY lexical_score DESC
+  LIMIT %(candidate_limit)s
+)
+```
+
+This is a good interview example because it shows that hybrid retrieval is not a vague prompt technique. It is a deterministic backend operation: create two candidate sets, preserve filters and access scope, normalize incomparable score ranges, combine them with an explicit weighting policy, and retain citations.
+
+Full evidence retrieval flow:
+
+The retrieval process is intentionally staged.
 
 ```text
 question + session context
@@ -1414,7 +1274,7 @@ question + session context
 -> generate answer with citations
 ```
 
-### Why hybrid search
+#### Why hybrid search
 
 Keyword retrieval and semantic retrieval fail differently.
 
@@ -1445,7 +1305,7 @@ authorized and metadata-filtered search space
 
 The exact fusion constants, candidate counts, HNSW search breadth, boosts and reranker threshold are evaluation parameters rather than permanent truths. They should be selected using representative questions and measured with retrieval hit rate, identifier accuracy, citation usefulness, latency and answer-grounding results.
 
-### Conversation-aware retrieval and sufficiency checking
+#### Conversation-aware retrieval and sufficiency checking
 
 Users often ask follow-up questions such as “What about the one before that?” A retrieval system should not send that fragment directly to search. It first uses the conversation state to form a **standalone retrieval query**, while retaining the original wording for the answer and audit trail.
 
@@ -1458,7 +1318,7 @@ recent conversation + current question
 
 After retrieval, the system asks a narrow question: *Do these results contain enough evidence to answer this request?* If not, it can expand deliberately: retrieve a parent section, adjacent chunks, another permitted source type, or ask the user for the missing scope. This is more reliable than silently generating from incomplete top-k results.
 
-## Answer generation, citations, and verification
+### Answer generation, citations, and verification
 
 The retrieval system should not stop at “top five chunks.” It must decide what can safely be said from them.
 
@@ -1471,9 +1331,9 @@ The answer workflow should:
 5. verify important claims against the supporting chunk, graph result, or signal;
 6. avoid turning an old incident into a claim about the current incident.
 
-For higher-stakes operational modes, a future policy can fail closed: if a factual claim lacks support, remove it or return “insufficient evidence.” Lower-risk modes can preserve an unverified advisory response, but they should label it clearly.
+For higher-stakes operational modes, the grounding policy fails closed: if a factual claim lacks support, remove it or return “insufficient evidence.” Lower-risk modes can preserve an unverified advisory response, but they should label it clearly.
 
-## From evidence to long-term memory
+### From evidence to long-term memory
 
 Not every document should become permanent memory. The useful pattern is:
 
@@ -1488,11 +1348,9 @@ source evidence
 
 Long-term memory should keep its source references, scope, lifecycle status, confidence, and expiration or review rules. The goal is to build institutional learning without allowing raw model summaries to rewrite operational truth.
 
----
+## The complete operational RAG pipeline
 
-# 7. The complete operational RAG pipeline
-
-This section explains the full, production-ready RAG design as one connected system. It combines the current evidence ideas, the planned maturity work, and the architectural lessons adapted from the IPOS Final Sharing into a single workflow for dependency investigations.
+This section explains the full, production-ready RAG design as one connected system. It combines document and observability evidence, governed ingestion, hybrid retrieval, evaluation, and the architectural lessons adapted from the IPOS Final Sharing into a single workflow for dependency investigations.
 
 ```text
 Documents, incident reports, runbooks, deployment notes, logs, metrics, and tickets
@@ -1507,7 +1365,7 @@ Documents, incident reports, runbooks, deployment notes, logs, metrics, and tick
 -> continuous evaluation and operational feedback
 ```
 
-## Step 1: collect trustworthy sources
+### Step 1: collect trustworthy sources
 
 The pipeline begins with an evidence source, not with a model prompt. Sources can include runbooks, incident reports, deployment notes, ticket exports, architecture documents, uploaded evidence, bounded log findings, and metric summaries.
 
@@ -1526,7 +1384,7 @@ submit source
 
 This creates traceability from the first interaction. The source is never reduced to an anonymous vector with no owner or origin.
 
-## Step 2: preserve Bronze evidence
+### Step 2: preserve Bronze evidence
 
 Bronze is the raw, immutable starting point. It preserves the original uploaded document or a stable reference to an external source such as a log query, metric query, or ticket export.
 
@@ -1540,7 +1398,7 @@ Bronze records preserve:
 
 Bronze exists so the system can reprocess evidence when extraction improves, audit an answer later, and prove what the original source said. A model summary can change. The raw source must remain available.
 
-## Step 3: create Silver evidence
+### Step 3: create Silver evidence
 
 Silver is the clean, normalized, traceable representation of Bronze. It turns a document or operational result into structured evidence while retaining provenance.
 
@@ -1548,7 +1406,7 @@ For documents, Silver can preserve extracted text, headings, sections, page numb
 
 Silver is deliberately model-independent. It captures what the source contains before optional AI enrichment. This matters because an enrichment model may be changed, retried, or corrected without losing the original extraction and provenance.
 
-## Step 4: create Gold retrieval knowledge
+### Step 4: create Gold retrieval knowledge
 
 Gold is the retrieval-ready layer. It transforms Silver evidence into units that can be searched, ranked, cited, and used in answers.
 
@@ -1564,7 +1422,7 @@ Gold contains:
 
 Gold does not replace Bronze or Silver. A returned chunk must still lead back through its transformation history to the original document, report, log query, or metric window. That lineage makes the answer auditable.
 
-## Step 5: extract and enrich without losing trust
+### Step 5: extract and enrich without losing trust
 
 The extraction strategy begins with the simplest reliable technique for the source. Text-first PDFs and DOCX documents can provide paragraphs, headings, tables, and pages. When the evidence corpus contains scanned reports, complex visual tables, screenshots, or architecture diagrams, the pipeline adds OCR, layout analysis, and figure/table understanding.
 
@@ -1582,11 +1440,11 @@ The goal is not to ask a model to invent a description. The goal is to make visu
 
 Extraction and enrichment run as durable background jobs. Large reports may contain hundreds of chunks or many figures. A queue and bounded concurrency keep processing predictable: work can happen in parallel, but the system caps simultaneous model and embedding calls to avoid rate limits, runaway cost, or opaque failures. Each task records its status, count, errors, and retry path.
 
-## Step 6: use source-aware chunking
+### Step 6: use source-aware chunking
 
 Chunking determines the unit that retrieval returns. The goal is to return enough context to answer a question, while keeping the citation focused enough for a human to inspect.
 
-### Coverage and precision
+#### Coverage and precision
 
 Chunking has a real trade-off:
 
@@ -1596,7 +1454,7 @@ Chunking has a real trade-off:
 
 There is no universal ideal chunk size. The system measures the trade-off on real questions. It compares whether the expected answer is fully represented in a chunk, how much unrelated text surrounds it, whether the right source appears near the top, and whether users can follow the citation.
 
-### Chunk by document meaning, not only by token count
+#### Chunk by document meaning, not only by token count
 
 The pipeline uses different chunking strategies for different sources.
 
@@ -1608,7 +1466,7 @@ The pipeline uses different chunking strategies for different sources.
 | Architecture document | Document and chapter summaries plus detailed child chunks | Supports broad orientation and precise technical citations |
 | Logs and metrics | Compact time-bounded findings with representative evidence | Avoids treating raw streams as prose while preserving current signal context |
 
-### Parent-child context expansion
+#### Parent-child context expansion
 
 The strongest design uses hierarchical chunks:
 
@@ -1621,7 +1479,7 @@ source document
 
 The retriever first finds the small child chunk because it is precise. If the answer requires more context, it retrieves the parent section or neighboring chunks. This is better than making every chunk large, which would reduce citation quality and introduce unnecessary noise.
 
-## Step 7: generate embeddings and indexes
+### Step 7: generate embeddings and indexes
 
 An embedding turns a piece of text into a vector that represents meaning. This lets the system connect related language even when exact words differ. A query about “connection exhaustion” can retrieve evidence that uses the phrase “database pool saturation.”
 
@@ -1639,7 +1497,7 @@ The pipeline stores more than embeddings:
 
 The system indexes the source and its chunks with their relationship to the graph. This means a question can search “timeout” within the systems related to Payment API rather than across every document in the organisation.
 
-## Step 8: retrieve evidence with graph-scoped hybrid search
+### Step 8: retrieve evidence with graph-scoped hybrid search
 
 Retrieval is a controlled decision process, not a single vector lookup.
 
@@ -1658,25 +1516,25 @@ question and session context
 -> expand parent or adjacent context when needed
 ```
 
-### Why graph scope comes first
+#### Why graph scope comes first
 
 Dependency questions often contain vague words such as “timeout,” “slow,” or “failure.” Searching a whole corpus for those terms creates noise. The graph provides the structural scope: the system itself, nearby dependencies, possible upstream causes, and possible downstream impact.
 
 That scope improves both retrieval quality and cost. It reduces irrelevant candidates before vector search or document expansion. It also creates a better answer because the agent can distinguish a document about a similar symptom in an unrelated service from evidence about the relevant dependency neighborhood.
 
-### Why hybrid retrieval is stronger than one method
+#### Why hybrid retrieval is stronger than one method
 
 Lexical search, commonly implemented with **BM25**, is excellent when a user names `PAYMENT-API`, an exact error code, or an incident ID. BM25 scores documents by the distinctive query terms they contain while avoiding a simple bias toward very long documents. Vector search is excellent when the user describes a symptom in different words from the document. Neither is enough alone.
 
 Hybrid retrieval obtains candidates from exact-term, BM25 and vector channels, filters them by metadata, and combines their rankings with reciprocal-rank fusion. Fusion is useful because BM25 and cosine scores are not naturally on the same scale: it combines result positions rather than assuming that one raw score is directly comparable to the other. A cross-encoder can then compare the complete question against each item in a small fused candidate set more carefully. The system uses it only when evaluation shows that it improves accuracy enough to justify its latency and cost.
 
-### Rewrite, retrieve, inspect, expand
+#### Rewrite, retrieve, inspect, expand
 
 For multi-turn conversations, the pipeline first resolves references such as “that service,” “the previous incident,” or “the one before it” into a standalone retrieval query. It records both the original question and the rewritten search intent so the process remains inspectable.
 
 Retrieval then has a sufficiency gate. If the top chunks answer only part of the question, the system does not fill the gap with fluent speculation. It expands in a controlled order: first parent or adjacent chunk context, then another allowed source type, then a clarification request or an explicit evidence gap. This is the retrieval equivalent of an agent loop: obtain evidence, assess whether it is enough, and take the smallest justified next action.
 
-## Step 9: let the agent gather evidence, not guess
+### Step 9: let the agent gather evidence, not guess
 
 The LangGraph workflow uses the RAG pipeline through approved tools. It does not simply dump every retrieved chunk into a prompt.
 
@@ -1691,7 +1549,7 @@ For a dependency investigation, the agent may:
 
 The agent chooses the smallest sufficient set of tools. It does not fan out across every source on every request. When several sources are independent, the platform can query them in bounded parallel, with limits per investigation, session, backend, and model provider.
 
-## Step 10: compose a grounded answer
+### Step 10: compose a grounded answer
 
 The reasoning model receives a bounded evidence packet. Its job is to answer in a way an operator can use:
 
@@ -1706,7 +1564,7 @@ The verifier then checks that factual claims map back to the evidence packet. It
 
 This prevents a common RAG failure: retrieving a relevant passage, then allowing the model to add plausible but uncited details around it.
 
-## Step 11: promote durable learning carefully
+### Step 11: promote durable learning carefully
 
 An investigation can produce a valuable reusable lesson. For example, a confirmed incident may show that a database connection-pool setting caused a specific timeout pattern after deployment.
 
@@ -1723,7 +1581,7 @@ cited evidence and investigation result
 
 Long-term memory makes future investigations faster, but it remains historical context. It never overrides a current graph result or a current telemetry signal.
 
-### Keep temporary context and durable knowledge separate
+#### Keep temporary context and durable knowledge separate
 
 A mature knowledge design separates three lifetimes:
 
@@ -1735,7 +1593,7 @@ A mature knowledge design separates three lifetimes:
 
 This separation prevents a common failure mode: treating a transient chat message or an unreviewed model summary as institutional truth.
 
-## Step 12: evaluate, monitor, and improve the whole pipeline
+### Step 12: evaluate, monitor, and improve the whole pipeline
 
 A full RAG pipeline must prove that it works. The evaluation set contains real questions, expected source IDs, expected answer spans, graph associations, source constraints, and true no-answer cases.
 
@@ -1756,7 +1614,7 @@ The evaluation set can be bootstrapped from real questions and carefully reviewe
 
 The team changes one strategy at a time: chunk size, overlap, embedding model, metadata filters, lexical/vector fusion, reranking, query rewriting, or context expansion. The new strategy is adopted only when it improves the same reviewed evaluation cases without unacceptable cost or latency. Usage feedback and correction patterns then close the loop: they show not only whether a source was retrieved, but whether the answer was actually useful and trustworthy.
 
-## Step 13: use current observability signals responsibly
+### Step 13: use current observability signals responsibly
 
 The complete pipeline also supports ongoing detection and investigation.
 
@@ -1774,7 +1632,7 @@ The system starts with cheap deterministic checks such as rising error rate, lat
 
 The final output should describe risk and supporting evidence, not promise a future outage. For example: “Checkout is at elevated risk because Payment API timeout counts are rising, Payment API is upstream of Checkout in the graph, and a previous reviewed incident had a similar pattern.” The first two are current evidence. The last is historical context.
 
-## The core RAG philosophy
+### The core RAG philosophy
 
 The complete design follows one rule:
 
@@ -1782,67 +1640,32 @@ The complete design follows one rule:
 
 The IPOS Final Sharing shaped the way this pipeline is explained: staged ingestion, controlled enrichment, chunking trade-offs, semantic retrieval, exact source context, bounded asynchronous processing, and evaluation. This project applies those ideas to operational dependency intelligence, where graph scope, historical memory, and current signals must all remain distinguishable.
 
----
+## Interview-ready explanations and glossary
 
-# 8. Interview-ready explanations and glossary
-
-## Why did you use a graph database?
-
-> Service dependencies are relationships, not just rows. A graph database makes downstream impact and upstream root-cause traversal direct and explainable. It also gives the AI workflow stable graph facts instead of asking a model to infer topology from text.
-
-## Why did you use LangGraph?
-
-> An investigation may require several steps and conditional routing. LangGraph lets me model that work as explicit state and nodes: prepare the request, gather evidence through approved tools, reason over the results, verify the answer, and safely stop. It gives me flexibility without allowing uncontrolled agent behavior.
-
-## Why use a ReAct-style loop?
-
-> A single model answer is unreliable when the question requires several observations. The ReAct pattern lets the agent decide what it needs, call a narrow tool, observe structured evidence, and decide whether another step is necessary. The product records actions and limits the loop, so it stays auditable and bounded.
-
-## What does the Kimi routing agent do?
-
-> Kimi is the separately configured `AI_AGENT` model that coordinates the evidence-gathering loop. It reads the question, approved tool schemas, evidence already collected, tool trace, and any gap reported by the verifier. It then returns a structured decision: request one approved tool, declare the evidence brief ready, ask for clarification, or stop safely. After each tool result, LangGraph routes back to Kimi so the next action reflects the new observation. This makes the loop adaptive and avoids blindly calling every data source. Kimi proposes the route, but backend guards validate the arguments and backend services execute the real queries. The reasoning model writes the answer and the verifier checks it, so routing, communication, and quality control remain separate.
-
-## Why separate the agent, reasoning model, and verifier?
-
-> Each role has a different job. The Kimi routing agent plans evidence gathering, the reasoning model communicates clearly from a bounded evidence brief, and the verifier checks whether the answer overclaims. Separation reduces role confusion and prevents the answer-writing model from gaining tool authority.
-
-## Why use RAG instead of only model memory?
+### Why use RAG instead of only model memory?
 
 > Operational knowledge changes and must be inspectable. RAG retrieves current project documents or reviewed historical evidence at answer time, so the response can cite a runbook, report, or source location. It also makes the knowledge base updateable without retraining a model.
 
-## What is hybrid retrieval?
-
+### What is hybrid retrieval?
 
 > Hybrid retrieval combines BM25-style keyword search, which is strong for exact identifiers and error messages, with vector search, which is strong for meaning and paraphrasing. Metadata filters narrow the scope first, rank fusion combines candidates fairly, and a reranker can improve ordering only after evaluation proves that it helps.
 
-## How does an agent decide between graph, RAG, and memory tools?
-
-> I treat them as different evidence authorities. The graph answers structural questions such as upstream and downstream impact. RAG retrieves source-backed procedures and reports. Long-term memory provides reviewed historical patterns. The agent chooses the tool that closes the current evidence gap, then labels the result according to what it can and cannot prove.
-
-## How do you make a multi-turn RAG conversation reliable?
+### How do you make a multi-turn RAG conversation reliable?
 
 > I first convert ambiguous follow-ups into a standalone retrieval intent using the relevant conversation context, while keeping the original question for traceability. After retrieval, I check whether the evidence is sufficient. If not, I expand to a parent section, adjacent chunks, or another allowed source, or I ask for clarification rather than generating around a gap.
 
-## How do you know whether RAG is improving?
+### How do you know whether RAG is improving?
 
 > I evaluate retrieval and answer quality separately. Retrieval metrics include answer coverage, precision/noise, Recall@K, and ranking quality. Answer metrics include citation usefulness, abstention correctness, unsupported-claim rate, acceptance rate, and manual-correction rate. I change one variable at a time and keep only improvements that hold on reviewed cases within the latency and cost budget.
 
-## What are Bronze, Silver, and Gold?
+### What are Bronze, Silver, and Gold?
 
 > They are staged data-quality layers. Bronze preserves the original source. Silver extracts and normalizes traceable content. Gold creates retrieval-ready records such as chunks, embeddings, labels, and citations. The separation makes reprocessing, auditing, and retrieval quality easier to manage.
 
-## Why do chunks need overlap?
+### Why do chunks need overlap?
 
 > An answer or procedure can cross the point where one chunk ends. A small overlap repeats nearby context in the next chunk, reducing the chance that retrieval returns only half the evidence. The trade-off is duplicated content, so overlap must be measured rather than chosen arbitrarily.
 
-## Why not let the model write database queries?
+## Continue reading
 
-> Generated queries are difficult to validate, authorize, test, and audit. Instead, the model selects from typed tools with structured arguments. Backend code owns query construction and execution. That keeps operational access predictable and prevents a language model from becoming an unrestricted database client.
-
-## Final project narrative
-
-> My project is an evidence-based dependency investigation platform. It starts with a graph model of services because topology is the foundation for impact analysis. I use a React graph workspace for operators and a FastAPI backend to keep UI, services, and data access separate. Neo4j owns dependency truth, while Postgres owns session state, evidence, memory, and audit lifecycle. A LangGraph workflow turns a user question into a bounded investigation: resolve entities, call approved graph or evidence tools, synthesize an answer, and verify that the answer is supported. The RAG roadmap extends this with staged Bronze/Silver/Gold ingestion, source-specific chunking, hybrid retrieval, measured evaluation, and observability evidence. The consistent principle is that models can plan, summarize, and rank, but deterministic backend services own identity, query execution, lifecycle, and trust.
-
-## Source material for this study guide
-
-This guide is based on the current root application, its architecture and RAG documentation, and the explanatory patterns in `C:\Users\86159\Documents\HTX\IPOS Final Sharing.pptx`. The IPOS deck informed the discussion of ingestion, chunking, retrieval, asynchronous enrichment, and evaluation. Its patent-specific components are treated as reference concepts rather than claims about this application.
+See [agent design](agent-design.md) for the bounded evidence-gathering loop and the routing, reasoning, and verifier roles. See [reliability and day-2 operations](reliability-and-day-2-operations.md) for job recovery, retries, degradation, observability, and safe releases.

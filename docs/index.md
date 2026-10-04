@@ -9,6 +9,7 @@ Start here when a task needs project documentation. Open the smallest matching r
 | Backend/frontend implementation chapters | [docs/app/current-flow.md](app/current-flow.md) |
 | AI workflow, tools, and memory | [docs/ai-agent-architecture.md](ai-agent-architecture.md) |
 | Future platform roadmap | [docs/future-architecture.md](future-architecture.md) |
+| Interview preparation and reliability follow-ups | [docs/interview/README.md](interview/README.md) |
 | Deployment rollout plan | [docs/deployment-plan.md](deployment-plan.md) |
 | Database and storage responsibilities | [docs/database.md](database.md) |
 | Neo4j graph schema | [docs/graph-schema.md](graph-schema.md) |

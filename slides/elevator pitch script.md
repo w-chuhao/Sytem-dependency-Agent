@@ -18,38 +18,40 @@ That is why an investigation can take four to eight hours even when the eventual
 
 ### Slide 3: The Technical Solution
 
-“Our solution is an intelligent investigation agent built on the company NGINE Coder environment, using the LangChain and LangGraph frameworks.
+“Our solution is an intelligent investigation ai agent built on HTX NGINE Coder environment, using the popular LangChain and LangGraph frameworks.
 
-This agent does more than simply make a model call and immediately return an answer. It works through a ReAct loop, which stands for Reason and Act loop. The agent decides what information it needs, uses an approved tool to gather evidence from the dependency graph or knowledge base, and reviews what it finds. If it deems that the evidence gathered is not enough, it will continue to investigate before giving an answer.
+Our- agent does more than simply making a model call and returning an answer. It works through a ReAct loop, which stands for Reasoning and Action loop. The agent decides what information it needs, uses an approved tool to gather evidence from the dependency graph or knowledge base, and reviews what it finds. If it deems that the evidence gathered is not enough to answer the query, it will continue to do further rounds of investigation before giving an answer.
 
-Three AI models work together, each with a distinct role. Kimi coordinates the investigation and selects the appropriate tools. DeepSeek analyzes the findings and drafts the response, while Qwen verifies that the conclusions are supported by the available evidence. Together, they provide engineers with a reliable, well-grounded answer.
+Three AI models work together to support these capabilities, each with a distinct role. Kimi coordinates the workflow and selects the appropriate tools to use at each step to gather evidence. These findings are then passed into DeepSeek model to analyze and drafts the initial response, while Qwen acts as a final verifier and checks that the responses are supported by the available evidence from our knowledge base. Together, they provide our engineers with a reliable, well-grounded answer.
 
-The agent also becomes more intelligent over time by learning from past incidents and their resolutions. By analyzing live MELT data, it develops an understanding of normal system behavior, allowing it to detect unusual patterns earlier and improve future investigations.”
+Our agent also becomes more intelligent over time by learning from past incidents and their resolutions. By analyzing live MELT data, it can also develop an understanding of normal system behavior, allowing it to detect unusual patterns earlier and send out warnings to the relevant teams.”
 
 ### Slide 4: The Agent Runs OODA Plus Learn
 
 “
-Our engineers investigate incidents using the OODA cycle: Observe, Orient, Decide, and Act. The agent follows a similar process through its ReAct loop, with one important addition—Learn. We call this the OODA-L loop.
+Currently, our engineers investigate incidents using the OODA cycle: Observe, Orient, Decide, and Act. The agent follows a similar process through its ReAct loop, with one important additional step, Learn. We call this the OODA-L loop.
 
-During Observe, the agent gathers live telemetry, dependency information, and relevant records from the knowledge base to build a complete picture of the incident.
+So lets say now a system is down
 
-During Orient, it interprets this evidence in the context of the dependency graph and past incidents. This helps it look beyond visible symptoms, form an initial diagnosis, and identify the likely upstream cause and affected systems.
+During Observe, the agent gathers live telemetry, dependency information to build a complete picture of the incident.
 
-During Decide, the agent evaluates the available evidence and recommends the next investigative step or preventive action.
+During Orient, it interprets this evidence in the context of the dependency graph and information from our knowledge base. This helps it look beyond visible symptoms, form an initial diagnosis, and identify the likely upstream cause and down stream affected systems.
 
-During Act, the agent can recommend a pre-written script or recovery procedure, but a human must still authorise its execution
+During Decide, the agent evaluates the available evidence and decide to continue the investigation or recommend a preventive action which brings us to ACT
 
-Finally, during Learn, the agent records the engineer-validated outcome and applies those insights to future investigations. Human judgement remains in control throughout the entire loop.
+During Act, the agent can recommend a pre defined recovery procedure or pre written ansible script, however, it must be authorised by a human engineer before it can be executed
+
+Finally, during Learn, the agent ingest the engineer-validated AAR and applies those insights to future investigations. 
 
 ### Slide 5: Product Roadmap 
 
-At our current stage, the minimum viable product maps four systems—CASS, i-Borders, APS, and CIRIS—within the dependency graph. We have also added their maintenance reports to the knowledge base for retrieval.
+At our current stage, our mvp version supports four systems, CASS, i-Borders, APS, and CIRIS, and their dependency data are mapped within the dependency graph. We have also have their maintenance reports ingested to the knowledge base for retrieval.
 
-In the second stage, we plan to integrate live MELT data to support adaptive thresholds, anomaly detection, and earlier alerts.
+“For the second stage, we’ll connect live MELT data. This will help the agent recognise and learn normal system behaviour, allowing it to spot unusual changes, and alert engineers earlier.
 
-The next stage will complete the learning loop, enabling the agent to learn from each incident’s root cause, resolution, and actions taken. It can then improve future investigations and recommend preventive measures across monitoring, maintenance, and system design.
+“In the third stage, we’ll complete the learning loop. After each incident, the agent will learn from the confirmed cause, which alerts were useful, and how engineers resolved it. This will help it diagnose and guide future incidents more effectively.”
 
-Only after the system has demonstrated that it is safe and reliable will we introduce controlled remediation using engineer-prepared scripts and runbooks. Even then, every action will require human authorisation and remain fully auditable.
+Lastly, only after the system has demonstrated that it is safe and reliable, then we will introduce controlled remediation using engineer-prepared scripts and runbooks. Even then, every action will still require human authorisation.
 
 ### Slide 6: Operational Impact
 
@@ -63,9 +65,29 @@ Today, diagnosing and investigating a complex incident can take four to eight ho
 
 As a secondary benefit, our ai agent can supplement and support routine system monitoring can also reduce the manpower needed to monitor a growing number of systems. Where our Human engineers can then focus on resolving incidents.”
 
+Slide 1: How long will it take for our agent to actually learn, before it can be deployed
 
-### Slide 7: Closing
+next step do not need live yet, just dumping for the next version, add timeline, now just want to be able to query and get a response
 
-“Thank you.
+talk about impact, how many officer hours we can save, e.t.c
 
-Our goal is to give engineers the right context earlier, and let every confirmed outcome improve the next investigation.”
+emphasise the impact of the graph dependency, 15 seconds to emphasise, can say like straight away see downstream/upstream, then diagnose using the data, but a problem in the start is how many other systems affected, reduce confusion, 
+
+with this, show like importance, and like show that it will not be done by ai,
+
+non technical explanation, layman explanation of how the agent works first
+
+start with like a story? impact and like how it will actually help and improve the engineer's life, talk about messy, everyone dk what is happening
+
+how to get people excited to hear about our presentation
+
+talk about on the ground, what happens now, then with this app what will be improvements
+
+add layman explanation, because finale will be explaining to 800 peeps
+
+can focus more on layman first
+
+innovative, impactful, improve more on making it impactful
+
+multi agent to monitor more systems
+

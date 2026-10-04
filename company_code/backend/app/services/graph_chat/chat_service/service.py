@@ -185,7 +185,8 @@ class GraphChatService:
                 ),
                 incident_frame=incident_frame or {},
             )
-            if not agent_result.get("_fallbackRequired") and not agent_result.get("aiExplanation"):
+            # An explicit empty explanation is a valid concise answer; only fill a missing field.
+            if not agent_result.get("_fallbackRequired") and agent_result.get("aiExplanation") is None:
                 agent_result["aiExplanation"] = self._synthesize_graph_tool_explanation(
                     question,
                     history,

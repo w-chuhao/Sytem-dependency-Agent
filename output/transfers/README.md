@@ -16,6 +16,15 @@ older files only when the user explicitly requests a cumulative/full package or
 when a documented tightly coupled dependency makes them necessary. State every
 required earlier revision in the new archive README.
 
+## September 30 evidence-RAG evaluator R16 package
+
+`company_evidence_rag_evaluator_only_r16_2026-09-30.zip` is the current
+evaluator-only R16 transfer. It is additive and requires R5–R15 already in the
+company checkout. It includes only the R15 evaluator modules and the matching
+pytest entrypoint expressly requested for this test, plus file-first handoff,
+manifest, and preflight. It is not a substitute for R15 retrieval, filters,
+service, API, or repository files; it contains no private cases or reports.
+
 ## September 28 graph failure-highlighting R1 package
 
 `company_graph_failure_highlighting_r1_2026-09-28.zip` is the first and current
@@ -260,7 +269,7 @@ five-argument service/router contract that retains backend safety overrides.
 It contains no tests, `.env`, settings, secrets, certificates, migrations,
 data, or deployment changes.
 
-`company_ai_agent_tool_orchestration_r3_2026-09-15.zip` is the current narrow
+`company_ai_agent_tool_orchestration_r3_2026-09-15.zip` is the narrow
 additive presentation-compatibility overlay for the same family. It requires
 R1 and R2. It keeps AI_AGENT as the improved registered-tool selector and
 evidence-brief author while restoring the exact established UI roles:
@@ -270,6 +279,16 @@ The verifier can revise the summary or explanation independently. It contains
 only four production files plus README, manifest, and preflight; no tests,
 configuration, `.env`, secrets, certificates, migrations, frontend files,
 data, or deployment changes.
+
+`company_ai_agent_tool_orchestration_r4_2026-09-30.zip` is the current narrow
+additive answer-adaptivity overlay. It requires R1–R3. Simple chat and agent
+questions can receive concise answers, while complex investigations retain
+detailed reports. Recommended Next Steps may conditionally reuse a previously
+successful fix when supported by retrieved history. The ZIP is transport only:
+stage it outside the company checkout, compare live files, then copy or merge
+only the three production paths in `FILES_TO_COPY.txt`. It includes README,
+manifest, and preflight, but no tests, `.env`, settings, secrets, certificates,
+migrations, frontend files, data, or deployment changes.
 
 Before using an archive:
 

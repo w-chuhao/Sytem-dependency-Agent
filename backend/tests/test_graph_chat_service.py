@@ -606,6 +606,38 @@ def test_graph_chat_service_runs_tool_loop_and_verifier():
     assert agent_runner.history == []
 
 
+def test_graph_chat_service_preserves_intentionally_empty_explanation():
+    """A concise tool answer should not acquire a second, templated explanation."""
+    class ConciseAgentRunner(StubAgentRunner):
+        def run(self, question, history, graph_service, resolver, **kwargs):
+            return {
+                **super().run(question, history, graph_service, resolver, **kwargs),
+                "aiExplanation": "",
+            }
+
+    class TrackingExplanationService(StubExplanationService):
+        def __init__(self):
+            self.calls = 0
+
+        def explain_tool_result(self, context):
+            self.calls += 1
+            return super().explain_tool_result(context)
+
+    explanation_service = TrackingExplanationService()
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        verifier=StubVerifier(),
+        explanation_service=explanation_service,
+        agent_runner=ConciseAgentRunner(),
+    )
+
+    result = service.answer_graph_query("What systems are directly affected by AUTH-SVC?", [])
+
+    assert result["answer"] == "AUTH-SVC affects PAYMENTS-SVC."
+    assert result["aiExplanation"] == ""
+    assert explanation_service.calls == 0
+
+
 # Verifies that durable memory loads session history/state and persists turn events.
 def test_graph_chat_service_uses_durable_session_memory():
     """Verify graph chat service uses durable session memory."""

@@ -1,0 +1,1334 @@
+# API design and request flows
+
+[Interview index](README.md)
+
+This is a teaching guide for explaining the system in an interview. It connects the resume-level story to the real implementation: system design, API design, Neo4j and Postgres access, agent orchestration, and the RAG lifecycle. Code excerpts are shortened only for readability and name the repository file they come from.
+
+## Contents
+
+- [API design: stable contracts over clever endpoints](#api-design-stable-contracts-over-clever-endpoints)
+- [API design interview questions](#api-design-interview-questions)
+- [How the API calls Neo4j](#how-the-api-calls-neo4j)
+- [How the API calls Postgres](#how-the-api-calls-postgres)
+- [The four main API paths and their CRUD scenarios](#the-four-main-api-paths-and-their-crud-scenarios)
+- [Path 1: direct graph API](#path-1-direct-graph-api)
+  - [API design example: trace one real graph endpoint](#api-design-example-trace-one-real-graph-endpoint)
+- [Path 2: Graph Chat, session, and memory API](#path-2-graph-chat-session-and-memory-api)
+- [Path 3: dependency CSV import API](#path-3-dependency-csv-import-api)
+- [Path 4: evidence upload, ingestion, and retrieval API](#path-4-evidence-upload-ingestion-and-retrieval-api)
+- [One scenario that uses all four paths](#one-scenario-that-uses-all-four-paths)
+- [Compatibility, versioning, and reliability](#compatibility-versioning-and-reliability)
+- [Continue reading](#continue-reading)
+
+## API design: stable contracts over clever endpoints
+
+The API uses normal REST and multipart upload patterns because the frontend needs familiar operations:
+
+- retrieve graph data;
+- preview a CSV import before applying it;
+- create or resume an investigation session;
+- submit a chat question;
+- upload and review evidence;
+- poll a long-running ingestion job;
+- review or approve durable memory.
+
+The important API idea is not the URL shape. It is that responses return stable identifiers. A graph answer can identify nodes and edges for the UI to select or highlight. An evidence result can identify a source and a precise chunk. A memory result can identify the reviewed record that influenced an answer.
+
+Stable IDs make an AI answer inspectable and actionable. “Payments may be affected” is weaker than “these three systems and these two dependency edges were returned by the graph traversal.”
+
+## API design interview questions
+
+### Interviewer: “How do you design write APIs?”
+
+`POST /api/graph/systems` demonstrates the write pattern. Its Pydantic request model contains the system plus optional dependency edges. The service trims values, requires a stable ID and name, restricts `systemType` to `Internal` or `External`, and rejects incomplete edges before the repository executes `MERGE` queries. The route converts expected `ValueError` exceptions into `400 Bad Request` and returns `201 Created` on success.
+
+For bulk CSV changes, the stronger design is preview then explicit apply:
+
+```text
+POST preview payload -> validate every row -> return proposed changes and issues
+POST apply payload   -> write only after explicit user confirmation
+```
+
+That is a domain safety rule, not merely a UI convenience. Dependency writes alter later blast-radius and root-cause answers.
+
+### Interviewer: “How is the AI API different from a normal CRUD endpoint?”
+
+`POST /api/ai/query-graph` accepts `userId`, `sessionId`, `question`, and compact `history`. The route validates that the question is present and executes the chat service through a concurrency controller.
+
+```python
+@router.post("/query-graph")
+def query_graph(request: GraphChatRequest, service=Depends(...), concurrency=Depends(...)):
+    if not request.question.strip():
+        raise HTTPException(status_code=400, detail="question is required.")
+    return concurrency.run(
+        request.userId,
+        request.sessionId,
+        lambda: service.answer_graph_query(
+            request.question,
+            request.history,
+            user_id=request.userId,
+            session_id=request.sessionId,
+        ),
+    )
+```
+
+The concurrency boundary prevents two requests for the same chat session from racing over shared state. The route maps a session-lock timeout to `409 Conflict`, global saturation to `429 Too Many Requests`, and invalid domain input to `400`. The response is structured rather than plain model text: it can contain the answer, session ID, tool trace, graph action, result data, verification state, and evidence references.
+
+### Interviewer: “How do you make these APIs safe at production scale?”
+
+- Authentication and authorization bind the request to a trusted principal and scope; a browser `userId` is attribution data, not proof of identity.
+- Cursor pagination bounds large session, evidence, and graph-result lists.
+- Request/correlation IDs and structured latency/error metrics connect route, service, repository, and model calls.
+- Idempotency keys protect retryable create/apply operations, and content hashes identify repeated uploads.
+- Versioned public contracts isolate breaking changes; additive changes remain compatible.
+- Machine-readable error codes complement the human-readable `{ "error": "..." }` envelope.
+- Asynchronous job APIs handle extraction, OCR, embedding, and enrichment without keeping browser requests open.
+
+## How the API calls Neo4j
+
+### Interviewer: “What actually happens between FastAPI and Neo4j?”
+
+The call path is:
+
+```text
+React API client
+-> FastAPI route
+-> DependencyGraphService
+-> Neo4jGraphRepository
+-> shared Neo4j driver
+-> short-lived session
+-> parameterized Cypher
+-> mapped Python dictionary/list
+-> JSON response
+```
+
+`backend/app/core/neo4j.py` lazily creates and reuses one process-level driver:
+
+```python
+_driver = None
+
+def get_driver(settings: Settings | None = None):
+    global _driver
+    if _driver is None:
+        resolved = settings or get_settings()
+        _driver = GraphDatabase.driver(
+            resolved.neo4j_uri,
+            auth=(resolved.neo4j_user, resolved.neo4j_password),
+        )
+    return _driver
+
+def get_session():
+    return get_driver().session()
+```
+
+The driver is the expensive, thread-safe connection-pool owner; it should be reused. A session is a lightweight unit of work and is opened with a context manager in the repository:
+
+```python
+def _run_records(self, query: str, params: dict | None = None):
+    with self._session_factory() as session:
+        result = session.run(query, params or {})
+        return list(result)
+```
+
+Application shutdown calls `close_driver()` from FastAPI’s lifespan hook. This gives the connection pool a defined lifecycle.
+
+The important safety choice is **parameterized, backend-owned Cypher**. Even the generic graph tool does not accept arbitrary query text. The service allowlists direction, fields, operators, return shapes, maximum depth, and result limit; the repository builds Cypher only from those validated structural choices and passes values as parameters.
+
+## How the API calls Postgres
+
+### Interviewer: “How does SQL persistence work in the same request?”
+
+For graph chat, the storage path is longer because the application persists conversation context around the AI workflow:
+
+```text
+POST /api/ai/query-graph
+-> GraphChatService
+-> MemoryCoordinator.prepare(...)
+   -> PostgresSessionService
+   -> PostgresSessionRepository
+   -> load/create session, state, and recent events
+-> LangGraph agent and tools execute
+-> MemoryCoordinator.finalize(...)
+   -> append user, tool, and assistant events
+   -> upsert quick-access session state
+-> structured response
+```
+
+`backend/app/core/postgres.py` supplies a short-lived psycopg connection with dictionary-shaped rows:
+
+```python
+@contextmanager
+def postgres_connection():
+    dsn = get_settings().postgres_dsn.strip()
+    with psycopg.connect(dsn, row_factory=dict_row) as connection:
+        yield connection
+```
+
+Repositories receive that connection factory, which makes them easy to test with a fake factory. SQL stays in the repository and uses parameters:
+
+```python
+def get_session(self, session_id: UUID, user_id: str):
+    with self.connection_factory() as connection:
+        row = connection.execute(
+            """
+            SELECT id, user_id, title, status, created_at, updated_at, ended_at
+            FROM agent_sessions
+            WHERE id = %s AND user_id = %s
+            """,
+            (session_id, user_id),
+        ).fetchone()
+    return dict(row) if row else None
+```
+
+`%s` placeholders are bound by psycopg; values are not concatenated into SQL. The connection context commits successful writes and rolls back on an exception. Each repository method therefore has a clear transaction boundary.
+
+Session persistence uses two complementary shapes:
+
+- `session_events` is the append-oriented history: user messages, assistant messages, and tool events. It is useful for replay and audit.
+- `session_state` is a current JSON snapshot for fast access. An upsert increments its version whenever the latest state changes.
+
+This is an event-plus-snapshot pattern. Events explain how the conversation evolved; the snapshot avoids rebuilding all working context from the full event history on every request.
+
+### Interviewer: “Why not put graph and session data in the same database?”
+
+The choice follows access patterns. Neo4j is optimized for variable-length relationship traversal. Postgres is better for ownership, transactions, lifecycle states, unique constraints, appendable events, filters, joins, and vector/full-text indexes. A single database could technically store both, but it would make one of the two dominant workloads less natural and would blur which store is authoritative for which fact.
+
+## The four main API paths and their CRUD scenarios
+
+The application has four main frontend-facing API groups. They share the same
+FastAPI application, but each group represents a different domain workflow:
+
+```text
+/api/graph/*     -> direct dependency-graph operations
+/api/ai/*        -> Graph Chat, sessions, and memory review
+/api/import/*    -> dependency CSV preview and apply
+/api/evidence/*  -> evidence upload, ingestion, retrieval, and promotion
+```
+
+All four appear to the browser under `/api`. In the container deployment,
+Nginx forwards those requests to the FastAPI backend. FastAPI then selects the
+router, service, and repository required for that operation.
+
+### CRUD does not mean every API must expose all four operations
+
+CRUD means:
+
+| Operation | Typical HTTP method | Meaning |
+| --- | --- | --- |
+| Create | `POST` | Create a new resource or start a workflow |
+| Read | `GET` | Retrieve a resource without changing it |
+| Update | `PUT` or `PATCH` | Replace or partially modify an existing resource |
+| Delete | `DELETE` | Remove a resource |
+
+This project also has **command-style endpoints**. A command endpoint expresses
+a domain action such as `approve`, `confirm`, `promote`, or `apply`. These
+usually use `POST` because they trigger a validated state transition rather
+than directly replacing a resource representation.
+
+The API intentionally avoids unrestricted public delete operations. Graph
+topology, evidence, sessions, and reviewed memory affect later investigations,
+so removal belongs to controlled lifecycle workflows with authorization,
+audit history, citation-impact checks, retention policy, and confirmation.
+Completeness of the architecture does not mean exposing a destructive endpoint
+for every resource.
+
+## Path 1: direct graph API
+
+Prefix:
+
+```text
+/api/graph
+```
+
+This path is used when the frontend already knows which graph operation it
+wants. It does not need an AI model to choose the action.
+
+### Graph read scenarios
+
+```http
+GET /api/graph/full
+GET /api/graph/systems
+GET /api/graph/system-records
+GET /api/graph/downstream/PAYMENT-API
+GET /api/graph/affected/PAYMENT-API
+GET /api/graph/root-causes/CHECKOUT-SVC
+GET /api/graph/edges/protocol/HTTP
+GET /api/graph/systems/type/Internal
+```
+
+Example scenario: an operator selects `PAYMENT-API` and asks the UI to show
+its possible blast radius.
+
+```text
+React graph action
+-> GET /api/graph/affected/PAYMENT-API
+-> FastAPI graph route
+-> DependencyGraphService
+-> Neo4jGraphRepository
+-> parameterized Cypher over the Neo4j driver
+-> affected system IDs
+-> JSON response
+-> Cytoscape highlights the returned nodes
+```
+
+These are reads because they inspect graph state without changing nodes or
+relationships.
+
+The graph read above uses the route/service/repository code shown in the
+detailed affected-systems walkthrough below. Its final database call is
+`session.run(GET_AFFECTED_QUERY, {"id": system_id})`, followed by record mapping
+and a JSON response. No model call is required for that deterministic read.
+
+### API design example: trace one real graph endpoint
+
+#### Interviewer: “Give me an API example from your project and explain every layer.”
+
+Use `GET /api/graph/affected/{system_id}` because it is small enough to explain clearly while showing the complete architecture.
+
+**Contract**
+
+```http
+GET /api/graph/affected/PAYMENT-API
+
+200 OK
+Content-Type: application/json
+
+{
+  "affected": ["CHECKOUT-SVC", "ORDER-SVC"]
+}
+```
+
+The endpoint is a read, so `GET` is appropriate. The system identifier is part of the resource path. The response uses a stable envelope—`affected`—so another field such as traversal metadata can be added later without changing a top-level array into an object.
+
+**1. Frontend API client** — `frontend/src/api/graphApi.ts`
+
+```ts
+getAffectedSystems(systemId: string): Promise<{ affected?: string[] }> {
+  return this.requestJson<{ affected?: string[] }>(
+    `${this.graphBaseUrl}/affected/${encodeURIComponent(systemId)}`
+  );
+}
+```
+
+**How this becomes `GET /api/graph/affected/{system_id}`**
+
+Think of the method as a small URL builder and HTTP wrapper:
+
+```text
+getAffectedSystems("PAYMENT-API")
+-> graphBaseUrl = http://localhost:8000/api/graph
+-> append /affected/PAYMENT-API
+-> fetchJson calls the browser's fetch function
+-> no method is supplied, so fetch uses GET
+-> GET http://localhost:8000/api/graph/affected/PAYMENT-API
+```
+
+On the backend, FastAPI combines the graph router prefix with the endpoint
+path:
+
+```text
+router prefix:  /api/graph
+route path:     /affected/{system_id}
+final pattern:  /api/graph/affected/{system_id}
+```
+
+`{system_id}` is a placeholder, not literal URL text. When the browser requests
+`/api/graph/affected/PAYMENT-API`, FastAPI matches the pattern and passes
+`"PAYMENT-API"` to the Python function as `system_id`. The frontend calls the
+value `systemId` because TypeScript normally uses camel case; the backend calls
+it `system_id` because Python normally uses snake case.
+
+The return type `Promise<{ affected?: string[] }>` means the request completes
+asynchronously and returns JSON such as:
+
+```json
+{
+  "affected": ["CHECKOUT-SVC", "ORDER-SVC"]
+}
+```
+
+`encodeURIComponent(systemId)` safely encodes spaces and other reserved URL
+characters before the identifier is inserted into the path. `requestJson` is
+the shared wrapper around `fetch`; it parses successful JSON responses and
+throws an error for unsuccessful HTTP responses.
+
+Important design details:
+
+- `encodeURIComponent` prevents path corruption when an ID contains reserved characters.
+- A typed return value catches frontend contract mistakes during development.
+- All graph HTTP calls live in the API client instead of being scattered through React components.
+
+**2. FastAPI route** — `backend/app/api/graph_routes.py`
+
+```python
+@router.get("/affected/{system_id}")
+def list_affected_systems(
+    system_id: str,
+    service: GraphService = Depends(get_graph_service),
+) -> dict[str, list[str]]:
+    return {"affected": service.list_affected_systems(system_id)}
+```
+
+The route has one job: translate HTTP input into a service call and wrap the domain result in the response contract. `Depends(...)` makes the service boundary replaceable in route tests. The route does not contain Cypher.
+
+**3. Service** — `backend/app/services/graph/dependency_graph_service.py`
+
+```python
+def list_affected_systems(self, system_id: str) -> list[str]:
+    return self._repository.list_affected_systems(system_id)
+```
+
+This particular method is intentionally thin because no extra business rule is needed. The service layer still matters: related operations validate payloads, bound generic query depth and result limits, and allow only known fields and operators. Keeping this boundary now prevents routes from becoming coupled directly to Neo4j as rules grow.
+
+**4. Repository** — `backend/app/repositories/neo4j_graph_repository.py`
+
+```python
+def list_affected_systems(self, system_id: str) -> list[str]:
+    return self._run_scalar_list(
+        GET_AFFECTED_QUERY,
+        "systemId",
+        {"id": system_id},
+    )
+```
+
+The repository owns the storage API and maps Neo4j records into plain Python values. Passing `{"id": system_id}` separately from the Cypher text is important: user input is data, not query syntax.
+
+**5. Backend-owned Cypher** — `backend/app/repositories/graph_queries.py`
+
+```cypher
+MATCH (failed:System)-[r:AFFECTS*1..]->(affected:System)
+WHERE toLower(failed.systemId) = toLower($id)
+  AND (size(r) = 1 OR all(rel IN r
+       WHERE coalesce(rel.propagate, true) = true))
+RETURN DISTINCT affected.systemId AS systemId
+ORDER BY systemId
+```
+
+Read it intuitively:
+
+1. Start at the failed `System`.
+2. Follow one or more outgoing `AFFECTS` relationships.
+3. Match the root ID case-insensitively using the parameter `$id`.
+4. A direct neighbor is affected by definition. For a multi-hop path, every relationship must allow propagation.
+5. Return each stable system ID once and sort the result for deterministic UI behavior and tests.
+
+**6. Response back to the UI**
+
+Neo4j records become `list[str]`, the service returns that domain value, FastAPI serializes the envelope, and the React hook/component uses the IDs to highlight graph nodes. The API therefore returns both information and an actionable UI identity.
+
+### Graph create scenario
+
+The create/upsert endpoint is:
+
+```http
+POST /api/graph/systems
+Content-Type: application/json
+```
+
+Example body:
+
+```json
+{
+  "systemId": "PAYMENT-API",
+  "name": "Payment API",
+  "systemType": "Internal",
+  "edges": [
+    {
+      "targetSystemId": "CHECKOUT-SVC",
+      "protocol": "HTTP",
+      "propagate": true
+    }
+  ]
+}
+```
+
+The route validates the Pydantic request shape. The graph service trims and
+validates the system and edge fields. The repository then uses backend-owned
+Neo4j `MERGE` queries to create the system and dependency if they do not exist.
+
+**Actual create/update code trace.** The following excerpts come from
+`frontend/src/api/graphApi.ts`, `backend/app/api/graph_routes.py`, and
+`backend/app/repositories/neo4j_graph_repository.py`. Excerpts throughout this
+section omit surrounding validation, error handling, and mapping where noted;
+they illustrate the existing source rather than new endpoints to implement.
+
+```ts
+// GraphApiClient.postJson: pass the system payload as JSON.
+return this.requestJson<T>(url, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(payload)
+});
+```
+
+```python
+# create_system route: request is a CreateSystemRequest.
+return service.create_system_with_dependencies(request.model_dump())
+
+# DependencyGraphService.create_system_with_dependencies:
+# after trimming and validating the payload
+return self._repository.create_system_with_dependencies(normalized)
+```
+
+Inside `Neo4jGraphRepository.create_system_with_dependencies`, the actual
+driver calls are:
+
+```python
+with self._session_factory() as session:
+    session.run(MERGE_SYSTEM_QUERY, {
+        "systemId": system_id,
+        "name": str(payload.get("name") or system_id).strip(),
+        "normalizedName": _normalize_name(payload.get("name") or system_id),
+        "systemType": system_type,
+    })
+    for edge in edges:
+        session.run(MERGE_EDGE_QUERY, {
+            "systemId": system_id,
+            "targetSystemId": edge["targetSystemId"],
+            "protocol": edge.get("protocol", ""),
+            "propagate": edge["propagate"],
+        })
+    result = session.run(GET_SYSTEM_BY_ID_QUERY, {"systemId": system_id})
+```
+
+`graph_queries.py` owns the Cypher. Its node write begins with:
+
+```cypher
+MERGE (source:System {systemId: $systemId})
+SET source.name = $name,
+    source.normalizedName = $normalizedName,
+    source.systemType = $systemType
+```
+
+`MERGE` finds an existing node or creates it; `SET` assigns its properties.
+The edge query similarly merges the target and `AFFECTS` relationship. The
+driver sends these statements and parameter dictionaries over Bolt. The
+repository then maps the fetched node and returns `system` and `edgeCount`;
+FastAPI sends that result as JSON with the route's configured `201` status.
+These are successive `session.run` calls, so this excerpt must not be
+described as one explicitly managed atomic transaction across all writes.
+
+### Graph update scenario
+
+The illustrated graph-write contract uses `POST /systems` for an upsert rather
+than a separate `PUT` or `PATCH` operation. The repository uses `MERGE` and sets
+the submitted properties.
+
+For example, sending the same `systemId` with a new name can update the existing
+node instead of creating a second node:
+
+```json
+{
+  "systemId": "PAYMENT-API",
+  "name": "Payment Processing API",
+  "systemType": "Internal",
+  "edges": []
+}
+```
+
+Interview explanation:
+
+> The graph write contract combines create and update as a validated upsert.
+> Neo4j `MERGE` matches that operation naturally. Explicit identity, validated
+> fields, audit records, and idempotency policy keep the behavior predictable.
+> A separate partial-update contract is a contract-design choice, not a
+> requirement for supporting update behavior.
+
+### Graph delete scenario
+
+Unrestricted public graph deletion is not exposed. This is deliberate: deleting a
+system or dependency can invalidate impact analysis, stored evidence links,
+and historical explanations. The controlled removal lifecycle requires authorization,
+dependency checks, audit records, confirmation, and soft-delete or
+deactivation semantics before physical deletion.
+
+## Path 2: Graph Chat, session, and memory API
+
+Prefix:
+
+```text
+/api/ai
+```
+
+The main Graph Chat endpoint is:
+
+```http
+POST /api/ai/query-graph
+```
+
+Example body:
+
+```json
+{
+  "userId": "browser-user-123",
+  "sessionId": "",
+  "question": "What could be affected if Payment API fails?",
+  "history": []
+}
+```
+
+### Graph Chat create scenario
+
+`POST /query-graph` is not a graph create operation. It creates or resumes
+conversation activity in Postgres and appends user, tool, and assistant events
+around a read-only investigation.
+
+```text
+question
+-> validate request and acquire session concurrency guard
+-> create or resume Postgres session
+-> append/load session events and state
+-> run bounded LangGraph workflow
+-> agent selects approved read-only tools
+-> tools retrieve graph, evidence, or reviewed memory
+-> reasoning model writes answer
+-> verifier checks claims
+-> persist final session events/state
+-> return answer, graph actions, tool trace, and references
+```
+
+Graph Chat may read Neo4j, but it does not create, update, or delete Neo4j data.
+The model selects typed tools; backend services construct and execute the real
+queries.
+
+**Actual chat request and model/database trace.** In
+`frontend/src/api/aiApi.ts`, `queryGraph` sends:
+
+```ts
+return fetchJson<GraphChatResult>(`${AI_API_BASE}/query-graph`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(payload)
+});
+```
+
+The route's concurrency wrapper calls
+`GraphChatService.answer_graph_query(...)`. In
+`backend/app/services/graph_chat/chat_service/service.py`, a normal graph
+investigation follows these source calls (with conditional routing omitted):
+
+```python
+memory_context = self.memory_coordinator.prepare(
+    user_id, session_id, normalized_question
+)
+agent_result = self._run_graph_tool_agent(
+    normalized_question,
+    normalized_history,
+    memory_context,
+    route_decision.get("incidentFrame"),
+    evidence_first=bool(route_decision.get("evidenceFirst")),
+)
+response = self._verify_graph_agent_result(normalized_question, agent_result)
+return self.memory_coordinator.finalize(
+    memory_context, normalized_question, response
+)
+```
+
+`_run_graph_tool_agent` calls `self.agent_runner.run(...)`.
+`LangGraphInvestigationAgentRunner.run` invokes the compiled workflow using
+`self.graph.invoke(...)`. This is an in-process workflow call. The external
+model call occurs inside its nodes, in
+`backend/app/services/ai_agent/langgraph_workflow/nodes.py`:
+
+```python
+# _ai_agent_node: request the next structured action.
+text = self.ai_agent_client.generate_text(
+    self._build_step_prompt(state),
+    f"AI agent orchestration step {step}",
+)
+
+# _tools_node: execute the registered, validated tool locally.
+result = tool.invoke(args)
+
+# _reasoning_node: turn the collected evidence into an answer.
+text = self.reasoning_client.generate_text(
+    self._build_reasoning_prompt(state),
+    f"graph answer reasoning pass {review_count}",
+)
+```
+
+For an affected-systems question, a possible structured action is:
+
+```json
+{
+  "type": "tool_call",
+  "tool": "listAffectedSystems",
+  "args": {"systemId": "PAYMENT-API"}
+}
+```
+
+The tool wrapper in `services/ai_agent/tools/dependency_graph.py` calls:
+
+```python
+def list_affected_systems(systemId: str) -> list[str]:
+    context = get_context()
+    return context.graph_service.list_affected_systems(systemId.strip())
+```
+
+This reaches the same Neo4j repository as the direct graph API. The tool does
+not send an HTTP request back to `/api/graph/affected/...`; it calls the shared
+service in Python. Evidence tools can similarly reach Postgres retrieval.
+
+For example, `searchUploadedEvidence` is registered by
+`EvidenceSearchToolProvider` in `services/ai_agent/tools/evidence_search.py`.
+Its Python function calls:
+
+```python
+results = EvidenceService().search(
+    query=query,
+    scope_id=str(run_context.session_state.get("scopeId") or "default-team"),
+    system_ids=systemIds or [],
+    source_id=sourceId,
+    filters=filters or {},
+    limit=limit,
+)
+```
+
+This shares the same retrieval contract as `/api/evidence/search`: embed the
+question, search the authorized evidence projection, rank passages, and attach
+citations. The repository excerpts show the Postgres fallback; the OpenSearch
+adapter returns the same cited-result shape. The agent sees
+the structured tool result and can request another tool or prepare an answer.
+
+The model boundary is in `services/ai_model/ai_clients.py`:
+
+```python
+# AIAgentClient.generate_text: OpenAI-compatible routing API.
+response = client.chat.completions.create(
+    model=self.model,
+    messages=[{"role": "user", "content": prompt}],
+    response_format={"type": "json_object"},
+)
+
+# AITextClient.generate_text: configured text-model SDK request.
+response = client.models.generate_content(**request)
+```
+
+The verifier node calls `self.verifier.verify(...)` with the question, answer,
+tool trace, graph data, and memory references. `GraphChatAnswerVerifier` in
+`services/graph/graph_chat_support.py` calls its configured
+`model_client.generate_text(...)` to judge those claims. Routing, writing, and
+verification are separate model roles; the workflow can request more evidence
+or use a deterministic fallback when needed.
+
+Meanwhile, `MemoryCoordinator.prepare` reaches
+`PostgresSessionService.get_or_create_session` and
+`PostgresSessionRepository.get_session/create_session`. The repository executes
+parameterized SQL such as:
+
+```python
+row = connection.execute(
+    """SELECT id, user_id, title, status, created_at, updated_at, ended_at
+       FROM agent_sessions WHERE id = %s AND user_id = %s""",
+    (session_id, user_id),
+).fetchone()
+```
+
+Finalization calls the session service's `append_event` and state-update path;
+the repository inserts `session_events` and upserts `session_state`. These
+Postgres writes store conversation context, while graph tools remain read-only.
+
+### Graph Chat read scenarios
+
+```http
+GET /api/ai/chat-sessions?userId=browser-user-123
+GET /api/ai/chat-sessions/{session_id}/history?userId=browser-user-123
+GET /api/ai/memory-jobs/{job_id}?userId=browser-user-123
+GET /api/ai/memories/pending-review?userId=browser-user-123
+GET /api/ai/memories/{memory_id}?userId=browser-user-123
+```
+
+Example scenario: the user reopens an earlier investigation. The frontend
+lists sessions, requests the selected session's history, and reconstructs the
+visible conversation from persisted Postgres events.
+
+For the session-list read, the route calls
+`PostgresSessionService.list_sessions(userId, limit=limit)`, which calls
+`PostgresSessionRepository.list_sessions(...)`. Its SQL filters
+`agent_sessions` by `user_id` and `status = 'active'`, orders by activity time,
+and limits the rows. History uses `load_frontend_history_for_user(...)` and
+stored message events; job reads use `IngestionPipelineService.get_job_for_user(...)`.
+These status/history reads return stored data without generating a new model
+answer.
+
+### Memory update/state-transition scenarios
+
+```http
+POST /api/ai/memories/{memory_id}/approve
+POST /api/ai/memories/{memory_id}/reject
+```
+
+Example approval body:
+
+```json
+{
+  "userId": "reviewer-123"
+}
+```
+
+These are command endpoints. `approve` changes a reviewed memory into a state
+where it may be recalled later; `reject` prevents the draft from becoming
+trusted long-term context. The action remains auditable and attributed to the
+reviewing user.
+
+**Actual memory review call.** The frontend functions
+`approvePendingMemory` and `rejectPendingMemory` in `aiApi.ts` post `{ userId }`
+to the matching route. The route delegates to
+`LongTermMemoryService.approve_pending_memory(...)` or
+`reject_pending_memory(...)`. Approval validates the record with the write
+guard, then calls:
+
+```python
+updated = self.repository.update_review_status(
+    UUID(str(memory_id)), normalized_scope_id, "active"
+)
+```
+
+Rejection uses the same repository method with `"rejected"`. In
+`repositories/long_term_memory_repository.py`, it executes:
+
+```python
+row = connection.execute(
+    """UPDATE long_term_memories
+       SET status = %s, updated_at = now()
+       WHERE id = %s AND scope_id = %s AND status = 'pending_review'
+       RETURNING *""",
+    (status, memory_id, scope_id),
+).fetchone()
+```
+
+The final `pending_review` condition prevents a concurrent review from blindly
+overwriting a record that has already changed. The updated row is mapped and
+returned to the UI. This human review action does not need a new model call.
+
+### Graph Chat delete scenario
+
+There is no public `DELETE /chat-sessions/{id}` or `DELETE /memories/{id}`
+endpoint. The backend can expire inactive sessions through internal lifecycle
+logic, but that is not the same as exposing an unrestricted delete API. Durable
+memory uses review and lifecycle states because removing historical knowledge
+without audit would weaken governance.
+
+## Path 3: dependency CSV import API
+
+Prefix:
+
+```text
+/api/import
+```
+
+The import endpoint is:
+
+```http
+POST /api/import/csv
+```
+
+The same request contract supports two explicit modes:
+
+```json
+{
+  "csvText": "source_system_id,source_node_name,source_node_type,target_node_name,target_node_type,protocol,propagate\nPAYMENT-API,Payment API,Internal,Checkout Service,Internal,HTTP,true",
+  "filename": "dependencies.csv",
+  "apply": false
+}
+```
+
+### Import read-like preview scenario
+
+With `apply=false`, the request is a command-style preview:
+
+```text
+CSV text
+-> parse rows
+-> normalize fields
+-> validate systems, edges, and required values
+-> return mapped rows and row-level issues
+-> do not write dependency rows to Neo4j
+```
+
+Although it uses `POST`, the preview is read-like because it does not mutate
+the dependency graph. `POST` is appropriate because the CSV content can be
+large and structured; it belongs in a request body rather than a query string.
+
+**Actual preview code path.** The frontend calls
+`importDependenciesCsv(...)` from `graphApi.ts`. Its client method posts to
+`${this.apiRoot}/import/csv` using `postJson`. The handler in
+`backend/app/api/import_routes.py` reads the request and calls:
+
+```python
+payload = await _read_import_payload(request)
+result = service.import_dependencies(payload.model_dump())
+return {**result, "mode": "apply" if payload.apply else "preview"}
+```
+
+In `services/csv_import/csv_import_service.py`,
+`CsvImportService.import_dependencies` parses the file, loads the system
+catalog, resolves identities, and validates rows:
+
+```python
+parsed = self.parser.parse(str(payload.get("csvText") or ""))
+catalog = self._load_catalog()
+# Row mapping, source/target resolution, and duplicate checks occur here.
+has_errors = any(row["issues"] for row in rows)
+if bool(payload.get("apply")) and not has_errors:
+    self._persist(rows)
+```
+
+`_load_catalog()` normally calls `self.graph_service.list_system_records()`.
+That reaches `Neo4jGraphRepository.list_system_records()` and its fixed
+`GET_SYSTEM_RECORDS_QUERY`. Preview therefore reads Neo4j to match existing
+systems, but it skips `_persist` and makes no dependency writes. No embedding
+or text-generation model is called in this importer.
+
+### Import create/update apply scenario
+
+After the user reviews or edits the preview, the frontend submits the data
+again with:
+
+```json
+{
+  "csvText": "source_system_id,source_node_name,source_node_type,target_node_name,target_node_type,protocol,propagate\nPAYMENT-API,Payment API,Internal,Checkout Service,Internal,HTTP,true",
+  "filename": "dependencies.csv",
+  "apply": true
+}
+```
+
+The apply flow is:
+
+```text
+validated rows
+-> upsert source and target System nodes
+-> merge AFFECTS relationships
+-> create missing graph records
+-> update matching graph records where appropriate
+-> return imported, skipped, and validation counts
+-> frontend refreshes the graph
+```
+
+This is both create and update behavior at the persistence layer, even though
+the HTTP interface represents it as one controlled import command.
+
+**Actual apply code path.** Once validation succeeds and `apply=true`,
+`CsvImportService._persist` writes nodes before relationships:
+
+```python
+for node in nodes.values():
+    self.graph_service.upsert_system_node(node)
+for row in rows:
+    mapped = row["mapped"]
+    if mapped.get("targetSystemId"):
+        row["persisted"] = self.graph_service.upsert_dependency_row({
+            "sourceSystemId": mapped["sourceSystemId"],
+            "targetSystemId": mapped["targetSystemId"],
+            "protocol": mapped["protocol"],
+            "propagate": mapped["propagate"],
+        })
+```
+
+The service delegates both methods to `Neo4jGraphRepository`, which executes
+`UPSERT_SYSTEM_NODE_QUERY` and `UPSERT_DEPENDENCY_ROW_QUERY` through its session
+helpers. The relationship query in `repositories/graph_queries.py` includes:
+
+```cypher
+MATCH (source:System {systemId: $sourceSystemId})
+MATCH (target:System {systemId: $targetSystemId})
+MERGE (source)-[r:AFFECTS]->(target)
+SET r.propagate = $propagate,
+    r.protocol = $protocol
+```
+
+Neo4j returns mapped rows; the import service computes `importedCount`,
+`skippedCount`, and row results. The frontend's `useCsvImport` hook refreshes
+the graph when `apply` succeeded and `importedCount > 0`.
+
+The CSV examples use the importer headers, including names and types.
+A representative apply body is shown above.
+
+Target identity is resolved by the importer from the catalog and preview
+decisions; it should not be assumed from an arbitrary example name.
+
+### Import delete scenario
+
+CSV import does not interpret a missing CSV row as a deletion. That protects
+the graph from accidental destructive synchronization. There is no public CSV
+delete mode; removing graph data would require a separately designed,
+previewable, explicitly confirmed operation.
+
+## Path 4: evidence upload, ingestion, and retrieval API
+
+Prefix:
+
+```text
+/api/evidence
+```
+
+This path processes documents and operational evidence for RAG. It is separate
+from CSV dependency import because evidence should not automatically rewrite
+the authoritative Neo4j topology.
+
+### Evidence create scenario: upload preview
+
+```http
+POST /api/evidence/uploads/preview
+Content-Type: multipart/form-data
+```
+
+The multipart request contains fields such as:
+
+```text
+userId
+scopeId
+category
+file
+```
+
+The backend validates the upload, stores source information, and returns a
+preview with a stable source ID. The user can inspect the document and proposed
+system associations before confirming ingestion.
+
+**Actual upload preview calls.** In `frontend/src/api/evidenceApi.ts`:
+
+```ts
+const form = new FormData();
+form.set("userId", userId);
+form.set("file", file);
+return fetchJson<any>(`${EVIDENCE_BASE}/uploads/preview`, {
+  method: "POST", body: form
+});
+```
+
+The browser supplies the multipart boundary. The helper in this excerpt sends the
+file and user ID; omitted scope/category fields use the route defaults.
+`preview_upload` in `backend/app/api/evidence_routes.py` reads the file and
+delegates to `EvidenceService.preview_upload(...)` with `await file.read()`.
+
+In `services/evidence/service.py`, the source calls include:
+
+```python
+existing = self.repository.reusable_source(scope_id, checksum)
+# An existing matching source can be returned instead of duplicated.
+sections = self._section_proposals(category_slug, filename, content)
+category_slug, classification = self._resolve_category(
+    category_slug, filename, content, sections
+)
+storage_path = self._store_upload(source_id, suffix, content)
+candidates = self._system_candidates(extracted["text"])
+source = self.repository.create_source({...})  # full source fields omitted
+```
+
+This preview crosses several boundaries:
+
+- `_resolve_category` can call `self.text_client.generate_text(...)` for
+  upload classification; section classification can also use that client.
+- `_store_upload` writes the original bytes to the configured upload folder.
+- `_system_candidates` calls `graph_repository.list_system_records()` to
+  match explicit IDs or names against Neo4j.
+- `create_source` calls `EvidenceRepository._row(...)` with parameterized
+  `INSERT INTO evidence_sources (...) VALUES (...) RETURNING *` SQL.
+
+The repository's actual Postgres execution helper is:
+
+```python
+def _row(self, sql: str, params: Any = ()) -> dict[str, Any] | None:
+    with self.connection_factory() as connection:
+        row = connection.execute(sql, params).fetchone()
+    return dict(row) if row else None
+```
+
+The file lives in shared storage; its path, checksum, scope, metadata, and
+source identity live in Postgres. The response returns `sourceId`, preview,
+candidate systems, and draft status to the frontend.
+
+### Evidence update/state-transition scenario: confirm ingestion
+
+```http
+POST /api/evidence/sources/{source_id}/confirm
+Content-Type: application/json
+```
+
+Example body:
+
+```json
+{
+  "scopeId": "default-team",
+  "systemIds": ["PAYMENT-API"],
+  "sections": []
+}
+```
+
+Confirmation advances the source from preview into the ingestion workflow:
+
+```text
+confirmed source
+-> persist selected system/section associations
+-> queue ingestion job
+-> worker reads the shared uploaded file
+-> extract PDF or DOCX content
+-> create citeable chunks
+-> generate embeddings
+-> write chunks and indexes to Postgres
+-> mark source active or failed
+```
+
+This is an update to the source lifecycle and a create operation for the job,
+chunks, embeddings, and search records behind it.
+
+**Actual confirmation and background processing calls.** The frontend's
+`confirmEvidenceSource` sends a JSON `POST` containing `systemIds` and
+`sections`. The route calls `service.confirm(...)`. For a normal single
+source, `EvidenceService.confirm` executes:
+
+```python
+self.repository.replace_systems(UUID(source_id), associations)
+job = self.repository.create_job(uuid4(), UUID(source_id))
+self.repository.set_source_status(UUID(source_id), "queued")
+return {"sourceId": source_id, "jobId": str(job["id"]), "status": "queued"}
+```
+
+Here `associations` abbreviates the source's normalized system-association
+records. Mixed documents use `_confirm_mixed_source(...)` to create and queue
+selected child sources. `EvidenceRepository.create_job` executes:
+
+```python
+return self._row(
+    "INSERT INTO evidence_ingestion_jobs (id, source_id) VALUES (%s, %s) RETURNING *",
+    (job_id, source_id),
+)
+```
+
+The response returns before full embedding/indexing. In a separate process,
+`MemoryWorkerService.run_once` calls
+`self.evidence_service.process_next_jobs(...)`. That service claims queued jobs
+and calls `_process_job(job)`:
+
+```python
+content = Path(source["storage_path"]).read_bytes()
+extracted = self._extract(category, suffix, content, filename, selected_sections)
+# The following lines execute once per extracted chunk:
+embedding = self.embedding_client.embed_text(text, "evidence chunk embedding")
+# Chunk records also retain citations, metadata, and embedding model identity.
+self.repository.insert_chunks(chunks)
+self.repository.set_source_status(source["id"], "active")
+```
+
+`category`, `suffix`, `filename`, and `selected_sections` above abbreviate
+values taken from the source record in the real method. The native-parser branch in this excerpt uses
+`EvidenceDocumentProcessor` for supported PDFs/DOCX files. The complete pipeline
+also uses backend-owned Docling conversion for OCR, layout, and structured
+Silver extraction, then builds parent-child Gold chunks and search projections. The external
+embedding call in `AIEmbeddingClient.embed_text` is:
+
+```python
+response = client.models.embed_content(**kwargs)
+embedding = self._extract_embedding(response)
+self._validate_embedding_dimensions(embedding)
+return embedding
+```
+
+`kwargs` supplies the configured model, input contents, and optional embedding
+configuration. Postgres persistence uses `insert_chunks` and `_insert_many`:
+
+```sql
+INSERT INTO evidence_chunks
+  (id, source_id, chunk_index, chunk_text, citation_label, token_count,
+   metadata, embedding_provider, embedding_model, embedding)
+VALUES
+  (%(id)s, %(source_id)s, %(chunk_index)s, %(chunk_text)s, %(citation_label)s,
+   %(token_count)s, %(metadata)s, %(embedding_provider)s, %(embedding_model)s,
+   %(embedding)s::halfvec)
+```
+
+`_insert_many` executes `connection.execute(sql, values)` for each row. The
+schema's generated full-text representation and indexes make committed chunks
+searchable. The worker records completed counts or a failed job; the browser
+polls job state to learn which outcome occurred.
+
+### Evidence read scenarios
+
+```http
+GET  /api/evidence/categories
+GET  /api/evidence/jobs/{job_id}?scopeId=default-team
+POST /api/evidence/search
+```
+
+Evidence search uses `POST` even though it does not mutate data because its
+request contains a structured query:
+
+```json
+{
+  "query": "payment timeout recovery procedure",
+  "scopeId": "default-team",
+  "systemIds": ["PAYMENT-API"],
+  "filters": {
+    "documentType": "incident_report"
+  },
+  "limit": 5
+}
+```
+
+The backend embeds the question, applies scope and metadata filters, retrieves
+exact-term, lexical, and vector candidates through the evidence-search adapter,
+and returns bounded results with citations. OpenSearch uses rank fusion and
+bounded reranking; the Postgres fallback uses normalized weighted scores.
+
+**Actual status and search calls.** The frontend's `getEvidenceJob` calls
+`GET /api/evidence/jobs/{job_id}`. Although the excerpt's TypeScript parameter is
+named `sourceId`, the caller must supply the returned **job ID** for this route.
+The route calls `EvidenceService.job_status(job_id, scopeId)`, which reads
+`EvidenceRepository.job(...)`. Its SQL joins `evidence_ingestion_jobs` to
+`evidence_sources` and checks the requested scope. It returns persisted job
+state without calling an AI model.
+
+For `POST /api/evidence/search`, the route delegates to
+`EvidenceService.search(...)`, which constructs `EvidenceRetrievalService`
+and calls its `search(...)` method:
+
+```python
+embedding = self.embedding_client.embed_text(
+    normalized_query, "evidence retrieval query"
+)
+candidates = self.repository.search_hybrid_chunks(
+    scope_id=scope_id,
+    query=normalized_query,
+    embedding=embedding,
+    system_ids=normalized_system_ids,
+    source_id=source_id,
+    filters=normalized_filters,
+    candidate_limit=max(bounded_limit * 4, 20),
+)
+return self._rank(candidates, normalized_query)[:bounded_limit]
+```
+
+`normalized_system_ids` abbreviates the inline normalization in the actual
+source. `EvidenceRepository.search_hybrid_chunks` executes SQL through `_rows`:
+vector candidates use `embedding <=> %(embedding)s::halfvec`, lexical
+candidates use `websearch_to_tsquery` and `ts_rank_cd`, and their IDs are
+combined. The Postgres fallback retriever maps ranked rows into cited results returned as
+`{"results": ...}`. OpenSearch retrieval uses the same frontend contract while
+combining exact-term, BM25, and vector candidates with rank fusion, bounded
+reranking, and context expansion. This search calls the embedding model; it does not need a
+text-generation model to return ranked passages.
+
+### Evidence promotion scenario
+
+The evidence workflow can generate a proposed memory draft:
+
+```http
+POST /api/evidence/sources/{source_id}/memory-draft
+```
+
+After review, selected evidence can be promoted through:
+
+```http
+POST /api/evidence/sources/{source_id}/promote
+```
+
+Promotion does not make model output authoritative by itself. It creates a
+governed memory proposal with evidence references, and the long-term-memory
+review flow determines whether it becomes active reusable context.
+
+**Actual draft and promotion calls.** In `evidenceApi.ts`,
+`generateEvidenceMemoryDraft(sourceId)` posts to `/memory-draft`; the route
+calls `EvidenceService.draft_memory(...)`. It reads the source/file, groups
+extracted chunks into batches, and calls `_generate_draft_stage(...)` first
+for batch notes and then for a synthesized draft. That helper executes:
+
+```python
+response = self.text_client.generate_text(attempt_prompt, purpose)
+```
+
+The parsed draft is returned for editing. `draft_memory` describes this result
+as an unpersisted draft; receiving it does not insert an approved memory.
+
+`promoteEvidenceSource(sourceId, payload)` then posts the reviewed proposal
+and selected references to `/promote`. After validation, `EvidenceService.promote`
+calls:
+
+```python
+memory_job = self.memory_pipeline.enqueue_proposal(
+    user_id, proposal, scope_id=scope_id
+)
+promotion = self.repository.create_promotion({...})  # audit fields omitted
+return {
+    "promotionId": str(promotion["id"]),
+    "memoryJobId": memory_job["jobId"],
+    "status": "queued",
+}
+```
+
+`IngestionPipelineService.enqueue_proposal` calls its repository's
+`enqueue_job(...)` to persist a memory job in Postgres; `create_promotion`
+persists evidence-promotion lineage. The worker later calls
+`IngestionPipelineService.process_next_batch(...)` to process the proposal,
+generate/store embeddings and chunks, evaluate it, and record the resulting
+memory status. Human review uses the `/api/ai/memories/...` routes described
+above. The promotion request therefore returns job IDs, while the worker and
+subsequent review determine the durable memory outcome.
+
+### Evidence delete scenario
+
+Evidence removal is a governed lifecycle operation rather than an unrestricted
+public delete. It requires ownership checks, lifecycle status such as archived
+or withdrawn, citation-impact analysis, audit history, and file-retention rules.
+Derived chunks, embeddings, and search projections are removed or rebuilt
+through controlled cleanup jobs without silently invalidating citations.
+
+## One scenario that uses all four paths
+
+Consider an operator preparing and investigating `PAYMENT-API`:
+
+```text
+1. CSV import path
+   POST /api/import/csv with apply=false
+   -> preview dependency rows
+
+2. CSV import path
+   POST /api/import/csv with apply=true
+   -> create/update PAYMENT-API relationships in Neo4j
+
+3. Evidence path
+   POST /api/evidence/uploads/preview
+   POST /api/evidence/sources/{source_id}/confirm
+   -> ingest a Payment API runbook into Postgres RAG evidence
+
+4. Direct graph path
+   GET /api/graph/affected/PAYMENT-API
+   -> display and highlight current graph impact
+
+5. Graph Chat path
+   POST /api/ai/query-graph
+   -> agent gathers current graph impact, cited runbook evidence, and any
+      reviewed historical memory
+   -> reasoning model explains the result
+   -> verifier checks the claims
+```
+
+The four APIs are separated because they have different authority and safety
+rules:
+
+```text
+Graph API     -> direct topology operations
+Graph Chat    -> read-only evidence-guided investigation
+CSV Import    -> previewed and explicitly applied graph changes
+Evidence API  -> governed document ingestion and retrieval
+```
+
+Interview-ready summary:
+
+> The backend is one FastAPI application divided into four domain routers. The
+> graph router exposes deterministic Neo4j operations. The AI router manages
+> Graph Chat, sessions, and reviewed memory without allowing the model to write
+> the graph. The import router provides a preview-first command for creating or
+> updating dependency data. The evidence router manages the document lifecycle
+> from upload preview through asynchronous extraction, embedding, hybrid
+> retrieval, and memory promotion. CRUD is applied according to domain safety:
+> reads are broad, creates and updates are validated, and destructive deletes
+> are controlled through governed lifecycle operations.
+
+## Compatibility, versioning, and reliability
+
+For breaking changes, thin versioned route adapters, compatibility windows, per-feature routing, safe rollback, and contract tests, read [Reliability and day-2 operations](reliability-and-day-2-operations.md#3-does-api-versioning-count). The versioned public contract uses `/api/v1/...`; `/api/v2/...` is used for a breaking contract change with an explicit compatibility window. Unversioned paths in the repository excerpts illustrate the shared domain handlers and can be retained as controlled compatibility aliases. Version adapters reuse these services rather than duplicating the application.
+
+## Continue reading
+
+See [backend and frontend](backend-and-frontend.md) for architecture and storage ownership, [agent design](agent-design.md) for orchestration and model-role choices, and [RAG design](rag-design.md) for ingestion and retrieval concepts.

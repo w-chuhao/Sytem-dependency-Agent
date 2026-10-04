@@ -136,13 +136,20 @@ work, and explain that inclusion in the README.
   lexical, and hybrid scores as top-level fields for every compact case,
   including explicit nulls when retrieval returns no Rank-1 chunk. The package
   is prepared, but live application has not been confirmed.
-- `R15` (current additive top-K and structured-filter extension):
+- `R15` (additive top-K and structured-filter extension):
   `company_evidence_rag_topk_filters_r15_2026-09-29.zip`.
   It requires R5–R14, keeps Rank 1 as the only answer-generation context, and
   adds reviewed standalone retrieval queries, parameterized document type,
   lifecycle, and source-date filters, Recall@1/3/5, mean reciprocal rank, and
   a pytest-independent private benchmark runner. It is not cumulative and
   contains no tests, filled cases, reports, secrets, configuration, or data.
+- `R16` (current evaluator-only transfer):
+  `company_evidence_rag_evaluator_only_r16_2026-09-30.zip`.
+  This narrow, non-cumulative repackage requires R5–R15 in the live checkout.
+  It carries the R15 evaluator's three Python modules and the matching pytest
+  entrypoint, explicitly requested for transfer, but no retrieval/service/API
+  changes. It cannot add top-K or filter support to a pre-R15 checkout. It
+  contains no private cases, reports, secrets, model settings, or data.
 
 ### Qwen3 consolidated fresh-database schema
 
@@ -177,7 +184,7 @@ work, and explain that inclusion in the README.
   and aligns the graph-chat service/router call contract while retaining
   backend safety overrides. It contains no tests, settings, `.env`, secrets,
   certificates, migrations, or deployment changes.
-- `R3` (current):
+- `R3`:
   `company_ai_agent_tool_orchestration_r3_2026-09-15.zip`.
   This narrow additive compatibility overlay requires R1 and R2. It restores
   the exact established frontend presentation contract: `answer` remains the
@@ -188,6 +195,16 @@ work, and explain that inclusion in the README.
   layout. The verifier may revise the summary or explanation independently.
   It contains no tests, configuration, `.env`, secrets, certificates,
   migrations, frontend files, or deployment changes.
+- `R4` (current):
+  `company_ai_agent_tool_orchestration_r4_2026-09-30.zip`.
+  This narrow additive overlay requires R1–R3. It lets simple chat and agent
+  questions receive concise answers while preserving detailed reports for
+  complex investigations. Recommended Next Steps may suggest a previously
+  successful fix, such as a restart, when supported by retrieved history;
+  suggestions remain conditional and evidence-grounded. It contains three
+  production files, file-first copy instructions, a manifest, and preflight;
+  no tests, settings, `.env`, secrets, certificates, migrations, frontend
+  files, data, or deployment changes.
 
 ### Persistent database volumes and Neo4j authentication
 

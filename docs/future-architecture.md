@@ -10,6 +10,7 @@ Preserve the distinction between current implementation and roadmap features whe
 | --- | --- |
 | Current vs Future | [docs/architecture/current-vs-future.md](architecture/current-vs-future.md) |
 | Target Shape | [docs/architecture/target-shape.md](architecture/target-shape.md) |
+| Reliability And Day-2 Operations | [docs/interview/reliability-and-day-2-operations.md](interview/reliability-and-day-2-operations.md) |
 | Frontend Roadmap | [docs/architecture/frontend-roadmap.md](architecture/frontend-roadmap.md) |
 | Backend Roadmap | [docs/architecture/backend-roadmap.md](architecture/backend-roadmap.md) |
 | Chat-Ops Channel Roadmap | [docs/architecture/chat-ops.md](architecture/chat-ops.md) |
