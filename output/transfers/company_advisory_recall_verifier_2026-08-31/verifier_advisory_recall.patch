@@ -1,0 +1,106 @@
+diff --git a/backend/app/services/memory/long_term/online_evaluation/gate.py b/backend/app/services/memory/long_term/online_evaluation/gate.py
+--- a/backend/app/services/memory/long_term/online_evaluation/gate.py
++++ b/backend/app/services/memory/long_term/online_evaluation/gate.py
+@@ -112,24 +112,28 @@ class LongTermMemoryRecallEvaluationGate:
+         judgments = self._recall_judgments_by_key(result)
+         evaluated_rows = []
+         decisions = []
+-        for row in rows_to_verify:
++        for row in plausible_rows:
+             judgment = self._judgment_for_row(row, judgments)
+-            accepted = self._allows_recalled_memory(judgment)
++            verified_relevant = self._allows_recalled_memory(judgment)
++            accepted = not self._is_explicitly_irrelevant(judgment)
++            relevance = (judgment or {}).get("relevance") or "unverified"
+             decisions.append(
+                 {
+                     "memory_id": str(row.get("id") or ""),
+                     "status": status or "unverified",
+-                    "relevance": (judgment or {}).get("relevance") or "unknown",
++                    "relevance": relevance,
+                     "accepted": accepted,
+                 }
+             )
+-            if accepted:
++            if verified_relevant:
+                 evaluated_rows.append(
+                     {
+                         **row,
+                         "retrieval_evaluation": self._memory_retrieval_evaluation(result, judgment),
+                     }
+                 )
++            elif accepted:
++                evaluated_rows.append(self._advisory_recall_row(row, result, judgment))
+         if decision_sink:
+             decision_sink(decisions)
+         return evaluated_rows
+@@ -207,6 +211,30 @@ class LongTermMemoryRecallEvaluationGate:
+         """Return whether a verified memory may be exposed to the agent."""
+         return bool(judgment and judgment.get("relevance") in {"expected", "acceptable"})
+ 
++    def _is_explicitly_irrelevant(self, judgment: dict[str, Any] | None) -> bool:
++        """Block only a model judgment that explicitly identifies recall noise."""
++        return bool(judgment and judgment.get("relevance") == "irrelevant")
++
++    def _advisory_recall_row(
++        self,
++        row: dict[str, Any],
++        result: dict[str, Any],
++        judgment: dict[str, Any] | None,
++    ) -> dict[str, Any]:
++        """Keep plausible recall as advisory when the verifier cannot classify it.
++
++        The verifier receives a compact memory summary rather than the current
++        graph and tool evidence, so an unknown or omitted verdict must not erase
++        a deterministic system or retrieval match from the agent context.
++        """
++        return {
++            **row,
++            "retrieval_evaluation": {
++                **self._memory_retrieval_evaluation(result, judgment),
++                "relevance": "unverified",
++            },
++        }
++
+     def _memory_retrieval_evaluation(
+         self,
+         result: dict[str, Any],
+diff --git a/backend/app/services/memory/long_term/online_evaluation/verifier.py b/backend/app/services/memory/long_term/online_evaluation/verifier.py
+--- a/backend/app/services/memory/long_term/online_evaluation/verifier.py
++++ b/backend/app/services/memory/long_term/online_evaluation/verifier.py
+@@ -13,6 +13,8 @@ RECALL_VERIFIER_INSTRUCTIONS = [
+     "Judge whether each recalled memory is relevant enough to use as advisory context in the current answer.",
+     "Use only the current user query, requested system IDs, requested memory type, and recalled memory summaries.",
+     "Current graph/tool results remain authoritative; memory is advisory.",
++    "Do not judge whether recalled data is factually true or invalid. You only judge relevance from the supplied recall metadata.",
++    "When the supplied information is incomplete, use unknown; it marks the memory as unverified advisory context and is not a rejection.",
+     "Use expected for direct, high-confidence relevance to the current system, symptom, cause, resolution, or dependency path.",
+     "Use acceptable for useful adjacent context, such as the same system plus a similar symptom or the same incident class.",
+     "Use irrelevant for noisy results about a different system, unrelated symptom, unrelated cause, unrelated resolution, stale context, or cosmetic/non-operational detail.",
+diff --git a/backend/tests/test_long_term_memory.py b/backend/tests/test_long_term_memory.py
+--- a/backend/tests/test_long_term_memory.py
++++ b/backend/tests/test_long_term_memory.py
+@@ -691,8 +691,8 @@ def test_long_term_memory_service_allows_acceptable_recall():
+     assert results[0]["retrievalEvaluation"]["relevance"] == "acceptable"
+ 
+ 
+-def test_long_term_memory_service_blocks_unknown_and_omitted_recall_judgments():
+-    """Verify unknown and omitted verifier judgments are blocked."""
++def test_long_term_memory_service_keeps_unknown_and_omitted_recall_judgments_as_advisory():
++    """Verify uncertain verifier judgments cannot erase plausible recall context."""
+     repository = FakeLongTermMemoryRepository()
+     repository.search_rows = [
+         {
+@@ -745,7 +745,11 @@ def test_long_term_memory_service_blocks_unknown_and_omitted_recall_judgments():
+ 
+     results = service.recall_memories("local-user", "checkout timeout", system_ids=["checkout-api"])
+ 
+-    assert results == []
++    assert [result["memoryId"] for result in results] == [
++        "11111111-1111-1111-1111-111111111111",
++        "22222222-2222-2222-2222-222222222222",
++    ]
++    assert all(result["retrievalEvaluation"]["relevance"] == "unverified" for result in results)
+ 
+ 
+ def test_long_term_memory_service_marks_recall_unverified_when_verifier_is_unavailable():

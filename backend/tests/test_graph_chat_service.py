@@ -557,11 +557,11 @@ def test_routing_policy_recognizes_operational_evidence_questions():
     assert not policy.has_evidence_intent("Hello there")
 
 
-def test_graph_chat_service_searches_internal_knowledge_before_rejecting_an_information_question():
-    """Policy questions should reach evidence search without topic-specific route terms."""
+def test_graph_chat_service_uses_knowledge_fallback_for_low_confidence_information_route():
+    """Low-confidence policy questions should still reach internal evidence search."""
     agent_runner = StubAgentRunner()
     model_client = ClassifierThenFallbackModelClient(
-        '{"route":"unsupported","confidence":0.9,"reason":"Not a dependency question.","possibleGraphIntent":"unknown"}'
+        '{"route":"unsupported","confidence":0.2,"reason":"Uncertain route.","possibleGraphIntent":"unknown"}'
     )
     service = GraphChatService(
         graph_service=StubGraphService(),
@@ -580,6 +580,28 @@ def test_graph_chat_service_searches_internal_knowledge_before_rejecting_an_info
     assert result["routeDecision"]["route"] == "graph_query"
     assert result["routeDecision"]["possibleGraphIntent"] == "knowledge_lookup"
     assert agent_runner.kwargs["evidence_first"] is True
+
+
+def test_graph_chat_service_preserves_confident_model_route_over_keyword_fallback():
+    """A confident model route should own normal orchestration decisions."""
+    agent_runner = StubAgentRunner()
+    model_client = ClassifierThenFallbackModelClient(
+        '{"route":"generic_chat","confidence":0.9,"reason":"Product guidance, not a data lookup.",'
+        '"possibleGraphIntent":"unknown"}'
+    )
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        model_client=model_client,
+        verifier=StubVerifier(),
+        explanation_service=StubExplanationService(),
+        agent_runner=agent_runner,
+    )
+
+    result = service.answer_graph_query("Explain what the systems view shows.", [])
+
+    assert result["intent"] == "genericChat"
+    assert result["routeDecision"]["route"] == "generic_chat"
+    assert agent_runner.question is None
 
 
 def test_graph_chat_service_runs_tool_loop_and_verifier():

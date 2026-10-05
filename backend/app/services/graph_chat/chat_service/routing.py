@@ -7,6 +7,9 @@ from ...memory.routing import append_route_reason, memory_route_override, route_
 from ...memory.short_term import current_session_system_ids
 
 
+MODEL_ROUTE_CONFIDENCE_THRESHOLD = 0.7
+
+
 def classify_route(intent_classifier: Any, routing_policy: Any, question: str, history: list[dict[str, Any]], session_state: dict[str, Any] | None = None) -> dict[str, Any]:
     """Classify the route, then apply deterministic backend safety overrides."""
     route_decision = intent_classifier.classify(question, history, session_state or {})
@@ -24,29 +27,6 @@ def apply_route_safety_overrides(
     if memory_override:
         return memory_override
 
-    if routing_policy.has_evidence_intent(question):
-        return {
-            **route_decision,
-            "route": "graph_query",
-            "confidence": max(route_confidence(route_decision), 1),
-            "reason": append_route_reason(
-                route_decision,
-                "Backend override: matched deterministic operational-evidence intent.",
-            ),
-            "possibleGraphIntent": "operational_evidence",
-        }
-
-    if routing_policy.has_graph_intent(question):
-        return {
-            **route_decision,
-            "route": "graph_query",
-            "confidence": max(route_confidence(route_decision), 1),
-            "reason": append_route_reason(
-                route_decision,
-                "Backend override: matched deterministic graph intent pattern.",
-            ),
-        }
-
     if (
         route_decision.get("route") == "generic_chat"
         and looks_like_resolution_update(question)
@@ -63,6 +43,35 @@ def apply_route_safety_overrides(
             "possibleGraphIntent": "resolution_update",
         }
 
+    # A valid, confident model decision owns normal routing. Deterministic
+    # patterns below recover only low-confidence or failed classifications.
+    if route_confidence(route_decision) >= MODEL_ROUTE_CONFIDENCE_THRESHOLD:
+        return route_decision
+
+    if routing_policy.has_evidence_intent(question):
+        return {
+            **route_decision,
+            "route": "graph_query",
+            "confidence": max(route_confidence(route_decision), 1),
+            "reason": append_route_reason(
+                route_decision,
+                "Backend fallback: matched deterministic operational-evidence intent.",
+            ),
+            "possibleGraphIntent": "operational_evidence",
+            "evidenceFirst": True,
+        }
+
+    if routing_policy.has_graph_intent(question):
+        return {
+            **route_decision,
+            "route": "graph_query",
+            "confidence": max(route_confidence(route_decision), 1),
+            "reason": append_route_reason(
+                route_decision,
+                "Backend fallback: matched deterministic graph intent pattern.",
+            ),
+        }
+
     if routing_policy.has_generic_intent(question):
         return {
             **route_decision,
@@ -70,7 +79,7 @@ def apply_route_safety_overrides(
             "confidence": max(route_confidence(route_decision), 1),
             "reason": append_route_reason(
                 route_decision,
-                "Backend override: matched deterministic generic chat pattern.",
+                "Backend fallback: matched deterministic generic chat pattern.",
             ),
             "possibleGraphIntent": route_decision.get("possibleGraphIntent") or "unknown",
         }
@@ -85,7 +94,7 @@ def apply_route_safety_overrides(
             "confidence": max(route_confidence(route_decision), 0.8),
             "reason": append_route_reason(
                 route_decision,
-                "Backend override: search internal knowledge before rejecting a read-only information request.",
+                "Backend fallback: search internal knowledge before rejecting a read-only information request.",
             ),
             "possibleGraphIntent": "knowledge_lookup",
             "evidenceFirst": True,

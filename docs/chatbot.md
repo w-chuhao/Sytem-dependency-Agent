@@ -50,8 +50,9 @@ The current graph-chat path is:
 2. `GraphChatService.answer_graph_query()` loads session state, recent history,
    and saved user preferences when `userId` is present.
 3. Destructive graph write requests are blocked before tool execution.
-4. Deterministic routing handles obvious generic or graph prompts; ambiguous
-   prompts can use configured AI-model classification.
+4. The configured classifier model owns confident normal routing decisions.
+   Deterministic intent patterns recover low-confidence or failed classifications,
+   while backend safety and memory rules remain authoritative.
 5. Graph prompts enter `LangGraphInvestigationAgentRunner`.
 6. `AI_AGENT` chooses registered tools until it can produce an evidence-grounded draft.
 7. Backend guards validate each tool call before execution.

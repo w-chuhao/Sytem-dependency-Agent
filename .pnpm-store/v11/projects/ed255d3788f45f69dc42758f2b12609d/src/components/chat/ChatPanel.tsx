@@ -4,7 +4,14 @@ import { ChatBubble } from "./ChatBubble.js";
 import { ChatFollowUps } from "./ChatFollowUps.js";
 import { ChatResultData } from "./ChatResultData.js";
 import { getMemoryWriteStatusText, renderMarkdown } from "./ChatRenderers.js";
-import { ChatAnswerVerification } from "./ChatAnswerVerification.js";
+
+function hasDetailedPresentation(result) {
+  if (String(result?.aiExplanation || "").trim()) return true;
+  if (Array.isArray(result?.candidates) && result.candidates.length > 0) return true;
+  if (Array.isArray(result?.data)) return true;
+  if (!result?.data || typeof result.data !== "object") return false;
+  return ["nodes", "edges", "groups", "systems"].some(key => Array.isArray(result.data[key]));
+}
 
 /**
  * Renders the graph chatbot thread, input box, and response metadata.
@@ -76,12 +83,13 @@ export function ChatPanel({
           const turnResult = turn.result || (isLatestAssistant ? result : null);
           const assistantSummary = (turn.answer || turnResult?.message || turn.message || "").trim();
           const memoryWriteStatus = getMemoryWriteStatusText(turnResult);
+          const showOverviewHeading = hasDetailedPresentation(turnResult);
 
           return (
             <ChatBubble key={`${turn.role}-${index}`} role="assistant" meta="Graph assistant">
               {assistantSummary ? (
                 <section className="chat-subsection chat-response-summary">
-                  <h3>Summary</h3>
+                  {showOverviewHeading ? <h3>Overview</h3> : null}
                   <div className="chat-answer">{renderMarkdown(assistantSummary)}</div>
                 </section>
               ) : null}
@@ -91,7 +99,6 @@ export function ChatPanel({
                 </section>
               ) : null}
               {turnResult ? <ChatResultData result={turnResult} onUseSuggestion={onUseSuggestion} /> : null}
-              {turnResult ? <ChatAnswerVerification verification={turnResult.verification} /> : null}
               {turnResult ? <ChatToolExplanation explanation={turnResult.aiExplanation} /> : null}
               {turnResult ? (
                 <ChatFollowUps suggestions={turnResult.followUpSuggestions} onUseSuggestion={onUseSuggestion} />

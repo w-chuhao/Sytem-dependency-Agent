@@ -1,0 +1,47 @@
+EVIDENCE RAG EVALUATION OVERLAY — 2026-08-31
+
+Purpose
+-------
+This is an additive evaluation overlay for a repository that already has the
+evidence-RAG implementation, including EvidenceService.search(). It adds no
+model-provider clients, dependencies, database migrations, Compose changes, or
+runtime configuration changes.
+
+Apply
+-----
+1. Extract this archive at the receiving repository root, preserving paths.
+2. Compare files before overwriting local modifications.
+3. Rename this archive's template after extraction:
+
+   backend/app/evaluation_test/evidence_rag/evaluation_cases.template.txt
+   -> backend/app/evaluation_test/evidence_rag/evaluation_cases.template.json
+
+4. Keep that renamed template unchanged. Copy it to:
+
+   backend/app/evaluation_test/evidence_rag/evaluation_cases.json
+
+5. Fill evaluation_cases.json with real active source IDs, chunk IDs, answer
+   spans, citations, and system IDs from the receiving environment. Do not use
+   placeholder values in a live run.
+6. Run the safe contract check from the repository root:
+
+   python -m pytest backend/tests/test_evidence_rag_evaluation.py -q
+
+7. Run live retrieval only after the case file is complete and the normal
+   Postgres/embedding configuration is already working:
+
+   RUN_EVIDENCE_RAG_EVALUATION=1 \
+   EVIDENCE_RAG_EVALUATION_SCOPE=default-team \
+   python -m pytest backend/tests/test_evidence_rag_evaluation.py -q -rA
+
+Scope and safety
+----------------
+- The live test uses the receiving repository's existing EvidenceService and
+  configured embedding client. It does not add or select a provider.
+- It reads active evidence only. It does not write sources, chunks, memories,
+  graph data, migrations, or volumes.
+- The runner checks evidence retrieval only: expected source/chunk IDs, answer
+  spans, citations, and insufficient-evidence outcomes. Graph assertions in a
+  case are documentation for a future full workflow test.
+- Do not copy credentials, .env files, certificates, package locks, or model
+  configuration into this overlay.

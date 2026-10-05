@@ -1,4 +1,25 @@
-# Historical transfer archives
+# Historical transfer folders
+
+## Extracted-only storage — October 5, 2026
+
+At the user's request, all 53 ZIPs in this directory were removed after every
+archive member was preserved and verified by SHA-256. Twenty archives needed
+new extraction folders; twenty-nine already had matching extracted contents.
+Four differed from their existing folders, so their original ZIP contents are
+preserved separately in sibling folders ending `__zip_original`. Existing
+folders and their additional or modified files were retained.
+
+See [the extraction audit](archive-extraction-audit-2026-10-05.json) for each
+historical ZIP name, archive hash, exact preserved folder, and member hashes.
+ZIP names below are historical revision identifiers, not currently available
+files. Open the corresponding extracted folder and its README. Where there is
+a `__zip_original` folder, that folder represents the exact historical ZIP.
+Historical unzip commands apply only if a transport ZIP is recreated.
+
+For company handoff, transfer the folder to staging outside the target
+checkout, compare its individual production paths, then follow its copy and
+rebuild instructions. A ZIP can be created again from a selected folder when
+needed for transport; it need not be retained here.
 
 ## Revision-series policy
 
@@ -15,6 +36,18 @@ ZIPs should contain only the newest change's necessary files by default. Add
 older files only when the user explicitly requests a cumulative/full package or
 when a documented tightly coupled dependency makes them necessary. State every
 required earlier revision in the new archive README.
+
+## October 5 AI-agent tool orchestration R5 package
+
+`company_ai_agent_tool_orchestration_r5_2026-10-05.zip` is a narrow additive
+overlay requiring AI-agent R1–R4 and the existing evidence-first R5 baseline.
+It packages eight production files for concise answers, Overview/Systems/
+Recommendations presentation, hidden browser verifier status, and confident
+model route ownership. Company classifier retries and provider-neutral clients
+are preserved. The loose folder includes FILES_TO_COPY.txt, file-first staging
+instructions, SHA-256 manifest, and a standard-library preflight. Tests,
+secrets, settings, private cases, reports, migrations, and data are excluded.
+Deploy only the individual listed paths after comparing the live checkout.
 
 ## September 30 evidence-RAG evaluator R16 package
 

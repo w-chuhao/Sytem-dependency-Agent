@@ -89,7 +89,9 @@ Main responsibilities:
 - Normalize question and history.
 - Load Postgres-backed memory context when `userId` is present.
 - Block destructive graph write requests.
-- Route generic, clarification, unsupported, and graph prompts.
+- Let the classifier model route generic, clarification, unsupported, and graph
+  prompts when its decision is confident; use deterministic patterns as a
+  low-confidence fallback.
 - Run the LangGraph investigation workflow for graph prompts.
 - Fall back to deterministic direct tools for simple inventory questions.
 - Return the reasoning model's graph result explanation.
@@ -156,14 +158,15 @@ An explicit `needs_more_evidence` verdict returns concise evidence requests to
 tool executions and three reasoning/verifier passes, then uses the safe
 deterministic fallback.
 
-Successful investigation answers retain the established UI contract. The UI
-labels the narrative `answer` as Summary and renders structured `data` as
-Results; the model must not duplicate those headings. The separate
-`aiExplanation` retains Impact Analysis Summary, Key Observations, and
-Recommended Next Steps. The reasoning stage receives the complete recalled
+Successful investigation answers use an adaptive UI contract. A simple
+`answer` renders directly without a forced heading. Detailed answers render
+`answer` as Overview, structured `data` as Systems or affected relationships,
+and `aiExplanation` as Recommendations. Verification metadata remains in the
+backend response for audit and debugging but is not rendered in browser chat.
+The reasoning stage receives the complete recalled
 long-term-memory objects, authoritative graph/tool data, cited uploaded-report
 evidence, and a ten-item representative sample. The verifier may revise the
-summary, the explanation, or both when grounded evidence was omitted.
+overview, the recommendations, or both when grounded evidence was omitted.
 
 
 ## Registered AI Tools

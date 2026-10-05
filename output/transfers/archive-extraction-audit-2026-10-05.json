@@ -1,0 +1,2110 @@
+{
+  "date": "2026-10-05",
+  "root": "output/transfers",
+  "status": "verified-before-zip-deletion",
+  "archives": [
+    {
+      "Archive": "company_advisory_recall_verifier_2026-08-31.zip",
+      "ArchiveSha256": "b783dcf64db8b03a73f9cf84c576f4be2abc9dbd8e5686f621d4698dba3eb9f3",
+      "Files": 2,
+      "ExistingFolder": false,
+      "DifferingOrMissingFiles": 2,
+      "Action": "extract-then-remove",
+      "PreservedFolder": "company_advisory_recall_verifier_2026-08-31",
+      "Members": [
+        {
+          "Path": "README.md",
+          "Sha256": "8673b2fda4b2bbf3fed0e79c7921ac3598156b641039539c3d243b804228ef58"
+        },
+        {
+          "Path": "verifier_advisory_recall.patch",
+          "Sha256": "8d5121cd2cea36d4708c3c0acae6c99f12241d202a58c3c36e52623c90290304"
+        }
+      ]
+    },
+    {
+      "Archive": "company_advisory_recall_verifier_code_overlay_2026-08-31.zip",
+      "ArchiveSha256": "b4c3cd186708a67c4aa97c158c27c4ceb678c5ca9b74244c3923ea3048c2fc6b",
+      "Files": 4,
+      "ExistingFolder": false,
+      "DifferingOrMissingFiles": 4,
+      "Action": "extract-then-remove",
+      "PreservedFolder": "company_advisory_recall_verifier_code_overlay_2026-08-31",
+      "Members": [
+        {
+          "Path": "README.md",
+          "Sha256": "c903fecbbee6bad33f01caf7805a041f1d26ceff2551590388074f695fc7ce8b"
+        },
+        {
+          "Path": "backend/app/services/memory/long_term/online_evaluation/gate.py",
+          "Sha256": "cbde4da87cd413c1f81ba68ad87dfd03481dfa277d82200785db8027c21babb8"
+        },
+        {
+          "Path": "backend/app/services/memory/long_term/online_evaluation/verifier.py",
+          "Sha256": "b1b0197d8be11183646858ecf1b8b0a27caf85bcddc209ee39bfddfaee4985c1"
+        },
+        {
+          "Path": "backend/tests/test_long_term_memory.py",
+          "Sha256": "de4010b9a4874f84b781d0df4bed9e306284daa1de5d03f0dbdae649be35dc73"
+        }
+      ]
+    },
+    {
+      "Archive": "company_ai_agent_safe_diagnostics_fix_2026-09-07.zip",
+      "ArchiveSha256": "ecdd36cfbdd216653bfa5fe8de2204cc21133eb87116f05940201eaf97347231",
+      "Files": 6,
+      "ExistingFolder": false,
+      "DifferingOrMissingFiles": 6,
+      "Action": "extract-then-remove",
+      "PreservedFolder": "company_ai_agent_safe_diagnostics_fix_2026-09-07",
+      "Members": [
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+          "Sha256": "411579624d7baeaf73671a4172a9ab4acd4923de847b578bbb142c4b0beced0d"
+        },
+        {
+          "Path": "backend/app/services/graph/graph_chat_support.py",
+          "Sha256": "9f6ed3d27fd6cbca51f6e122a38c0176c2b1e838c550085f35d6a9db2da793d6"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/intent_routing.py",
+          "Sha256": "e1a9c76532dff32047463ed90bd7b1c48825a3fe2315e2711451fd64e7397b33"
+        },
+        {
+          "Path": "backend/tests/test_graph_chat_service.py",
+          "Sha256": "722a703ecccff4898dc3febbc12979b8559afc7f7587efce9eb05b4eb8a1ff5b"
+        },
+        {
+          "Path": "MANIFEST.md",
+          "Sha256": "09fd8bccd80ad1f4ff4a1a23a179568808efb2434a129ea9b7e0ff610c54e89f"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "df2a8ebcc3f360248167163f218ba63f384f3925f24e33d05fc720e5963b7270"
+        }
+      ]
+    },
+    {
+      "Archive": "company_ai_agent_safe_diagnostics_fix_r2_2026-09-07.zip",
+      "ArchiveSha256": "e6bb11cb686a7d65b6543ef3987f3bd31dc3c9db2dc7f82c1276c59bb62537c4",
+      "Files": 6,
+      "ExistingFolder": false,
+      "DifferingOrMissingFiles": 6,
+      "Action": "extract-then-remove",
+      "PreservedFolder": "company_ai_agent_safe_diagnostics_fix_r2_2026-09-07",
+      "Members": [
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+          "Sha256": "411579624d7baeaf73671a4172a9ab4acd4923de847b578bbb142c4b0beced0d"
+        },
+        {
+          "Path": "backend/app/services/graph/graph_chat_support.py",
+          "Sha256": "9f6ed3d27fd6cbca51f6e122a38c0176c2b1e838c550085f35d6a9db2da793d6"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/intent_routing.py",
+          "Sha256": "e1a9c76532dff32047463ed90bd7b1c48825a3fe2315e2711451fd64e7397b33"
+        },
+        {
+          "Path": "backend/tests/test_graph_chat_service.py",
+          "Sha256": "c70e0331030e46221776cfa3aa52227edc5b33877f315e3226d4d71789ada4eb"
+        },
+        {
+          "Path": "MANIFEST.md",
+          "Sha256": "7ed2d2537404900871294864df0c4d4ea661c153651e16ee361e2df144ed07f9"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "db478867fb83c635ce22b753673ef618228d9965bed64dbc4054dd8305e56767"
+        }
+      ]
+    },
+    {
+      "Archive": "company_ai_agent_safe_diagnostics_fix_r3_2026-09-07.zip",
+      "ArchiveSha256": "eac7f4c89087f702b5d871489947ec4d8c50b8bc2c502613c66c931412c3405f",
+      "Files": 6,
+      "ExistingFolder": false,
+      "DifferingOrMissingFiles": 6,
+      "Action": "extract-then-remove",
+      "PreservedFolder": "company_ai_agent_safe_diagnostics_fix_r3_2026-09-07",
+      "Members": [
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+          "Sha256": "411579624d7baeaf73671a4172a9ab4acd4923de847b578bbb142c4b0beced0d"
+        },
+        {
+          "Path": "backend/app/services/graph/graph_chat_support.py",
+          "Sha256": "9f6ed3d27fd6cbca51f6e122a38c0176c2b1e838c550085f35d6a9db2da793d6"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/intent_routing.py",
+          "Sha256": "e1a9c76532dff32047463ed90bd7b1c48825a3fe2315e2711451fd64e7397b33"
+        },
+        {
+          "Path": "backend/tests/test_graph_chat_service.py",
+          "Sha256": "8ef849c257f97ae858cd8be0e2d4e2eddaa29429d1424d0d9a2b83dbbe891e52"
+        },
+        {
+          "Path": "MANIFEST.md",
+          "Sha256": "4a9047336360f9ee9cf7c7827c426927ddf5fcd23f47f5a7e26926913269f0af"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "2928b3956f08e743b3ebd1abf12c70d776cfeb469dcea158c79ccbc486527c6a"
+        }
+      ]
+    },
+    {
+      "Archive": "company_ai_agent_tool_orchestration_r1_2026-09-14.zip",
+      "ArchiveSha256": "784b6568adb79abfbff51b1b11a836eabaaa08bbb42eb2ff7985667fa292608f",
+      "Files": 17,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_ai_agent_tool_orchestration_r1_2026-09-14",
+      "Members": [
+        {
+          "Path": "MANIFEST.sha256",
+          "Sha256": "eac0f1775f80e85d8ca01b5f077be9c61165aa2fab6ee93fb196dfa17994f612"
+        },
+        {
+          "Path": "preflight.py",
+          "Sha256": "64d1f93cc663db143ac8eda8bfb5f4eae68e03d8a117088ca65494ab5e8258cc"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "2eef5bf2926ee54090e0b0b67c24949a1ebc5f35828ef34f929ebe79e57b13ea"
+        },
+        {
+          "Path": "backend/.env.example",
+          "Sha256": "39efc52ef9b297739b9729965b672bb850bda13b6fccf542782ddbc2ec2ac0cd"
+        },
+        {
+          "Path": "backend/app/core/config.py",
+          "Sha256": "08e8ed17f99c5749d977e7f10dfd113a92ec8005301f8d82b1b7c39ca62c3f7d"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/constants.py",
+          "Sha256": "9409259066b380b4e641f28d08e1ac4acc10d03ebb6e7b8aef8a5486732b1669"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/workflow_state.py",
+          "Sha256": "7c5f3d485507fa28268d82c19a5b5420c93f437805f779ee54bfdcffe8607bc7"
+        },
+        {
+          "Path": "backend/app/services/ai_model/ai_clients.py",
+          "Sha256": "a243c07e58528852d1b2ecab0ba0e1c2be4a2ad31d9a3676d41439778c1542e5"
+        },
+        {
+          "Path": "backend/app/services/ai_model/__init__.py",
+          "Sha256": "1ae8f6d99a890568d213a6af1384fdaec5c1721ba6c11c2f9d86c5fb2699a7eb"
+        },
+        {
+          "Path": "backend/app/services/graph/graph_chat_support.py",
+          "Sha256": "25a61296ae21474ee1b9d1688ab31727897a24fd107ebd4ff06a3d372ab2f945"
+        },
+        {
+          "Path": "backend/app/services/memory/tool_trace.py",
+          "Sha256": "d5be3b46aed497a8f1d77f0c279c949f598d1565fae59565501a0bc9a1978247"
+        },
+        {
+          "Path": "backend/app/services/shared/constants.py",
+          "Sha256": "a8063d3ddf487d0987c2462e65f70bb2dc366119ae9e53a171dfd26c871e8ab2"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/edges.py",
+          "Sha256": "7337c9370efe5238680a87c7e5f717b0350ce879edbb9576b97798f667f64212"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+          "Sha256": "5a5ea5534c6a5368d653c9a4eaeb8ae577ab5da9b1b3b9eb0f98df3bd3a78d39"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/workflow.py",
+          "Sha256": "8593dc7ca4451a6c7285aef372bd1975b8e96f32afdc69101c954f4d9b7b9cfa"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/chat_service/service.py",
+          "Sha256": "d2ba68ff5a8c5f82219f9de1d39b0a919b602fed5f4dd6e81aea347e2bbbb7a4"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/chat_service/verification.py",
+          "Sha256": "dc551268ae55727d6b81ebcba42f5d2d60563e9c44a138be6af3fe786788a8a8"
+        }
+      ]
+    },
+    {
+      "Archive": "company_ai_agent_tool_orchestration_r2_2026-09-15.zip",
+      "ArchiveSha256": "b3c37ba9e11193bc81cfcf4adac962c11c28460109d117ee0dd05831aece8d45",
+      "Files": 11,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_ai_agent_tool_orchestration_r2_2026-09-15",
+      "Members": [
+        {
+          "Path": "backend/app/services/ai_agent/constants.py",
+          "Sha256": "c0422303311739e59e1316d96580d1edadfc83befe2ae87a19b183e754d36e06"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+          "Sha256": "0aac670bca4a6c1e5e2a42e14c591e6704d6a14bae4e20d085cb5bf348b10ba1"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/workflow.py",
+          "Sha256": "8a8556e676b38d038b1ed5d77c73f9e54fd90c39d24d585193c1428d7fd2afaa"
+        },
+        {
+          "Path": "backend/app/services/ai_model/ai_clients.py",
+          "Sha256": "8b550b8043415e755ee7d7dfcc2aba59099d8adbe63224c5f73a2ed3fdf08460"
+        },
+        {
+          "Path": "backend/app/services/graph/graph_chat_support.py",
+          "Sha256": "3c0fc31ca5c7942f08c3dda6ef3de0ee0a235a484df60d1eacfccfcff63807a4"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/chat_service/routing.py",
+          "Sha256": "b18e8d17611c63cd05af9e3dc0d07acbd308cc6a8d9bd7b054895a2e72bfe9c1"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/chat_service/service.py",
+          "Sha256": "a9a65859e4b12920c75677909e465653c4b26dcd180341346f6f7900ce7ffab4"
+        },
+        {
+          "Path": "backend/app/services/shared/constants.py",
+          "Sha256": "83dc1c2a50e4d9a7fa0bfe937ec9b40bf6d44a00c0c1562d4196616b74b9cc1f"
+        },
+        {
+          "Path": "MANIFEST.sha256",
+          "Sha256": "99e27495206781dff89530f367698494bfb04fa05a36531103216ede66f366fb"
+        },
+        {
+          "Path": "preflight.py",
+          "Sha256": "2365c0fd790d66ec0161adff5c34e6c5fbffb8dcb44ff583154ddaa249c8df60"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "f513cd794258a2926f4a6f06e7e5df040cabc9c8d78db40e05b8fbd5b62fc2f7"
+        }
+      ]
+    },
+    {
+      "Archive": "company_ai_agent_tool_orchestration_r3_2026-09-15.zip",
+      "ArchiveSha256": "c1fbf2298c09bec8c154e15256d8dffd2f15e4688418e98cf73478cdaed90004",
+      "Files": 7,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_ai_agent_tool_orchestration_r3_2026-09-15",
+      "Members": [
+        {
+          "Path": "backend/app/services/ai_agent/constants.py",
+          "Sha256": "27090321966df7d980929c27f55145d3c13ed2b6a1284fb9c9583ef790c3b8dc"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+          "Sha256": "c93a84c79f3d215354e97e90a35d4698c7ffb1d1848061a7e37c5f9c013ae7da"
+        },
+        {
+          "Path": "backend/app/services/graph/graph_chat_support.py",
+          "Sha256": "32413f6967127fa443ccdcc75b6b83a5241ad856864e0f22900e2c55907adf2b"
+        },
+        {
+          "Path": "backend/app/services/shared/constants.py",
+          "Sha256": "218b14345245a405993a9d37f98af0a994cd2efdabd9966695991060b7545f4c"
+        },
+        {
+          "Path": "MANIFEST.sha256",
+          "Sha256": "156607de00941f89d7fabac6fff8ca99076553c5d0847b1b544fc368523a3f23"
+        },
+        {
+          "Path": "preflight.py",
+          "Sha256": "460083407c045ea3ecc8d15b5ed1bbc1aece20d4c8f15460df910286924f845d"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "0f02a64c86b8fa21ea29b07e4dff72a7395283e628722729923c921fb6e864ae"
+        }
+      ]
+    },
+    {
+      "Archive": "company_ai_agent_tool_orchestration_r4_2026-09-30.zip",
+      "ArchiveSha256": "41c6ef909547cbbb967a2a1e3d49a54275fe8100f15710189522abd7d03bcab8",
+      "Files": 7,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_ai_agent_tool_orchestration_r4_2026-09-30",
+      "Members": [
+        {
+          "Path": "FILES_TO_COPY.txt",
+          "Sha256": "6c9fa649efb35efceac8f061267781f4e313b570255fd2c8962f71ba2d9ea881"
+        },
+        {
+          "Path": "MANIFEST.sha256",
+          "Sha256": "733eb761c91eab516986fcf50fff1d406dbe7a358993fba03681c61f3aa87cd2"
+        },
+        {
+          "Path": "preflight.py",
+          "Sha256": "26c5ad0e96437f89d804266145b74425ae93d1ebc5a1fa8c554d61814613880c"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "601a507f69840290663ad58fb627041be9ee0d8aed30a7eab9c492bea0f2b883"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/constants.py",
+          "Sha256": "a670412b65b05eec77e820b11db604eb27e42d33b6eef771f27ab51a3fb1ca5b"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/chat_service/service.py",
+          "Sha256": "2f9b0dd96576c3bf6c7f062c4e92f4a935242490d6dee4eb4c938a86a2028aad"
+        },
+        {
+          "Path": "backend/app/services/shared/constants.py",
+          "Sha256": "acc64109808ab7109bd384ff375f2721115e8ef2ccc089aaf5787a72c5eb34a0"
+        }
+      ]
+    },
+    {
+      "Archive": "company_ai_agent_tool_orchestration_r5_2026-10-05.zip",
+      "ArchiveSha256": "fd8ae3aed05e8a29fe0c437124024e6a875ee5ae63a9e80cce0c4281a9be3a37",
+      "Files": 12,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_ai_agent_tool_orchestration_r5_2026-10-05",
+      "Members": [
+        {
+          "Path": "FILES_TO_COPY.txt",
+          "Sha256": "eafebbec283b654df3f15fed3477f278c59f80db1e3ec2176276984c99fc56f6"
+        },
+        {
+          "Path": "MANIFEST.sha256",
+          "Sha256": "d0f33a48c356dccd5ee921a35d1add42fe0fc70c1610d9762f4167feb35bd704"
+        },
+        {
+          "Path": "preflight.py",
+          "Sha256": "8f02735792625550bf1ce0dcb9923ef91a8307e20c42f7fc5d303319d6d288cc"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "836214487e23563d1ff555604a43714d3788e6e62b0e96901c94b2659f5e7a3b"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/constants.py",
+          "Sha256": "1f43c2ea13db05cd33bec53efa58614b2501bba02181d7e637cc9099194509bc"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/intent_routing.py",
+          "Sha256": "a5855bb3f49b45018108a5f7d64493cbbe46e4832ca42b372349253819a2dd1f"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/chat_service/routing.py",
+          "Sha256": "35a3e3e407b78bb52589aa490361df37517cea2763fc79785f128edf224ae326"
+        },
+        {
+          "Path": "backend/app/services/shared/constants.py",
+          "Sha256": "2dd341d96d410007c0f0776e5257e6b70fe0027348165cc591a8964fdc674f77"
+        },
+        {
+          "Path": "frontend/src/components/chat/ChatPanel.tsx",
+          "Sha256": "af51ac56dc7600c54caa700bb0a05de4d5c4df9d1707a6de844002573f70175a"
+        },
+        {
+          "Path": "frontend/src/components/chat/ChatResultData.tsx",
+          "Sha256": "87428322abd573156aa5eb9a5ea64e84f66a92cde4977cf76883c027f578db5b"
+        },
+        {
+          "Path": "frontend/src/components/chat/ChatToolExplanation.tsx",
+          "Sha256": "9b9f25d2e00d8d3b2db71d86bfff90c0907de30174b4a21814c89d73e17a19c8"
+        },
+        {
+          "Path": "frontend/src/styles/chat.css",
+          "Sha256": "c240b49707d23ed4a9b9b91a042e12dea44b9971bbb4142ba595b99f0c307f9a"
+        }
+      ]
+    },
+    {
+      "Archive": "company_ai_document_first_safe_operational_read_2026-08-27.zip",
+      "ArchiveSha256": "8c2bccde114ff8937a498f863db9e49996810c4afb5b6edab9fa4be7786e46ae",
+      "Files": 10,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 9,
+      "Action": "preserve-archive-variant-then-remove",
+      "PreservedFolder": "company_ai_document_first_safe_operational_read_2026-08-27__zip_original",
+      "Members": [
+        {
+          "Path": "README.md",
+          "Sha256": "90c2843aa3fae5204065ced6a8f48ba25daa833a627a1923cc0a875557907002"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/tools/operational_data.py",
+          "Sha256": "d7ba6cf3baede5714f2d48d8dccd81407fed8c6f17bdfc2d87e61ce719790a24"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/tools/operational_data_schemas.py",
+          "Sha256": "748835751e7a42c405e8868bef44b17f814cdfd407d0476a801e92e96346e5d2"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/tools/tool_metadata.py",
+          "Sha256": "b7011d8e818786b5efc8387bf821186b0b279c6a3f98cbaffe2839ab2f0d9c28"
+        },
+        {
+          "Path": "backend/app/repositories/evidence_repository.py",
+          "Sha256": "7c48f287ec133b30f2a9f7d8c7e102cb3fc0fc33dec94d792d8c9ee2a691d0f8"
+        },
+        {
+          "Path": "backend/app/services/evidence/service.py",
+          "Sha256": "dd8d17aa5d9241017ddf572b362481eaa1ce2c6a55835f4281bcf17ea2fe8f6a"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/workflow.py",
+          "Sha256": "c6b6e5de74f3dddd43cbfc46aae3213857ef3c2eadad3830662fa2d02ab710d0"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+          "Sha256": "f365e65b94118e4ee7ff67bbdae3555fd36d4ab6a66f1615cf950c2ad7fe4a87"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/constants.py",
+          "Sha256": "0bffaadabd70ae93f51908ca44194ae226daedb6b59a377f40ba931783327600"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/chat_service/service.py",
+          "Sha256": "2eaff34a231358c81d32e57ec4cd8c2de2e44530a7ce243d0fbb008d21bb1da0"
+        }
+      ]
+    },
+    {
+      "Archive": "company_ai_led_graph_routing_2026-09-07.zip",
+      "ArchiveSha256": "3f27f8fc7ca19232a1818bcd7ec41c68fb4984b3fec3bf6980851e44c6bee129",
+      "Files": 10,
+      "ExistingFolder": false,
+      "DifferingOrMissingFiles": 10,
+      "Action": "extract-then-remove",
+      "PreservedFolder": "company_ai_led_graph_routing_2026-09-07",
+      "Members": [
+        {
+          "Path": "backend/app/services/ai_agent/constants.py",
+          "Sha256": "b6acfadb9428efb1dd53e35fd964444ac6fff93e18b986bed4ca589ba08ba4a7"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/workflow_state.py",
+          "Sha256": "a62fd061a44e02501a8d3e9c34a9299751eea9d426391a6515627269f6dcee53"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+          "Sha256": "644cf509ba5b2aad5aaf6a3d19593d2292b459d65cbbb0f531d4dcb9683c9d62"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/workflow.py",
+          "Sha256": "1de1770269ef63e6245999130423fd9f1870bd83a6b21fd616cc118c31453ed5"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/intent_routing.py",
+          "Sha256": "aaa21ed86d6dc6a6f9b5313c340653ce37b494693ff968a964bf0b4814f0a2b3"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/chat_service/routing.py",
+          "Sha256": "852c78a287893a6ed8947cb586c1b9f68200cd91c6efbf3503f0715bdf866406"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/chat_service/service.py",
+          "Sha256": "c7bd53230442ef3475bea7d58ee15447a4241487d202609a21e3e0dab8b46e3b"
+        },
+        {
+          "Path": "backend/tests/test_graph_chat_service.py",
+          "Sha256": "4748e368e0c1f783c7fcc6cb924cf5b0967116e8309b6180ca3cbb99a259f830"
+        },
+        {
+          "Path": "MANIFEST.md",
+          "Sha256": "fcfc1ce0f0e497f6ad97db66c4dab2cd5997f668a05d8dfbbd84fdd5bf1c0ebd"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "dc226a84c87b2b2aab42f95a9d3bf655544178a152362e64cf188f680acf97be"
+        }
+      ]
+    },
+    {
+      "Archive": "company_automatic_impact_evidence_retrieval_2026-08-26.zip",
+      "ArchiveSha256": "3b0f66096de724dd24d24cdb84ea6242cc876e35c9f446a45855f15456cc69b5",
+      "Files": 3,
+      "ExistingFolder": false,
+      "DifferingOrMissingFiles": 3,
+      "Action": "extract-then-remove",
+      "PreservedFolder": "company_automatic_impact_evidence_retrieval_2026-08-26",
+      "Members": [
+        {
+          "Path": "backend/app/services/ai_agent/constants.py",
+          "Sha256": "b6d634af7f90fa510d8979c33a19a0bbdadd680837128c46c27c26b8a92a63e8"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+          "Sha256": "bcd95ae9c4b75c9e1a18218a2e79c00e959ce4a1bcf0d9ac094e4552d65c0850"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "1c7793b863ed843bc4a721425e26a4f33c0bf26e3f6a32944ea36479ee53e7df"
+        }
+      ]
+    },
+    {
+      "Archive": "company_blended_evidence_graph_upgrade_2026-08-26.zip",
+      "ArchiveSha256": "78236cde402189f070414b589e77d30371ef42ec24e4222da2196c7cb02adcdb",
+      "Files": 6,
+      "ExistingFolder": false,
+      "DifferingOrMissingFiles": 6,
+      "Action": "extract-then-remove",
+      "PreservedFolder": "company_blended_evidence_graph_upgrade_2026-08-26",
+      "Members": [
+        {
+          "Path": "backend/app/repositories/evidence_repository.py",
+          "Sha256": "e2e610dd40a073b762621f85a6841a7a1516a8d8d8390dc2d27149ec5fa68102"
+        },
+        {
+          "Path": "backend/app/services/evidence/document_processor.py",
+          "Sha256": "493b5df191b9b5af319db5cdb477a97c27681066fc0a72a1aa5789592e1c74a6"
+        },
+        {
+          "Path": "backend/app/services/evidence/retrieval.py",
+          "Sha256": "7ae4a1fdc46177935cc2949cd932bfcfc421b47215063935d4efa2794d31e053"
+        },
+        {
+          "Path": "APPLY_ORDER.txt",
+          "Sha256": "56add8bb86ccadfcc0fe2dab1a5ef64db13c16527715acbd51010ec7441a4da0"
+        },
+        {
+          "Path": "company_graph_chat_changes.md",
+          "Sha256": "1f1814fb816a251826e50ad15991d00234a1a3fd664b71072d6e909ba7cdf2a4"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "db6b0e907110ac8288f36e6b1d35bb3113e635693584a3728e8cf3e8c247afe2"
+        }
+      ]
+    },
+    {
+      "Archive": "company_document_profile_evidence_v1_2026-09-07.zip",
+      "ArchiveSha256": "02687baa5f35a292b19aa25243f5225d284f20cb8d5a6a037724e9ddfe9ef385",
+      "Files": 3,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_document_profile_evidence_v1_2026-09-07",
+      "Members": [
+        {
+          "Path": "README.md",
+          "Sha256": "c7f5f2e63db6ec1a521d34014224ba1af3463952fc119313dc5cd6f9b2f6b649"
+        },
+        {
+          "Path": "backend/app/services/evidence/document_processor.py",
+          "Sha256": "24e9e15b5b6c3e922616c8d4a40a77e229136b1eac5ad0e9807759bc8285bdef"
+        },
+        {
+          "Path": "backend/app/services/evidence/retrieval.py",
+          "Sha256": "b1d158d16db264fe9b17d912b083d8ec06c68bfc3b6e35c397a4dc6768020714"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_first_knowledge_lookup_2026-09-08.zip",
+      "ArchiveSha256": "58e4600ac299f979bed741c573ba6f0387c3b1c597023dcdbb00927898134b8c",
+      "Files": 6,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 1,
+      "Action": "preserve-archive-variant-then-remove",
+      "PreservedFolder": "company_evidence_first_knowledge_lookup_2026-09-08__zip_original",
+      "Members": [
+        {
+          "Path": "backend/app/services/ai_agent/workflow_state.py",
+          "Sha256": "a9298801455c49859469cb1064beb0b31c05bd1224667628188fcd4590644e38"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+          "Sha256": "b3406d4e72f84ad516d58ca2f5887dd2421bdfc6a766cb051bfe7dad0217e17b"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/workflow.py",
+          "Sha256": "8e5af867db499c98b01a3b3e83538b3df0a6aee01867355d5a3748c111696088"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/intent_routing.py",
+          "Sha256": "afac33dffc491de5c4eca8534055cd66f3611a70fa2f0869523bbb78eb17fc12"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/chat_service/service.py",
+          "Sha256": "d019c363021756f42535b20dd2fb5d9e0dbfe6918739726bd408284f9dfde7e5"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "320dc168b282ab713088612ac3d2a4950e35d1142dc0f9c95e8046301edf233b"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_first_knowledge_lookup_provider_neutral_r2_2026-09-08.zip",
+      "ArchiveSha256": "c82f2321cb0b34a9b39adc6b68a7447fed475ebb9943a85ed247765bcc766032",
+      "Files": 7,
+      "ExistingFolder": false,
+      "DifferingOrMissingFiles": 7,
+      "Action": "extract-then-remove",
+      "PreservedFolder": "company_evidence_first_knowledge_lookup_provider_neutral_r2_2026-09-08",
+      "Members": [
+        {
+          "Path": "backend/app/services/ai_agent/workflow_state.py",
+          "Sha256": "a9298801455c49859469cb1064beb0b31c05bd1224667628188fcd4590644e38"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+          "Sha256": "b3406d4e72f84ad516d58ca2f5887dd2421bdfc6a766cb051bfe7dad0217e17b"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/workflow.py",
+          "Sha256": "8e5af867db499c98b01a3b3e83538b3df0a6aee01867355d5a3748c111696088"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/intent_routing.py",
+          "Sha256": "afac33dffc491de5c4eca8534055cd66f3611a70fa2f0869523bbb78eb17fc12"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/chat_service/service.py",
+          "Sha256": "d019c363021756f42535b20dd2fb5d9e0dbfe6918739726bd408284f9dfde7e5"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "8ac5a34816402b25f47a6b4124189f06885a9b284945ddfc966160f796bcbb54"
+        },
+        {
+          "Path": "PRE_DEPLOY_CHECK.sh",
+          "Sha256": "f09a5640e930a6a2035bdffde42e3a8b79d09f2cb540815b44c7c47914dfcae0"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_first_knowledge_lookup_rag_v1_full_routing_evidence_classification_r5_2026-09-08.zip",
+      "ArchiveSha256": "b126ad13d9b52755008472a00b07886dc52bf834df781dc211fb49e7247fb5b0",
+      "Files": 19,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_evidence_first_knowledge_lookup_rag_v1_full_routing_evidence_classification_r5_2026-09-08",
+      "Members": [
+        {
+          "Path": "backend/app/services/ai_agent/constants.py",
+          "Sha256": "0bffaadabd70ae93f51908ca44194ae226daedb6b59a377f40ba931783327600"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/workflow_state.py",
+          "Sha256": "ec097e1fa4e2d82f7daf223ada9f4b3776d31e4d9f024c8e20b88e5c156a79ba"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/edges.py",
+          "Sha256": "c1699d1b1812095ff8a0674949d4592d9ee79c3c37cb1e8564ef994033e73c9b"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+          "Sha256": "d714a6e3031c2ca62c10d71b9e2b092d7cd91b7df9498ee76684ababe339da54"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/workflow.py",
+          "Sha256": "9d26f1ee8214f89e472019496981215784add00e2578029b417a0049716cf91c"
+        },
+        {
+          "Path": "backend/app/services/ai_model/ai_clients.py",
+          "Sha256": "684c35683c597b6add978decd2fb356613f47d1a9495c1f64d36e1e69d9ab4eb"
+        },
+        {
+          "Path": "backend/app/services/evidence/document_processor.py",
+          "Sha256": "24e9e15b5b6c3e922616c8d4a40a77e229136b1eac5ad0e9807759bc8285bdef"
+        },
+        {
+          "Path": "backend/app/services/evidence/retrieval.py",
+          "Sha256": "b1d158d16db264fe9b17d912b083d8ec06c68bfc3b6e35c397a4dc6768020714"
+        },
+        {
+          "Path": "backend/app/services/evidence/service.py",
+          "Sha256": "f48ee51b95f12c53b206cd44933f0c49ea0b09f5372ff21eca117913886e7b2f"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/constants.py",
+          "Sha256": "5743ae4aecf1db2a4e323af4267b9e66d89724fc0f6102f896c723aa4b0ff902"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/intent_routing.py",
+          "Sha256": "8db2bc87e64b76888041d667869024cafa76eabd178322e91d6399535b0d7287"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/response_builders.py",
+          "Sha256": "433da9091c05840d4aacc5ff11420feac64638bdbed66bcc5d37019ab7b8918e"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/chat_service/direct_tools.py",
+          "Sha256": "e89dd1e81dd4dad73f5afbb5a29ea2e3ab668b2d804d6a1e6fecda38aaa130ab"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/chat_service/routing.py",
+          "Sha256": "9b8efccfd07e5c22a6389ac365e012de66643ad6022c872ec38d82047df2d767"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/chat_service/service.py",
+          "Sha256": "ce88747530d5c2ac3262862cb3aebc998020713550c34bbf36e00bf46ceb180f"
+        },
+        {
+          "Path": "frontend/src/components/import/EvidenceImportPanel.tsx",
+          "Sha256": "a6ccea972c2adc13ad0e5107fa4509ad4d4c330f7985e9ff8d301c6b25ab355b"
+        },
+        {
+          "Path": "frontend/src/styles/controls.css",
+          "Sha256": "c965b6fe79135954b32f6cbf490b1762442f4c10e3b4599a7a661ecd08343af0"
+        },
+        {
+          "Path": "PRE_DEPLOY_CHECK.sh",
+          "Sha256": "8040e190de46dc74b2aff0ce434d669d7840cd95ff669057f606ce43664b25ad"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "1d67c4843a4597d85ef0a3d9a08e7fe54ad1f3f2880fff6c9be516ba85db0e51"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_first_knowledge_lookup_rag_v1_full_routing_provider_neutral_r4_2026-09-08.zip",
+      "ArchiveSha256": "d54f5039727016592c3054461c8e94659518364316a1b8ad718d0cf10126884f",
+      "Files": 15,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_evidence_first_knowledge_lookup_rag_v1_full_routing_provider_neutral_r4_2026-09-08",
+      "Members": [
+        {
+          "Path": "backend/app/services/ai_agent/constants.py",
+          "Sha256": "0bffaadabd70ae93f51908ca44194ae226daedb6b59a377f40ba931783327600"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/workflow_state.py",
+          "Sha256": "ec097e1fa4e2d82f7daf223ada9f4b3776d31e4d9f024c8e20b88e5c156a79ba"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/edges.py",
+          "Sha256": "c1699d1b1812095ff8a0674949d4592d9ee79c3c37cb1e8564ef994033e73c9b"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+          "Sha256": "d714a6e3031c2ca62c10d71b9e2b092d7cd91b7df9498ee76684ababe339da54"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/workflow.py",
+          "Sha256": "9d26f1ee8214f89e472019496981215784add00e2578029b417a0049716cf91c"
+        },
+        {
+          "Path": "backend/app/services/evidence/document_processor.py",
+          "Sha256": "24e9e15b5b6c3e922616c8d4a40a77e229136b1eac5ad0e9807759bc8285bdef"
+        },
+        {
+          "Path": "backend/app/services/evidence/retrieval.py",
+          "Sha256": "b1d158d16db264fe9b17d912b083d8ec06c68bfc3b6e35c397a4dc6768020714"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/constants.py",
+          "Sha256": "5743ae4aecf1db2a4e323af4267b9e66d89724fc0f6102f896c723aa4b0ff902"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/intent_routing.py",
+          "Sha256": "8db2bc87e64b76888041d667869024cafa76eabd178322e91d6399535b0d7287"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/response_builders.py",
+          "Sha256": "433da9091c05840d4aacc5ff11420feac64638bdbed66bcc5d37019ab7b8918e"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/chat_service/direct_tools.py",
+          "Sha256": "e89dd1e81dd4dad73f5afbb5a29ea2e3ab668b2d804d6a1e6fecda38aaa130ab"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/chat_service/routing.py",
+          "Sha256": "9b8efccfd07e5c22a6389ac365e012de66643ad6022c872ec38d82047df2d767"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/chat_service/service.py",
+          "Sha256": "ce88747530d5c2ac3262862cb3aebc998020713550c34bbf36e00bf46ceb180f"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "f493721b38b0d91e7445b12d847c5fe87b99f71f972c367e58242c10003ae4f5"
+        },
+        {
+          "Path": "PRE_DEPLOY_CHECK.sh",
+          "Sha256": "3efd01d3095625eaa4a3d032383fd63073a7778e8c68fa3e6963b54e9d937898"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_first_knowledge_lookup_rag_v1_provider_neutral_r3_2026-09-08.zip",
+      "ArchiveSha256": "deb58ee6cd447481442767b9a48dfc649d09e401c5d2c65310d62619fda8bec0",
+      "Files": 9,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_evidence_first_knowledge_lookup_rag_v1_provider_neutral_r3_2026-09-08",
+      "Members": [
+        {
+          "Path": "backend/app/services/ai_agent/workflow_state.py",
+          "Sha256": "a9298801455c49859469cb1064beb0b31c05bd1224667628188fcd4590644e38"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+          "Sha256": "b3406d4e72f84ad516d58ca2f5887dd2421bdfc6a766cb051bfe7dad0217e17b"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/workflow.py",
+          "Sha256": "8e5af867db499c98b01a3b3e83538b3df0a6aee01867355d5a3748c111696088"
+        },
+        {
+          "Path": "backend/app/services/evidence/document_processor.py",
+          "Sha256": "24e9e15b5b6c3e922616c8d4a40a77e229136b1eac5ad0e9807759bc8285bdef"
+        },
+        {
+          "Path": "backend/app/services/evidence/retrieval.py",
+          "Sha256": "b1d158d16db264fe9b17d912b083d8ec06c68bfc3b6e35c397a4dc6768020714"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/intent_routing.py",
+          "Sha256": "afac33dffc491de5c4eca8534055cd66f3611a70fa2f0869523bbb78eb17fc12"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/chat_service/service.py",
+          "Sha256": "d019c363021756f42535b20dd2fb5d9e0dbfe6918739726bd408284f9dfde7e5"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "c1fcfa6016de50e2cdad835c728dfaa8a8a63557fc571f829395aac08c68a1ee"
+        },
+        {
+          "Path": "PRE_DEPLOY_CHECK.sh",
+          "Sha256": "3efd01d3095625eaa4a3d032383fd63073a7778e8c68fa3e6963b54e9d937898"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_memory_subject_systems_r1_2026-09-08.zip",
+      "ArchiveSha256": "692aa2b2c6201976126e29df3219d03113738672a37acb1db18c89ce16d5a25f",
+      "Files": 9,
+      "ExistingFolder": false,
+      "DifferingOrMissingFiles": 9,
+      "Action": "extract-then-remove",
+      "PreservedFolder": "company_evidence_memory_subject_systems_r1_2026-09-08",
+      "Members": [
+        {
+          "Path": "backend/app/api/evidence_routes.py",
+          "Sha256": "bf7c455d77df6148e5f998245183b9bd7d5dbf9bf4717f30d8dd451e571a78ae"
+        },
+        {
+          "Path": "backend/app/repositories/evidence_repository.py",
+          "Sha256": "45418c64de494e1ecf927a76e9e7d92b1724d15cc61df9ff101ed43427740f6f"
+        },
+        {
+          "Path": "backend/app/services/evidence/service.py",
+          "Sha256": "9641af1b6c40cbae45c504dd856d577e0f4ddb76326b847f34aa5636e53b01c5"
+        },
+        {
+          "Path": "frontend/src/api/evidenceApi.ts",
+          "Sha256": "af34921ffee032cb0c5827c9119810064ff829d7054f6065dc886a0dbe603805"
+        },
+        {
+          "Path": "frontend/src/components/import/EvidenceImportPanel.tsx",
+          "Sha256": "9663599ec6ca73a7789e992ecbd8996483c2543d334dd026eb5be50682799b81"
+        },
+        {
+          "Path": "frontend/src/hooks/useEvidenceImport.ts",
+          "Sha256": "d3abadbe6fc99f889175657d5649b12641ecb9c8493d27c9c7f3e274eb103b2e"
+        },
+        {
+          "Path": "frontend/src/styles/controls.css",
+          "Sha256": "c965b6fe79135954b32f6cbf490b1762442f4c10e3b4599a7a661ecd08343af0"
+        },
+        {
+          "Path": "PRE_DEPLOY_CHECK.sh",
+          "Sha256": "b73a7dcef0680ce23e03164bd8e0fa81c296261a8343d2d788903bc9da986e84"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "d966c62cfb11203243772369bafb309ed6e83cd0f68013c1c91ffa5a73629d07"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_memory_summary_system_ids_r2_2026-09-09.zip",
+      "ArchiveSha256": "a26619d610cf62ea9c749b53041093e89353a5d87ce644fda628e4b73cbdc019",
+      "Files": 5,
+      "ExistingFolder": false,
+      "DifferingOrMissingFiles": 5,
+      "Action": "extract-then-remove",
+      "PreservedFolder": "company_evidence_memory_summary_system_ids_r2_2026-09-09",
+      "Members": [
+        {
+          "Path": "backend/app/services/evidence/service.py",
+          "Sha256": "836768762c565a642910bc2dbce3cb9f07820ce5549ce8506c591efd8f8ddaf9"
+        },
+        {
+          "Path": "backend/tests/test_evidence_service.py",
+          "Sha256": "ab70c6730ec1967d8bba9446ae7ac0fd657ed1d6b2fc888eeaa480f1c1b2c91f"
+        },
+        {
+          "Path": "frontend/src/components/import/EvidenceImportPanel.tsx",
+          "Sha256": "e4e7d94a68e2691b6af31faafd36edfe4421866c4d66d6d3efac4af99e5b7be3"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "c79fea57b9b4aefacd537cc01f0fe2ef9fe18bd3924166ecb3095a4129c46f0c"
+        },
+        {
+          "Path": "PRE_DEPLOY_CHECK.sh",
+          "Sha256": "58eb6f9a0c54d024e1878d9663630e836cf211b4edc233020da06727d21721e4"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_mixed_source_reuse_promotion_fix_2026-09-07.zip",
+      "ArchiveSha256": "30f99a7fc9da0d5acaa3cd3aaa0530fce63f243bcb0e1ee11e3f3df7f3a2330c",
+      "Files": 5,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_evidence_mixed_source_reuse_promotion_fix_2026-09-07",
+      "Members": [
+        {
+          "Path": "README.md",
+          "Sha256": "d4ce92516f76ff78fba4142accc54811c4e0edba6c4e051b42d9e9fc1170f00c"
+        },
+        {
+          "Path": "backend/app/repositories/evidence_repository.py",
+          "Sha256": "e3dd36bc5fc27c32321eecebd7926bc51da62222eff17415409ac6830ecb8572"
+        },
+        {
+          "Path": "backend/app/services/evidence/service.py",
+          "Sha256": "bbed865fc72e01417a89cd7149cbcf2d67005a752043cc1dbd5c0a09945468a7"
+        },
+        {
+          "Path": "frontend/src/components/import/EvidenceImportPanel.tsx",
+          "Sha256": "b9ee3beaa695161128d41040fe2c7178d1c09aca18959c1ffed694d189689708"
+        },
+        {
+          "Path": "frontend/src/styles/controls.css",
+          "Sha256": "c965b6fe79135954b32f6cbf490b1762442f4c10e3b4599a7a661ecd08343af0"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_multi_source_memory_draft_r3_2026-09-09.zip",
+      "ArchiveSha256": "c07de17578184ef78eb3c7f2d4599dbeb1f644a33090a19cb4f13c0d1197d584",
+      "Files": 7,
+      "ExistingFolder": false,
+      "DifferingOrMissingFiles": 7,
+      "Action": "extract-then-remove",
+      "PreservedFolder": "company_evidence_multi_source_memory_draft_r3_2026-09-09",
+      "Members": [
+        {
+          "Path": "backend/app/api/evidence_routes.py",
+          "Sha256": "51724f47ec123d115442ac197e2a97309a069cc028d746d073b3e4803ad4cfaa"
+        },
+        {
+          "Path": "backend/app/services/evidence/service.py",
+          "Sha256": "3e159182246a6c855454759fcebab614e7e0c03f5f06d837d690572c4661e195"
+        },
+        {
+          "Path": "frontend/src/api/evidenceApi.ts",
+          "Sha256": "3fc19fcfe53945860ddb2db52a5b58bd62f2a0a4c30eccb3c83deb1c53c9515c"
+        },
+        {
+          "Path": "frontend/src/components/import/EvidenceImportPanel.tsx",
+          "Sha256": "321488d16ab518bd652a880fa2fd9df63df6d5990ed923a29500641dc791c17d"
+        },
+        {
+          "Path": "frontend/src/hooks/useEvidenceImport.ts",
+          "Sha256": "14b6bf901ad4fb77e11bb2fe52ef774cd1255e9b41c79bf99d4fb2f62ef8d9f2"
+        },
+        {
+          "Path": "PRE_DEPLOY_CHECK.sh",
+          "Sha256": "19be91c1451fd5e563f916da4cd727864e350f8bf4336113ccff88351366b2c4"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "bf54a896fea081357d9590e3e3edebf731449c88ae9ce3202f724ec1d2c00391"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_multi_source_memory_types_r4_2026-09-09.zip",
+      "ArchiveSha256": "890b933d4017d97a4bb752f84ba0698f0ecd81c86110d96d163ad04ec8adcba3",
+      "Files": 3,
+      "ExistingFolder": false,
+      "DifferingOrMissingFiles": 3,
+      "Action": "extract-then-remove",
+      "PreservedFolder": "company_evidence_multi_source_memory_types_r4_2026-09-09",
+      "Members": [
+        {
+          "Path": "frontend/src/components/import/EvidenceImportPanel.tsx",
+          "Sha256": "89dcccde8c181236983a767fc16fc48cfaa6583c4d48a7aa32c4ad9a7b492636"
+        },
+        {
+          "Path": "PRE_DEPLOY_CHECK.sh",
+          "Sha256": "9d895b6f694b02de4073332090da1a4da14d5c4015d493a8a186bfbb0210795b"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "f085726b6028bf5ac0e8a481b61712f1f2305d1d28d322c372e1e4bf4de25908"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_r5_frontend_status_placement_r2_2026-09-08.zip",
+      "ArchiveSha256": "f2f4dffe3abb0002b405017785e1a59aee97c206fc5ea70762ad5f434051191b",
+      "Files": 5,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_evidence_r5_frontend_status_placement_r2_2026-09-08",
+      "Members": [
+        {
+          "Path": "frontend/src/components/import/EvidenceImportPanel.tsx",
+          "Sha256": "b4c90760a3ad9ffb34b4e3ef5f7d92539a52f069eabf8b4a125ed74a0ea2cc31"
+        },
+        {
+          "Path": "frontend/src/hooks/useEvidenceImport.ts",
+          "Sha256": "f227a036fbfe4359fdd0b4d91814ef0040eb0952678e87c726d1379dcea57d2a"
+        },
+        {
+          "Path": "frontend/src/styles/controls.css",
+          "Sha256": "c965b6fe79135954b32f6cbf490b1762442f4c10e3b4599a7a661ecd08343af0"
+        },
+        {
+          "Path": "PRE_DEPLOY_CHECK.sh",
+          "Sha256": "2a39e7407ed72e326dff167d54a15c897564d6da93053c2017789b414e7ad081"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "c713a0a98cc8cd997da296972bcbb1422908e35a0a6d6d2fe7c8fc4bee100c6c"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_rag_actual_cases_2026-09-01.zip",
+      "ArchiveSha256": "e2a45ec5df8426865057c55609a29a1a24e9f4e415a1041a1ca64d672f62b61e",
+      "Files": 7,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 4,
+      "Action": "preserve-archive-variant-then-remove",
+      "PreservedFolder": "company_evidence_rag_actual_cases_2026-09-01__zip_original",
+      "Members": [
+        {
+          "Path": ".gitignore",
+          "Sha256": "31f4d3605ffed5b97f0b9950e232187216c2d0992197abf29dfc9bf7c1bfd27f"
+        },
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/cases.py",
+          "Sha256": "f859ec8111be238dfedcd57ecd9f44c47468ca7d139fe1736c01a2250cb485d4"
+        },
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/README.md",
+          "Sha256": "259767fb11c86a421901073bb152c8c92024c5900db09ef14ca6f2736c65e7a0"
+        },
+        {
+          "Path": "backend/tests/test_evidence_rag_evaluation.py",
+          "Sha256": "d789c783afa336375eea85d87ac8665b098bd1a878bf8d9df46767a2ebdde7a1"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "d69afb4b24503f10fb207640125036efc1e09cfcacba25e2efb616239f800492"
+        },
+        {
+          "Path": "APPLY_ORDER.md",
+          "Sha256": "036a22048c133f9de8d66ca462cbc1c320efc5641a4896835fad9a7d6b3a9ffb"
+        },
+        {
+          "Path": "MANIFEST.md",
+          "Sha256": "a4483affab10e198d6b375a998ba227df0eb90214a3e17b351b8d90e1f26dd27"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_rag_compact_rank1_report_r12_2026-09-14.zip",
+      "ArchiveSha256": "0a2d6e03b3c27f8d400487910c9bcee6836f0e761df8047fe69f6b0076177362",
+      "Files": 4,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_evidence_rag_compact_rank1_report_r12_2026-09-14",
+      "Members": [
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/README.md",
+          "Sha256": "c2615793ae20d7c98a445b5e6bdc1f2904e5ed08290028cd1c9084a4193120a3"
+        },
+        {
+          "Path": "backend/tests/test_evidence_rag_evaluation.py",
+          "Sha256": "ce9b8e4bd83b6d9dc0e841ad3a6e262068caea9e5880dc5e16b2690c7bb342bf"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "b42d9bbcdf3344d87504bf58c99d133a5b65eefe284856ce8be3430b89b593d7"
+        },
+        {
+          "Path": "PRE_DEPLOY_CHECK.sh",
+          "Sha256": "3ed96b732e25a3f4bbc4cbf0f76c47241051560d50434ed99835bbfb913c8c3f"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_rag_evaluation_compatibility_r11_2026-09-10.zip",
+      "ArchiveSha256": "137770df1140e4807f9e71ab03e37b79ae382d0c8b6fbc6335556d23ae740098",
+      "Files": 4,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_evidence_rag_evaluation_compatibility_r11_2026-09-10",
+      "Members": [
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/cases.py",
+          "Sha256": "df7cb3196fe441d76aca610c6159d392ce5364d8fca864109268d7e4ae7f4822"
+        },
+        {
+          "Path": "backend/tests/test_evidence_rag_evaluation.py",
+          "Sha256": "2c64e211133c729614e2dd0afbce9f67f7a8274dba6ba35a8415bbcd3cec0733"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "aadcd2da87b44d0ce4ef796fd007e80cbb506cfb105b4e8dee0f5b901f8b86ae"
+        },
+        {
+          "Path": "PRE_DEPLOY_CHECK.sh",
+          "Sha256": "05a2ccb75c10fb53b55ddbac55f8a7810a43a8ae9e4e589a44a16fe40bcdd73c"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_rag_evaluation_scope_default_system_report_r6_2026-09-09.zip",
+      "ArchiveSha256": "f51fb0f6c5373480d6f74ad9896e160c1f88763f403b00582b3777215122abe0",
+      "Files": 6,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_evidence_rag_evaluation_scope_default_system_report_r6_2026-09-09",
+      "Members": [
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/cases.py",
+          "Sha256": "6a36f07fa9bc3e06b9c69250f2650b039f0867417fc8601d797aaa257989aebd"
+        },
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/evaluation_cases.sample.json.txt",
+          "Sha256": "2397049ee107710b3e2c7456a00eb988848d23f655a902c35426e34bcf7c67f1"
+        },
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/README.md",
+          "Sha256": "5c64f56e916297b01e8202c743d323e3d129917b6920852f07a855221e1aff38"
+        },
+        {
+          "Path": "backend/tests/test_evidence_rag_evaluation.py",
+          "Sha256": "dd149179f93a75f01b792619bcfdcb24f2bc4961bd93537b7f2d0c5b09e0967f"
+        },
+        {
+          "Path": "PRE_DEPLOY_CHECK.sh",
+          "Sha256": "aef3691325e81749116c8dbcf4c9baaf4bca0e2de84576bc7a24145b7e56e7b8"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "9542613d9e62b743260b1dc055900fc105926bcceb9601609301534a361fb2d5"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_rag_evaluation_visibility_r9_2026-09-10.zip",
+      "ArchiveSha256": "9141b9b1d9b80f8ec852e27da238742a7dde9d39c5238bf3353eeaf1f61bd141",
+      "Files": 4,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_evidence_rag_evaluation_visibility_r9_2026-09-10",
+      "Members": [
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/cases.py",
+          "Sha256": "69845aa130da45901f64b2bcf4069f379d0ed87de29d52ff44f86ded960c7e53"
+        },
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/README.md",
+          "Sha256": "d448336a3c87a1245be51bc6fa4f5685121c5fda174c0075540f633a0e6291f6"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "9485b381c0db450dc0e4e7985716efe093faef3ce5415a1456ea25d34ec7b7e6"
+        },
+        {
+          "Path": "PRE_DEPLOY_CHECK.sh",
+          "Sha256": "b72cbe515f68495d7bff6042f7e579101a97404345c7630200c12f5179efb8fd"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_rag_evaluator_only_r16_2026-09-30.zip",
+      "ArchiveSha256": "c8787c844b9449fc80f40845e1273c795f233220e674e993598c92f02551b1c8",
+      "Files": 8,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_evidence_rag_evaluator_only_r16_2026-09-30",
+      "Members": [
+        {
+          "Path": "FILES_TO_COPY.txt",
+          "Sha256": "f7ff4a97891b5499d23af03b3313b2aa95446b97b7089cae91ed8bb304a9511e"
+        },
+        {
+          "Path": "MANIFEST.sha256",
+          "Sha256": "30195136d6fe53b1750f07965366d011f10f5d90afe9ddd1b77260c2a6c63caf"
+        },
+        {
+          "Path": "preflight.py",
+          "Sha256": "537a477dc7a886388ce2db4167612e0b48c74d62b50f698b95baf9e9236af656"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "97d4aa3dd2830828b674b1458ba5fbd4f3951f75868a9999349ec5b35de8bcd7"
+        },
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/__init__.py",
+          "Sha256": "e71aacaf3eefbade9de2c3550e94ac777a5df4aed31e629523cd892e5e1fbb5a"
+        },
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/cases.py",
+          "Sha256": "e1349dcb113f78f2a079f858ae6b3d2c549b4eb4b74b89d6a1b2982513bafe31"
+        },
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/runner.py",
+          "Sha256": "6c5e3f955762a0fd6b532cba3cc0530df204897e0aacf1c32d2582ef763baeb1"
+        },
+        {
+          "Path": "backend/tests/test_evidence_rag_evaluation.py",
+          "Sha256": "e5fc1e357fb6b9117fcdb04a30e9d9cba34996e98e123f05915496ef858579fc"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_rag_explicit_rank1_diagnostics_r14_2026-09-14.zip",
+      "ArchiveSha256": "9dff1baec3e1f2d6d93ab6191ed9f05d353da246d83ff86ea62df409402de1b4",
+      "Files": 4,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_evidence_rag_explicit_rank1_diagnostics_r14_2026-09-14",
+      "Members": [
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/README.md",
+          "Sha256": "ec5016f7ec4652cc69a4bcdea6fef6361f8588eb457d5259807491be5b251f85"
+        },
+        {
+          "Path": "backend/tests/test_evidence_rag_evaluation.py",
+          "Sha256": "03cd635086834614ce91b05fa95d39b8674d8439cb101d24a6db9f51addfbe3a"
+        },
+        {
+          "Path": "PRE_DEPLOY_CHECK.sh",
+          "Sha256": "c54e792a5af2d0f8144be0186a21718710d9e74f820c257ba482bf3cf43e4df9"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "db18dd79c4a308cd827fcea7e19e6fa250f357baffadcfc4612fd9f72f52fd7b"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_rag_live_cases_path_r13_2026-09-14.zip",
+      "ArchiveSha256": "0b4a10ba789b225e54e9ec7356de2805c0b7621218bf961ce8a6bc11b2ea133f",
+      "Files": 4,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_evidence_rag_live_cases_path_r13_2026-09-14",
+      "Members": [
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/README.md",
+          "Sha256": "e4530d7875fd88b72f88a7a6f12345f59b17e26aed512806204c105d6ef1c224"
+        },
+        {
+          "Path": "backend/tests/test_evidence_rag_evaluation.py",
+          "Sha256": "1eecc30d09f98e41f8ea9d8c140a789c1a7662febd761692ef8ec07df9ef9242"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "630c44dea1a4f24efe17c30ad315067960a4b4d1f2e44f50354d04ccd06d16ab"
+        },
+        {
+          "Path": "PRE_DEPLOY_CHECK.sh",
+          "Sha256": "e9ebf584f5037224b8b5722a4ab8368bc8e624a2977c66ab79fe3409cb42f033"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_rag_optional_source_assertion_r7_2026-09-10.zip",
+      "ArchiveSha256": "aebd2f803773a997094dcad96691a6e47b4a60bf3d98019f261f3f045c41ce22",
+      "Files": 5,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_evidence_rag_optional_source_assertion_r7_2026-09-10",
+      "Members": [
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/cases.py",
+          "Sha256": "4f7af5caf6bb99c37df9a5874930a9bd29c8e0f369cf7fe59f531e7c62fcec7c"
+        },
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/README.md",
+          "Sha256": "57e9ddc278becfea3464d13e859e2dbe978757ef965e11d02f7022516ad8d6de"
+        },
+        {
+          "Path": "backend/tests/test_evidence_rag_evaluation.py",
+          "Sha256": "b8bab7066158bc84b92c234e7febe54ebb3ad727fc94a5cae98e90935a7e1437"
+        },
+        {
+          "Path": "PRE_DEPLOY_CHECK.sh",
+          "Sha256": "57ee727e2342b65045c917aca7247f0dbfd60532406535c1652ada011254798e"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "2c5b3b993bd972df968113860aaa6c77b2d94563ece0bb39ae1e355dfcc5afa2"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_rag_precision_p1_p3_r8_2026-09-10.zip",
+      "ArchiveSha256": "4d7d80825489b82d00e7cf38b4c120014f070efb59a99a76f74ce3cad9846e22",
+      "Files": 6,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_evidence_rag_precision_p1_p3_r8_2026-09-10",
+      "Members": [
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/cases.py",
+          "Sha256": "4b423d9010695268c8a07c769312db97da9e5a83925a39dd2955c815b6bcc6eb"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+          "Sha256": "a0db0b67f98a16b8a78067c86398692374614707f2156fbed86125a5b1573948"
+        },
+        {
+          "Path": "backend/app/services/evidence/document_processor.py",
+          "Sha256": "7ad543fd08d05c3d152ce84f90725124e5f5104bc3e98d32d4d411c5285b4bda"
+        },
+        {
+          "Path": "backend/app/services/evidence/retrieval.py",
+          "Sha256": "1a826aa327ae3c01f41ae0bfb9236b69b5d5e3d0982e5405ba9488eb8d587757"
+        },
+        {
+          "Path": "PRE_DEPLOY_CHECK.sh",
+          "Sha256": "c763e9dbdded1d19698b505b968e00f391a2de5ee30dcca443e5908b38c0bab5"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "a69cfb93ab5ddbebbc3aa91017623b84eaa3f1c998bb40bc952c6df4815c45ae"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_rag_top1_document_answer_r10_2026-09-10.zip",
+      "ArchiveSha256": "15a9f727eae4714194667ab224c00bf28114e757f77d8ffa22a99d69f8a6e1de",
+      "Files": 5,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_evidence_rag_top1_document_answer_r10_2026-09-10",
+      "Members": [
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/__init__.py",
+          "Sha256": "ed34d7818396220906dfcff95a7971a4580764db0a634f2eb509bc8b1dd44bb3"
+        },
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/cases.py",
+          "Sha256": "85b08957f752d2c0b2289b1c8075c50a8660afb31bf01aae61eb299321dba1c3"
+        },
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/README.md",
+          "Sha256": "9c7f31b0e86dfc21af3b0760f99d84b50c529363b0a63e6852f4d129f5f936bb"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "fefb90180b6048e93e0a4e014bea2e2a2ee8dec31c304a55d43505ff39f6a75a"
+        },
+        {
+          "Path": "PRE_DEPLOY_CHECK.sh",
+          "Sha256": "817289ed5a5b7b5d50e3b61d76f6e499c77cd01b8729670f145c60dad361ab3f"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_rag_topk_filters_r15_2026-09-29.zip",
+      "ArchiveSha256": "95c7a382cfc7dbdb4480a446e892c3747facb1d5694e0d7616e271c65f66294b",
+      "Files": 13,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_evidence_rag_topk_filters_r15_2026-09-29",
+      "Members": [
+        {
+          "Path": "FILES_TO_COPY.txt",
+          "Sha256": "67ff7b8569ed70add1bd5d165b03f55fbab6eebab0379ee627247e3cf8f5998f"
+        },
+        {
+          "Path": "MANIFEST.sha256",
+          "Sha256": "f0b37a56d9d40323134f98fa792ff81dd19d2c996502e0ece568cb23c572938a"
+        },
+        {
+          "Path": "PRE_DEPLOY_CHECK.sh",
+          "Sha256": "994b9a21b9124dc658f81249210180d1bd83f99993e46a7a2806b64a7e377e67"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "7c23c7282f1e0727167c8bb41362c75dec14010c8d4ac169d62296cc9da8951e"
+        },
+        {
+          "Path": "backend/app/api/evidence_routes.py",
+          "Sha256": "9f053483c5e4dcc871c30869893f95a7d50eec32949be72178dea64f35280190"
+        },
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/__init__.py",
+          "Sha256": "e71aacaf3eefbade9de2c3550e94ac777a5df4aed31e629523cd892e5e1fbb5a"
+        },
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/cases.py",
+          "Sha256": "e1349dcb113f78f2a079f858ae6b3d2c549b4eb4b74b89d6a1b2982513bafe31"
+        },
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/README.md",
+          "Sha256": "72e1b2291e9203009457dd471160859daee7ef76054c75f7acb7c1ff404ae9c4"
+        },
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/runner.py",
+          "Sha256": "6c5e3f955762a0fd6b532cba3cc0530df204897e0aacf1c32d2582ef763baeb1"
+        },
+        {
+          "Path": "backend/app/repositories/evidence_repository.py",
+          "Sha256": "5642296357a8770f81d3caabb1c5ec29a3aec42e8b9ba4688584b02076bc7597"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/tools/evidence_search.py",
+          "Sha256": "4b768c96dc78a8b36923cbf4f7e2569ff934b6d61be916dddfea455db2c52e7c"
+        },
+        {
+          "Path": "backend/app/services/evidence/retrieval.py",
+          "Sha256": "641c118a8aef52b4fc59faa8257bb6ee33c376f272dfbb16ee9e1c8844129b98"
+        },
+        {
+          "Path": "backend/app/services/evidence/service.py",
+          "Sha256": "e518521b2eb8faab91d6d9f2036fc3618ac7c35f2e70bd64456b069209a3eb3b"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_section_review_resilience_2026-09-07.zip",
+      "ArchiveSha256": "cf0c87ebd056c6a5169c68578727ad9329ebe02af541c1656fc5bdfe631bd238",
+      "Files": 4,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_evidence_section_review_resilience_2026-09-07",
+      "Members": [
+        {
+          "Path": "README.md",
+          "Sha256": "f632f44d81439270135cbf9475c48ba70eba34c755d116adca6c3fd11d62bb26"
+        },
+        {
+          "Path": "backend/app/services/evidence/service.py",
+          "Sha256": "f0189571ad1b515d3469be0fa55ad985c981cad196d781867c4a8237c66c1bcf"
+        },
+        {
+          "Path": "frontend/src/components/import/EvidenceImportPanel.tsx",
+          "Sha256": "a6ccea972c2adc13ad0e5107fa4509ad4d4c330f7985e9ff8d301c6b25ab355b"
+        },
+        {
+          "Path": "frontend/src/styles/controls.css",
+          "Sha256": "c965b6fe79135954b32f6cbf490b1762442f4c10e3b4599a7a661ecd08343af0"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_separate_ingestion_summary_status_r1_2026-09-08.zip",
+      "ArchiveSha256": "76dcd838ea5fddbfced441c0331e78d579439702ccb197406459c21f89a5a346",
+      "Files": 4,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_evidence_separate_ingestion_summary_status_r1_2026-09-08",
+      "Members": [
+        {
+          "Path": "frontend/src/components/import/EvidenceImportPanel.tsx",
+          "Sha256": "b4c90760a3ad9ffb34b4e3ef5f7d92539a52f069eabf8b4a125ed74a0ea2cc31"
+        },
+        {
+          "Path": "frontend/src/hooks/useEvidenceImport.ts",
+          "Sha256": "f227a036fbfe4359fdd0b4d91814ef0040eb0952678e87c726d1379dcea57d2a"
+        },
+        {
+          "Path": "PRE_DEPLOY_CHECK.sh",
+          "Sha256": "40809db08eec142b82b293d28d90f0b86b4ea2fb1bddb963cefa61392fe46048"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "e42c9905b2f81b60b86437bb2830f2be402f7074403dc3c048623cc47412d011"
+        }
+      ]
+    },
+    {
+      "Archive": "company_evidence_ui_status_fix_2026-08-26.zip",
+      "ArchiveSha256": "d96bd411caa29e828d3e4764520053fd4de9777eec7c1715dca336becd466fab",
+      "Files": 4,
+      "ExistingFolder": false,
+      "DifferingOrMissingFiles": 4,
+      "Action": "extract-then-remove",
+      "PreservedFolder": "company_evidence_ui_status_fix_2026-08-26",
+      "Members": [
+        {
+          "Path": "frontend/src/components/import/EvidenceImportPanel.tsx",
+          "Sha256": "bd5e721b581f167a496c3dfb335ad4c0926470be63f564f1db08cac3968c8e02"
+        },
+        {
+          "Path": "frontend/src/hooks/useEvidenceImport.ts",
+          "Sha256": "f40d3eeb455d95d931d11879cf40743c61113db5283f5a1c8f3825031ac9142a"
+        },
+        {
+          "Path": "frontend/src/styles/controls.css",
+          "Sha256": "fbccdfc4cc113ea17470d99d6da04df7dcadaf924daed7acbffc9e6026d271ee"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "08e8ea11726643806b8737310cd9ce9a9f8f1005141e359731fc5f4a774cbdb1"
+        }
+      ]
+    },
+    {
+      "Archive": "company_graph_failure_highlighting_r1_2026-09-28.zip",
+      "ArchiveSha256": "38a7bbed2cf67d3808cbbeebdaace4c56ad4c8956334f86f8b3e7cd3e74b2b06",
+      "Files": 6,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_graph_failure_highlighting_r1_2026-09-28",
+      "Members": [
+        {
+          "Path": "frontend/src/graph/status.ts",
+          "Sha256": "149943f623ff552546b5fe67fc745e1c25a6456a4517c04be6a73f0c91eace17"
+        },
+        {
+          "Path": "frontend/src/graph/stylesheet.ts",
+          "Sha256": "6b29458816624422b409475f05a2dfc75f79856b67e0f0b9f7c70fa916fc289a"
+        },
+        {
+          "Path": "frontend/src/styles/theme.css",
+          "Sha256": "c6dc93174c321c8ffe36bfe5b0959b799f2ccefb70f42ef74872dcf77b58bc18"
+        },
+        {
+          "Path": "MANIFEST.sha256",
+          "Sha256": "cabdfa7956fbc774cadda82ae21edcb82f06c08e5653f205caeb996c234526dd"
+        },
+        {
+          "Path": "PRE_DEPLOY_CHECK.sh",
+          "Sha256": "bec7830334f59274a83cc244950f66b6df70086b05f1e5e754276968a29d5472"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "ecdc3147c9444b474a0a80c21c14e8af38c9d25ffcf54168f60b615c8d17ad38"
+        }
+      ]
+    },
+    {
+      "Archive": "company_graph_json_parser_fix_2026-09-07.zip",
+      "ArchiveSha256": "7b668442a9943616bfc6ba4b904bb08193d6ba28cf641226bd5053eed7861fff",
+      "Files": 4,
+      "ExistingFolder": false,
+      "DifferingOrMissingFiles": 4,
+      "Action": "extract-then-remove",
+      "PreservedFolder": "company_graph_json_parser_fix_2026-09-07",
+      "Members": [
+        {
+          "Path": "backend/app/services/graph/graph_chat_support.py",
+          "Sha256": "9f6ed3d27fd6cbca51f6e122a38c0176c2b1e838c550085f35d6a9db2da793d6"
+        },
+        {
+          "Path": "backend/tests/test_graph_chat_service.py",
+          "Sha256": "84e79b24adda47a092411d3876cc02722f72f5e1c8f9a15b430efc954be4a948"
+        },
+        {
+          "Path": "MANIFEST.md",
+          "Sha256": "027be09fb9efef9958240b326d4b147bf5450c1d8dbf99c7d0c60ccdff333beb"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "3995e72e09668902fe4c5b77fddf75ef5aa56798f170748c789a7c6f74dcb34d"
+        }
+      ]
+    },
+    {
+      "Archive": "company_guided_evidence_investigation_2026-09-07.zip",
+      "ArchiveSha256": "c9d893fb132be322654ee66e45c756533d13dc836fe61b91032f9443ee9762ae",
+      "Files": 5,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_guided_evidence_investigation_2026-09-07",
+      "Members": [
+        {
+          "Path": "README.md",
+          "Sha256": "80e49fd89e4ea0b22ac836f5558ece8375b4c9436d2c00a150255310c5ac2f3a"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/workflow_state.py",
+          "Sha256": "a9298801455c49859469cb1064beb0b31c05bd1224667628188fcd4590644e38"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+          "Sha256": "9c4c5cbeffaa73acba89e66da6e3eae7967e87452f93e7021511591887f999b1"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/workflow.py",
+          "Sha256": "8e5af867db499c98b01a3b3e83538b3df0a6aee01867355d5a3748c111696088"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/chat_service/service.py",
+          "Sha256": "a79bd87bd1b0a0098f979282b00062edf200a161fa07c615f238a69dd35b4e37"
+        }
+      ]
+    },
+    {
+      "Archive": "company_historical_memory_verifier_code_overlay_2026-08-31.zip",
+      "ArchiveSha256": "5bffdc9ddd5afd08a46df2d3690edf203e4036b9f4e09fdd40c70e878ff03a2d",
+      "Files": 8,
+      "ExistingFolder": false,
+      "DifferingOrMissingFiles": 8,
+      "Action": "extract-then-remove",
+      "PreservedFolder": "company_historical_memory_verifier_code_overlay_2026-08-31",
+      "Members": [
+        {
+          "Path": "backend/app/services/graph/graph_chat_support.py",
+          "Sha256": "4ecd9be782402f290540f063162868e18b8711b3c371287152ff676d83806dcf"
+        },
+        {
+          "Path": "backend/app/services/memory/long_term/metadata.py",
+          "Sha256": "c4bf824f18e433c3bd25ab18868ea058558af980558f67a85b047826fc06e547"
+        },
+        {
+          "Path": "backend/app/services/memory/long_term/online_evaluation/gate.py",
+          "Sha256": "cbde4da87cd413c1f81ba68ad87dfd03481dfa277d82200785db8027c21babb8"
+        },
+        {
+          "Path": "backend/app/services/memory/long_term/online_evaluation/verifier.py",
+          "Sha256": "b1b0197d8be11183646858ecf1b8b0a27caf85bcddc209ee39bfddfaee4985c1"
+        },
+        {
+          "Path": "backend/app/services/shared/constants.py",
+          "Sha256": "d1fa91fdf749fdba012586b4f02767862c5d5bfbd7e0f24f167901cbe54145b6"
+        },
+        {
+          "Path": "backend/tests/test_graph_chat_service.py",
+          "Sha256": "68f980014f1267813bee780dc45fa12288150569e2de1374cb570614beb4ebef"
+        },
+        {
+          "Path": "backend/tests/test_long_term_memory.py",
+          "Sha256": "cb8c24f9a92852fd98c93c084f7637301463fa4374903e7a896b80ad11caecf5"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "063a98acce428cf09a2a6fe34bf8917042795f24818127d28103e050e829de95"
+        }
+      ]
+    },
+    {
+      "Archive": "company_langgraph_workflow_edge_fix_2026-09-01.zip",
+      "ArchiveSha256": "d802e8a20af29844380590694e5f382bf570755823559f692ebce17af4464857",
+      "Files": 3,
+      "ExistingFolder": false,
+      "DifferingOrMissingFiles": 3,
+      "Action": "extract-then-remove",
+      "PreservedFolder": "company_langgraph_workflow_edge_fix_2026-09-01",
+      "Members": [
+        {
+          "Path": "MANIFEST.md",
+          "Sha256": "10ca8ea90562156d6bdedac8725c4a0cf9d28565627cf40d56e387ec05f04b94"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "bd83b3377ef7598a50591991a9f7ce5b10996503d80c14e30d7c0eec919eb420"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/edges.py",
+          "Sha256": "c1699d1b1812095ff8a0674949d4592d9ee79c3c37cb1e8564ef994033e73c9b"
+        }
+      ]
+    },
+    {
+      "Archive": "company_persistent_database_volumes_auth_r1_2026-09-14.zip",
+      "ArchiveSha256": "96340f47f2270460fc436e9094ec2748aa44baaef52d68f38564ff8f1b35e6de",
+      "Files": 4,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_persistent_database_volumes_auth_r1_2026-09-14",
+      "Members": [
+        {
+          "Path": "infra/neo4j/neo4j-direct-entrypoint.sh",
+          "Sha256": "5a2c45496289f11d9f83892c4b0696533fb3c95c87f68b2ec7e72f5661e6499e"
+        },
+        {
+          "Path": "compose.yaml",
+          "Sha256": "cef62d6e020a12daa7eb7f8f126987f03a7eb092e1d7f3a453d41237a35d8c66"
+        },
+        {
+          "Path": "PRE_DEPLOY_CHECK.sh",
+          "Sha256": "07a51bddd2b45b3aee58db762b4899c713044f342797e3f693e0bc3963085009"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "226ddc6316897e951789e9757b1b20848e789529da47daba0b9c03d3eb83002d"
+        }
+      ]
+    },
+    {
+      "Archive": "company_persistent_database_volumes_auth_r2_2026-09-28.zip",
+      "ArchiveSha256": "e7745a6dbaf922295ac3c56bb223d32de1629de9ee1024cf635f80c4c674d79d",
+      "Files": 9,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_persistent_database_volumes_auth_r2_2026-09-28",
+      "Members": [
+        {
+          "Path": "infra/neo4j/bootstrap-fresh-volume.sh",
+          "Sha256": "44de69ae2bea59281022ef7ddb0680fd7d4948203e2939d55ee07175721404b9"
+        },
+        {
+          "Path": "infra/neo4j/cypher-shell-direct.sh",
+          "Sha256": "cd6db707cb2012023eedf66b929259318dc941434d5dd9ba7219c68f86b9eb0c"
+        },
+        {
+          "Path": "infra/neo4j/Dockerfile",
+          "Sha256": "fcf64136d243e3953cbc995c328557d35de1a52e06009840c83147e9e7f38ecd"
+        },
+        {
+          "Path": "infra/neo4j/neo4j-direct-entrypoint.sh",
+          "Sha256": "b0c83f46c4a44c8c0f59b8778a81360a7d73ce62a84a18427b3390ff444dce73"
+        },
+        {
+          "Path": "compose.yaml",
+          "Sha256": "cef62d6e020a12daa7eb7f8f126987f03a7eb092e1d7f3a453d41237a35d8c66"
+        },
+        {
+          "Path": "MANIFEST.txt",
+          "Sha256": "3db035dd45f4d8a4906096441a115142f4bc59286d028c3976ff6d79beac78dd"
+        },
+        {
+          "Path": "PRE_DEPLOY_CHECK.sh",
+          "Sha256": "023ac24c788c6a51e3a932c0d38642ed95a475181ba9a0784fe29e1091d8150d"
+        },
+        {
+          "Path": "PREPARE_FRESH_MACHINE.sh",
+          "Sha256": "8cbd28fcf87862a2ce7f271e4f88f069ef277e926e128c8a67376e1ac26147ef"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "4ff7a4bd94010371e77c35a108a1119b7f0d0344972e86e102d359c5bac6b321"
+        }
+      ]
+    },
+    {
+      "Archive": "company_provider_neutral_ai_cleanup_2026-09-01.zip",
+      "ArchiveSha256": "03ec7783a0fae3f91e88abd9c66ed29b2ae8a3bfd232c328629fbaf6b95e48d3",
+      "Files": 25,
+      "ExistingFolder": false,
+      "DifferingOrMissingFiles": 25,
+      "Action": "extract-then-remove",
+      "PreservedFolder": "company_provider_neutral_ai_cleanup_2026-09-01",
+      "Members": [
+        {
+          "Path": "backend/app/evaluation_test/retrieval/database.py",
+          "Sha256": "f529c93b1c71573c69face9e0c2a9a09f497664ad67b4089b146d4151cdc446b"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+          "Sha256": "30891f6f2a9c36e61aa83e40e8d675893c2e6c7afa9e6c8bdfe061d5f4d3b897"
+        },
+        {
+          "Path": "backend/app/services/ai_agent/langgraph_workflow/workflow.py",
+          "Sha256": "9d26f1ee8214f89e472019496981215784add00e2578029b417a0049716cf91c"
+        },
+        {
+          "Path": "backend/app/services/evidence/service.py",
+          "Sha256": "78e18d73830897d87be4e11b9356555069555d7a44a0aca0dcaef1d4cd2bca80"
+        },
+        {
+          "Path": "backend/app/services/graph_chat/chat_service/service.py",
+          "Sha256": "5b7ae4d702326996f6924fa47ff0e778b82ace847d1198fe3593e4f8f9c0d381"
+        },
+        {
+          "Path": "backend/scripts/run_retrieval_evaluation_test.py",
+          "Sha256": "430545b2fd2ea42234fa8c5f93e15cfe186b94dc66439ed69a4838a8b42102fe"
+        },
+        {
+          "Path": "backend/tests/test_long_term_memory.py",
+          "Sha256": "cb8c24f9a92852fd98c93c084f7637301463fa4374903e7a896b80ad11caecf5"
+        },
+        {
+          "Path": "docs/chatbot.md",
+          "Sha256": "9e99c73040a917044035d68a01267d6d38f8175019baf6d10b7e92f7d138d44d"
+        },
+        {
+          "Path": "docs/langgraph_runner_structure.ipynb.txt",
+          "Sha256": "a92ab4e0bcbdde920b11bf9d74ea563d239cd9a8961f148eecc563fbc6b20ebe"
+        },
+        {
+          "Path": "docs/presentation_script.md",
+          "Sha256": "9e2b0f6fc396b8696744ed2433aa6ebf8cf40173603b23405b1c0bdcabc4f6fb"
+        },
+        {
+          "Path": "docs/rag-plan-b-without-opensearch.md",
+          "Sha256": "78720d49cb6ae30724f503431d75cdef85a0ef2e11c7efa8e0e4dfc11cacfa8e"
+        },
+        {
+          "Path": "docs/ai/current-graph-chat.md",
+          "Sha256": "383e3d4e70ce7e9e55971737ac5dad72e6f7ee2bb74b0184b913e62b57fc39d0"
+        },
+        {
+          "Path": "docs/ai/current-memory.md",
+          "Sha256": "89f8b7e23a75a2cf0387dc829045a8db0bc9536a2965fe0b4339358123b22e77"
+        },
+        {
+          "Path": "docs/app/backend-graph-flow.md",
+          "Sha256": "3807841e3d0ecd1497b79f045c047d38bfc90cfeabfc9f9d2bb866f17f011ea5"
+        },
+        {
+          "Path": "docs/app/current-flow.md",
+          "Sha256": "1d1de31136806adedbd23418b1f67ec8204eab4254a5bea27d8e93d09afb5df7"
+        },
+        {
+          "Path": "docs/architecture/current-vs-future.md",
+          "Sha256": "812b80e6aa33e8eb593ab0b32af7e2478d15b7131edd41a30fcb49ca108797d7"
+        },
+        {
+          "Path": "docs/architecture/detection-incidents.md",
+          "Sha256": "fbaf2e9bbc77f7dd52a0239e166c3543f35769433a929825984115e18a51aa66"
+        },
+        {
+          "Path": "docs/architecture/observability.md",
+          "Sha256": "ddd9fbcef7551b6c41e7ff648f8619c45e99b0763e97a447672a09739b4b13ce"
+        },
+        {
+          "Path": "docs/rag/plan-b/ai-human-review.md",
+          "Sha256": "34c4719aa3c5d75190c033a8947b143918d71e2f2c33d12be0f10f495c762352"
+        },
+        {
+          "Path": "docs/rag/plan-b/continuous-monitoring.md",
+          "Sha256": "ad2ce142fd7c6a1ae74dea4d395b3287bc717049328d36af71e0e1ded5b033d0"
+        },
+        {
+          "Path": "docs/rag/plan-b/query-flow.md",
+          "Sha256": "f1ae64e546df9a2ab8e74d654d3dfeb9df0f11a1cde6dff194a516110c77f775"
+        },
+        {
+          "Path": "APPLY_ORDER.txt",
+          "Sha256": "61340275c5f8f26802951ffce10fc214831c520e68534ba46cf24d32b5d7e9f3"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "98eb49d51b7134e2d60e417f07aab6245ba2e97140632adbbd3b949b52a32049"
+        },
+        {
+          "Path": "MANIFEST.txt",
+          "Sha256": "8b414e96d838183063589d19b2dc625c2d80693f9e5cb60a80a1978bc228f7af"
+        },
+        {
+          "Path": "AGENTS.md",
+          "Sha256": "9bd0e25820b85720db7cbc206be8b26a120597cd099b7ad9b10f1d689f00ede7"
+        }
+      ]
+    },
+    {
+      "Archive": "company_qwen3_consolidated_schema_2560_r1_2026-09-14.zip",
+      "ArchiveSha256": "97888feddb2e597e0b7f154a849fbbcacaf6679e07908d6ff855af1a2b776817",
+      "Files": 4,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 0,
+      "Action": "remove-verified-duplicate",
+      "PreservedFolder": "company_qwen3_consolidated_schema_2560_r1_2026-09-14",
+      "Members": [
+        {
+          "Path": "backend/migrations/company_backend_memory_schema_2560.sql",
+          "Sha256": "47cb6b3618d8ad2d8033a31f80611016aa1270f0ac6bdef16b5d698b02c9bbb9"
+        },
+        {
+          "Path": "backend/migrations/company_frontend_evidence_schema_2560.sql",
+          "Sha256": "62f2954d9a804c185a010b9d75cb5e9b7332a33eac8d16190265289e338e2a0f"
+        },
+        {
+          "Path": "PRE_DEPLOY_CHECK.sh",
+          "Sha256": "197125ee0e776377cdfd1c13d26ab89b560de1615d05e4da167bb2f042ff9665"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "b4135a74c6a3d4fd4204975c0b3fa0181413b00c7969b50c94aed722ba161382"
+        }
+      ]
+    },
+    {
+      "Archive": "company_qwen3_embedding_4b_2560_2026-09-03.zip",
+      "ArchiveSha256": "11de9968c630613b1f335b64d9e0bf02ef15349054841480c8d4a9651adf7b63",
+      "Files": 12,
+      "ExistingFolder": true,
+      "DifferingOrMissingFiles": 10,
+      "Action": "preserve-archive-variant-then-remove",
+      "PreservedFolder": "company_qwen3_embedding_4b_2560_2026-09-03__zip_original",
+      "Members": [
+        {
+          "Path": "backend/app/core/config.py",
+          "Sha256": "5e3a76f24700140e7c14cea19ea5b3d50450e707b0ea4f4ea9c9133df49df9a3"
+        },
+        {
+          "Path": "backend/app/evaluation_test/retrieval/database.py",
+          "Sha256": "956061ff74390e98c73e5398c16b7ae03c8c49321cc41de65c85a7f296c6513c"
+        },
+        {
+          "Path": "backend/app/repositories/evidence_repository.py",
+          "Sha256": "23a4d8d64b8093ccf9fca82426fdfc488e8c5c546eaa87115ae35feb276a23ec"
+        },
+        {
+          "Path": "backend/app/repositories/ingestion_pipeline_repository.py",
+          "Sha256": "db07f45085eb4e20357bdc39ca1f426de9bafb8eb8f133e15f5d9d0207e6b028"
+        },
+        {
+          "Path": "backend/app/repositories/long_term_memory_repository.py",
+          "Sha256": "701ba10afb4131952ac2747576e61844cc36e73e3cba529eda6bc6befea08d42"
+        },
+        {
+          "Path": "backend/migrations/002_long_term_memory.sql",
+          "Sha256": "58fe2f31bb2774c0025cde40bd6cfd5cfd12b3ba676fafb3e14bbd31fb8fa695"
+        },
+        {
+          "Path": "backend/migrations/004_evidence_rag.sql",
+          "Sha256": "fc4a9b721fd8d44cb9eb6f387d0e87d1c2079fbf9d272014eebb98f5819c0f09"
+        },
+        {
+          "Path": "backend/migrations/010_qwen3_embedding_4b_2560.sql",
+          "Sha256": "9bfef4549849fa955c4f349cb32b666b44215aa0140c78028f9c9c1a49de1107"
+        },
+        {
+          "Path": "backend/scripts/reembed_qwen3_embedding_4b.py",
+          "Sha256": "befdfa937ae5600fc834af099aabaf91827603d782c0a39db5cdaf28aac85a6c"
+        },
+        {
+          "Path": "backend/.env.example",
+          "Sha256": "39c6898e086341fb962715537e77f46f2765b8c18b22d2c9b658a8cdb1caa8ac"
+        },
+        {
+          "Path": "README.md",
+          "Sha256": "02702584c8ab7a9d676fe23d62ecee9d41c0756cc60c4627f3183f692f48d673"
+        },
+        {
+          "Path": "MANIFEST.md",
+          "Sha256": "e5d9cd0ce93b30815f8ba9cb45c76c4efe268ae6aec92a3486592167a6d964c5"
+        }
+      ]
+    },
+    {
+      "Archive": "evidence_rag_evaluation_overlay_2026-08-31.zip",
+      "ArchiveSha256": "b4efd8af78a84ed18177c17a27a38ab1199126a39a8f85fc9052a560209ed280",
+      "Files": 7,
+      "ExistingFolder": false,
+      "DifferingOrMissingFiles": 7,
+      "Action": "extract-then-remove",
+      "PreservedFolder": "evidence_rag_evaluation_overlay_2026-08-31",
+      "Members": [
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/__init__.py",
+          "Sha256": "7632b4b07b5c7a11443456384e52441fa650a00181ce2d89e71f8707f851f504"
+        },
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/cases.py",
+          "Sha256": "7258d3fa02030648cc900b7fed4cc59e9b33262364734cd9f7429f157b0639f4"
+        },
+        {
+          "Path": "backend/app/evaluation_test/evidence_rag/evaluation_cases.template.txt",
+          "Sha256": "78fd3220be8058c9b99034673caf772dc982172bd6113e83d43d63c4910f12f5"
+        },
+        {
+          "Path": "backend/tests/test_evidence_rag_evaluation.py",
+          "Sha256": "b18ff95e5768ba507b620962f53676ca28d9bddc877fb5d49072151498957941"
+        },
+        {
+          "Path": "APPLY_ORDER.txt",
+          "Sha256": "cd661ee71a9cc9b57bf8189f457f124bfff15af5bf855afe4f505f12836b17d3"
+        },
+        {
+          "Path": "MANIFEST.txt",
+          "Sha256": "7f343e786e25c0661051f3bf5e1dc98b675d6eca5010d9fe6f079b1b45322dae"
+        },
+        {
+          "Path": "README.txt",
+          "Sha256": "7eb2105f1bf01591cbdaeb4aa237be24850a5701b656cef342f2171222c2a91b"
+        }
+      ]
+    },
+    {
+      "Archive": "system-dependency-multi-hub-graph-overview-2026-08-14.zip",
+      "ArchiveSha256": "3df6befe077651e24f4ecdf8c1e949fc16d356ab9facfeaa05262c8f2990b3a3",
+      "Files": 11,
+      "ExistingFolder": false,
+      "DifferingOrMissingFiles": 11,
+      "Action": "extract-then-remove",
+      "PreservedFolder": "system-dependency-multi-hub-graph-overview-2026-08-14",
+      "Members": [
+        {
+          "Path": "frontend/src/components/GraphPanel.tsx",
+          "Sha256": "32b691239eb606bf4bc77be241bf0fc771b66a0be3f915d7b8f272e59a0b873e"
+        },
+        {
+          "Path": "frontend/src/components/GraphWorkspace.tsx",
+          "Sha256": "288af1068a81fa0758b377201468bcc9b3269504d97ac6bf6ad8ccfc634dd213"
+        },
+        {
+          "Path": "frontend/src/graph/elements.ts",
+          "Sha256": "11e059369acc3158508e7cfff6c3d9d87cc4b005b181a519ccc74d789c6ea6af"
+        },
+        {
+          "Path": "frontend/src/graph/layout.ts",
+          "Sha256": "b0b032412caa54f8de894cc30c1163fd472ac3d7b0c655f921814b6370b96d57"
+        },
+        {
+          "Path": "frontend/src/graph/layout.test.ts",
+          "Sha256": "c2ad0c3820124e16ec55d129f56125df60a3e98bacb398fbd7e8d07d912d0062"
+        },
+        {
+          "Path": "frontend/src/hooks/useGraphWorkspace.ts",
+          "Sha256": "5a2fe2ce805d2f5fc76c5f469bfda51da510f7e88e837b6b1578b75913578791"
+        },
+        {
+          "Path": "frontend/src/styles/controls.css",
+          "Sha256": "1552ff32b00c6ae5f7818abc080bbbc86ad3fc9ab8749d20a52bf6b6d18bc981"
+        },
+        {
+          "Path": "frontend/src/styles/graph.css",
+          "Sha256": "340cb1c7faaee4a223ae609651295342fa9b25997b9b468906eb7d50008c973c"
+        },
+        {
+          "Path": "output/transfers/multi-hub-graph-overview-transfer-README.md",
+          "Sha256": "4eaa7e59fc4df57a07b13fcb5b34403c74c909e4ffd1560be7236c09a8364110"
+        },
+        {
+          "Path": "output/transfers/frontend-package.json.txt",
+          "Sha256": "b68cfcfd0407f540de224c619d1989a2e9df123f61249c9a385b641d1cbe314d"
+        },
+        {
+          "Path": "output/transfers/frontend-package-lock.json.txt",
+          "Sha256": "56d59972d466255d0f659fd1f323654d00c13f28be6c770b66b6d133bd3ae996"
+        }
+      ]
+    }
+  ]
+}

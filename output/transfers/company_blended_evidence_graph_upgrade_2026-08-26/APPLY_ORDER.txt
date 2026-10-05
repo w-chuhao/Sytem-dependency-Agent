@@ -1,0 +1,6 @@
+1. Preserve the existing company `.env`, AI client package, certificates, and named volumes.
+2. Overlay `backend/app/repositories/evidence_repository.py`.
+3. Overlay `backend/app/services/evidence/document_processor.py` and `retrieval.py`.
+4. Manually merge the provider-neutral changes in `company_graph_chat_changes.md`.
+5. Run focused tests and rebuild the full stack without `-v`.
+6. Re-ingest the maintenance DOCX and verify cited mitigation-table answers.

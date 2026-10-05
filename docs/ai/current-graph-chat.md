@@ -53,16 +53,23 @@ tools, then writes the final answer. `AI_VERIFIER_MODEL` receives that answer,
 the explanation, authoritative tool trace, graph data, and historical memory.
 It can approve, revise, or request specific additional evidence.
 
-For successful investigations, the staged pipeline preserves the established
-frontend presentation. `answer` is the detailed narrative rendered below the
-UI's existing Summary label, while authoritative structured `data` is rendered
-separately as Results. `aiExplanation` contains Impact Analysis Summary, Key
-Observations, and Recommended Next Steps. `AI_AGENT` improves tool selection
+For successful investigations, the staged pipeline adapts presentation depth
+to the request. Simple answers render directly without a forced section heading.
+Detailed `answer` content is rendered as Overview, authoritative structured
+`data` is rendered as Systems or affected relationships when available, and
+`aiExplanation` contains grounded Recommendations. Verifier status remains
+backend metadata and is not displayed in the browser chat. `AI_AGENT` improves tool selection
 and prepares a complete evidence brief; it does not redefine the final voice
 or layout. The writer receives full recalled-memory records and up to ten
 representative graph items. Report claims retain returned citations; recalled
 memories are named and explicitly labeled as historical advisory context. The
 verifier checks both the summary and explanation and may revise either.
+
+The route classifier model owns confident normal routing decisions. Backend
+pattern matching remains as a fallback for low-confidence or failed
+classification, while destructive-write blocking, memory semantics, session
+resolution follow-ups, tool validation, and query construction remain
+backend-controlled safety boundaries.
 Incident and impact investigations also request a focused uploaded-evidence
 search when available, so relevant internal reports can be summarized rather
 than silently omitted.

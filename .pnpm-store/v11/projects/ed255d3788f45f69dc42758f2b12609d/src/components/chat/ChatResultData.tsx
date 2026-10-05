@@ -85,7 +85,7 @@ function ResultList({ items, renderItem, emptyText = "No results returned." }) {
 function EdgeResults({ edges }) {
   return (
     <section className="chat-subsection">
-      <h3>Results</h3>
+      <h3>Affected relationships</h3>
       <ResultList
         items={edges}
         renderItem={edge => (
@@ -108,7 +108,7 @@ function EdgeResults({ edges }) {
 function SystemResults({ systems }) {
   return (
     <section className="chat-subsection">
-      <h3>Results</h3>
+      <h3>Systems</h3>
       <ResultList items={systems} renderItem={system => <span>{String(system)}</span>} />
     </section>
   );
@@ -117,7 +117,7 @@ function SystemResults({ systems }) {
 function GroupResults({ groups }) {
   return (
     <section className="chat-subsection">
-      <h3>Results</h3>
+      <h3>Systems by type</h3>
       <ResultList
         items={groups}
         renderItem={group => {
@@ -142,22 +142,9 @@ function GroupResults({ groups }) {
   );
 }
 
-function CountResults({ data }) {
-  const counts = Object.entries(data).filter(([, value]) => typeof value === "number");
-  if (!counts.length) return null;
-  return (
-    <section className="chat-subsection">
-      <h3>Results</h3>
-      <dl className="chat-detail-list">
-        {counts.map(([key, value]) => (
-          <div className="chat-detail-row" key={key}>
-            <dt>{key}</dt>
-            <dd>{String(value)}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
+function CountResults() {
+  // Count answers already contain the value; rendering it again adds noise.
+  return null;
 }
 
 function GraphResults({ data }) {
@@ -201,7 +188,7 @@ function FriendlyResultData({ data }) {
   if (Array.isArray(data.systems)) {
     return <SystemResults systems={data.systems} />;
   }
-  return <CountResults data={data} />;
+  return <CountResults />;
 }
 
 /**

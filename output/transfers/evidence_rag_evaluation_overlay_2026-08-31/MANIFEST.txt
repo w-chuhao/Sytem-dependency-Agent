@@ -1,0 +1,19 @@
+EVIDENCE RAG EVALUATION OVERLAY — 2026-08-31
+
+Archive contents
+----------------
+APPLY_ORDER.txt
+MANIFEST.txt
+README.txt
+backend/app/evaluation_test/evidence_rag/__init__.py
+backend/app/evaluation_test/evidence_rag/cases.py
+backend/app/evaluation_test/evidence_rag/evaluation_cases.template.txt
+backend/tests/test_evidence_rag_evaluation.py
+
+The template intentionally uses .txt for transfer compatibility. Rename it to
+.json after extraction, then make a separately filled evaluation_cases.json.
+
+Prerequisite
+------------
+The receiver must already provide backend.app.services.evidence.EvidenceService
+with its existing read-only search(query, scope_id, system_ids, limit) method.

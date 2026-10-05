@@ -20,7 +20,7 @@ That is why an investigation can take four to eight hours even when the eventual
 
 “Our solution is an intelligent investigation ai agent built on HTX NGINE Coder environment, using the popular LangChain and LangGraph frameworks.
 
-Our- agent does more than simply making a model call and returning an answer. It works through a ReAct loop, which stands for Reasoning and Action loop. The agent decides what information it needs, uses an approved tool to gather evidence from the dependency graph or knowledge base, and reviews what it finds. If it deems that the evidence gathered is not enough to answer the query, it will continue to do further rounds of investigation before giving an answer.
+Our agent does more than simply making a model call and returning an answer. It works through a ReAct loop, which stands for Reasoning and Action loop. The agent decides what information it needs, uses an approved tool to gather evidence from the dependency graph or knowledge base, and reviews what it finds. If it deems that the evidence gathered is not enough to answer the query, it will continue to do further rounds of investigation before giving an answer.
 
 Three AI models work together to support these capabilities, each with a distinct role. Kimi coordinates the workflow and selects the appropriate tools to use at each step to gather evidence. These findings are then passed into DeepSeek model to analyze and drafts the initial response, while Qwen acts as a final verifier and checks that the responses are supported by the available evidence from our knowledge base. Together, they provide our engineers with a reliable, well-grounded answer.
 

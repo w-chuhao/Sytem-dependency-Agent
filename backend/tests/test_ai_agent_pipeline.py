@@ -369,21 +369,21 @@ def test_detailed_report_contract_and_full_memory_reach_reasoning_prompt():
     assert "Restarted workers" in prompt
     assert "incident-report.pdf p. 4" in prompt
     assert "PAYMENTS-SVC" in prompt
-    assert "Impact Analysis Summary" in REASONING_MODEL_PROMPT
-    assert "Key Observations" in REASONING_MODEL_PROMPT
-    assert "Recommended Next Steps" in REASONING_MODEL_PROMPT
-    assert "include it under Recommended Next Steps as a candidate to try again" in REASONING_MODEL_PROMPT
+    assert "answer as the overview" in REASONING_MODEL_PROMPT
+    assert "use aiExplanation only for concrete recommendations" in REASONING_MODEL_PROMPT
+    assert "include it as a candidate to try again" in REASONING_MODEL_PROMPT
     assert "validating present conditions, runbook requirements, and operational approval" in REASONING_MODEL_PROMPT
     assert "carry that resolution into the candidate next steps" in INVESTIGATION_AGENT_PROMPT
     assert "never present a historical fix as guaranteed" in INVESTIGATION_AGENT_PROMPT
-    assert "frontend already labels answer as Summary" in REASONING_MODEL_PROMPT
+    assert "single line or short phrase" in INVESTIGATION_AGENT_PROMPT
+    assert "frontend presents answer as the overview" in REASONING_MODEL_PROMPT
     assert "complete evidence brief" in INVESTIGATION_AGENT_PROMPT
 
 
 def test_verifier_can_revise_explanation_without_rewriting_summary():
     verifier = GraphChatAnswerVerifier(model_client=SequenceClient([
         '{"status":"revised","issues":["Missing next steps."],"correctedAnswer":"",'
-        '"correctedAiExplanation":"Impact Analysis Summary: AUTH-SVC\\n\\nKey Observations\\n- Two systems.\\n\\nRecommended Next Steps\\n- Inspect PAYMENTS-SVC.",'
+        '"correctedAiExplanation":"- Inspect PAYMENTS-SVC.\\n- Review the current dependency evidence before remediation.",'
         '"evidenceRequests":[],"confidence":0.9}'
     ]))
     result = verifier.verify({
@@ -394,6 +394,6 @@ def test_verifier_can_revise_explanation_without_rewriting_summary():
     })
     assert result["status"] == "revised"
     assert result["correctedAnswer"] == ""
-    assert "Recommended Next Steps" in result["correctedAiExplanation"]
+    assert "Inspect PAYMENTS-SVC" in result["correctedAiExplanation"]
     assert result["originalAnswerChanged"] is False
     assert result["originalExplanationChanged"] is True

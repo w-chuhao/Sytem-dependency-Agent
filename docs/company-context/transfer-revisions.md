@@ -3,6 +3,12 @@
 This is the maintained source of truth for company-transfer revision families.
 It is not a replacement for archive READMEs or the live checkout.
 
+As of October 5, 2026, transfer storage is extracted-only at the user's
+request. The historical `.zip` names in this ledger identify revisions;
+read the corresponding folder under `output/transfers/`. Consult
+`output/transfers/archive-extraction-audit-2026-10-05.json` for exact
+archive-to-folder mappings, including preserved `__zip_original` variants.
+
 ## Revision rule
 
 Every new company-targeted code transfer belongs to an ascending R-series:
@@ -195,7 +201,7 @@ work, and explain that inclusion in the README.
   layout. The verifier may revise the summary or explanation independently.
   It contains no tests, configuration, `.env`, secrets, certificates,
   migrations, frontend files, or deployment changes.
-- `R4` (current):
+- `R4`:
   `company_ai_agent_tool_orchestration_r4_2026-09-30.zip`.
   This narrow additive overlay requires R1–R3. It lets simple chat and agent
   questions receive concise answers while preserving detailed reports for
@@ -205,6 +211,17 @@ work, and explain that inclusion in the README.
   production files, file-first copy instructions, a manifest, and preflight;
   no tests, settings, `.env`, secrets, certificates, migrations, frontend
   files, data, or deployment changes.
+- `R5` (current):
+  `company_ai_agent_tool_orchestration_r5_2026-10-05.zip`.
+  This additive, non-cumulative browser-chat and routing overlay requires
+  AI-agent R1–R4 and the existing evidence-first R5 baseline required by R2.
+  It favors one-line answers, presents detailed browser replies as Overview,
+  Systems/relationships, and Recommendations, hides browser verifier metadata,
+  and preserves confident model routes with deterministic low-confidence
+  fallback. It preserves company classifier retries and adds the missing
+  question-shape policy method required by routing. Its eight production files
+  exclude clients, settings, workflow/service replacements, tests, private data,
+  credentials, migrations, and deployment configuration.
 
 ### Persistent database volumes and Neo4j authentication
 
