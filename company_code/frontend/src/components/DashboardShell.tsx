@@ -7,6 +7,7 @@ export function DashboardShell({ graph, activeMatchCount, selected, children }) 
   const location = useLocation();
   const onImportPage = location.pathname.startsWith("/import");
   const onMemoryPage = location.pathname.startsWith("/memory-review");
+  const onGraphPage = !onImportPage && !onMemoryPage;
   const title = onMemoryPage ? "Memory review" : onImportPage ? "CSV import" : "Dependency graph";
   const description = onMemoryPage
     ? "Review pending operational memories before they become shared recall context."
@@ -15,7 +16,7 @@ export function DashboardShell({ graph, activeMatchCount, selected, children }) 
       : "Explore service topology, inspect relationships, and ask graph-grounded questions.";
 
   return (
-    <div className="dashboard-shell">
+    <div className={`dashboard-shell${onGraphPage ? " dashboard-shell-graph" : ""}`}>
       <aside className="dashboard-nav" aria-label="Primary navigation">
         <div className="brand-block">
           <span className="brand-kicker">HTX</span>

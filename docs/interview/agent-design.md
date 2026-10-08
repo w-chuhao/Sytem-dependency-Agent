@@ -4,8 +4,175 @@
 
 This guide consolidates the original agent study material and the newer interview explanations. The detailed model/database call trace is in the [Graph Chat API scenario](api-design-and-request-flows.md#path-2-graph-chat-session-and-memory-api); this guide explains the concepts, choices, authority boundaries, and workflow.
 
+## Repository code walkthrough: tools, state, and graph edges
+
+These examples come from the current local repository. They illustrate the implementation behind the concepts; the broader completed-architecture interview scenario continues below. Each block retains the original code, with surrounding setup omitted where indicated.
+
+### 1. Define a typed tool and connect it to a backend service
+
+A tool has an input contract, an implementation, and a public name/description that tells the model when to use it.
+
+Source: [backend/app/services/ai_agent/tools/dependency_graph_schemas.py](../../backend/app/services/ai_agent/tools/dependency_graph_schemas.py). Excerpt from the surrounding class or function.
+
+```python
+class SystemIdArgs(BaseModel):
+    """Encapsulates system id args behavior."""
+    systemId: str
+```
+
+Source: [backend/app/services/ai_agent/tools/dependency_graph.py](../../backend/app/services/ai_agent/tools/dependency_graph.py). Excerpt from the surrounding class or function.
+
+```python
+def get_system_by_id(systemId: str) -> dict[str, Any] | None:
+    """Return system by id."""
+    context = get_context()
+    return context.graph_service.get_system_by_id(systemId.strip())
+```
+
+Source: [backend/app/services/ai_agent/tools/dependency_graph.py](../../backend/app/services/ai_agent/tools/dependency_graph.py). Excerpt from the surrounding class or function.
+
+```python
+make_tool(
+    get_system_by_id,
+    name="getSystemById",
+    description="Get one stored system by exact resolved systemId, including canonical name and systemType.",
+    args_schema=SystemIdArgs,
+),
+```
+
+Source: [backend/app/services/ai_agent/tools/tool_provider_base.py](../../backend/app/services/ai_agent/tools/tool_provider_base.py). Excerpt from the surrounding class or function.
+
+```python
+kwargs = {"name": name, "description": description}
+if args_schema is not None:
+    kwargs["args_schema"] = args_schema
+return StructuredTool.from_function(function, **kwargs)
+```
+
+`SystemIdArgs` is the Pydantic input schema: the caller supplies a `systemId` string. The nested function obtains the active investigation context and delegates to `graph_service`. Registration gives that function the model-facing name `getSystemById`, a description, and its schema. The provider's `make_tool` helper calls `make_structured_tool`, which creates the LangChain `StructuredTool` shown above.
+
+The model selects a capability and its arguments. Services and repositories own the database operation. A typed schema checks input shape; the execution guard and domain services enforce which operations and values are permitted.
+
+### 2. Create nodes and connect the investigation workflow
+
+Source: [backend/app/services/ai_agent/langgraph_workflow/workflow.py](../../backend/app/services/ai_agent/langgraph_workflow/workflow.py). Excerpt from the surrounding class or function.
+
+```python
+workflow = StateGraph(AgentState)
+# LangGraph owns the agent/tools loop; backend services own validation and response shape.
+workflow.add_node("prepare_request", self._prepare_request_node)
+workflow.add_node("ai_agent", self._ai_agent_node)
+workflow.add_node("tools", self._tools_node)
+workflow.add_node("reasoning", self._reasoning_node)
+workflow.add_node("verifier", self._verifier_node)
+workflow.add_node("normalize_evidence", self._normalize_evidence_node)
+workflow.add_node("finalize", self._finalize_node)
+workflow.add_node("unsupported", self._unsupported_node)
+workflow.set_entry_point("prepare_request")
+workflow.add_conditional_edges(
+    "prepare_request",
+    self._should_start_with_evidence,
+    {"tools": "tools", "ai_agent": "ai_agent"},
+)
+workflow.add_conditional_edges(
+    "ai_agent",
+    self._should_continue_after_ai_agent,
+    {
+        "tools": "tools",
+        "reasoning": "reasoning",
+        "finalize": "normalize_evidence",
+        "unsupported": "unsupported",
+    },
+)
+workflow.add_conditional_edges(
+    "tools",
+    self._should_continue_after_tools,
+    {
+        "ai_agent": "ai_agent",
+        "finalize": "normalize_evidence",
+        "unsupported": "unsupported",
+    },
+)
+workflow.add_conditional_edges(
+    "reasoning",
+    self._should_continue_after_reasoning,
+    {"verifier": "verifier", "finalize": "normalize_evidence", "unsupported": "unsupported"},
+)
+workflow.add_conditional_edges(
+    "verifier",
+    self._should_continue_after_verifier,
+    {"ai_agent": "ai_agent", "finalize": "normalize_evidence", "unsupported": "unsupported"},
+)
+workflow.add_edge("normalize_evidence", "finalize")
+workflow.add_edge("finalize", END)
+workflow.add_edge("unsupported", END)
+return workflow.compile()
+```
+
+`StateGraph(AgentState)` defines the shared state contract. `add_node` registers a named Python handler; `set_entry_point` picks the first handler. A node performs work and returns updated state. A fixed `add_edge` always selects the same next node; `add_conditional_edges` calls a routing function and maps its returned label to a node.
+
+The agent can request `tools`, pass an answer draft to `reasoning`, or stop safely. Tools normally loop back to the agent so it can observe results and choose the next action. The reasoning node writes the answer; the verifier can request another evidence pass. The routing label `finalize` first maps to `normalize_evidence`, which prepares evidence before the actual `finalize` node. `END` terminates execution, and `compile()` produces the runnable workflow.
+
+These edges represent **workflow transitions**, separate from the Neo4j `AFFECTS` relationships that represent service dependencies.
+
+### 3. Route using explicit state and bound the tool loop
+
+Source: [backend/app/services/ai_agent/langgraph_workflow/edges.py](../../backend/app/services/ai_agent/langgraph_workflow/edges.py). Excerpt from the surrounding class or function.
+
+```python
+def _should_continue_after_ai_agent(self, state: AgentState) -> str:
+    """Route an AI agent action to tools, reasoning, or a safe terminal state."""
+    status = state.get("status")
+    if status == "tool_call":
+        return "tools"
+    if status == "answer_draft":
+        return "reasoning"
+    if status == "final_answer":
+        return "finalize"
+    return "unsupported"
+```
+
+Source: [backend/app/services/ai_agent/langgraph_workflow/edges.py](../../backend/app/services/ai_agent/langgraph_workflow/edges.py). Excerpt from the surrounding class or function.
+
+```python
+def _should_continue_after_tools(self, state: AgentState) -> str:
+    """Internal helper for should continue after tools."""
+    if state.get("status") == "unsupported":
+        return "unsupported"
+    if state.get("status") == "final_answer":
+        return "finalize"
+    if int(state.get("stepCount") or 0) >= int(state.get("maxSteps") or AGENT_MAX_STEPS):
+        return "unsupported"
+    return "ai_agent"
+```
+
+The agent writes a structured `status`; Python code decides what that status permits next. `tool_call` routes to execution, `answer_draft` routes to the writer, and an unrecognized status routes to `unsupported`. After a tool runs, `stepCount` and `maxSteps` prevent an endless loop. The verifier has a separate review-cycle limit.
+
+`AgentState` also carries `question`, `evidence`, `references`, `toolTrace`, `nextAction`, and `verification` (see [workflow_state.py](../../backend/app/services/ai_agent/workflow_state.py)). This lets a multi-step investigation use earlier observations and retain an audit trail.
+
+### 4. Validate a requested action before invoking its tool
+
+Source: [backend/app/services/ai_agent/langgraph_workflow/nodes.py](../../backend/app/services/ai_agent/langgraph_workflow/nodes.py). Excerpt from the surrounding class or function.
+
+```python
+action = state.get("nextAction") or {}
+tool_name = str(action.get("tool") or "").strip()
+tool = self.tool_map.get(tool_name)
+args = action.get("args") if isinstance(action.get("args"), dict) else {}
+args = self._ground_incident_system_reference(context, tool_name, args)
+reason = str(action.get("reason") or "Selected by LangGraph tool loop.").strip()
+
+decision = self.execution_guard.validate(tool_name, tool, args)
+source = self._tool_trace_source(tool_name, decision.metadata)
+```
+
+The tool node looks up the requested name in the registered `tool_map`, extracts structured arguments, grounds the system reference, and asks the execution guard whether the action is allowed. The omitted rejection branch records an error and returns an unsupported state. Later checks reject stale system IDs and avoid repeating successful graph calls; only then does the node run `tool.invoke(args)` and record the result.
+
+**How to explain it in an interview:** "I define typed backend tools, register them with LangChain, and use LangGraph nodes and conditional edges to coordinate selection, execution, writing, and verification. The model proposes the next action; backend code validates it, records evidence, and enforces stopping limits."
+
 ## Contents
 
+- [Repository code walkthrough: tools, state, and graph edges](#repository-code-walkthrough-tools-state-and-graph-edges)
 - [Interview lens: explain the design before the implementation](#interview-lens-explain-the-design-before-the-implementation)
 - [What “agentic workflow” means here](#what-agentic-workflow-means-here)
 - [Why LangGraph](#why-langgraph)

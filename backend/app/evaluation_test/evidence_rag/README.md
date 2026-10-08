@@ -18,7 +18,13 @@ Use `POST /api/evidence/search` with the question to find the real `sourceId` va
 For `answer` cases, `expectedAnswerSpans` are the short factual phrases that
 must occur in the generated answer. Use a distinctive phrase such as `30
 seconds`, not a whole evidence paragraph: the model may safely paraphrase the
-source. Matching normalizes whitespace.
+source. Matching normalizes case and whitespace and checks substring presence,
+not equality with the entire answer. Extra surrounding text does not fail a
+case. Paraphrases such as `half a minute` versus `30 seconds` can still fail
+literal phrase matching; use short required facts rather than whole paragraphs.
+Do not use whole-text similarity as a pass threshold or loosen assertions just
+to accept unrelated answers. Phrase coverage does not verify semantic correctness,
+contradictions, or whether additional generated claims are supported.
 
 For `insufficient_evidence` cases, leave `expectedSourceIds`, `expectedChunkIds`, and `expectedAnswerSpans` empty. These cases measure whether the system avoids confident but unrelated answers.
 
@@ -137,7 +143,12 @@ The live pytest output prints one compact comparison per case: question,
 expected answer, the returned source ID, the Rank-1 chunk used for generation,
 its semantic, lexical, and hybrid scores, and the generated answer. When no
 chunk is returned, the source and all three scores are explicitly unavailable.
-A failure reason is shown only for failed cases.
+A failure reason is shown only for failed cases. Every retrieved rank also
+prints expected-phrase coverage (`none`, `partial`, `full`, or `unlabelled`),
+matched/expected phrase counts, found and missing phrases, text character count,
+and source/chunk IDs. Retrieval assertions and generated-answer phrase checks
+are displayed separately. Lower-ranked hits remain diagnostic and do not turn
+a Rank-1 failure into a passing case.
 
 ## Inspect a result
 
@@ -149,6 +160,24 @@ when applicable. `retrievedRank1` preserves the exact text, source ID, chunk
 ID, filename, citation, section, and the same three scores. The hybrid score is
 relative to that query's candidate set, not a confidence percentage. Keep the
 report private because it contains internal evidence and model output.
+
+`retrievedTopK` now preserves each passage's text, section, scores, and phrase
+coverage. `firstFullAnswerRank` identifies the first individual chunk containing
+all required phrases; it is `null` when none does, including no-answer cases
+without phrase labels. This differs from `expectedSourceRank`: the right source
+can return a passage that does not contain the answer. `generatedAnswerCoverage`
+shows found/missing phrases in the model output; `retrievalPassed` reflects source,
+chunk, and citation assertions, while `generationPassed` reflects model-call
+success and generated-answer checks. Neither is a claim-level grounding verdict.
+
+For example, `Rank 1: answer=full (2/2 phrases)` with a failed generation check
+means the supplied text contains the required phrases but the generated answer
+does not. Inspect the wording and omissions before changing chunking. A full
+hit only at Rank 3 suggests an ordering issue. Partial hits across several ranks
+suggest fragmented context, but the Rank-1 generator never sees those other
+chunks. Character count makes long context visible; it is not a measured noise
+ratio. Shorter chunking or bounded context extraction should be evaluated on
+selected documents only after confirming that excess context is the problem.
 
 The generated answer comes from a real configured-model call, and a failed
 model call fails the case rather than being hidden. It uses no graph/dependency

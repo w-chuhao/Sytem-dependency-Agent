@@ -224,17 +224,6 @@
   justify-content: flex-end;
 }
 
-.graph-workspace-with-sessions {
-  grid-template-columns: 240px minmax(0, 1fr);
-  align-items: start;
-}
-
-.graph-workspace-main {
-  display: grid;
-  gap: 14px;
-  min-width: 0;
-}
-
 .graph-status-row {
   justify-content: space-between;
 }
@@ -261,13 +250,6 @@
 .dot.affected {
   background: var(--cy-node-affected-bg);
   border: 1px solid var(--cy-node-affected-border);
-}
-
-.graph-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 14px;
-  align-items: start;
 }
 
 /* Dedicated CSV import workflow guide. */
@@ -323,8 +305,6 @@
 /* Collapse dense route layouts on narrower screens. */
 @media (max-width: 1100px) {
   .dashboard-header,
-  .graph-layout,
-  .graph-workspace-with-sessions,
   .workflow-strip {
     grid-template-columns: 1fr;
   }

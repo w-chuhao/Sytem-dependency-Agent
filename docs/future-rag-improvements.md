@@ -1,39 +1,48 @@
-Your RAG foundation is already substantially better than a basic “chunk → embed → top-k” system: it has asynchronous evidence ingestion, citeable chunks, Postgres full-text + pgvector hybrid search, scoped system filters, and a LangGraph evidence tool. The highest-value work is now to make those components document-aware, measurable, and enforceably grounded.
-exploration_summary:
-  depth: thorough
-  relevant_files:
-    - backend/app/services/evidence/document_processor.py
-    - backend/app/services/evidence/retrieval.py
-    - backend/app/repositories/evidence_repository.py
-    - backend/app/services/graph_chat/chat_service/service.py
-    - backend/app/services/graph/graph_chat_support.py
-    - backend/app/services/memory/long_term/online_evaluation/gate.py
-    - backend/tests/test_evidence_document_rag.py
-    - backend/tests/test_retrieval_evaluation.py
-  existing_patterns:
-    - Backend-owned, typed retrieval tools; no model-written SQL/Cypher.
-    - Hybrid retrieval and citeable evidence chunks already exist.
-    - Graph chat has an answer verifier and long-term-memory relevance gate.
-  risks_or_gaps:
-    - Uploaded evidence uses uniform character-estimated chunking, not semantic/document-type chunking.
-    - The evidence-RAG benchmark now simulates a Rank-1 document-only answer and measures generated-answer spans and abstention; full LangGraph and claim-level grounding evaluation still do not exist.
-    - Source version/freshness/validity metadata is not searchable or enforced.
-    - Verification is answer-level and permissive on unavailable/unknown memory verification.
-  smallest_safe_plan:
-    - Establish a labeled evaluation baseline before changing retrieval defaults.
-    - Improve ingestion metadata/chunk representations, then retrieval and grounding.
-  suggested_tests:
-    - Retrieval benchmark, source/version filtering, reranking, sufficiency routing, and claim-to-citation verification.
-What exists today
+# RAG Progress and Improvement Roadmap
+
+The current RAG implementation includes asynchronous evidence ingestion,
+citeable chunks, Postgres full-text plus pgvector hybrid search, scoped system
+filters, a LangGraph evidence tool, and an implemented baseline evaluation
+harness. Source metadata capture and version lifecycle filtering are deferred
+for now. The next priority is retrieval quality using the existing benchmark
+and stored chunks; document-aware chunking follows when coverage failures
+justify reprocessing.
+
+## Current progress (2026-10-05)
+
+V1 is complete; V2 is partially complete. The baseline test harness is already
+implemented and should be reused for comparisons. Private case files and
+reports can remain outside this checkout; their absence here does not imply
+the baseline test is missing. This progress update does not assert a measured
+accuracy score, case count, or deployment result.
+
+### Current priority decision
+
+Defer normalized source metadata capture, version/effective-date filtering,
+and current-approved-version selection. These are still useful future work
+when revised or conflicting documents become a demonstrated problem; they
+are not prerequisites for ranking, chunking, or grounding improvements.
+Keep existing scope, system/source, active-source, and optional metadata
+filters in place.
+
+Start with V4 ranking experiments on existing chunks, guided by baseline
+misses. Move V3 chunking ahead of ranking if the expected answer is absent
+from candidates or split across chunk boundaries. V1-V6 labels describe
+capabilities, not a mandatory execution order.
+
+## What exists today
 - DOCX extraction preserves heading hierarchy, tables, sections, and citations; PDF extraction is page-based. However, splitting is still a uniform default of roughly 150 estimated tokens with overlap, not semantic unit-aware per document class. Also, the current implementation uses pypdf and python-docx, not Docling. [document_processor.py](C:\\Users\\86159\\Documents\\HTX\\system_dependency\\backend\\app\\services\\evidence\\document_processor.py)
 - Hybrid search combines pgvector similarity and Postgres full-text search with a fixed normalized 0.6 semantic / 0.4 lexical score. P1-P3 filter structural chunks, reject semantic-only candidates below `0.30`, and bound automatic evidence retrieval, but there is still no reranker, identifier-specific boost, freshness weighting, or version filtering. [retrieval.py](C:\\Users\\86159\\Documents\\HTX\\system_dependency\\backend\\app\\services\\evidence\\retrieval.py)
-- The query is correctly scoped to active sources and can filter by associated systems/source ID, but source metadata is stored as JSON and is not used for validity, version, category, environment, or date filtering. [evidence_repository.py](C:\\Users\\86159\\Documents\\HTX\\system_dependency\\backend\\app\\repositories\\evidence_repository.py)
+- Retrieval is scoped to active sources and can filter by associated systems/source ID. Optional `documentType`, `lifecycleStatus`, and exact `sourceDate` filters are implemented through the API, agent tool, service, repository, and evaluation cases. They use JSON source metadata, with category and application source-status fallbacks. Normalized source columns, version/environment/effective-date filters, and current-version enforcement remain planned. See [retrieval.py](../backend/app/services/evidence/retrieval.py) and [evidence_repository.py](../backend/app/repositories/evidence_repository.py).
+- Normal upload creation stores classification, category, preview, and system candidates, but does not populate reviewed source dates, document lifecycle status, or source-level versions. Document-profile chunks can contain extracted version facts, but those are not source-level version filters. Application source status `active` does not establish that a document is the current approved version. See [service.py](../backend/app/services/evidence/service.py).
 - The agent can call searchUploadedEvidence and carries citations into its references. [evidence_search.py](C:\\Users\\86159\\Documents\\HTX\\system_dependency\\backend\\app\\services\\ai_agent\\tools\\evidence_search.py)
 - There is a strong long-term-memory evaluation gate, but it is not the same as document-RAG evaluation. More importantly, when verification is unavailable—or a judgment is unknown—the implementation may retain plausible memories as unverified advisory context unless fail-closed is configured. That is a sensible availability tradeoff, but not the strict “unsupported claims must be removed” posture described in the slides. [gate.py](C:\\Users\\86159\\Documents\\HTX\\system_dependency\\backend\\app\\services\\memory\\long_term\\online_evaluation\\gate.py)
-- You have a 100-case retrieval benchmark for long-term memory and an opt-in uploaded-evidence benchmark. The latter retrieves Rank 1, generates a document-only answer, measures source recall at one, expected-answer-span coverage, and abstention, and writes a compact JSON comparison artifact. It does not evaluate the full application answer or claim-to-citation grounding. [test_evidence_rag_evaluation.py](C:\\Users\\86159\\Documents\\HTX\\system_dependency\\backend\\tests\\test_evidence_rag_evaluation.py)
-Recommended implementation plan
-1. Expand the evidence-RAG baseline before tuning anything
-The opt-in evaluation harness now provides the initial baseline. Grow its human-reviewed case file toward 75–150 questions drawn from incident reports, profiles, runbooks/manuals, FAQs, and genuinely empty scoped-retrieval cases.
+- The separate long-term-memory benchmark and opt-in uploaded-evidence baseline harness are implemented. The evidence harness retrieves top-K candidates, generates an answer from Rank 1 only, and reports source Recall@1/3/5, MRR, generated-answer span coverage, and strict zero-result-plus-abstention accuracy. It writes a compact JSON comparison artifact. It does not evaluate the full LangGraph answer, automatic conversational rewriting, or claim-to-citation grounding. See [evaluation README](../backend/app/evaluation_test/evidence_rag/README.md).
+
+## Recommended implementation plan
+
+1. Reuse and expand the existing evidence-RAG baseline
+The baseline harness is complete; a replacement evaluator is not the next task. Reuse existing cases and reports for before/after comparisons, and grow the human-reviewed case file toward 75–150 questions drawn from incident reports, profiles, runbooks/manuals, FAQs, and genuinely empty scoped-retrieval cases.
 Each case should record:
 - Question and conversational variant
 - Required answer span and, once reviewed, expected source
@@ -51,6 +60,8 @@ grounding/unsupported-claim rate, and latency. Keep the current long-term-memory
 benchmark separate from this document-RAG benchmark.
 This turns chunk-size, hybrid-weight, embedding, and reranker decisions into measured choices rather than intuition.
 2. Upgrade ingestion into typed, hierarchical knowledge
+Source lifecycle/version metadata in the following target contract is deferred;
+section/page provenance and chunk context can be improved independently.
 Extend the source and chunk contracts with first-class fields—not only JSON metadata—for:
 - document_type, system_ids, environment, severity
 - version, lifecycle status, effective-from/to, source date
@@ -66,7 +77,7 @@ Keep raw text/source files as Bronze, extracted text and metadata as Silver, and
 3. Make hybrid retrieval accuracy-oriented
 Retain EvidenceRetrievalService as the single backend boundary, then improve its internals:
 1. Build a deterministic retrieval intent from the query, resolved systems, source type, date/version hints, and conversation context.
-2. Apply metadata/status/version filters first.
+2. Preserve existing scope, active-status, and optional metadata filters before ranking. Add version filtering only when the deferred lifecycle work resumes.
 3. Retrieve lexical and vector candidates independently.
 4. Use reciprocal-rank fusion or calibrated scores rather than per-request max normalization.
 5. Add explicit exact boosts for error codes, system IDs, component names, versions, config keys, and ticket IDs.
@@ -94,13 +105,14 @@ The current graph verifier is useful, but document answers need stronger, struct
 This should coexist with your rule that Neo4j remains the source of truth for current topology and current impact, while documents and memory are historical/explanatory evidence.
 6. Roll out in measured increments
 Suggested sequence:
-1. Evidence-RAG benchmark and telemetry.
-2. Source metadata/version lifecycle plus document-type chunking.
-3. Retrieval intent + filtering + fusion calibration.
-4. Reranker behind a feature flag.
+1. Reuse the existing evidence-RAG baseline and classify its misses.
+2. Compare fusion and exact-identifier ranking on existing stored chunks.
+3. Evaluate bounded reranking behind a feature flag when candidates contain the answer but ordering is weak.
+4. Improve document-type chunking and parent context when coverage is weak; move this earlier if baseline misses require it.
 5. Conversation rewrite and sufficiency-driven graph/document routing.
 6. Claim-to-citation grounding verifier.
 7. Production monitoring: acceptance, correction, unsupported-claim, no-answer, retrieval failure, and latency metrics.
+8. Revisit source metadata/version lifecycle when stale or conflicting documents become a demonstrated problem.
 For each stage, promote only if it improves benchmark accuracy and does not create unacceptable latency or false-confidence regressions.
 The key architectural recommendation is: keep graph facts, document evidence, current telemetry, and long-term memory as separate typed evidence sources. Your LangGraph workflow is already positioned to do this well; the next step is making retrieval selection and answer acceptance more deterministic and measurable.
 
@@ -121,27 +133,35 @@ verification remain separate from this roadmap status.
 
 ### V2 — measurable retrieval baseline and typed source metadata
 
-Goal: make retrieval changes measurable and make document lifecycle facts
-filterable before changing ranking.
+Goal: make retrieval changes measurable and eventually make document lifecycle
+facts filterable. Lifecycle work is currently deferred and does not block ranking.
 
-Status: the evaluator, discovery-to-strict source-labeling workflow,
-company-local case-file process, and P1-P3 precision controls are in place.
-The evaluator now compares the generated document-only answer with its single
-Rank-1 input. Normalized metadata fields and retrieval filters have not been
-implemented yet.
+Status: partially complete. The baseline evaluator, discovery-to-strict
+source-labeling workflow, company-local case-file process, and P1-P3 precision
+controls are implemented. The evaluator compares the generated document-only
+answer with its single Rank-1 input and reports top-K source retrieval metrics.
+Optional document-type, lifecycle-status, and source-date filters already work
+against JSON metadata. Reviewed metadata capture in upload confirmation,
+normalized source fields, and version/effective-date enforcement remain open
+and are explicitly deferred. Steps 3-4 below describe that deferred work.
 
-1. Build a company-local reviewed evaluation set of 75–150 cases, including
+1. Reuse the existing baseline tests and grow the company-local reviewed
+   evaluation set toward 75–150 cases, including
    document-owner questions, runbook questions, incident facts, ambiguous
    follow-ups, dependency-plus-document questions, and true no-answer cases.
 2. Record the answer span, system association, document category,
    version/status/date requirements, and whether graph evidence is required.
    Add expected source IDs after discovery results are reviewed; only those
    labeled cases contribute to source-recall metrics.
-3. Add normalized source metadata fields for document type, environment,
-   version, lifecycle status, effective dates, source date, and authority.
-   Keep the original JSON metadata for compatibility during migration.
-4. Add optional retrieval filters for those fields without changing existing
-   callers or default search behavior.
+3. Capture and validate reviewed document type, source date, version, and
+   document lifecycle status during upload preview/confirmation. Keep document
+   lifecycle separate from application source status and leave unknown dates
+   or versions unset rather than inferring approval or currency.
+4. Add normalized fields and optional version/effective-date filters
+   incrementally, retaining the existing JSON metadata and filter contract for
+   compatibility. Environment and authority can follow when real use cases
+   require them. Define explicit current-version selection before claiming
+   that a retrieved document is current.
 5. Promote only if Recall@1, generated-answer span coverage, strict no-result
    and abstention accuracy,
    and latency meet the recorded V1 baseline.
@@ -158,7 +178,7 @@ as uniform text.
 3. Store parent/child chunk identity and section/page/table provenance.
 4. When a child is retrieved, return a bounded parent context window while
    citing the child’s precise location.
-5. Re-ingest only selected evaluation documents first; compare against V2
+5. Re-ingest only selected evaluation documents first; compare against the existing baseline
    before a wider re-index.
 
 ### V4 — accuracy-oriented retrieval
@@ -174,7 +194,8 @@ filters.
 4. Add deterministic exact-match boosts for system IDs, error codes, versions,
    ticket IDs, component names, and configuration keys.
 5. Put reranking behind a feature flag: rerank only a bounded candidate set and
-   compare it against V3 with the same evaluation cases and latency budget.
+   compare it against the existing baseline with the same evaluation cases and
+   latency budget. V3 re-ingestion is not a prerequisite for ranking experiments.
 
 ### V5 — conversational retrieval and evidence sufficiency
 
@@ -210,6 +231,25 @@ Goal: make final answers explicitly supportable and continuously measurable.
 
 ## Recommended next change
 
-Run and preserve the compact Rank-1 baseline first, then continue V2 with the
-normalized metadata/filter contract. Treat a reranker as a later,
-feature-flagged option only when the measured misses justify it.
+Improve ranking on existing chunks first, using the existing baseline. The
+current ranker uses per-query maximum normalization and a fixed 0.6 semantic /
+0.4 lexical blend. Compare that baseline with reciprocal-rank fusion and
+bounded exact-match boosts for error codes, ticket IDs, and configuration keys.
+Keep scope checks, relevance rejection, profile handling, and citations intact.
+Ranking-only changes do not require document re-ingestion.
+
+Inspect answer-bearing chunks as well as source Recall@1/3/5 and MRR: retrieving
+the correct source can still return the wrong passage. A correct chunk below
+Rank 1 suggests an ordering problem; evaluate a bounded reranker only if simpler
+ranking changes do not resolve it. Keep each experiment independently switchable
+and compare answer-span coverage, abstention, and separately recorded latency.
+
+If answers are missing or split across chunks, prioritize paragraph/section-aware
+chunking and bounded neighboring or parent context instead. Preserve page,
+section, and table citations. Re-chunk/re-embed selected evaluation documents
+first, retaining a fallback before any wider reprocessing.
+
+Next, evaluate conversational query rewriting and claim-to-citation grounding.
+The current Rank-1 document-only benchmark does not prove full-workflow,
+multi-chunk synthesis, or conversational correctness; add targeted evaluation
+for those behaviors while retaining the existing baseline.

@@ -27,6 +27,11 @@ export function useGraphWorkspace() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState("");
   const cyRef = useRef(null);
+  const [cyInstance, setCyInstance] = useState(null);
+  const onCyReady = useCallback(cy => {
+    cyRef.current = cy;
+    setCyInstance(current => current === cy ? current : cy);
+  }, []);
   const cyTheme = useState(() => readCyTheme())[0];
 
   const {
@@ -87,6 +92,16 @@ export function useGraphWorkspace() {
     [inspectionFactory]
   );
   const clearInspection = useCallback(() => setInspected(null), []);
+  const clearSelectedSystem = useCallback(() => {
+    setSelected("");
+    clearInspection();
+  }, [clearInspection]);
+  const focusSelectedSystem = useCallback(() => {
+    const cy = cyRef.current;
+    if (!cy || cy.destroyed() || !selected) return;
+    const node = cy.getElementById(selected);
+    if (node.length) cy.fit(node.closedNeighborhood(), 70);
+  }, [selected]);
 
   const fitGraphAction = useCallback(action => {
     const cy = cyRef.current;
@@ -233,8 +248,8 @@ export function useGraphWorkspace() {
   ]);
 
   useEffect(() => {
-    const cy = cyRef.current;
-    if (!cy) return;
+    const cy = cyInstance;
+    if (!cy || cy.destroyed()) return;
 
     const handleNodeTap = event => {
       const id = event.target.data("id");
@@ -266,7 +281,7 @@ export function useGraphWorkspace() {
       cy.off("tap", "edge", handleEdgeTap);
       cy.off("tap", handleCanvasTap);
     };
-  }, [clearInspection, inspectEdge, inspectNode]);
+  }, [clearInspection, cyInstance, inspectEdge, inspectNode]);
 
   return {
     dashboardProps: { graph, activeMatchCount, selected },
@@ -275,6 +290,10 @@ export function useGraphWorkspace() {
       elements,
       stylesheet,
       cyRef,
+      onCyReady,
+      onClearSelectedSystem: clearSelectedSystem,
+      onFocusSelectedSystem: focusSelectedSystem,
+      onChatGraphAction: applyChatGraphAction,
       resetGraphState,
       inspected,
       queryMode,

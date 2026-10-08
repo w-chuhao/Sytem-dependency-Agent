@@ -26,6 +26,11 @@ Roadmap, not yet fully implemented:
 
 - Kubernetes discovery workers.
 - Logs, metrics, traces, alerts, and incident stores.
+- A LangGraph multi-agent incident workflow with one supervisor and bounded
+  Kubernetes-diagnosis, evidence-analysis, reasoning, verification,
+  remediation-proposal, and memory-curation specialists. Telemetry ingestion,
+  detection, database queries, and action execution remain deterministic
+  backend responsibilities.
 - Richer chat-ops delivery through external messaging channels, extending the
   current Telegram adapter toward alerts, suggestions, and user queries, with
   Microsoft Teams as a later enterprise channel.
@@ -35,6 +40,9 @@ Roadmap, not yet fully implemented:
   retrieval, indexed filtering, aggregations, log-style search, and high-volume
   evidence retrieval over runbooks, incidents, tickets, logs, and investigation
   artifacts.
+- Docling behind a backend-owned conversion interface for OCR, layout, and
+  table-sensitive documents, with native PDF/DOCX parsing retained as a
+  lightweight fallback and evaluation baseline.
 - If OpenSearch is unavailable, a Plan B RAG path can use Postgres full-text
   search plus `pgvector` over curated runbook, incident, investigation,
   Loki-finding, and Prometheus-finding summaries while Loki and Prometheus keep

@@ -38,6 +38,33 @@ work, and explain that inclusion in the README.
 
 ## Current revision families
 
+### Graph chat workspace
+
+- `R2` (current): `company_graph_chat_workspace_r2_2026-10-07.zip`.
+  Narrow additive overlay requiring workspace R1 and its existing AI-agent
+  R1–R5, evidence-classification R5 and graph-highlighting R1 prerequisites.
+  Two production files stack the full-width graph above a full-width bounded
+  chat panel, retaining the pinned composer and R1 controls. Inspect properties
+  scrolls to the Inspector. The horizontal divider is no longer used. Preflight
+  checks the exact components/graph location to catch misplaced UI files.
+  Tests, backend files, settings and data are excluded. Local and isolated
+  company builds/tests passed; browser checks used mocked APIs. Live deployment
+  is unconfirmed; compare and copy individual paths, then rebuild only frontend.
+
+- `R1`: `company_graph_chat_workspace_r1_2026-10-06.zip`.
+  First revision in this family; narrow additive frontend overlay, not cumulative.
+  Requires AI-agent orchestration R1–R5, their existing evidence-first/classification
+  R5 baseline, and graph failure-highlighting R1 (or verified equivalent merges).
+  Twelve production files introduce a resizable graph/chat split, pinned composer,
+  Chat/Inspector tabs, saved-session dropdown, collapsed tool details and mobile
+  stacking. Cytoscape listeners reconnect after route remounts. R5 presentation
+  is preserved in replaced files; its result/explanation helpers are prerequisites
+  and excluded. The earlier evidence-import R3 package remains separate.
+  FILES_TO_COPY.txt, hashes, read-only preflight and staging instructions accompany
+  the loose folder and ZIP. No tests, backend files, settings, dependencies, data
+  or deployment configuration are included. Isolated company frontend build and
+  all 11 tests passed; live deployment is unconfirmed.
+
 ### Graph failure highlighting
 
 - `R1` (current):
@@ -58,9 +85,20 @@ work, and explain that inclusion in the README.
 - `R1`: `company_evidence_separate_ingestion_summary_status_r1_2026-09-08.zip`
   separates ingestion and AI-summary status streams, but is not cumulative
   because it omits R5 CSS.
-- `R2` (current cumulative frontend revision):
+- `R2` (cumulative frontend baseline):
   `company_evidence_r5_frontend_status_placement_r2_2026-09-08.zip` includes
   the hook, panel, and R5 CSS together. Use this rather than R1 for this family.
+- `R3` (current additive compact-review UI):
+  `company_evidence_compact_review_ui_r3_2026-10-06.zip` contains four production
+  frontend files: the company-adapted import panel, compact section review,
+  review model, and stylesheet. It preserves evidence-import R1/R2 status
+  placement and evidence-memory R1–R4 multi-source/subject-system behavior.
+  It requires those earlier baselines and evidence-classification R5, or verified
+  equivalent merged behavior. Memory promotion is collapsed below review;
+  sections paginate and support individual editing and additive bulk assignment.
+  It includes file-first instructions, hashes and read-only preflight; tests,
+  backend code, hooks, API clients, settings and data are excluded. The matching
+  company snapshot is a preparation candidate, not confirmed live deployment.
 
 ### Evidence memory subject systems and mixed-source reuse
 
@@ -149,13 +187,23 @@ work, and explain that inclusion in the README.
   lifecycle, and source-date filters, Recall@1/3/5, mean reciprocal rank, and
   a pytest-independent private benchmark runner. It is not cumulative and
   contains no tests, filled cases, reports, secrets, configuration, or data.
-- `R16` (current evaluator-only transfer):
+- `R16` (evaluator-only transfer):
   `company_evidence_rag_evaluator_only_r16_2026-09-30.zip`.
   This narrow, non-cumulative repackage requires R5–R15 in the live checkout.
   It carries the R15 evaluator's three Python modules and the matching pytest
   entrypoint, explicitly requested for transfer, but no retrieval/service/API
   changes. It cannot add top-K or filter support to a pre-R15 checkout. It
   contains no private cases, reports, secrets, model settings, or data.
+- `R17` (current answer-coverage diagnostics transfer):
+  `company_evidence_rag_answer_coverage_r17_2026-10-05.zip`.
+  This narrow additive overlay requires R5-R16 (or verified equivalent merged
+  state). It contains only the updated evaluator runner and new phrase-coverage
+  helper, with file-first instructions, manifest, and standard-library preflight.
+  It exposes per-rank full/partial/none coverage, full passage text, missing
+  phrases, the first full-answer rank, and separate retrieval/generation checks.
+  Retrieval, prompts, Rank-1 scoring, and stored chunks are unchanged. Tests
+  remain in company_code/ and are excluded from the ZIP. No private cases,
+  reports, credentials, settings, or data are included. Deployment is unconfirmed.
 
 ### Qwen3 consolidated fresh-database schema
 

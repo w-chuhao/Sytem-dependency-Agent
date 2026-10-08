@@ -4,8 +4,120 @@
 
 This guide consolidates the original in-depth RAG material with the newer implementation examples. It keeps the conceptual explanations, sample records, detailed design choices, and end-to-end operational pipeline. The complete pipeline combines Docling conversion and native-parser fallbacks, Silver/Gold lineage, OpenSearch hybrid retrieval, Postgres/pgvector memory and fallback retrieval, and live observability evidence. For HTTP handlers and subsequent database/model calls, see the [evidence API scenarios](api-design-and-request-flows.md#path-4-evidence-upload-ingestion-and-retrieval-api).
 
+## Repository code walkthrough: preparing and retrieving evidence
+
+These examples show the current local Postgres/pgvector evidence path. The broader completed-architecture scenario below also discusses Docling, OpenSearch, and parent-child retrieval; those integrations are not demonstrated by these snippets. Each block is copied from the repository with surrounding setup omitted where indicated.
+
+### 1. Split extracted text into bounded, overlapping chunks
+
+Source: [backend/app/services/evidence/document_processor.py](../../backend/app/services/evidence/document_processor.py). Excerpt from the surrounding class or function.
+
+```python
+def _conservative_chunks(self, text: str, filename: str, metadata: dict[str, Any]) -> list[EvidenceChunk]:
+    """Bound chunks conservatively without a local tokenizer or model download."""
+    if self._is_structural_only(text):
+        return []
+    normalized = " ".join(str(text or "").split())
+    if not normalized:
+        return []
+    target_chars = self.token_target * 3
+    overlap_chars = self.token_overlap * 3
+    chunks: list[EvidenceChunk] = []
+    start = 0
+    while start < len(normalized):
+        end = min(len(normalized), start + target_chars)
+        if end < len(normalized):
+            boundary = normalized.rfind(" ", start, end)
+            if boundary > start:
+                end = boundary
+        text_chunk = normalized[start:end].strip()
+        if text_chunk:
+            chunks.append(EvidenceChunk(text_chunk, self._approximate_token_count(text_chunk), {
+                **metadata,
+                "filename": filename,
+            }))
+        if end >= len(normalized):
+            break
+        start = max(start + 1, end - overlap_chars)
+    return chunks
+```
+
+A **chunk** is a small unit of evidence that can be embedded, searched, and cited. This implementation removes empty or structural-only content, normalizes whitespace, bounds chunk size, and moves a split back to a word boundary. `end - overlap_chars` carries some text into the next chunk so a fact near the split has a better chance of retaining its context. `max(start + 1, ...)` guarantees forward progress.
+
+The processor defaults to a target of 150 approximate tokens and overlap of 20. Multiplying by three is a conservative character estimate, not an exact tokenizer count. Metadata travels with each `EvidenceChunk`, preserving filename and available page, heading, table, and extraction provenance. This example is overlapping chunking rather than a parent-child retrieval implementation.
+
+### 2. Embed chunks and preserve their source and citation
+
+Source: [backend/app/services/evidence/service.py](../../backend/app/services/evidence/service.py). Excerpt from the surrounding class or function.
+
+```python
+embedding = self.embedding_client.embed_text(text, "evidence chunk embedding")
+expected_dimensions = int(getattr(self.settings, "ai_embedding_dimensions", 768))
+if len(embedding) != expected_dimensions:
+    raise RuntimeError(f"Evidence embedding must contain {expected_dimensions} dimensions; received {len(embedding)}.")
+citation = self._citation_label(source["original_filename"], index, metadata)
+chunks.append({"id": uuid4(), "source_id": source["id"], "chunk_index": index, "chunk_text": text, "citation_label": citation, "token_count": token_count, "metadata": metadata, "embedding_provider": "configured", "embedding_model": self.settings.ai_embedding_model, "embedding": embedding})
+```
+
+After the loop, the same service stores the batch and completes the job:
+
+```python
+self.repository.insert_chunks(chunks)
+self.repository.update_job(job["id"], "indexing", status="completed", record_count=len(extracted["rows"]), chunk_count=len(chunks))
+self.repository.set_source_status(source["id"], "active")
+```
+
+This excerpt sits inside the ingestion job's loop over extracted chunks. An **embedding** is the numerical representation used for semantic matching. The service checks its dimension before storage so vectors match the configured database schema. Each record stores the original text, source ID, metadata, embedding model, and citation label; the vector supplements the evidence rather than replacing it.
+
+After inserting chunks, the service marks the job completed and the source active. Retrieval restricts candidates to active sources. Keeping source identity and citation data beside the vector lets the eventual answer point back to inspectable evidence.
+
+### 3. Retrieve semantic and lexical candidates within a bounded scope
+
+Source: [backend/app/services/evidence/retrieval.py](../../backend/app/services/evidence/retrieval.py). Excerpt from the surrounding class or function.
+
+```python
+normalized_filters = self._normalize_filters(filters)
+bounded_limit = max(1, min(20, int(limit or self.default_limit)))
+embedding = self.embedding_client.embed_text(normalized_query, "evidence retrieval query")
+if len(embedding) != self.embedding_dimensions:
+    raise RuntimeError(f"Evidence retrieval requires {self.embedding_dimensions}-dimension embeddings; received {len(embedding)}.")
+candidates = self.repository.search_hybrid_chunks(
+    scope_id=scope_id,
+    query=normalized_query,
+    embedding=embedding,
+    system_ids=[item.strip() for item in (system_ids or []) if str(item).strip()],
+    source_id=source_id,
+    filters=normalized_filters,
+    candidate_limit=max(bounded_limit * 4, 20),
+)
+return self._rank(candidates, normalized_query)[:bounded_limit]
+```
+
+The query is embedded with the same configured vector dimension. `scope_id`, system IDs, optional source ID, and allowlisted metadata filters narrow the search. The service requests more candidates than it will return, then ranks and truncates them to a limit capped at 20.
+
+The repository owns parameterized SQL. Its semantic branch uses pgvector cosine distance (`<=>` on stored `halfvec` embeddings); its lexical branch uses Postgres full-text search (`websearch_to_tsquery` and `ts_rank_cd`). It merges candidates from both branches before service ranking; see [evidence_repository.py](../../backend/app/repositories/evidence_repository.py).
+
+**Semantic retrieval** helps with paraphrases; **lexical retrieval** helps with exact names and error strings. Ranking normalizes scores within the candidate set and weights semantic score at 0.6 and lexical score at 0.4, with a profile bonus for explicit document-profile questions. These are ranking heuristics, not probabilities that an answer is correct.
+
+### 4. Reject weak matches and return citeable evidence
+
+Source: [backend/app/services/evidence/retrieval.py](../../backend/app/services/evidence/retrieval.py). Excerpt from the surrounding class or function.
+
+```python
+def _has_minimum_relevance(self, semantic: float, lexical: float) -> bool:
+    """Reject candidates with neither an exact-term match nor a usable semantic match."""
+    return lexical > 0 or semantic >= self.MINIMUM_SEMANTIC_SCORE
+```
+
+The semantic threshold is currently `0.30`; a positive lexical score also passes this gate. Ranking additionally excludes structural-only chunks and profile chunks when the question does not ask for profile facts. These checks reduce irrelevant context, but they do not establish that a passage fully answers the question.
+
+Results contain text, `chunkId`, `sourceId`, citation, filename, page/section metadata, and score diagnostics. The agent's evidence-search tool can collect them for the writer and verifier. Retrieval supplies candidate support; generation and verification must still keep claims within that support.
+
+**How to explain it in an interview:** "I preserve extracted text and provenance, split it into bounded overlapping chunks, embed it, and store both vectors and citations. At question time I combine scoped semantic and full-text retrieval, filter weak matches, and give the agent evidence it can cite and verify."
+
 ## Contents
 
+- [Repository code walkthrough: preparing and retrieving evidence](#repository-code-walkthrough-preparing-and-retrieving-evidence)
 - [RAG explained from first principles](#rag-explained-from-first-principles)
   - [Interview lens: RAG is a knowledge lifecycle, not a vector database](#interview-lens-rag-is-a-knowledge-lifecycle-not-a-vector-database)
   - [What RAG is](#what-rag-is)

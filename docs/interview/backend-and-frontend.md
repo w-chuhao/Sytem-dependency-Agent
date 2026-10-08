@@ -12,8 +12,93 @@ The product starts as a dependency-graph application and grows into an evidence-
 - Does this resemble a previous incident, and what was learned then?
 - Which claim is supported by graph facts, current evidence, or historical memory?
 
+## Repository code walkthrough: frontend requests and backend boundaries
+
+These excerpts illustrate the current local application. They make the broader interview design below concrete without implying that every integration in the completed-architecture scenario is implemented. Read this path as: **React hook -> API client -> FastAPI route -> service -> repository**.
+
+### 1. Keep the HTTP route thin and delegate graph behavior
+
+Source: [backend/app/api/graph_routes.py](../../backend/app/api/graph_routes.py). Excerpt from the surrounding class or function.
+
+```python
+@router.get("/affected/{system_id}")
+def list_affected_systems(
+    system_id: str,
+    service: GraphService = Depends(get_graph_service),
+) -> dict[str, list[str]]:
+    """Return systems affected by propagation from the requested failed system."""
+
+    return {"affected": service.list_affected_systems(system_id)}
+```
+
+Source: [backend/app/services/graph/dependency_graph_service.py](../../backend/app/services/graph/dependency_graph_service.py). Excerpt from the surrounding class or function.
+
+```python
+def list_affected_systems(self, system_id: str) -> list[str]:
+    """Return affected systems."""
+    return self._repository.list_affected_systems(system_id)
+```
+
+The route binds the path parameter, receives a `GraphService` through FastAPI `Depends`, and returns the contract `{"affected": [...]}`. Dependency injection separates route code from service construction and allows a replacement service in tests. This service method delegates directly to its repository because it needs no extra orchestration; other service operations perform domain validation and coordination.
+
+The repository owns Neo4j queries and traversal semantics, including propagation. The route does not build Cypher. Returned values are stable system IDs that the UI can match to graph nodes.
+
+### 2. Centralize frontend requests in a typed API client
+
+Source: [frontend/src/api/graphApi.ts](../../frontend/src/api/graphApi.ts). Excerpt from the surrounding class or function.
+
+```typescript
+getAffectedSystems(systemId: string): Promise<{ affected?: string[] }> {
+  return this.requestJson<{ affected?: string[] }>(
+    `${this.graphBaseUrl}/affected/${encodeURIComponent(systemId)}`
+  );
+}
+```
+
+The method encodes the system ID safely into the URL and declares the response shape with TypeScript. Its injected `requestJson` helper handles the HTTP request. Keeping calls in `frontend/src/api` gives hooks and components one place to use the backend contract and allows request helpers to be replaced in tests.
+
+TypeScript checks how application code uses the response; the generic type does not validate arbitrary JSON at runtime. Database credentials and model-provider calls stay in the backend.
+
+### 3. Let a React hook own asynchronous loading and error state
+
+Source: [frontend/src/hooks/useGraphData.ts](../../frontend/src/hooks/useGraphData.ts). Excerpt from the surrounding class or function.
+
+```typescript
+async function loadQueryResult(loadResult, setResult) {
+  setLoading(true);
+  setError("");
+  setResult([]);
+
+  try {
+    setResult(await loadResult());
+  } catch (error) {
+    setError(error.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+async function loadAffectedSystemsForSelectedNode() {
+  await loadQueryResult(
+    () => graphDataLoader.loadAffectedSystems(selected),
+    setAffected
+  );
+}
+```
+
+`loadQueryResult` sets loading state, clears stale errors and results, awaits the request, and resets loading in `finally` whether the call succeeds or fails. `loadAffectedSystemsForSelectedNode` supplies the selected ID and the appropriate state setter, so the same loading behavior can support several graph query types.
+
+The hook uses `GraphDataLoader`, which delegates to the API client and normalizes an absent `affected` field to an empty list. React setters trigger rendering; graph action and highlighting code can then use those IDs. Fetching, rendering, and graph interaction have separate responsibilities.
+
+### 4. Explain the full request with one concrete example
+
+For a selected system `PAYMENT_API`, the hook asks its loader for affected systems. The API client sends `GET /api/graph/affected/PAYMENT_API`; FastAPI calls the service, which delegates to the Neo4j repository. The returned `affected` IDs become hook state that the graph workspace can use to highlight matching nodes. A failed query becomes error state, and the loading indicator is cleared.
+
+**How to explain it in an interview:** "The frontend sends user intent through typed API clients, and hooks manage asynchronous state. FastAPI handles the HTTP boundary, services own application behavior, and repositories own database access. Stable IDs connect the backend result to selection and highlighting in the graph UI."
+
 ## Contents
 
+- [Repository code walkthrough: frontend requests and backend boundaries](#repository-code-walkthrough-frontend-requests-and-backend-boundaries)
 - [The product idea and mental model](#the-product-idea-and-mental-model)
   - [The problem](#the-problem)
   - [The product in one minute](#the-product-in-one-minute)

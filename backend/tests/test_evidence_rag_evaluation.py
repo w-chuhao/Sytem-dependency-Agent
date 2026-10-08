@@ -187,7 +187,7 @@ def test_evidence_rag_legacy_call_without_generator_remains_readable():
     assert result["generation"]["mode"] == "compatibility_fallback"
 
 
-def test_compact_report_keeps_only_the_rank_one_comparison():
+def test_compact_report_keeps_rank_one_generation_and_top_k_coverage():
     result = {
         "caseId": "timeout", "passed": True, "question": "When should we retry?", "reason": "",
         "answerSpanDiagnostics": [{"expectedSpan": "30 seconds"}],
@@ -220,7 +220,18 @@ def test_compact_report_keeps_only_the_rank_one_comparison():
             "rank": None, "sourceId": "source-1", "chunkId": "chunk-1",
             "citation": "runbook.docx · Retry", "semanticScore": 0.8,
             "lexicalScore": 0.5, "hybridScore": 0.7,
+            "section": "Retry", "text": "Retry after 30 seconds.",
+            "answerCoverage": "full", "matchedAnswerSpans": ["30 seconds"],
+            "missingAnswerSpans": [], "matchedAnswerSpanCount": 1,
+            "expectedAnswerSpanCount": 1, "textCharacterCount": 23,
         }],
+        "firstFullAnswerRank": None,
+        "retrievalPassed": None, "generationPassed": None,
+        "generatedAnswerCoverage": {
+            "answerCoverage": "full", "matchedAnswerSpans": ["30 seconds"],
+            "missingAnswerSpans": [], "matchedAnswerSpanCount": 1,
+            "expectedAnswerSpanCount": 1, "textCharacterCount": 23,
+        },
         "generatedAnswer": "Retry after 30 seconds.",
     }
 
@@ -234,6 +245,83 @@ def test_compact_report_keeps_only_the_rank_one_comparison():
     assert "Retrieved Rank 1: Retry after 30 seconds." in output
     assert "semantic=0.800, lexical=0.500, hybrid=0.700" in output
     assert "retrievalDiagnostics" not in output
+
+
+def test_extra_context_does_not_fail_span_matching_and_generation_miss_is_visible():
+    text = "Unrelated background. " * 100 + "Drain traffic, then wait 30 seconds. " + "Other notes. " * 100
+
+    class RetrievalService:
+        def search(self, **_kwargs):
+            return [{"sourceId": "expected", "chunkId": "c1", "text": text}]
+
+    case = {
+        "caseId": "extra-context", "question": "What should I do?", "expectedOutcome": "answer",
+        "systemIds": [], "filters": {}, "conversationHistory": [], "expectedSourceIds": ["expected"],
+        "expectedChunkIds": [], "expectedCitations": [], "expectedAnswerSpans": ["drain traffic", "30 seconds"],
+    }
+    hit = evaluate_case(
+        RetrievalService(), case, scope_id="team-a", answer_generator=StaticAnswerGenerator(text),
+    )
+    assert hit["passed"] is True  # Extra surrounding text is not an exact-answer mismatch.
+    miss = evaluate_case(
+        RetrievalService(), case, scope_id="team-a", answer_generator=StaticAnswerGenerator("Wait half a minute."),
+    )
+    report = rag_runner.compact_result(miss)
+    assert report["passed"] is False
+    assert report["retrievalPassed"] is True
+    assert report["generationPassed"] is False
+    assert report["firstFullAnswerRank"] == 1
+    assert report["retrievedTopK"][0]["answerCoverage"] == "full"
+    assert report["generatedAnswerCoverage"]["missingAnswerSpans"] == ["drain traffic", "30 seconds"]
+
+
+def test_top_k_report_distinguishes_wrong_passage_partial_answer_and_full_answer():
+    class RetrievalService:
+        def search(self, **_kwargs):
+            return [
+                {"sourceId": "expected", "chunkId": "c1", "text": "Background only."},
+                {"sourceId": "expected", "chunkId": "c2", "text": "Drain traffic."},
+                {"sourceId": "expected", "chunkId": "c3", "text": "DRAIN  traffic and wait 30 seconds."},
+            ]
+
+    case = {
+        "caseId": "ranks", "question": "What should I do?", "expectedOutcome": "answer",
+        "systemIds": [], "filters": {}, "conversationHistory": [], "expectedSourceIds": ["expected"],
+        "expectedChunkIds": [], "expectedCitations": [], "expectedAnswerSpans": ["drain traffic", "30 seconds"],
+    }
+    result = evaluate_case(
+        RetrievalService(), case, scope_id="team-a", answer_generator=StaticAnswerGenerator("Background only."),
+    )
+    compact = rag_runner.compact_result(result)
+    assert compact["passed"] is False  # Rank 3 must not rescue Rank-1 generation.
+    assert compact["expectedSourceRank"] == 1
+    assert compact["firstFullAnswerRank"] == 3
+    assert [item["answerCoverage"] for item in compact["retrievedTopK"]] == ["none", "partial", "full"]
+    assert compact["retrievedTopK"][1]["missingAnswerSpans"] == ["30 seconds"]
+    assert compact["retrievedTopK"][2]["text"] == "DRAIN  traffic and wait 30 seconds."
+    output = rag_runner.format_console_report({
+        "summary": {"passedCases": 0, "totalCases": 1, "passRate": 0.0}, "results": [compact],
+    })
+    assert "Rank 1: answer=none (0/2 phrases)" in output
+    assert "Rank 2: answer=partial (1/2 phrases)" in output
+    assert "Rank 3: answer=full (2/2 phrases)" in output
+
+
+def test_no_answer_case_reports_unlabelled_coverage_not_a_vacuous_hit():
+    class RetrievalService:
+        def search(self, **_kwargs):
+            return [{"sourceId": "noise", "chunkId": "c1", "text": "Unrelated content."}]
+
+    case = {
+        "caseId": "no-answer", "question": "Unknown?", "expectedOutcome": "insufficient_evidence",
+        "systemIds": [], "filters": {}, "conversationHistory": [], "expectedSourceIds": [],
+        "expectedChunkIds": [], "expectedCitations": [], "expectedAnswerSpans": [],
+    }
+    result = evaluate_case(RetrievalService(), case, scope_id="team-a")
+    compact = rag_runner.compact_result(result)
+    assert compact["passed"] is False
+    assert compact["firstFullAnswerRank"] is None
+    assert compact["retrievedTopK"][0]["answerCoverage"] == "unlabelled"
 
 
 def test_compact_report_exposes_empty_rank_one_diagnostics():

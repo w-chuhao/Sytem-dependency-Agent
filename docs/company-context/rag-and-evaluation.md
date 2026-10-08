@@ -31,7 +31,7 @@ answer simulation.
 
 For every case, the evaluator:
 
-1. runs one evidence search with `limit=1`;
+1. runs one evidence search with a default limit of five (R15 onward);
 2. passes only that Rank-1 chunk to the configured application text model;
 3. excludes graph, dependency, memory, and other tools;
 4. checks `expectedAnswerSpans` against the generated answer;
@@ -45,8 +45,9 @@ multi-document evaluation.
 The JSON case contract did not change. `expectedSourceIds` is optional for
 answer cases and becomes a strict Rank-1 source assertion only when populated.
 `expectedChunkIds` and `expectedCitations` remain optional stricter checks.
-`filters`, `conversationHistory`, and `standaloneRetrievalQuery` are
-recorded but are not applied by this runner.
+R15 applies the reviewed `standaloneRetrievalQuery` and optional document-type,
+lifecycle-status, and source-date filters. `conversationHistory` is recorded;
+automatic conversational rewriting is not evaluated.
 
 The live contract test loads the private `evaluation_cases.json`; the optional
 sample is not required. `evaluate_case` accepts an omitted `answer_generator`
@@ -84,6 +85,23 @@ benchmark did not test.
 
 ## Running and retaining reports
 
+### R17 per-rank answer coverage
+
+The October 5 candidate adds per-rank literal phrase coverage to both console
+and JSON reports: `full`, `partial`, `none`, or `unlabelled` when no expected
+phrases exist. `retrievedTopK` preserves text, section, scores, matched/missing
+phrases and character count. `firstFullAnswerRank` identifies the first single
+chunk containing all required phrases, independently of source rank.
+`generatedAnswerCoverage`, `retrievalPassed`, and `generationPassed` distinguish
+passage coverage from generated-answer and identifier-assertion failures.
+
+Extra text surrounding a matching phrase does not fail the existing substring
+check; paraphrases can still fail. Coverage does not verify semantic correctness
+or unsupported additional claims. Rank-1 generation and pass/fail rules are
+unchanged. Rerun the private benchmark to obtain these new fields; no document
+re-ingestion is needed. The narrow additive R17 requires R5-R16 and is prepared,
+not confirmed deployed. Tests remain in the company snapshot, outside the ZIP.
+
 The live benchmark deliberately returns pytest status `1` when any case
 fails. That is a strict quality result unless a traceback separately identifies
 a database, schema, embedding, or model failure.
@@ -98,8 +116,9 @@ a container write diagnostic.
 ## Current boundary and next work
 
 The P1-P3 controls and compact Rank-1 evaluator provide a measurable baseline.
-Normalized document lifecycle metadata, metadata-aware filters, conversational
-rewriting, reranking, and claim-level grounding remain future work. A P4 change
+Optional metadata filters already exist in R15. Normalized document lifecycle
+capture and version enforcement are deferred for now. Conversational rewriting,
+reranking, and claim-level grounding remain future work. A P4 change
 should be selected from actual baseline failures rather than assumed complete.
 
 For mixed-DOCX upload review, the September 7 resilience overlay makes category

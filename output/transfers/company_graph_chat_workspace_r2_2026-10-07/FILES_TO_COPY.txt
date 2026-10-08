@@ -1,0 +1,2 @@
+frontend/src/components/GraphWorkspace.tsx
+frontend/src/styles/graph-workspace.css

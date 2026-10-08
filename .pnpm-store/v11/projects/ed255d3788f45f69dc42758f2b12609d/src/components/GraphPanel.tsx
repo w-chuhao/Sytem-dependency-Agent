@@ -10,11 +10,16 @@ export function GraphPanel({
   elements,
   stylesheet,
   cyRef,
-  resetGraphState
+  resetGraphState,
+  onCyReady,
+  inspected,
+  selected,
+  onInspect
 }) {
   const [cyInstance, setCyInstance] = useState(null);
   const layoutTimerRef = useRef(null);
   const initialLayout = useMemo(() => buildGraphLayoutOptions(), []);
+  const containerRef = useRef<HTMLDivElement>(null);
   const layoutKey = useMemo(() => {
     const nodeIds = graph.nodes.map(node => node.id).sort();
     const edgeIds = graph.edges.map(edge => `${edge.from}->${edge.to}`).sort();
@@ -43,8 +48,28 @@ export function GraphPanel({
     };
   }, [cyInstance, graph.nodes.length, layoutKey]);
 
+  // Resizing the dock must resize Cytoscape's renderer without moving the nodes.
+  useEffect(() => {
+    if (!cyInstance || !containerRef.current) return;
+    const observer = new ResizeObserver(() => {
+      if (!cyInstance.destroyed()) cyInstance.resize();
+    });
+    observer.observe(containerRef.current);
+    return () => observer.disconnect();
+  }, [cyInstance]);
+
+  useEffect(() => {
+    if (!cyInstance) return;
+    return () => {
+      if (cyRef.current === cyInstance) {
+        cyRef.current = null;
+        onCyReady?.(null);
+      }
+    };
+  }, [cyInstance, cyRef, onCyReady]);
+
   return (
-    <div className="graph">
+    <div className="graph" ref={containerRef}>
       <div className="graph-head">
         <div>
           <h2>Dependency graph</h2>
@@ -63,9 +88,15 @@ export function GraphPanel({
         stylesheet={stylesheet}
         cy={cy => {
           cyRef.current = cy;
+          onCyReady?.(cy);
           setCyInstance(current => (current === cy ? current : cy));
         }}
       />
+      <div className="graph-selection-footer">
+        <div><strong>{inspected?.properties?.name || inspected?.title || selected || "No system selected"}</strong>
+          <p>{selected ? `Selected for investigation · ${selected}` : "Click a node or edge to inspect its properties."}</p></div>
+        <button type="button" disabled={!inspected} onClick={onInspect}>Inspect properties →</button>
+      </div>
     </div>
   );
 }

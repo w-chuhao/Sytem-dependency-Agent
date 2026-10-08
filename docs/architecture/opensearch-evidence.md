@@ -6,6 +6,11 @@ hybrid keyword/vector retrieval, strong metadata filtering, aggregations, or
 log-style search over operational evidence. It is a search database/service, not
 just a library and not a text-to-SQL engine.
 
+OpenSearch remains the intended long-term operational evidence search layer when
+the required infrastructure is available. The Postgres/pgvector Plan B is a
+supported fallback and migration path, not a reason to remove OpenSearch from
+the target architecture.
+
 ## Future operational-data flow
 
 This is a roadmap design, not a current implementation. OpenSearch is the fast,

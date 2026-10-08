@@ -23,6 +23,7 @@ The agent must compare the relevant files and dates rather than assuming either 
 
 ## Read by task
 
+- Pending OpenSearch/Docling Nexus discovery and deployment discussion: [October 6 follow-up checkpoint](opensearch-docling-followup.md).
 - Deployment, Coder, TLS, containers, and volumes: [Coder environment](coder-environment.md).
 - Model clients, Qwen/GPT-OSS, and Qwen3 embeddings: [AI provider rules](ai-provider-and-models.md).
 - Current snapshot contents and recent change areas: [Current company code](current-company-code.md).

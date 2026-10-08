@@ -1,0 +1,12 @@
+frontend/src/components/DashboardShell.tsx
+frontend/src/components/GraphPanel.tsx
+frontend/src/components/GraphWorkspace.tsx
+frontend/src/components/chat/ChatPanel.tsx
+frontend/src/components/chat/ChatSessionSelect.tsx
+frontend/src/components/graph/GraphChatDock.tsx
+frontend/src/components/graph/ResizableGraphLayout.tsx
+frontend/src/hooks/useGraphWorkspace.ts
+frontend/src/styles/chat.css
+frontend/src/styles/graph-workspace.css
+frontend/src/styles/index.css
+frontend/src/styles/layout.css

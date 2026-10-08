@@ -10,6 +10,7 @@ from typing import Any
 
 from ...services.evidence import EvidenceService
 from .cases import DocumentOnlyAnswerGenerator, evaluate_case, load_cases, summarize_retrieval_metrics
+from .diagnostics import answer_coverage
 
 
 DEFAULT_CASES_PATH = Path(__file__).with_name("evaluation_cases.json")
@@ -81,6 +82,10 @@ def compact_result(result: dict[str, Any]) -> dict[str, Any]:
     ]
     generation = result.get("generation") or {}
     rank_one = evidence if isinstance(evidence, dict) else {}
+    top_k = [
+        _compact_ranked_result(item, expected_answer)
+        for item in result.get("retrievedEvidence") or []
+    ]
     compact = {
         "caseId": result["caseId"],
         "passed": bool(result["passed"]),
@@ -95,7 +100,13 @@ def compact_result(result: dict[str, Any]) -> dict[str, Any]:
         "lexicalScore": rank_one.get("lexicalScore"),
         "hybridScore": rank_one.get("hybridScore"),
         "retrievedRank1": _compact_rank_one(evidence),
-        "retrievedTopK": [_compact_ranked_result(item) for item in result.get("retrievedEvidence") or []],
+        "retrievedTopK": top_k,
+        "firstFullAnswerRank": next(
+            (item["rank"] for item in top_k if item["answerCoverage"] == "full"), None
+        ),
+        "retrievalPassed": result.get("retrievalPassed"),
+        "generationPassed": result.get("generationPassed"),
+        "generatedAnswerCoverage": answer_coverage(generation.get("answer") or "", expected_answer),
         "generatedAnswer": generation.get("answer") or "",
     }
     if result.get("reason"):
@@ -128,6 +139,24 @@ def format_console_report(report: dict[str, Any]) -> str:
         if result.get("expectedSourceRank") is not None:
             lines.append(f"  Expected source rank: {result['expectedSourceRank']}")
         _append_rank_one(lines, result.get("retrievedRank1"))
+        for item in result.get("retrievedTopK") or []:
+            lines.append(
+                f"  Rank {item['rank']}: answer={item['answerCoverage']} "
+                f"({item['matchedAnswerSpanCount']}/{item['expectedAnswerSpanCount']} phrases), "
+                f"characters={item['textCharacterCount']}, source={item['sourceId']}, "
+                f"chunk={item['chunkId']}"
+            )
+            if item["matchedAnswerSpans"]:
+                lines.append(f"    Found: {'; '.join(item['matchedAnswerSpans'])}")
+            if item["missingAnswerSpans"]:
+                lines.append(f"    Missing: {'; '.join(item['missingAnswerSpans'])}")
+        coverage = result.get("generatedAnswerCoverage") or {}
+        lines.append(
+            f"  Checks: retrieval assertions={result.get('retrievalPassed')}, "
+            f"generated answer phrases={result.get('generationPassed')}"
+        )
+        if coverage.get("missingAnswerSpans"):
+            lines.append(f"  Missing from generated answer: {'; '.join(coverage['missingAnswerSpans'])}")
         lines.append(f"  Generated: {result['generatedAnswer'] or '[no answer generated]'}")
         if result.get("reason"):
             lines.append(f"  Reason: {result['reason']}")
@@ -175,7 +204,7 @@ def _compact_rank_one(evidence: Any) -> dict[str, Any] | None:
     }
 
 
-def _compact_ranked_result(evidence: dict[str, Any]) -> dict[str, Any]:
+def _compact_ranked_result(evidence: dict[str, Any], expected_answer: list[Any]) -> dict[str, Any]:
     return {
         "rank": evidence.get("rank"),
         "sourceId": evidence.get("sourceId") or "",
@@ -184,6 +213,9 @@ def _compact_ranked_result(evidence: dict[str, Any]) -> dict[str, Any]:
         "semanticScore": evidence.get("semanticScore"),
         "lexicalScore": evidence.get("lexicalScore"),
         "hybridScore": evidence.get("hybridScore"),
+        "section": evidence.get("section") or "",
+        "text": evidence.get("text") or "",
+        **answer_coverage(evidence.get("text") or "", expected_answer),
     }
 
 

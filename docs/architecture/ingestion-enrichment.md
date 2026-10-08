@@ -8,7 +8,8 @@ operational evidence:
 Bronze/raw
   original uploaded/imported source
 Silver/extracted
-  text, tables, metadata, source references, normalized system IDs
+  native-parser or Docling elements, text, tables, metadata, source references,
+  page/section/table provenance, normalized system IDs
 Gold/enriched
   chunks, embeddings, summaries, labels, search records
 ```
@@ -17,6 +18,12 @@ Initial source types can be text-first: runbooks, incident reports, tickets,
 deployment notes, and investigation summaries. OCR and figure captioning should
 be added only when source documents actually require image or PDF layout
 understanding.
+
+Use native extraction for clean text-based PDF and DOCX sources when it meets
+the evaluation baseline. Route scanned, layout-sensitive, or table-heavy
+sources through the future backend-owned Docling adapter when it is available.
+Both paths must produce the same application-owned Silver contract so chunking,
+embedding, indexing, citations, and review do not depend on one converter.
 
 When a source mentions both a system's purpose and its maintenance work, keep
 the original source and its chunks as the cited evidence. A later enrichment

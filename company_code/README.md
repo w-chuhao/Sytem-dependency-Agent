@@ -1,5 +1,46 @@
 # Company code snapshot — 2026-09-01
 
+October 7 graph-chat workspace R2 candidate update: GraphWorkspace.tsx and
+graph-workspace.css now stack the full-width graph above a full-width bounded
+chat panel. Existing tabs, sessions, pinned input, tool details and graph
+actions remain; Inspect properties scrolls to Inspector. The new narrow R2 ZIP
+requires workspace R1 and its existing prerequisites. The unused R1 resizing
+helper may remain in the company reference and live checkout. Local and
+isolated company build/tests passed; browser verification used mocked APIs.
+This is a preparation candidate, not a deployment confirmation.
+
+October 6 graph-chat workspace R1 candidate update: twelve frontend files add
+resizable graph/chat panels, pinned input, Chat/Inspector tabs, session dropdown,
+collapsed tool details, responsive stacking and graph-listener reconnection
+after navigation. The company reference also now retains the two documented
+AI-agent R5 result/explanation helpers from their historical transfer; they are
+prerequisites and excluded from the new narrow ZIP. The transfer is
+`company_graph_chat_workspace_r1_2026-10-06.zip`, requiring AI-agent R1–R5,
+their evidence-first/classification R5 baseline and graph-highlighting R1 or
+equivalent merged behavior. Evidence-import R3 remains separate and its company
+multi-source contracts are preserved. Isolated company frontend build and all
+11 tests passed. This is source preparation, not confirmed live deployment.
+
+October 6 evidence-import frontend R3 candidate update: the import panel now
+uses compact paginated section summaries, a deduplicated systems overview,
+one-section editing and additive bulk system assignment. Memory promotion is
+collapsed below review. The company-specific multi-source draft/promotion
+contracts, subject-system normalization and separate operation statuses are
+preserved. Four production files are packaged in
+`company_evidence_compact_review_ui_r3_2026-10-06.zip`; focused review-model
+tests remain in this snapshot but are excluded from the ZIP. This additive
+transfer requires evidence-import R1/R2, evidence-memory R1–R4 and
+evidence-classification R5 (or verified equivalent behavior). The live company
+checkout has not been accessed or deployed.
+
+October 5 evidence-RAG R17 candidate update: the evaluator runner now reports
+expected-phrase coverage for every rank, full passage text, the first rank with
+all phrases, and separate retrieval/generation checks. It imports a new pure
+diagnostics helper. Scoring and Rank-1 generation are unchanged; no re-ingestion
+is required. The snapshot also retains updated regression tests and evaluator
+documentation, which are excluded from the narrow R17 ZIP. The additive transfer
+requires the existing R5-R16 baseline; live deployment is not confirmed.
+
 September 29 evidence-RAG R15 candidate update: the snapshot now preserves
 Rank-1-only document answer generation while measuring top-K source ranking,
 uses reviewed standalone queries for conversational cases, and supports

@@ -1,5 +1,49 @@
 # Historical transfer folders
 
+## October 7 graph chat workspace R2 package
+
+`company_graph_chat_workspace_r2_2026-10-07.zip` and its loose folder contain
+only GraphWorkspace.tsx and graph-workspace.css as production files. This is
+an additive R2 overlay requiring workspace R1 and its existing prerequisites,
+not a cumulative package. It stacks the full-width graph above a full-width,
+560px chat panel with pinned input, preserving tabs, sessions and graph actions.
+Inspect properties scrolls to Inspector. Preflight checks R1 components at the
+exact components/graph path as well as package hashes and provider-neutral
+source. Stage outside the checkout; compare/copy FILES_TO_COPY.txt paths and
+rebuild/recreate only frontend. No tests, backend, configuration, secrets,
+dependencies or data are included. Preparation build/tests and mocked browser
+checks passed; live deployment is unconfirmed.
+
+## October 6 graph chat workspace R1 package
+
+`company_graph_chat_workspace_r1_2026-10-06.zip` and its matching loose folder
+contain a narrow additive frontend overlay: resizable graph/chat panels, pinned
+input, Chat/Inspector tabs, saved-session dropdown, collapsed tool details and
+responsive stacking. Node/edge inspection and down selection reconnect after
+navigation. It requires AI-agent R1–R5, their existing evidence-classification
+R5 baseline, and graph failure-highlighting R1 or verified equivalent merges.
+Twelve production paths are listed in FILES_TO_COPY.txt; README, preflight and
+manifest stay in staging outside the checkout. The evidence-import compact UI
+R3 is a separate package. No tests, backend, secrets, dependencies, configuration
+or data are included. Copy or merge the listed files, then rebuild/recreate only
+frontend. Candidate build, 11 tests and preflight passed; live deployment is
+unconfirmed.
+
+## October 6 compact evidence-review UI R3 package
+
+`company_evidence_compact_review_ui_r3_2026-10-06.zip` is a new transport ZIP
+with a matching loose folder. It is a narrow additive evidence-import frontend
+R3 overlay requiring evidence-import R1/R2, evidence-memory subject-systems
+R1–R4, and evidence-classification R5 (or verified equivalent merged behavior).
+Four production files provide compact paginated section summaries, a systems
+overview, individual editing, bulk system assignment and collapsed memory
+promotion below review. The company panel retains its multi-source memory
+API contracts. FILES_TO_COPY.txt lists the only deployable paths; README,
+SHA-256 manifest and read-only preflight remain staging artifacts. Tests,
+backend code, configuration, secrets, data and generated bundles are excluded.
+Stage outside the target checkout, compare and copy or merge individual files,
+then rebuild/recreate only frontend. Live deployment is not confirmed.
+
 ## Extracted-only storage — October 5, 2026
 
 At the user's request, all 53 ZIPs in this directory were removed after every
@@ -49,9 +93,21 @@ instructions, SHA-256 manifest, and a standard-library preflight. Tests,
 secrets, settings, private cases, reports, migrations, and data are excluded.
 Deploy only the individual listed paths after comparing the live checkout.
 
+## October 5 evidence-RAG answer-coverage R17 package
+
+`company_evidence_rag_answer_coverage_r17_2026-10-05.zip` is a new transport ZIP
+with a matching loose folder. It is additive, not cumulative, and requires the
+existing evidence-first R5-R16 baseline. Two production files add per-rank
+expected-phrase coverage, passage text, first-full-answer rank, and separate
+retrieval/generation diagnostics without changing scoring or requiring
+re-ingestion. Tests, private cases, reports, secrets and settings are excluded.
+The folder contains FILES_TO_COPY.txt, SHA-256 manifest and read-only preflight.
+Extract outside the target checkout, compare, then copy or merge only the listed
+paths. Historical extracted-only storage remains unchanged.
+
 ## September 30 evidence-RAG evaluator R16 package
 
-`company_evidence_rag_evaluator_only_r16_2026-09-30.zip` is the current
+`company_evidence_rag_evaluator_only_r16_2026-09-30.zip` is the historical
 evaluator-only R16 transfer. It is additive and requires R5–R15 already in the
 company checkout. It includes only the R15 evaluator modules and the matching
 pytest entrypoint expressly requested for this test, plus file-first handoff,

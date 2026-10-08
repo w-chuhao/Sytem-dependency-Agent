@@ -61,6 +61,10 @@ agents do not spend tokens on long background docs unless a task needs them.
 - LangGraph is the primary orchestration layer for multi-step AI workflows.
 - LangChain is used inside workflows for typed tools, model wrappers, retrieval,
   and integrations.
+- The future multi-agent design should use one LangGraph supervisor with bounded
+  specialist subgraphs. Keep telemetry ingestion, Kubernetes discovery,
+  detection, query construction, and action execution in deterministic backend
+  workers and services rather than autonomous agents.
 - PydanticAI is not the default orchestration layer. It may be considered for
   narrow structured-output or schema-validation helper nodes only when it
   improves the LangGraph workflow without reducing tool safety, auditability, or
@@ -75,6 +79,10 @@ agents do not spend tokens on long background docs unless a task needs them.
   retrieval should follow the same tool contract: the model selects approved
   tools and structured parameters, while backend services build and execute the
   actual query.
+- Treat OpenSearch as the future large-scale operational evidence search layer
+  when infrastructure is available. Treat Docling as a future backend-owned
+  document-conversion option for layout, table, and OCR-sensitive sources;
+  retain lightweight native extraction as a tested fallback.
 - Keep Postgres authoritative for session state, shared durable long-term
   memory records, review status, pipeline jobs, ownership, lifecycle, and
   audit. OpenSearch may store raw logs if chosen as the log backend and may
