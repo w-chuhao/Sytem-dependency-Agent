@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+import re
 from typing import Any
 
 try:
@@ -77,7 +78,8 @@ class EvidenceDocumentProcessor:
         return self._require_content(text, chunks, filename)
 
     def process_text(self, text: str, filename: str) -> list[EvidenceChunk]:
-        return self._conservative_chunks(text, filename, self._metadata(filename))
+        profile = self._profile_from_text(filename, text)
+        return [self._profile_chunk(filename, profile), *self._conservative_chunks(text, filename, self._metadata(filename))]
 
     def _process_pdf(self, path: Path, filename: str) -> tuple[str, list[EvidenceChunk]]:
         if PdfReader is None:
@@ -103,7 +105,9 @@ class EvidenceDocumentProcessor:
                 provenance=[{"page": page_number}],
             )))
 
-        return self._require_content("\n\n".join(page_texts), chunks, filename)
+        text = "\n\n".join(page_texts)
+        profile = self._profile_from_pdf(filename, reader, text)
+        return self._require_content(text, [self._profile_chunk(filename, profile), *chunks], filename)
 
     def _process_docx(self, path: Path, filename: str) -> tuple[str, list[EvidenceChunk]]:
         sections = self._docx_sections(path, filename)
@@ -111,7 +115,102 @@ class EvidenceDocumentProcessor:
         chunks: list[EvidenceChunk] = []
         for section in sections:
             chunks.extend(self._conservative_chunks(section.text, filename, section.metadata))
-        return self._require_content(text, chunks, filename)
+        return self._require_content(text, [self._profile_chunk(filename, self._profile_from_docx(path, filename, text)), *chunks], filename)
+
+    def _profile_from_docx(self, path: Path, filename: str, text: str) -> dict[str, Any]:
+        """Extract only explicit DOCX properties and labelled document facts."""
+        if Document is None:
+            raise ValueError("DOCX extraction support is not installed in the backend image.")
+        document = Document(path)
+        profile = self._profile_from_text(filename, text)
+        heading_match = re.search(r"(?m)^#+\s+(.+?)\s*$", text)
+        if heading_match:
+            profile["fields"]["title"] = " ".join(heading_match.group(1).split())
+            profile["provenance"]["title"] = "document heading"
+        properties = document.core_properties
+        for field, value in {
+            "title": properties.title,
+            "author": properties.author,
+            "subject": properties.subject,
+        }.items():
+            normalized = " ".join(str(value or "").split())
+            if normalized:
+                profile["fields"].setdefault(field, normalized)
+                profile["provenance"].setdefault(field, "DOCX core property")
+        return profile
+
+    def _profile_from_pdf(self, filename: str, reader: Any, text: str) -> dict[str, Any]:
+        """Extract explicit PDF document information without inferring ownership."""
+        profile = self._profile_from_text(filename, text)
+        metadata = getattr(reader, "metadata", None) or {}
+        for field, keys in {
+            "title": ("/Title", "title"),
+            "author": ("/Author", "author"),
+            "subject": ("/Subject", "subject"),
+        }.items():
+            value = next((metadata.get(key) for key in keys if metadata.get(key)), "")
+            normalized = " ".join(str(value or "").split())
+            if normalized:
+                profile["fields"].setdefault(field, normalized)
+                profile["provenance"].setdefault(field, "PDF document property")
+        return profile
+
+    def _profile_from_text(self, filename: str, text: str) -> dict[str, Any]:
+        """Capture labelled owner-like facts without treating unlabelled prose as metadata."""
+        fields = {"title": Path(filename).stem or filename}
+        provenance = {"title": "uploaded filename"}
+        aliases = {
+            "document owner": "owner",
+            "owner": "owner",
+            "prepared by": "preparer",
+            "preparer": "preparer",
+            "author": "author",
+            "version": "version",
+            "effective date": "effectiveDate",
+        }
+        pattern = re.compile(
+            r"^\s*(document owner|owner|prepared by|preparer|author|version|effective date)\s*(?::|\|)\s*(.+?)\s*$",
+            re.IGNORECASE,
+        )
+        for line in str(text or "").splitlines()[:80]:
+            match = pattern.match(line)
+            if not match:
+                continue
+            field = aliases[match.group(1).lower()]
+            value = " ".join(match.group(2).split())
+            if value and field not in fields:
+                fields[field] = value
+                provenance[field] = "labelled document content"
+        return {"fields": fields, "provenance": provenance}
+
+    def _profile_chunk(self, filename: str, profile: dict[str, Any]) -> EvidenceChunk:
+        """Create a small citeable chunk so profile facts use the normal retrieval path."""
+        fields = profile.get("fields") if isinstance(profile.get("fields"), dict) else {}
+        lines = ["Document profile"]
+        labels = {
+            "title": "Title",
+            "owner": "Owner",
+            "preparer": "Prepared by",
+            "author": "Author",
+            "version": "Version",
+            "effectiveDate": "Effective date",
+            "subject": "Subject",
+        }
+        for field, label in labels.items():
+            value = " ".join(str(fields.get(field) or "").split())
+            if value:
+                lines.append(f"{label}: {value}")
+        text = "\n".join(lines)
+        return EvidenceChunk(
+            text=text,
+            token_count=self._approximate_token_count(text),
+            metadata={
+                **self._metadata(filename),
+                "chunkType": "document_profile",
+                "documentProfile": fields,
+                "profileProvenance": profile.get("provenance") or {},
+            },
+        )
 
     def _docx_sections(self, path: Path, filename: str) -> list[EvidenceDocumentSection]:
         if Document is None:
@@ -229,6 +328,8 @@ class EvidenceDocumentProcessor:
 
     def _conservative_chunks(self, text: str, filename: str, metadata: dict[str, Any]) -> list[EvidenceChunk]:
         """Bound chunks conservatively without a local tokenizer or model download."""
+        if self._is_structural_only(text):
+            return []
         normalized = " ".join(str(text or "").split())
         if not normalized:
             return []
@@ -252,6 +353,17 @@ class EvidenceDocumentProcessor:
                 break
             start = max(start + 1, end - overlap_chars)
         return chunks
+
+    def _is_structural_only(self, text: str) -> bool:
+        """Keep headings as provenance rather than indexing them as answer evidence."""
+        lines = [line.strip() for line in str(text or "").splitlines() if line.strip()]
+        if not lines:
+            return True
+        return all(
+            re.fullmatch(r"#+\s+.+", line)
+            or re.fullmatch(r"Table\s+\d+:", line, re.IGNORECASE)
+            for line in lines
+        )
 
     def _approximate_token_count(self, text: str) -> int:
         return max(1, (len(str(text or "")) + 2) // 3)

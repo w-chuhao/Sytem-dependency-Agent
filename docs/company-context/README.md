@@ -2,6 +2,29 @@
 
 This is the starting point for work intended for the separate company/Linux Coder machine. It keeps the authoritative original handover notes intact, while making the current code reference and safety rules easy to find.
 
+## Latest handover
+
+Read [October 14 RAG and chat diagnosis](current-session-2026-10-14.md) for the
+reported R19 run, low literal coverage, Docling/retrieval distinction, and the
+open blank-browser-response investigation. It records what is observed versus
+what still needs a live trace and image/version check.
+
+Read [October 12 PostgreSQL 18 correction](current-session-2026-10-12.md) first:
+the retained cluster is confirmed at `18/docker`, version 18. R10 corrects only
+R9's SQL Dockerfile/entrypoint. Apply R9 plus R10; old PG16 statements below are
+superseded. The latest terminal identifies `~/projects/cs-innovation` as the live
+checkout. Database startup and full setup completion remain unconfirmed.
+
+Start with [October 9 current progress](current-session-2026-10-09.md) and the
+[transfer ledger](transfer-revisions.md): **R9 is the current cumulative compilation** of all applicable R1–R8 Docling
+changes, requested after wrong-folder copies. No earlier Docling ZIP must be
+applied first; the correct existing company app remains required. Keep volumes; clear records only by
+explicit flag. The old R6 volume-deleting reset is superseded. Source/package
+preparation and local verification do not establish company rollout completion.
+The screenshot shows `~/projects/systems`; run commands from the actual checkout,
+not the older documented path by assumption. Keep the `cs-innovation_...` volume
+names regardless of checkout directory.
+
 ## Source of truth and precedence
 
 ### Meaning of “refer to company code”
@@ -22,6 +45,21 @@ The agent must compare the relevant files and dates rather than assuming either 
 4. [Verbatim raw handover notes](raw/): exact Markdown copies of every `.txt` context file under `output/other_machine_context_2026-08-21`. They preserve details that a summary might omit.
 
 ## Read by task
+
+- Current retrieval-only evidence evaluator R19, interpretation of null scores,
+  the historical owner-question failure, and the next retrieval metrics:
+  [RAG and evaluation](rag-and-evaluation.md). The separate live app-answer
+  investigation is handed off there as a distinct task.
+
+- Current R8 retained-volume reset, R6/R7 prerequisites, single Compose setup,
+  temporary converter lifecycle and rollout status: [October 9 implementation handover](current-session-2026-10-09.md).
+
+- Confirmed company Torch/Docling basic trial and the selected temporary-runtime,
+  persistent-data implementation plan:
+  [October 9 Docling runtime handover](docling-temporary-runtime-plan-2026-10-09.md).
+
+- Docling R1 source plus R2 direct Python transfer, company adaptation and
+  offline model/dependency prerequisites: [October 8 handover](current-session-2026-10-08.md).
 
 - Pending OpenSearch/Docling Nexus discovery and deployment discussion: [October 6 follow-up checkpoint](opensearch-docling-followup.md).
 - Deployment, Coder, TLS, containers, and volumes: [Coder environment](coder-environment.md).
@@ -63,11 +101,11 @@ The agent must compare the relevant files and dates rather than assuming either 
   `AI_REQUEST_TIMEOUT_SECONDS`, `AI_MODEL_MAX_OUTPUT_TOKENS`, and
   `AI_VERIFIER_MAX_OUTPUT_TOKENS`, in addition to the model IDs and API key.
 - Preserve named Postgres, Neo4j, and evidence-upload volumes. Do not use `-v`, volume pruning, `podman system reset`, or host-wide cleanup without explicit authority.
-- For company backend/worker source changes, rebuild the shared backend image and explicitly recreate both consumers:
+- For company backend/worker source changes, rebuild the shared backend image and explicitly recreate backend and both workers:
 
-  ```powershell
+  ```bash
   docker compose build --no-cache backend
-  docker compose up -d --force-recreate --no-deps backend memory-worker
+  docker compose up -d --force-recreate --no-deps backend memory-worker evidence-worker
   ```
 
 Details, including when a full-stack build is appropriate, are in the environment chapter and raw notes.

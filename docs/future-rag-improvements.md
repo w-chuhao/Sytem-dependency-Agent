@@ -1,5 +1,14 @@
 # RAG Progress and Improvement Roadmap
 
+For the company/Linux Coder variant, the latest prepared evaluator is
+retrieval-only report v19, documented in
+[company RAG and evaluation](company-context/rag-and-evaluation.md). The
+October 5 baseline description below is historical: its Rank-1 answer
+generation, strict pass/fail and source-recall labels describe R18 and earlier.
+The next company retrieval metric proposal is automatic Answer Hit@K and first
+complete-answer rank from existing expected spans; neither is implemented yet.
+The actual graph-chat answer path is a separate investigation.
+
 The current RAG implementation includes asynchronous evidence ingestion,
 citeable chunks, Postgres full-text plus pgvector hybrid search, scoped system
 filters, a LangGraph evidence tool, and an implemented baseline evaluation

@@ -70,9 +70,11 @@ pattern matching remains as a fallback for low-confidence or failed
 classification, while destructive-write blocking, memory semantics, session
 resolution follow-ups, tool validation, and query construction remain
 backend-controlled safety boundaries.
-Incident and impact investigations also request a focused uploaded-evidence
-search when available, so relevant internal reports can be summarized rather
-than silently omitted.
+The agent chooses sources according to the facts requested and the tools'
+capabilities. Document retrieval, memory recall and graph traversal are not
+inserted automatically based on question keywords. The verifier receives the
+available tool schemas and successful evidence, and can request another lookup
+when an answer is incomplete or concludes too broadly that information is absent.
 
 The workflow permits at most ten tool executions and three reasoning/verifier
 passes. Agent, reasoning, verifier, malformed-output, or budget failures use
@@ -81,6 +83,64 @@ the deterministic direct graph-tool fallback when it can answer safely.
 The browser and models do not run database queries directly. The frontend calls
 FastAPI, `AI_AGENT` chooses from approved tools, and backend services own query
 construction and execution.
+
+## Structured data capabilities
+
+`describeDataCapabilities` exposes approved dataset fields, types, filter
+operators and source limitations. Its operational field descriptions come from
+the same catalog used to validate queries. Discovery metadata is kept in the
+tool trace but is not factual evidence or the primary UI result.
+
+`queryOperationalData` supports `evidence_sources`, `ingestion_jobs`, `events`
+and `metrics`. These are uploaded evidence metadata, ingestion jobs, extracted
+events and uploaded metric samples; they are not live monitoring integrations.
+The agent may choose this tool directly and combine its results with graph,
+document or memory tools using returned stable identifiers.
+
+Example arguments for counting all failed jobs by stage:
+
+```json
+{
+  "dataset": "ingestion_jobs",
+  "filters": [{"field": "status", "operator": "equals", "value": "failed"}],
+  "aggregation": {"operation": "count", "groupBy": ["stage"]},
+  "orderBy": [{"field": "value", "direction": "desc"}],
+  "limit": 25
+}
+```
+
+Filters are ANDed; `in` matches any supplied value. Supported operators depend
+on field type: `equals`, `in`, literal `contains`, `gte`, `lte` and `is_null`.
+Record queries accept `select`, `orderBy`, `limit` and `offset`. Aggregation
+supports record counts and numeric sum/average/min/max, with up to three grouping
+fields. Numeric metric aggregates require grouping or equality constraints on
+both metric name and unit, preventing accidental combinations of unlike measures.
+
+Backend validation rejects unknown fields, raw query text, scope overrides and
+unsupported operations. Repositories own SQL expressions and bind filter values.
+Reads use a read-only transaction, a five-second statement timeout and UTC for
+timestamps without explicit offsets. Deleted sources are excluded; event/metric
+content requires an active source. Aggregation runs over all matches before
+pagination. Results include applied arguments, scope, columns, `hasMore` and
+`nextOffset`; page counts must not be presented as total counts. Limits are 100
+rows per page and offset 10,000. Pages reflect current data, not a shared snapshot.
+
+`getEvidenceContext` expands a chunk already retrieved in the current run with
+up to two neighboring chunks on each side. The repository rechecks team scope
+and active source status and keeps the window within one source. Each passage
+retains its chunk/source IDs and citation; text over 8,000 characters is explicitly
+marked truncated. No matching passage and an execution failure remain distinct.
+
+Unsupported query fields return a validation error that the agent may correct
+within the existing tool budget. Unknown tools and prohibited execution modes
+remain blocked. The model cannot add datasets, arbitrary joins, query expressions
+or new ingestion sources at runtime. Missing capabilities should be reported as
+such, without claiming that the underlying databases contain no answer.
+
+Offline regression cases cover document-only and graph-only answers, capability
+discovery plus aggregation, graph IDs feeding event queries, and verifier-driven
+recovery from a premature graph-only conclusion. These use scripted models;
+live model selection quality must be evaluated separately.
 
 ## Historical Memory Verification
 

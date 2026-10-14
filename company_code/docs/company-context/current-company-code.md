@@ -1,5 +1,71 @@
 # Current company code reference
 
+## October 13 evaluator state
+
+The `company_code/` evaluator is now retrieval-only report v19. The additive
+R19 transfer contains five evaluator modules and requires the existing R5–R18
+family baseline or equivalent merged code; its package integrity/preflight and
+58 focused offline tests passed. Two private/live tests skipped. This is a
+prepared source and transfer, not confirmed company deployment. The historical
+R18 owner example and the distinct live app-answer investigation are documented
+in [RAG and evaluation](rag-and-evaluation.md). Automatic Answer Hit/first
+complete-answer rank is planned; an AI relevance judge is only an optional
+later step after comparison with reviewed examples.
+
+## October 12 correction supersedes earlier PG16 guidance
+
+The retained database is confirmed PostgreSQL 18 at 18/docker. Apply Docling R10's
+two SQL files after R9; see [October 12 handover](current-session-2026-10-12.md).
+R10 uses the Nexus-listed 0.8.6-pg18-bookworm image. Live build/startup and
+pgvector extension compatibility remain unverified. Earlier dated notes below
+are historical where they conflict with this confirmed store layout.
+
+## Current progress — October 9, 2026
+
+The latest prepared handoff is **Docling R9**, a cumulative 50-file compilation
+of the R6 app setup, R7 SQL context and R8 operating corrections, requested after
+wrong-folder copies. No prior Docling ZIP must be applied first. R6 is the cumulative app
+baseline; its volume-deleting reset is superseded, and must not be run.
+
+The user plans to manually remove project containers/images to free space, keep
+all four named volumes and the existing database credentials, then rebuild and
+clear application SQL records and the Neo4j graph. This has **not been reported
+executed**. Uploaded files remain; clearing SQL makes old files unreferenced.
+No volume deletion, replacement-volume creation or automatic re-ingestion is
+part of the current setup. The original SQL Dockerfile was not recovered; the
+R7/R8 replacement and its company Nexus image availability remain unverified live.
+
+Docling is a host process under `/tmp`, accessed at `127.0.0.1:5001`; it is not
+a Compose container. One combined `compose.yaml` owns the six app/database/worker
+services. `compose.docling.yaml` is superseded. Restoring Docling after `/tmp`
+loss is separate from rebuilding images or explicitly clearing database records.
+
+Confirmed on company Coder: the earlier Torch/Docling diagnostic converts
+MD/HTML/DOCX, and the user reports the extensionless `../api/aiApi` import works.
+Locally: 21 mocked setup/clearing/deployment tests, six Linux existing-cluster
+checks, Compose contracts and R8 ZIP hashes pass. Earlier frontend builds/tests
+and basic conversion checks are recorded below. Company R8 copying, image build,
+store/password checks, clearing, migrations and end-to-end ingestion are pending;
+PDF/OCR remains unverified and requires approved weights.
+
+For exact files/commands see [the current handover](../../../docs/company-context/current-session-2026-10-09.md).
+The reference base remains September 1 plus targeted candidate edits; no live
+checkout refresh or deployment confirmation was received. `company_code/infra/sql`
+now contains the reconstructed R8 candidate, not recovered original files.
+
+
+September 29 adds the evidence-RAG R15 candidate. It measures top-K source
+ranking, applies reviewed standalone queries and bounded structured filters,
+and preserves the snapshot's newer multi-source memory-draft behavior. The
+additive R15 transfer requires R5–R14 and has not been confirmed live.
+
+September 28 adds the graph failure-highlighting R1 frontend candidate to
+`company_code/`. The investigated failed system now uses an explicit `down`
+state rendered in strong red, while affected systems and possible root causes
+render in amber. The transfer is
+`company_graph_failure_highlighting_r1_2026-09-28.zip`; it is source context,
+not proof of live deployment.
+
 September 15 adds the provider-neutral AI-agent orchestration R1-R3 candidate
 to `company_code/`. R1 introduces a separately configured OpenAI-compatible
 `AI_AGENT` for registered-tool selection and evidence drafting before the
@@ -9,7 +75,7 @@ and sanitized AI-agent diagnostics. R3 is the current compatibility overlay:
 it restores the existing frontend Summary and Results roles and the separate
 Impact Analysis Summary, Key Observations, and Recommended Next Steps
 explanation. These are source candidates, not proof of live deployment. Read
-[the September 15 handover](current-session-2026-09-15.md) and apply R1, R2,
+[the September 15 handover](../../../docs/company-context/current-session-2026-09-15.md) and apply R1, R2,
 then R3 only after comparing the live checkout.
 
 September 14 adds the external-volume/Neo4j-authentication Compose candidate
@@ -65,10 +131,9 @@ proof the live company checkout has been updated.
 
 The active fresh-database schema uses `Qwen/Qwen3-Embedding-4B` with 2560
 dimensions. All retrieval embedding columns use `halfvec(2560)` with cosine
-HNSW indexes; ordinary `vector(2560)` cannot retain an HNSW index. Only
-`company_backend_memory_schema_2560.sql` and
-`company_frontend_evidence_schema_2560.sql` remain in each active migration
-directory. Historical conversion archives and the re-embedding script remain
+HNSW indexes; ordinary `vector(2560)` cannot retain an HNSW index. The company migration directory contains the complete
+`company_backend_memory_schema_2560.sql`, `company_frontend_evidence_schema_2560.sql`
+and additive `20261008_docling_preparation.sql`; setup applies them in that order. Historical conversion archives and the re-embedding script remain
 references for previously populated deployments.
 
 The snapshot's current `backend/app/core/config.py` and `ai_clients.py` now

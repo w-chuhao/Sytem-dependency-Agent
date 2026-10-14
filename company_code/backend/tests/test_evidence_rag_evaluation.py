@@ -1,397 +1,319 @@
-"""Validation and opt-in live execution for user-authored evidence-RAG cases."""
+"""Case validation, report schema, CLI behavior, and opt-in live retrieval checks."""
 
+import importlib
+import json
 import os
+import sys
 from pathlib import Path
-from datetime import datetime, timezone
-from typing import Any
+from types import ModuleType, SimpleNamespace
 
 import pytest
 
-try:  # Container image: /app is the Python package root.
-    from app.evaluation_test.evidence_rag import DocumentOnlyAnswerGenerator, evaluate_case, load_cases, summarize_retrieval_metrics
-    from app.evaluation_test.evidence_rag import runner as rag_runner
-    from app.services.evidence import EvidenceService
-except ModuleNotFoundError:  # Repository-root pytest: backend is the package root.
-    from backend.app.evaluation_test.evidence_rag import DocumentOnlyAnswerGenerator, evaluate_case, load_cases, summarize_retrieval_metrics
-    from backend.app.evaluation_test.evidence_rag import runner as rag_runner
-    from backend.app.services.evidence import EvidenceService
+try:
+    from app.evaluation_test.evidence_rag import evaluate_case, load_cases, validate_cases
+    from app.evaluation_test.evidence_rag import runner
+except ModuleNotFoundError:
+    from backend.app.evaluation_test.evidence_rag import evaluate_case, load_cases, validate_cases
+    from backend.app.evaluation_test.evidence_rag import runner
 
 
-BACKEND_ROOT = Path(__file__).resolve().parents[1]
-EVALUATION_DIR = BACKEND_ROOT / "app" / "evaluation_test" / "evidence_rag"
-if not EVALUATION_DIR.is_dir():  # Container image mounts the application package directly at /app.
-    EVALUATION_DIR = BACKEND_ROOT / "evaluation_test" / "evidence_rag"
-DEFAULT_CASES_PATH = EVALUATION_DIR / "evaluation_cases.json"
-DEFAULT_SCOPE_ID = "default-team"
+class Retrieval:
+    def __init__(self, rows=None):
+        self.rows = rows if rows is not None else [{
+            "sourceId": "source-1", "chunkId": "chunk-1", "text": "Wait 30 seconds.",
+            "citation": "maintenance.docx / item 1", "semanticScore": 0.8,
+            "lexicalScore": 0.1, "hybridScore": 1.0,
+            "pageNumbers": [2], "tableNumbers": [1], "slideNumbers": [3],
+            "systemIds": ["abc"], "section": "Operations", "provenance": [{"item": 1}],
+        }]
+        self.calls = []
+
+    def search(self, **kwargs):
+        self.calls.append(kwargs)
+        return self.rows
 
 
-class StaticAnswerGenerator:
-    """Avoid live model calls while testing the document-only evaluation contract."""
-
-    def __init__(self, answer: str):
-        self.answer = answer
-
-    def generate(self, _question: str, _evidence: dict[str, Any] | None) -> str:
-        return self.answer
-
-
-def test_evidence_rag_cases_have_a_valid_contract():
-    """Validate the private live case file when it is available in this environment."""
-    if not DEFAULT_CASES_PATH.is_file():
-        pytest.skip("The private evaluation_cases.json file is not present in this environment.")
-    payload = load_cases(DEFAULT_CASES_PATH)
-
-    assert payload["cases"]
-
-
-def test_evidence_rag_answer_case_can_omit_chunk_and_citation_assertions():
-    class RetrievalService:
-        def search(self, **_kwargs):
-            return [{
-                "sourceId": "source-1",
-                "chunkId": "chunk-1",
-                "text": "Increase retry timeout to 30 seconds.",
-                "systemIds": ["payments-api", "postgres-primary"],
-            }]
-
-    case = {
-        "caseId": "source-and-span-only",
-        "question": "What mitigation is recommended?",
-        "expectedOutcome": "answer",
-        "systemIds": [],
-        "filters": {},
-        "conversationHistory": [],
-        "expectedSourceIds": ["source-1"],
-        "expectedChunkIds": [],
-        "expectedAnswerSpans": ["Increase retry timeout to 30 seconds."],
-        "expectedCitations": [],
-    }
-
-    result = evaluate_case(
-        RetrievalService(), case, scope_id="team-a",
-        answer_generator=StaticAnswerGenerator("Increase retry timeout to 30 seconds. (payment-runbook.docx · Mitigation actions)"),
-    )
-
-    assert result["passed"] is True
-    assert result["returnedSystemIds"] == ["payments-api", "postgres-primary"]
-    assert result["retrievedEvidence"] == [{
-        "rank": 1,
-        "sourceId": "source-1",
-        "chunkId": "chunk-1",
-        "citation": "",
-        "filename": "",
-        "section": "",
-        "chunkType": "content",
-        "pageNumbers": [],
-        "tableNumbers": [],
-        "systemIds": ["payments-api", "postgres-primary"],
-        "semanticScore": None,
-        "lexicalScore": None,
-        "hybridScore": None,
-        "ranking": {},
-        "text": "Increase retry timeout to 30 seconds.",
-    }]
-    assert result["generation"]["status"] == "ok"
-    assert result["generationPassed"] is True
-
-
-def test_evidence_rag_answer_case_can_omit_source_assertion_and_report_returned_source():
-    class RetrievalService:
-        def search(self, **_kwargs):
-            return [{
-                "sourceId": "source-discovered-during-evaluation",
-                "chunkId": "chunk-1",
-                "text": "Increase retry timeout to 30 seconds.",
-                "systemIds": ["payments-api"],
-            }]
-
-    case = {
-        "caseId": "answer-with-discovered-source",
-        "question": "What mitigation is recommended?",
-        "expectedOutcome": "answer",
-        "systemIds": [],
-        "filters": {},
-        "conversationHistory": [],
-        "expectedSourceIds": [],
-        "expectedChunkIds": [],
-        "expectedAnswerSpans": ["Increase retry timeout to 30 seconds."],
-        "expectedCitations": [],
-    }
-
-    result = evaluate_case(
-        RetrievalService(), case, scope_id="team-a",
-        answer_generator=StaticAnswerGenerator("Increase retry timeout to 30 seconds."),
-    )
-
-    assert result["passed"] is True
-    assert result["sourceAssertionProvided"] is False
-    assert result["returnedSourceIds"] == ["source-discovered-during-evaluation"]
-
-
-def test_evidence_rag_uses_standalone_query_filters_and_reports_top_k_rank():
-    class RetrievalService:
-        def search(self, **kwargs):
-            self.kwargs = kwargs
-            return [
-                {"sourceId": "noise", "chunkId": "chunk-1", "text": "Adjacent context.", "systemIds": []},
-                {"sourceId": "expected", "chunkId": "chunk-2", "text": "First mitigation is drain traffic.", "systemIds": ["payments-api"]},
-            ]
-
-    case = {
-        "caseId": "follow-up", "question": "What is the first step?",
-        "standaloneRetrievalQuery": "Payments API PAY-429 first mitigation step",
-        "expectedOutcome": "answer", "systemIds": ["payments-api"],
-        "filters": {"documentType": "runbook", "lifecycleStatus": "active"},
-        "conversationHistory": [{"role": "user", "content": "How should PAY-429 be handled?"}],
-        "expectedSourceIds": ["expected"], "expectedChunkIds": [],
-        "expectedAnswerSpans": ["drain traffic"], "expectedCitations": [],
-    }
-    service = RetrievalService()
-
-    result = evaluate_case(
-        service, case, scope_id="team-a",
-        answer_generator=StaticAnswerGenerator("The first mitigation is to drain traffic."), limit=5,
-    )
-
-    assert service.kwargs["query"] == case["standaloneRetrievalQuery"]
-    assert service.kwargs["filters"] == case["filters"]
-    assert result["retrievalQuery"] == case["standaloneRetrievalQuery"]
-    assert result["appliedFilters"] == case["filters"]
-    assert result["passed"] is False
-    assert result["expectedSourceRank"] == 2
-    assert result["sourceHitAt1"] is False
-    assert result["sourceHitAt3"] is True
-    assert result["reciprocalRank"] == 0.5
-
-    metrics = summarize_retrieval_metrics([result])
-    assert metrics["answerSourceRecallAt1"] == 0.0
-    assert metrics["answerSourceRecallAt3"] == 1.0
-    assert metrics["answerSourceRecallAt5"] == 1.0
-    assert metrics["meanReciprocalRank"] == 0.5
-
-
-def test_evidence_rag_legacy_call_without_generator_remains_readable():
-    class RetrievalService:
-        def search(self, **_kwargs):
-            return [{"sourceId": "source-1", "chunkId": "chunk-1", "text": "Retry after 30 seconds.", "systemIds": []}]
-
-    case = {
-        "caseId": "legacy-call", "question": "When should we retry?", "expectedOutcome": "answer",
-        "systemIds": [], "filters": {}, "conversationHistory": [], "expectedSourceIds": [],
-        "expectedChunkIds": [], "expectedAnswerSpans": ["30 seconds"], "expectedCitations": [],
-    }
-
-    result = evaluate_case(RetrievalService(), case, scope_id="team-a")
-
-    assert result["passed"] is True
-    assert result["generation"]["mode"] == "compatibility_fallback"
-
-
-def test_compact_report_keeps_rank_one_generation_and_top_k_coverage():
+def case(outcome="answer"):
     result = {
-        "caseId": "timeout", "passed": True, "question": "When should we retry?", "reason": "",
-        "answerSpanDiagnostics": [{"expectedSpan": "30 seconds"}],
-        "retrievedEvidence": [{
-            "sourceId": "source-1", "chunkId": "chunk-1", "filename": "runbook.docx",
-            "citation": "runbook.docx · Retry", "section": "Retry", "text": "Retry after 30 seconds.",
-            "semanticScore": 0.8, "lexicalScore": 0.5, "hybridScore": 0.7,
-        }],
-        "generation": {"status": "ok", "answer": "Retry after 30 seconds."},
-        "retrievalDiagnostics": [{"unused": True}],
+        "caseId": "owner", "question": "What should ABC do?", "expectedOutcome": outcome,
+        "systemIds": ["abc"], "filters": {}, "conversationHistory": [],
+        "expectedSourceIds": ["source-1"], "expectedChunkIds": ["chunk-1"],
+        "expectedCitations": [{"sourceId": "source-1", "chunkId": "chunk-1"}],
+        "expectedAnswerSpans": ["30 seconds"],
     }
+    if outcome == "insufficient_evidence":
+        for field in ("expectedSourceIds", "expectedChunkIds", "expectedCitations", "expectedAnswerSpans"):
+            result[field] = []
+    return result
 
-    compact = rag_runner.compact_result(result)
 
-    assert compact == {
-        "caseId": "timeout", "passed": True, "question": "When should we retry?",
-        "retrievalQuery": "When should we retry?", "appliedFilters": {},
-        "expectedAnswer": ["30 seconds"],
-        "expectedSourceRank": None, "reciprocalRank": None,
-        "returnedSourceId": "source-1",
-        "semanticScore": 0.8,
-        "lexicalScore": 0.5,
-        "hybridScore": 0.7,
-        "retrievedRank1": {
-            "sourceId": "source-1", "chunkId": "chunk-1", "filename": "runbook.docx",
-            "citation": "runbook.docx · Retry", "section": "Retry", "text": "Retry after 30 seconds.",
-            "scores": {"semantic": 0.8, "lexical": 0.5, "hybrid": 0.7},
+def case_file(tmp_path, cases=None):
+    path = tmp_path / "cases.json"
+    path.write_text(json.dumps({
+        "datasetName": "synthetic", "datasetVersion": "1", "cases": cases or [case()],
+    }), encoding="utf-8")
+    return path
+
+
+def test_existing_case_contract_and_search_arguments_are_preserved():
+    query_case = case("answer_with_graph_context")
+    query_case.update({
+        "standaloneRetrievalQuery": "ABC retry procedure",
+        "filters": {"documentType": "runbook", "lifecycleStatus": "active", "sourceDate": "2026-10-13"},
+        "conversationHistory": [{"role": "user", "content": "ABC is failing"}],
+    })
+    service = Retrieval()
+    result = evaluate_case(service, query_case, scope_id="team-a", limit=3)
+    assert service.calls == [{
+        "query": "ABC retry procedure", "scope_id": "team-a", "system_ids": ["abc"],
+        "filters": query_case["filters"], "limit": 3,
+    }]
+    assert result["expectedOutcome"] == "answer_with_graph_context"
+    assert result["referenceLabels"] == {field: query_case[field] for field in (
+        "expectedSourceIds", "expectedChunkIds", "expectedCitations",
+    )}
+    assert result["retrievedTopK"][0]["pageNumbers"] == [2]
+    assert result["retrievedTopK"][0]["tableNumbers"] == [1]
+    assert result["retrievedTopK"][0]["slideNumbers"] == [3]
+    assert result["retrievedTopK"][0]["provenance"] == [{"item": 1}]
+
+
+@pytest.mark.parametrize("field,value", [
+    ("expectedOutcome", "unknown"), ("question", ""), ("systemIds", "abc"),
+    ("systemIds", [None]), ("expectedAnswerSpans", []), ("expectedAnswerSpans", [""]),
+    ("expectedSourceIds", [None]), ("expectedChunkIds", [3]),
+    ("filters", {"unexpected": "value"}), ("filters", {"sourceDate": "not-a-date"}),
+    ("conversationHistory", {}), ("standaloneRetrievalQuery", 7),
+    ("expectedCitations", [{"sourceId": "source-1"}]),
+])
+def test_invalid_cases_are_rejected(field, value):
+    query_case = case()
+    query_case[field] = value
+    with pytest.raises(ValueError):
+        validate_cases({"cases": [query_case]})
+
+
+def test_duplicate_cases_and_labelled_answers_in_negative_cases_are_rejected():
+    with pytest.raises(ValueError, match="unique"):
+        validate_cases({"cases": [case(), case()]})
+    negative = case("insufficient_evidence")
+    negative["expectedAnswerSpans"] = ["30 seconds"]
+    with pytest.raises(ValueError, match="leave"):
+        validate_cases({"cases": [negative]})
+
+
+@pytest.mark.parametrize("standalone_query", [None, "", " "])
+def test_empty_optional_standalone_query_falls_back_to_original_question(standalone_query):
+    query_case = case()
+    query_case["standaloneRetrievalQuery"] = standalone_query
+    result = evaluate_case(Retrieval(), query_case, scope_id="team-a")
+    assert result["retrievalQuery"] == query_case["question"]
+
+
+def test_loading_rejects_missing_malformed_and_unfilled_files(tmp_path):
+    with pytest.raises(ValueError, match="not found"):
+        load_cases(tmp_path / "missing.json")
+    path = tmp_path / "invalid.json"
+    path.write_text("{", encoding="utf-8")
+    with pytest.raises(ValueError, match="not valid JSON"):
+        load_cases(path)
+    query_case = case()
+    query_case["expectedSourceIds"] = ["<source-id>"]
+    path = case_file(tmp_path, [query_case])
+    assert load_cases(path)["cases"]
+    with pytest.raises(ValueError, match="placeholder"):
+        load_cases(path, require_filled=True)
+
+
+@pytest.mark.parametrize("rows", [None, {}, "error", [None], [{}], [{"sourceId": "s", "chunkId": ""}]])
+def test_invalid_search_contract_is_an_error_not_an_empty_result(rows):
+    service = Retrieval()
+    service.rows = rows
+    with pytest.raises(ValueError, match="invalid passages"):
+        evaluate_case(service, case(), scope_id="team-a")
+    assert len(service.calls) == 1
+
+
+def test_retrieval_errors_propagate_without_retrying():
+    class BrokenRetrieval:
+        calls = 0
+
+        def search(self, **kwargs):
+            self.calls += 1
+            raise RuntimeError("embedding provider unavailable")
+
+    service = BrokenRetrieval()
+    with pytest.raises(RuntimeError, match="embedding provider"):
+        evaluate_case(service, case(), scope_id="team-a")
+    assert service.calls == 1
+
+
+def test_empty_filtered_search_does_not_retry_without_system_filters():
+    service = Retrieval([])
+    result = evaluate_case(service, case(), scope_id="team-a")
+    assert result["resultCount"] == 0
+    assert len(service.calls) == 1
+    assert service.calls[0]["system_ids"] == ["abc"]
+
+
+def test_runner_groups_inspection_cases_and_does_not_duplicate_passages(tmp_path, monkeypatch):
+    negative = case("insufficient_evidence")
+    negative["caseId"] = "negative"
+    service = Retrieval()
+    monkeypatch.setattr(runner, "_create_retrieval_service", lambda: service)
+    report = runner.run_evaluation(case_path=case_file(tmp_path, [case(), negative]))
+    assert report["reportVersion"] == 19
+    assert report["evaluationMode"] == "retrieval-only"
+    assert report["scopeId"] == "default-team"
+    assert len(service.calls) == 2
+    assert len(report["results"]) == len(report["insufficientEvidenceResults"]) == 1
+    assert "metrics" not in report["insufficientEvidenceResults"][0]
+    assert report["summary"]["qualityMetrics"]["byK"]["5"]["sourceHit"]["scoredCaseCount"] == 1
+    encoded = json.dumps(report)
+    for removed in (
+        "generatedAnswer", "generationContext", "generationMode", "generationError", "generationPassed",
+        "retrievalPassed", "retrievedRank1", "passedCases", "failedCases", "passRate", "answerSpanCoverage",
+        "precisionAmongReturned", "insufficientEvidenceAccuracy", "semanticScore", "lexicalScore", "hybridScore",
+        "matchedAnswerSpans", "missingAnswerSpans", "textCharacterCount", "usedForGeneration",
+    ):
+        assert f'"{removed}"' not in encoded
+    assert encoded.count('"retrievalLimit"') == 1
+    row = report["results"][0]["retrievedTopK"][0]
+    assert row["scores"] == {"semantic": 0.8, "lexical": 0.1, "hybrid": 1.0}
+    assert row["matchedPhraseIndices"] == [0]
+    output = runner.format_console_report(report)
+    assert output.count("Rank 1:") == 2
+    assert output.count("Scores:") == 2
+    assert output.count("Text: Wait 30 seconds.") == 2
+    assert "Insufficient-evidence inspection" in output
+    assert "Source Hit@5" in output
+    assert "Generated:" not in output
+    output_path = tmp_path / "report.json"
+    assert runner.write_report(report, output_path) == output_path
+    assert json.loads(output_path.read_text(encoding="utf-8")) == report
+
+
+def test_console_shows_full_text_and_every_rank_once(tmp_path, monkeypatch):
+    rows = [{"sourceId": "s", "chunkId": str(i), "text": "X" * 1000 + f" END-{i}"} for i in range(5)]
+    service = Retrieval(rows)
+    monkeypatch.setattr(runner, "_create_retrieval_service", lambda: service)
+    report = runner.run_evaluation(case_path=case_file(tmp_path))
+    output = runner.format_console_report(report)
+    for rank, row in enumerate(rows, 1):
+        assert output.count(f"Rank {rank}:") == 1
+        assert output.count(row["text"]) == 1
+    assert "END-4" in output
+
+
+def test_runner_applies_scope_and_limit_before_service_creation(tmp_path, monkeypatch):
+    service = Retrieval()
+    monkeypatch.setattr(runner, "_create_retrieval_service", lambda: service)
+    report = runner.run_evaluation(case_path=case_file(tmp_path), scope_id="team-b", retrieval_limit=4)
+    assert report["scopeId"] == "team-b"
+    assert report["retrievalLimit"] == 4
+    assert list(report["summary"]["qualityMetrics"]["byK"]) == ["1", "3", "4"]
+    assert service.calls[0]["scope_id"] == "team-b"
+    assert service.calls[0]["limit"] == 4
+    with pytest.raises(ValueError, match="scope"):
+        runner.run_evaluation(case_path=case_file(tmp_path), scope_id=" ")
+    assert len(service.calls) == 1
+
+
+def test_cli_succeeds_for_zero_metrics_and_reports_execution_errors(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("EVIDENCE_RAG_EVALUATION_CASES", str(case_file(tmp_path)))
+    monkeypatch.delenv("EVIDENCE_RAG_EVALUATION_SCOPE", raising=False)
+    monkeypatch.delenv("EVIDENCE_RAG_EVALUATION_REPORT", raising=False)
+    monkeypatch.setenv("EVIDENCE_RAG_EVALUATION_LIMIT", "5")
+    monkeypatch.setattr(runner, "_create_retrieval_service", lambda: Retrieval([]))
+    assert runner.main() == 0
+    assert "Source Hit@5: 0.0000" in capsys.readouterr().out
+    monkeypatch.setenv("EVIDENCE_RAG_EVALUATION_LIMIT", "invalid")
+    assert runner.main() == 1
+    assert "evaluation failed" in capsys.readouterr().err
+    monkeypatch.setenv("EVIDENCE_RAG_EVALUATION_LIMIT", "5")
+
+    class BrokenRetrieval:
+        def search(self, **kwargs):
+            raise RuntimeError("embedding outage")
+
+    monkeypatch.setattr(runner, "_create_retrieval_service", lambda: BrokenRetrieval())
+    assert runner.main() == 1
+    assert "embedding outage" in capsys.readouterr().err
+    monkeypatch.setenv("EVIDENCE_RAG_EVALUATION_CASES", str(tmp_path / "missing.json"))
+    assert runner.main() == 1
+    assert "not found" in capsys.readouterr().err
+
+
+def test_cli_report_write_failure_is_nonzero(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("EVIDENCE_RAG_EVALUATION_CASES", str(case_file(tmp_path)))
+    monkeypatch.setenv("EVIDENCE_RAG_EVALUATION_LIMIT", "5")
+    monkeypatch.setenv("EVIDENCE_RAG_EVALUATION_REPORT", str(tmp_path))
+    monkeypatch.delenv("EVIDENCE_RAG_EVALUATION_SCOPE", raising=False)
+    monkeypatch.setattr(runner, "_create_retrieval_service", lambda: Retrieval([]))
+    assert runner.main() == 1
+    assert "evaluation failed" in capsys.readouterr().err
+
+
+def test_factory_constructs_only_repository_embedding_and_existing_retriever(monkeypatch):
+    # Import dependencies as test modules so this check stays independent of live config/DBs.
+    prefix = runner.__package__.split(".evaluation_test")[0]
+    constructed = []
+    settings = SimpleNamespace(evidence_retrieval_default_limit=5, ai_embedding_dimensions=2560)
+
+    def construct(name):
+        def factory(*args, **kwargs):
+            constructed.append((name, args, kwargs))
+            return SimpleNamespace(name=name)
+        return factory
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("Retrieval evaluation must not construct any text or ingestion client")
+
+    modules = {
+        f"{prefix}.core.config": {"get_settings": lambda: settings},
+        f"{prefix}.repositories.evidence_repository": {"EvidenceRepository": construct("repository")},
+        f"{prefix}.services.ai_model": {
+            "AIEmbeddingClient": construct("embedding"), "AITextClient": forbidden,
         },
-        "retrievedTopK": [{
-            "rank": None, "sourceId": "source-1", "chunkId": "chunk-1",
-            "citation": "runbook.docx · Retry", "semanticScore": 0.8,
-            "lexicalScore": 0.5, "hybridScore": 0.7,
-            "section": "Retry", "text": "Retry after 30 seconds.",
-            "answerCoverage": "full", "matchedAnswerSpans": ["30 seconds"],
-            "missingAnswerSpans": [], "matchedAnswerSpanCount": 1,
-            "expectedAnswerSpanCount": 1, "textCharacterCount": 23,
-        }],
-        "firstFullAnswerRank": None,
-        "retrievalPassed": None, "generationPassed": None,
-        "generatedAnswerCoverage": {
-            "answerCoverage": "full", "matchedAnswerSpans": ["30 seconds"],
-            "missingAnswerSpans": [], "matchedAnswerSpanCount": 1,
-            "expectedAnswerSpanCount": 1, "textCharacterCount": 23,
-        },
-        "generatedAnswer": "Retry after 30 seconds.",
+        f"{prefix}.services.evidence": {"EvidenceService": forbidden},
+        f"{prefix}.services.evidence.retrieval": {"EvidenceRetrievalService": construct("retriever")},
     }
-
-    output = rag_runner.format_console_report({
-        "summary": {"passedCases": 1, "totalCases": 1, "passRate": 1.0},
-        "results": [compact],
-    })
-    assert "Expected: 30 seconds" in output
-    assert "Returned source ID: source-1" in output
-    assert "Retrieved from: runbook.docx · Retry | Retry" in output
-    assert "Retrieved Rank 1: Retry after 30 seconds." in output
-    assert "semantic=0.800, lexical=0.500, hybrid=0.700" in output
-    assert "retrievalDiagnostics" not in output
+    for name, attributes in modules.items():
+        module = ModuleType(name)
+        module.__dict__.update(attributes)
+        monkeypatch.setitem(sys.modules, name, module)
+    assert runner._create_retrieval_service().name == "retriever"
+    assert [item[0] for item in constructed] == ["repository", "embedding", "retriever"]
+    assert constructed[-1][2] == {"default_limit": 5, "embedding_dimensions": 2560}
 
 
-def test_extra_context_does_not_fail_span_matching_and_generation_miss_is_visible():
-    text = "Unrelated background. " * 100 + "Drain traffic, then wait 30 seconds. " + "Other notes. " * 100
-
-    class RetrievalService:
-        def search(self, **_kwargs):
-            return [{"sourceId": "expected", "chunkId": "c1", "text": text}]
-
-    case = {
-        "caseId": "extra-context", "question": "What should I do?", "expectedOutcome": "answer",
-        "systemIds": [], "filters": {}, "conversationHistory": [], "expectedSourceIds": ["expected"],
-        "expectedChunkIds": [], "expectedCitations": [], "expectedAnswerSpans": ["drain traffic", "30 seconds"],
-    }
-    hit = evaluate_case(
-        RetrievalService(), case, scope_id="team-a", answer_generator=StaticAnswerGenerator(text),
-    )
-    assert hit["passed"] is True  # Extra surrounding text is not an exact-answer mismatch.
-    miss = evaluate_case(
-        RetrievalService(), case, scope_id="team-a", answer_generator=StaticAnswerGenerator("Wait half a minute."),
-    )
-    report = rag_runner.compact_result(miss)
-    assert report["passed"] is False
-    assert report["retrievalPassed"] is True
-    assert report["generationPassed"] is False
-    assert report["firstFullAnswerRank"] == 1
-    assert report["retrievedTopK"][0]["answerCoverage"] == "full"
-    assert report["generatedAnswerCoverage"]["missingAnswerSpans"] == ["drain traffic", "30 seconds"]
+def test_invalid_case_file_never_initializes_retrieval_clients(tmp_path, monkeypatch):
+    def forbidden():
+        pytest.fail("Validate the case file before initializing providers")
+    monkeypatch.setattr(runner, "_create_retrieval_service", forbidden)
+    with pytest.raises(ValueError):
+        runner.run_evaluation(case_path=tmp_path / "missing.json")
+    package = importlib.import_module(runner.__package__)
+    assert not hasattr(package, "DocumentOnlyAnswerGenerator")
 
 
-def test_top_k_report_distinguishes_wrong_passage_partial_answer_and_full_answer():
-    class RetrievalService:
-        def search(self, **_kwargs):
-            return [
-                {"sourceId": "expected", "chunkId": "c1", "text": "Background only."},
-                {"sourceId": "expected", "chunkId": "c2", "text": "Drain traffic."},
-                {"sourceId": "expected", "chunkId": "c3", "text": "DRAIN  traffic and wait 30 seconds."},
-            ]
-
-    case = {
-        "caseId": "ranks", "question": "What should I do?", "expectedOutcome": "answer",
-        "systemIds": [], "filters": {}, "conversationHistory": [], "expectedSourceIds": ["expected"],
-        "expectedChunkIds": [], "expectedCitations": [], "expectedAnswerSpans": ["drain traffic", "30 seconds"],
-    }
-    result = evaluate_case(
-        RetrievalService(), case, scope_id="team-a", answer_generator=StaticAnswerGenerator("Background only."),
-    )
-    compact = rag_runner.compact_result(result)
-    assert compact["passed"] is False  # Rank 3 must not rescue Rank-1 generation.
-    assert compact["expectedSourceRank"] == 1
-    assert compact["firstFullAnswerRank"] == 3
-    assert [item["answerCoverage"] for item in compact["retrievedTopK"]] == ["none", "partial", "full"]
-    assert compact["retrievedTopK"][1]["missingAnswerSpans"] == ["30 seconds"]
-    assert compact["retrievedTopK"][2]["text"] == "DRAIN  traffic and wait 30 seconds."
-    output = rag_runner.format_console_report({
-        "summary": {"passedCases": 0, "totalCases": 1, "passRate": 0.0}, "results": [compact],
-    })
-    assert "Rank 1: answer=none (0/2 phrases)" in output
-    assert "Rank 2: answer=partial (1/2 phrases)" in output
-    assert "Rank 3: answer=full (2/2 phrases)" in output
+def test_private_cases_have_a_valid_contract():
+    if not runner.DEFAULT_CASES_PATH.is_file():
+        pytest.skip("The private evaluation_cases.json is absent in this environment.")
+    assert load_cases(runner.DEFAULT_CASES_PATH)["cases"]
 
 
-def test_no_answer_case_reports_unlabelled_coverage_not_a_vacuous_hit():
-    class RetrievalService:
-        def search(self, **_kwargs):
-            return [{"sourceId": "noise", "chunkId": "c1", "text": "Unrelated content."}]
-
-    case = {
-        "caseId": "no-answer", "question": "Unknown?", "expectedOutcome": "insufficient_evidence",
-        "systemIds": [], "filters": {}, "conversationHistory": [], "expectedSourceIds": [],
-        "expectedChunkIds": [], "expectedCitations": [], "expectedAnswerSpans": [],
-    }
-    result = evaluate_case(RetrievalService(), case, scope_id="team-a")
-    compact = rag_runner.compact_result(result)
-    assert compact["passed"] is False
-    assert compact["firstFullAnswerRank"] is None
-    assert compact["retrievedTopK"][0]["answerCoverage"] == "unlabelled"
-
-
-def test_compact_report_exposes_empty_rank_one_diagnostics():
-    compact = rag_runner.compact_result({
-        "caseId": "missing", "passed": False, "question": "Who owns APS?",
-        "answerSpanDiagnostics": [{"expectedSpan": "Platform Team"}],
-        "retrievedEvidence": [],
-        "generation": {"status": "ok", "answer": "The uploaded evidence does not contain the answer."},
-        "reason": "Missing sources: source-1",
-    })
-
-    assert compact["returnedSourceId"] is None
-    assert compact["semanticScore"] is None
-    assert compact["lexicalScore"] is None
-    assert compact["hybridScore"] is None
-
-    output = rag_runner.format_console_report({
-        "summary": {"passedCases": 0, "totalCases": 1, "passRate": 0.0},
-        "results": [compact],
-    })
-    assert "Returned source ID: none" in output
-    assert "semantic=unavailable, lexical=unavailable, hybrid=unavailable" in output
-
-
-def test_filled_evidence_rag_cases_against_live_retrieval(capsys: pytest.CaptureFixture[str]):
-    """Run only when explicitly enabled because it calls Postgres and embeddings."""
+def test_filled_evidence_rag_cases_against_live_retrieval(capsys):
+    """Opt-in measurement: only retrieval execution errors fail this test."""
     if os.getenv("RUN_EVIDENCE_RAG_EVALUATION") != "1":
-        pytest.skip("Set RUN_EVIDENCE_RAG_EVALUATION=1 to run filled evidence-RAG cases live.")
-
-    case_path = Path(os.getenv("EVIDENCE_RAG_EVALUATION_CASES") or DEFAULT_CASES_PATH)
-    payload = load_cases(case_path, require_filled=True)
-    scope_id = str(os.getenv("EVIDENCE_RAG_EVALUATION_SCOPE") or payload.get("scopeId") or DEFAULT_SCOPE_ID).strip()
-
-    service = EvidenceService()
-    answer_generator = DocumentOnlyAnswerGenerator()
-    evaluated_results = [
-        evaluate_case(service, case, scope_id=scope_id, answer_generator=answer_generator)
-        for case in payload["cases"]
-    ]
-    report = {
-        "datasetName": payload.get("datasetName", ""),
-        "datasetVersion": payload.get("datasetVersion", ""),
-        "scopeId": scope_id,
-        "generatedAt": datetime.now(timezone.utc).isoformat(),
-        "summary": rag_runner.summarize_results(evaluated_results),
-        "results": [rag_runner.compact_result(result) for result in evaluated_results],
-    }
-    report_path_text = os.getenv("EVIDENCE_RAG_EVALUATION_REPORT", "").strip()
-    report_path = rag_runner.write_report(report, Path(report_path_text) if report_path_text else None)
+        pytest.skip("Set RUN_EVIDENCE_RAG_EVALUATION=1 for live Postgres/embedding evaluation.")
+    report = runner.run_evaluation(
+        case_path=Path(os.getenv("EVIDENCE_RAG_EVALUATION_CASES") or runner.DEFAULT_CASES_PATH),
+        scope_id=os.getenv("EVIDENCE_RAG_EVALUATION_SCOPE") or None,
+        retrieval_limit=int(os.getenv("EVIDENCE_RAG_EVALUATION_LIMIT") or "5"),
+    )
+    report_path = os.getenv("EVIDENCE_RAG_EVALUATION_REPORT", "").strip()
+    runner.write_report(report, Path(report_path) if report_path else None)
     with capsys.disabled():
-        print(rag_runner.format_console_report(report))
-    failures = [result for result in evaluated_results if not result["passed"]]
-    capsys.readouterr()
-    if failures:
-        pytest.fail(_failure_message(report, report_path))
-
-
-def _failure_message(report: dict[str, Any], report_path: Path | None) -> str:
-    """Keep pytest failures short; the detailed case report is already printed or saved."""
-    failed_case_ids = [result["caseId"] for result in report["results"] if not result["passed"]]
-    preview = ", ".join(failed_case_ids[:12])
-    if len(failed_case_ids) > 12:
-        preview += f", … (+{len(failed_case_ids) - 12} more)"
-    summary = report["summary"]
-    report_hint = (
-        f" Full details: {report_path}."
-        if report_path
-        else " Set EVIDENCE_RAG_EVALUATION_REPORT to save the full JSON report."
-    )
-    return (
-        f"Evidence RAG benchmark: {summary['passedCases']}/{summary['totalCases']} cases passed. "
-        f"Failed: {preview}.{report_hint}"
-    )
+        print(runner.format_console_report(report))
+    assert report["reportVersion"] == 19

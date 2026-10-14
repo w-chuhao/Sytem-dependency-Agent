@@ -71,13 +71,14 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Process memory ingestion jobs.")
     parser.add_argument("--once", action="store_true", help="Process one batch and exit.")
     parser.add_argument("--loop", action="store_true", help="Continuously process queued work.")
+    parser.add_argument("--memory-only", action="store_true", help="Leave evidence jobs to the dedicated evidence worker.")
     parser.add_argument("--limit", type=int, default=None, help="Maximum ingestion jobs to claim per batch.")
     parser.add_argument("--sleep-seconds", type=float, default=5.0, help="Delay between loop iterations.")
     args = parser.parse_args(argv)
 
     from ...evidence import EvidenceService
 
-    worker = MemoryWorkerService(evidence_service=EvidenceService())
+    worker = MemoryWorkerService(evidence_service=None if args.memory_only else EvidenceService())
     if args.loop:
         worker.run_loop(args.limit, args.sleep_seconds)
         return

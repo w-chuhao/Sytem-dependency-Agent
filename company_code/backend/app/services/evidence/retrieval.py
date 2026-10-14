@@ -111,6 +111,8 @@ class EvidenceRetrievalService:
                 "chunkId": str(row["id"]), "sourceId": str(row["source_id"]), "text": chunk_text,
                 "citation": row["citation_label"], "filename": metadata.get("filename") or row.get("original_filename"),
                 "pageNumbers": pages, "section": " > ".join(headings),
+                "slideNumbers": metadata.get("slideNumbers") or [],
+                "provenance": metadata.get("provenance") or [],
                 "tableNumbers": metadata.get("tableNumbers") or [],
                 "chunkType": metadata.get("chunkType") or "content",
                 "documentProfile": metadata.get("documentProfile") or {},

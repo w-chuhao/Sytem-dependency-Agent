@@ -140,7 +140,6 @@ class GraphChatService:
             normalized_history,
             memory_context,
             route_decision.get("incidentFrame"),
-            evidence_first=bool(route_decision.get("evidenceFirst")),
         )
         fallback_agent_result = None
         if agent_result and agent_result.pop("_fallbackRequired", False):
@@ -196,7 +195,6 @@ class GraphChatService:
         history: list[dict[str, Any]],
         memory_context: dict[str, Any] | None = None,
         incident_frame: dict[str, Any] | None = None,
-        evidence_first: bool = False,
     ) -> dict[str, Any] | None:
         """Run the LangGraph tool loop for one graph-chat question."""
         try:
@@ -213,7 +211,6 @@ class GraphChatService:
                     self.memory_coordinator.long_term_memory_service if memory_context else None
                 ),
                 incident_frame=incident_frame or {},
-                evidence_first=evidence_first or self.routing_policy.has_evidence_intent(question),
             )
             # An explicit empty explanation is a valid concise answer; only fill a missing field.
             if not agent_result.get("_fallbackRequired") and agent_result.get("aiExplanation") is None:

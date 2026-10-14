@@ -1,5 +1,67 @@
 # Current company code reference
 
+## October 14 live diagnosis boundary
+
+The user reports an R19 run and a separate blank browser-chat response, but
+the live checkout/image versions and final request status are still unknown.
+See [the October 14 handover](current-session-2026-10-14.md). This does not
+constitute a refresh of `company_code/` from the company machine.
+
+## October 13 evaluator state
+
+The `company_code/` evaluator is now retrieval-only report v19. The additive
+R19 transfer contains five evaluator modules and requires the existing R5–R18
+family baseline or equivalent merged code; its package integrity/preflight and
+58 focused offline tests passed. Two private/live tests skipped. This is a
+prepared source and transfer, not confirmed company deployment. The historical
+R18 owner example and the distinct live app-answer investigation are documented
+in [RAG and evaluation](rag-and-evaluation.md). Automatic Answer Hit/first
+complete-answer rank is planned; an AI relevance judge is only an optional
+later step after comparison with reviewed examples.
+
+## October 12 correction
+
+Apply the two-file R10 SQL overlay after the R9 cumulative baseline. The user's
+live retained data is PostgreSQL 18 under `18/docker`; R7–R9's PG16 replacement
+assumption was incorrect. R10 uses the Nexus-listed `0.8.6-pg18-bookworm` and
+refuses missing/ambiguous/incompatible stores before startup. See
+[October 12 handover](current-session-2026-10-12.md) for verification boundaries.
+The following October 9 status is historical.
+
+## Current progress — October 9, 2026
+
+The latest prepared handoff is **Docling R9**, a cumulative 50-file compilation
+of the R6 app setup, R7 SQL context and R8 operating corrections, requested after
+wrong-folder copies. No prior Docling ZIP must be applied first. R6 is the cumulative app
+baseline; its volume-deleting reset is superseded, and must not be run.
+
+The user plans to manually remove project containers/images to free space, keep
+all four named volumes and the existing database credentials, then rebuild and
+clear application SQL records and the Neo4j graph. This has **not been reported
+executed**. Uploaded files remain; clearing SQL makes old files unreferenced.
+No volume deletion, replacement-volume creation or automatic re-ingestion is
+part of the current setup. The original SQL Dockerfile was not recovered; the
+R7/R8 replacement and its company Nexus image availability remain unverified live.
+
+Docling is a host process under `/tmp`, accessed at `127.0.0.1:5001`; it is not
+a Compose container. One combined `compose.yaml` owns the six app/database/worker
+services. `compose.docling.yaml` is superseded. Restoring Docling after `/tmp`
+loss is separate from rebuilding images or explicitly clearing database records.
+
+Confirmed on company Coder: the earlier Torch/Docling diagnostic converts
+MD/HTML/DOCX, and the user reports the extensionless `../api/aiApi` import works.
+Locally: 21 mocked setup/clearing/deployment tests, six Linux existing-cluster
+checks, Compose contracts and R8 ZIP hashes pass. Earlier frontend builds/tests
+and basic conversion checks are recorded below. Company R8 copying, image build,
+store/password checks, clearing, migrations and end-to-end ingestion are pending;
+PDF/OCR remains unverified and requires approved weights.
+
+For exact files/commands see [the current handover](current-session-2026-10-09.md).
+The reference base remains September 1 plus targeted candidate edits; no live
+checkout refresh or deployment confirmation was received. `company_code/infra/sql`
+now contains the reconstructed R8 candidate, not recovered original files.
+
+
 September 29 adds the evidence-RAG R15 candidate. It measures top-K source
 ranking, applies reviewed standalone queries and bounded structured filters,
 and preserves the snapshot's newer multi-source memory-draft behavior. The
@@ -77,10 +139,9 @@ proof the live company checkout has been updated.
 
 The active fresh-database schema uses `Qwen/Qwen3-Embedding-4B` with 2560
 dimensions. All retrieval embedding columns use `halfvec(2560)` with cosine
-HNSW indexes; ordinary `vector(2560)` cannot retain an HNSW index. Only
-`company_backend_memory_schema_2560.sql` and
-`company_frontend_evidence_schema_2560.sql` remain in each active migration
-directory. Historical conversion archives and the re-embedding script remain
+HNSW indexes; ordinary `vector(2560)` cannot retain an HNSW index. The company migration directory contains the complete
+`company_backend_memory_schema_2560.sql`, `company_frontend_evidence_schema_2560.sql`
+and additive `20261008_docling_preparation.sql`; setup applies them in that order. Historical conversion archives and the re-embedding script remain
 references for previously populated deployments.
 
 The snapshot's current `backend/app/core/config.py` and `ai_clients.py` now

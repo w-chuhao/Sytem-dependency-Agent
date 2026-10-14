@@ -30,7 +30,7 @@ def authoritative_verification_tool_trace(agent_result: dict[str, Any]) -> list[
         if (
             isinstance(item, dict)
             and item.get("status") != "error"
-            and str(item.get("tool") or "").strip() not in MEMORY_PROPOSAL_TOOLS
+            and str(item.get("tool") or "").strip() not in MEMORY_PROPOSAL_TOOLS | {"describeDataCapabilities"}
         )
     ]
 

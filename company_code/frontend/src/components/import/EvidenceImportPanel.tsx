@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { EvidenceSectionReview } from "./EvidenceSectionReview.js";
 import type { EvidenceSection } from "./evidenceReviewModel.js";
-
-const ACCEPTED = ".pdf,.docx,.txt,.csv,.json";
+import { canConfirmSections } from "./evidenceReviewModel.js";
 
 function stringIds(value: unknown): string[] {
   return Array.isArray(value)
@@ -12,6 +11,8 @@ function stringIds(value: unknown): string[] {
 
 /** Upload evidence, review it, ingest it, and optionally promote a reviewed summary. */
 export function EvidenceImportPanel({
+  acceptedExtensions,
+  preparing,
   onPreview,
   onConfirm,
   onGenerateDraft,
@@ -66,7 +67,7 @@ export function EvidenceImportPanel({
   const actionLabel = (action, idle, busy) => loadingAction === action
     ? <><span className="button-spinner" aria-hidden="true" />{busy}</>
     : idle;
-  const mixedReady = sections.some(section => section.included) && sections.filter(section => section.included).every(section => ["incident_report", "system_profile"].includes(section.category));
+  const mixedReady = canConfirmSections(sections);
   const childSources = preview?.childSources || [];
   const canPromote = promotionSourceIds.length > 0;
   const canGenerateDraft = canPromote && ["queued", "processing", "active"].includes(preview?.status);
@@ -106,11 +107,13 @@ export function EvidenceImportPanel({
     <div className="controls import-form">
       <label className="field field-search">
         <span>Evidence file</span>
-        <input type="file" accept={ACCEPTED} onChange={event => setFile(event.target.files?.[0] || null)} />
+        <input type="file" accept={acceptedExtensions.join(",")} onChange={event => setFile(event.target.files?.[0] || null)} />
         <small className="field-hint">AI identifies source types and separates mixed DOCX sections for review. {file?.name || "No file selected."}</small>
       </label>
-      <button type="button" className="secondary-button" disabled={!file || loading} onClick={() => file && onPreview(file)}>{actionLabel("preview", "Preview evidence", "Preparing preview…")}</button>
+      <button type="button" className="secondary-button" disabled={!file || loading || preparing || !acceptedExtensions.length} onClick={() => file && onPreview(file)}>{preparing ? "Preparing preview…" : actionLabel("preview", "Preview evidence", "Preparing preview…")}</button>
     </div>
+    {!preview && ingestionStatus ? <div className="form-status" role="status">{ingestionStatus}</div> : null}
+    {!preview && ingestionError ? <div className="error" role="alert">{ingestionError}</div> : null}
     {preview ? <div className="import-preview">
       <div className="import-summary">
         {preview.reused ? "Existing source reused" : "Draft source"}: {preview.sourceId}. Identified as {preview.mixed ? "mixed document" : preview.category?.replace("_", " ") || "unknown"}

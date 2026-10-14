@@ -70,6 +70,10 @@ class GraphToolResultSummarizer:
                     "edgeSample": result["edges"][:10],
                 }
             if isinstance(result.get("rows"), list):
+                if result.get("dataset"):
+                    # Operational queries already have a bounded page. Preserve coverage,
+                    # provenance and all returned rows for multi-tool comparisons.
+                    return result
                 return {
                     "columns": result.get("columns", []),
                     "rowCount": result.get("rowCount", len(result["rows"])),
@@ -185,6 +189,8 @@ class GraphChatAnswerVerifier:
                 f"Draft answer: {input_data.get('answer')}",
                 f"AI explanation: {input_data.get('aiExplanation') or ''}",
                 f"Tool trace: {json.dumps(input_data.get('toolTrace') or [])}",
+                f"Available tools (capabilities, not facts): {json.dumps(input_data.get('availableTools') or [])}",
+                f"Successful evidence: {json.dumps(input_data.get('evidence') or [])}",
                 f"Graph data: {json.dumps(input_data.get('graphData'))}",
                 f"Recalled memory (historical evidence only): {json.dumps(input_data.get('memoryReferences') or [])}",
             ]

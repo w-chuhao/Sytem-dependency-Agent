@@ -3,11 +3,12 @@
 This is the maintained source of truth for company-transfer revision families.
 It is not a replacement for archive READMEs or the live checkout.
 
-As of October 5, 2026, transfer storage is extracted-only at the user's
+As of October 13, 2026, transfer storage is extracted-only at the user's
 request. The historical `.zip` names in this ledger identify revisions;
 read the corresponding folder under `output/transfers/`. Consult
-`output/transfers/archive-extraction-audit-2026-10-05.json` for exact
-archive-to-folder mappings, including preserved `__zip_original` variants.
+`output/transfers/archive-extraction-audit-2026-10-05.json` for historical
+extractions and `output/transfers/zip-removal-audit-2026-10-13.json` for the
+21 later ZIPs removed after path-and-hash comparison with retained folders.
 
 ## Revision rule
 
@@ -38,11 +39,205 @@ work, and explain that inclusion in the README.
 
 ## Current revision families
 
+### Session JSON serialization
+
+- `R1` (current): `company_session_json_serialization_r1_2026-10-12.zip`
+  and matching folder. New independent family; requires the existing company
+  session repository/API but no earlier family revision. One production file:
+  backend/app/repositories/postgres_session_repository.py. Per-value Jsonb
+  encoding converts nested UUIDs and dates without altering native SQL UUID
+  parameters or global driver settings. Fixes the reported graph-chat
+  finalize -> append_event UUID serialization exception. Original failure
+  reproduced with the real Psycopg dumper; 18 focused tests pass afterward.
+  No schema, data, dependencies, provider or Docling changes. Requires shared
+  backend rebuild and recreation of backend plus both workers. Not cumulative;
+  preserves separately applied Docling R1鈥揜10 and other company changes.
+  Tests remain outside the package. Company deployment remains unverified.
+
+### Standalone Docling temporary smoke diagnostics
+
+- `R2` (current): `company_docling_temp_smoke_r2_2026-10-08_txt.zip` and matching folder.
+  Complete standalone diagnostic kit, incorporating smoke R1 scripts and the
+  one-command start_trial.sh launcher. No prerequisite transfer required. User
+  extracts directly into ~/projects/TRIAL_DIR and runs that launcher; installation,
+  caches and tests run from a fresh /tmp directory. Updated README/START_HERE give
+  one-command instructions, restart/resume and optional PDF/model steps. Manifest
+  uses .txt; no JSON files, dependencies or model weights are packaged. Empty
+  FILES_TO_COPY.txt; no production app, Podman or volume changes. Archive integrity
+  and Bash syntax checked; company Linux install remains unverified.
+
+  Subsequent October 9 user report confirms Torch CPU calculation and Docling
+  2.92.0 MD/HTML/DOCX conversion on company Coder after the process-local pip
+  trusted-host workaround. PDF/OCR remains untested. The next implementation
+  direction is recorded in
+  [the temporary-runtime handover](docling-temporary-runtime-plan-2026-10-09.md).
+
+- R1 text-extension transport variant:
+  `company_docling_temp_smoke_r1_2026-10-08_txt.zip` and matching folder.
+  Same diagnostic scripts; MANIFEST.json is transported as MANIFEST.txt at the
+  user's request. README explains checksum verification before renaming it back.
+  This is not a code revision; original R1 artifacts are preserved.
+
+- `R1`: `company_docling_temp_smoke_r1_2026-10-08.zip` and matching folder.
+  New diagnostic family; no production Docling R1/R2 prerequisite or replacement.
+  User explicitly requested test files. Twelve files provide a temporary venv
+  installer, Torch CPU calculation, synthetic MD/HTML/DOCX/text-PDF generation,
+  offline Docling checks, optional explicit model retrieval, guide and checksums.
+  FILES_TO_COPY.txt is empty because nothing is deployed into the app. All runtime
+  outputs/caches stay in the temporary extraction directory. Nexus-only TLS-verified
+  install pins Torch 2.13.0/torchvision 0.28.0 and Docling 2.92.0; GPU-enabled builds
+  are accepted while calculations and model options use CPU. Local checks used
+  available Torch 2.9.1 CPU and passed office/web extraction. The selected company
+  Linux build, Nexus dependencies and weights remain unverified. No database,
+  Podman, volumes or app configuration are modified.
+
+### Docling primary document conversion
+
+- `R10` (current additive correction):
+  `company_docling_postgres18_r10_2026-10-12.zip` and matching folder.
+  Requires R9 (which incorporates R1鈥揜8). Two production files only:
+  SQL Dockerfile and entrypoint. User-confirmed retained data is PostgreSQL 18
+  under `18/docker`; the PG16 assumption in R7鈥揜9 was incorrect and its base
+  image failed at Nexus with `manifest unknown`. Uses the Nexus-listed
+  `0.8.6-pg18-bookworm`, checks PG18 and finds the existing versioned store.
+  Missing, ambiguous and incompatible stores fail before initialization.
+  No volume/schema/credential changes; no major-version migration or clearing.
+  Twelve synthetic shell cases pass. Nexus build, exact minor/extension version,
+  database startup and completed application setup remain unverified.
+  README, read-only preflight, file list and hashes accompany the two files;
+  tests and all earlier production files are excluded. R1鈥揜9 preserved.
+
+- `R9` (current cumulative): `company_docling_full_latest_r9_2026-10-09.zip`
+  and matching folder. Explicit user request for all today's Docling changes
+  after wrong-folder copies. 50 production paths, R6 baseline + R7 SQL + R8
+  corrections, incorporating applicable R1鈥揜5. Includes frontend/backend,
+  single Compose, runtime/setup and SQL/Neo4j files; no prior Docling ZIP
+  needed. Retains volumes and passwords; records cleared only explicitly.
+  Existing company app/private configuration still required. Tests, JSON
+  filenames, secrets, weights and dependencies excluded. Union/source/ZIP
+  checks and frontend typecheck/build verified; R8 test results carry forward.
+  Correct checkout and company rollout remain unconfirmed. R1鈥揜8 preserved.
+
+Current selection: R9 full baseline plus the additive R10 SQL correction above.
+The following describes the October 9 compilation: R9 was explicitly requested after
+files were copied into the wrong folder. It contains all applicable R1鈥揜8 files
+in their latest form; no prior Docling ZIP must be copied first. R8 reset behavior
+remains authoritative. The prior R6 + R7 + R8 selection below is historical.
+R8 is intentionally six changed/new files only; it does not contain the earlier
+app/schema/runtime files. The earlier incremental preference was NEW/CHANGED FILES ONLY. The explicit R9
+request authorizes a full compilation now; keep future scope aligned with the
+user's current request and retain simple copy-first instructions.
+Do not run R6's old --reset-project option. Company rollout is not confirmed.
+The earlier diagnostic trial and extensionless import repair are user-confirmed;
+the production rebuild/record clearing is still planned.
+
+- `R8` (historical additive; included in R9): `company_docling_retained_volumes_r8_2026-10-09.zip`
+  and matching folder. Six changed/new files only, requiring R6 setup and R7
+  SQL context. Supersedes the old destructive volume reset with retained-volume
+  rebuild plus explicit --clear-databases (app SQL records and Neo4j graph).
+  Preserves uploads, schema/category seeds, users and all named volumes.
+  Adds original PGDATA detection through a second mount of the same SQL volume,
+  read-only store probes and durable retry phases. Rejects --reset-project.
+  Twenty-one mocked tests, six Linux cluster cases, Compose/contracts and ZIP
+  checks pass locally. Company database clearing/build remains unverified.
+  New README is also provided separately; R1鈥揜7 artifacts remain unchanged.
+
+- `R7` (historical additive): `company_docling_sql_recovery_r7_2026-10-09.zip`
+  and matching folder. Requires R6; contains only the four SQL build-context
+  files missing from the snapshot, not a cumulative app package. Fresh-only
+  PostgreSQL 16/pgvector replacement through company Nexus with parent-volume
+  compatible PGDATA and password example. No credentials or database contents.
+  Copy infra/sql, create private env matching backend DSN, check/build before
+  resetting. Original Dockerfile unrecovered; Nexus build/live SQL unverified.
+  R6 full package and prior revisions remain unchanged.
+
+- `R6` (cumulative baseline; reset workflow superseded by R8): `company_docling_temporary_full_r6_2026-10-09.zip`
+  and matching folder; 44 production paths. R1鈥揜5 app integration retained;
+  compose.docling.yaml is superseded by its integration into compose.yaml.
+  Adds project-scoped explicit destructive reset/fresh setup, full memory and
+  evidence schemas and company Neo4j bootstrap. Requires retained live infra/sql
+  build context and private configuration; not a whole-repository bootstrap.
+  One Compose file for ordinary updates; host runtime script restores Docling.
+  Tests, JSON filenames, secrets, dependencies, weights and data excluded.
+  Seventeen mocked setup/deployment checks, single-file Compose validation,
+  syntax and archive hashes pass. Live setup/storage fit remains unverified.
+  Earlier revisions preserved. Full README is also supplied separately.
+
+- `R5` (historical cumulative): `company_docling_temporary_full_r5_2026-10-09.zip`
+  and matching folder. All R4 source plus the low-space deployment mode and
+  Compose wrapper; 36 production paths. Exact captured app image IDs are
+  reclaimed before rebuilding, with downtime, restart records and protected
+  database/upload volumes. Postgres backup precedes migration. The user-confirmed
+  extensionless hook import is included. No tests, JSON transport filenames,
+  secrets, dependencies or data are bundled. Ten mocked deployment checks,
+  frontend typecheck/build, shell syntax and archive hashes pass locally;
+  company deployment/storage fit remains unverified. Earlier revisions preserved.
+
+- `R4` (historical cumulative): `company_docling_temporary_full_r4_2026-10-09.zip`
+  and matching folder. Includes all 34 R3 production paths plus
+  `frontend/src/api/aiApi.ts`, which R3 omitted even though its updated
+  `useEvidenceImport.ts` imports `getMemoryJob`. The helper already exists in
+  the company snapshot and calls the established memory-job status endpoint.
+  This repairs transfer completeness for older live API files; no application
+  source behavior, runtime or migration is changed. Incorporates Docling R1-R3
+  with the same earlier company-baseline prerequisites as R3. 35 production
+  paths, simple copy-first instructions, checksums and a frontend-only repair
+  option for users who already copied R3. R3 is preserved as historical.
+  Validation reproduces the missing export with an older API file under the
+  R3 overlay, then verifies the actual R4 overlay with typecheck/build/tests.
+
+- `R3` (historical cumulative): `company_docling_temporary_full_r3_2026-10-09.zip`
+  and matching folder. Explicitly requested full package incorporating the needed
+  R1/R2 production paths plus the October 9 temporary-runtime implementation.
+  The user requested copy-first handoff: copy all `COPY_TO_REPO/` contents into
+  the existing checkout, review/edit there, then run `scripts/company/docling-deploy.sh`.
+  One persistent launcher manages the disposable host venv, dependency lock,
+  Nexus/TLS workaround, authenticated loopback adapter and CPU/offline conversion.
+  The evidence worker reuses the normal backend image. All established volumes,
+  provider clients, model assignments, review and multi-source memory remain.
+  Replaces five obsolete R1/R2 image/provisioning paths rather than carrying them
+  forward; package notes enumerate these and retain the earlier company-baseline
+  prerequisites. 34 production paths; no tests, secrets, dependencies, weights or
+  JSON transport filenames. Live company rollout and PDF/OCR remain unverified.
+
+- `R2` (superseded deployment approach): `company_docling_python_r2_2026-10-08.zip` and matching folder.
+  Nine-file additive overlay; requires R1 source and its earlier baseline below.
+  Apply R1 then R2 before building, without deploying R1 Serve. Direct Python
+  docling-slim 2.92.0 runs in an isolated environment inside a dedicated derived
+  CPU evidence-worker image. Offline layout/table/EasyOCR artifacts mount from a
+  persistent host folder. R1 review, artifacts, worker queue, frontend and migration
+  remain required; no earlier production files are repeated except three changed
+  R1 paths (settings, preparation and worker Compose override). Includes source
+  hashes, R1 prerequisite hashes, preflight, explicit model-provisioning helper
+  and file-first deployment guide. Tests, dependencies, models, secrets and data
+  are excluded. Company CPU wheels, image build, OCR/model loading and deployment
+  are unverified; use the supplied offline runtime check before service changes.
+  Local verification: 79 backend tests including six real offline office/HTML/MD
+  conversions, R1/R2 preflight, and merged Compose validation passed.
+
+- `R1`: `company_docling_primary_r1_2026-10-08.zip` and matching folder.
+  First revision in this family; complete Docling change overlay for the current
+  company baseline, not a cumulative repository replacement. Twenty-two production
+  paths add primary Docling conversion, saved artifacts, durable preparation,
+  an independent evidence worker, format-aware preview UI, an incremental migration
+  and optional host-network Compose additions. Company multi-source drafts,
+  promotion IDs, classifier repair, retrieval filters and CA trust are retained.
+  Requires evidence-classification R5, evidence-import R1-R3, evidence-memory
+  R1-R4, runtime precision/filter behavior through R15, persistent-volume R2 and
+  initialized 2560 schemas (or verified equivalents). R16/R17 evaluators remain
+  separate. The document processor is included because conversion needs its
+  profile helpers, missing from the snapshot. No earlier Docling revisions exist.
+  No Dockerfiles, main Compose replacement, tests, secrets, data, private cases or
+  dependencies are packaged. Preflight, hashes and file-first deployment guide
+  accompany the transfer. Company-adapted tests: 60 backend and 12 frontend passed;
+  frontend build and static Compose/SQL checks passed. Nexus image/service URL is
+  pending screenshots; live OCR and deployment are unverified.
+
 ### Graph chat workspace
 
 - `R2` (current): `company_graph_chat_workspace_r2_2026-10-07.zip`.
   Narrow additive overlay requiring workspace R1 and its existing AI-agent
-  R1–R5, evidence-classification R5 and graph-highlighting R1 prerequisites.
+  R1鈥揜5, evidence-classification R5 and graph-highlighting R1 prerequisites.
   Two production files stack the full-width graph above a full-width bounded
   chat panel, retaining the pinned composer and R1 controls. Inspect properties
   scrolls to the Inspector. The horizontal divider is no longer used. Preflight
@@ -53,7 +248,7 @@ work, and explain that inclusion in the README.
 
 - `R1`: `company_graph_chat_workspace_r1_2026-10-06.zip`.
   First revision in this family; narrow additive frontend overlay, not cumulative.
-  Requires AI-agent orchestration R1–R5, their existing evidence-first/classification
+  Requires AI-agent orchestration R1鈥揜5, their existing evidence-first/classification
   R5 baseline, and graph failure-highlighting R1 (or verified equivalent merges).
   Twelve production files introduce a resizable graph/chat split, pinned composer,
   Chat/Inspector tabs, saved-session dropdown, collapsed tool details and mobile
@@ -92,7 +287,7 @@ work, and explain that inclusion in the README.
   `company_evidence_compact_review_ui_r3_2026-10-06.zip` contains four production
   frontend files: the company-adapted import panel, compact section review,
   review model, and stylesheet. It preserves evidence-import R1/R2 status
-  placement and evidence-memory R1–R4 multi-source/subject-system behavior.
+  placement and evidence-memory R1鈥揜4 multi-source/subject-system behavior.
   It requires those earlier baselines and evidence-classification R5, or verified
   equivalent merged behavior. Memory promotion is collapsed below review;
   sections paginate and support individual editing and additive bulk assignment.
@@ -122,7 +317,7 @@ work, and explain that inclusion in the README.
   the selected sources, and preserves all selected source references and their
   confirmed system IDs during promotion.
 - `R4` (current): `company_evidence_multi_source_memory_types_r4_2026-09-09.zip`.
-  This frontend-only correction requires R1–R3 and normalizes untyped
+  This frontend-only correction requires R1鈥揜3 and normalizes untyped
   evidence-source system-ID arrays before they enter React `string[]` state.
 
 ### Evidence-first routing and document-profile RAG
@@ -153,48 +348,48 @@ work, and explain that inclusion in the README.
   diagnostics. It contains no migration or tests.
 - `R9` (current additive evaluation-visibility extension):
   `company_evidence_rag_evaluation_visibility_r9_2026-09-10.zip`.
-  It requires R5–R8 and preserves the exact ranked retrieved chunks in the
+  It requires R5鈥揜8 and preserves the exact ranked retrieved chunks in the
   private evaluation report, while explicitly marking generation as not run in
   the retrieval-only benchmark.
 - `R10` (current additive top-one document-answer extension):
   `company_evidence_rag_top1_document_answer_r10_2026-09-10.zip`.
-  It requires R5–R9 and replaces the retrieval-only benchmark with a single
+  It requires R5鈥揜9 and replaces the retrieval-only benchmark with a single
   Rank-1 retrieval plus a configured-model, document-only answer simulation.
 - `R11` (current additive evaluation compatibility repair):
   `company_evidence_rag_evaluation_compatibility_r11_2026-09-10.zip`.
-  It requires R5–R10, restores compatibility with callers lacking an explicit
+  It requires R5鈥揜10, restores compatibility with callers lacking an explicit
   answer generator, and corrects the company container fixture path. It carries
   the matching test because the repair directly affects its live execution.
 - `R12` (current additive compact-report extension):
   `company_evidence_rag_compact_rank1_report_r12_2026-09-14.zip`.
-  It requires R5–R11 and simplifies the live evaluator output to the expected
+  It requires R5鈥揜11 and simplifies the live evaluator output to the expected
   answer, the single Rank-1 retrieved chunk and source, useful scores, and the
   generated answer. Retrieval and scoring behavior are unchanged.
 - `R13` (current additive live-cases-path correction):
   `company_evidence_rag_live_cases_path_r13_2026-09-14.zip`.
-  It requires R5–R12 and makes the evaluator contract test load the private
+  It requires R5鈥揜12 and makes the evaluator contract test load the private
   `evaluation_cases.json` instead of requiring the optional sample file.
 - `R14` (current additive explicit Rank-1 diagnostics extension):
   `company_evidence_rag_explicit_rank1_diagnostics_r14_2026-09-14.zip`.
-  It requires R5–R13 and exposes the returned source ID plus semantic,
+  It requires R5鈥揜13 and exposes the returned source ID plus semantic,
   lexical, and hybrid scores as top-level fields for every compact case,
   including explicit nulls when retrieval returns no Rank-1 chunk. The package
   is prepared, but live application has not been confirmed.
 - `R15` (additive top-K and structured-filter extension):
   `company_evidence_rag_topk_filters_r15_2026-09-29.zip`.
-  It requires R5–R14, keeps Rank 1 as the only answer-generation context, and
+  It requires R5鈥揜14, keeps Rank 1 as the only answer-generation context, and
   adds reviewed standalone retrieval queries, parameterized document type,
   lifecycle, and source-date filters, Recall@1/3/5, mean reciprocal rank, and
   a pytest-independent private benchmark runner. It is not cumulative and
   contains no tests, filled cases, reports, secrets, configuration, or data.
 - `R16` (evaluator-only transfer):
   `company_evidence_rag_evaluator_only_r16_2026-09-30.zip`.
-  This narrow, non-cumulative repackage requires R5–R15 in the live checkout.
+  This narrow, non-cumulative repackage requires R5鈥揜15 in the live checkout.
   It carries the R15 evaluator's three Python modules and the matching pytest
   entrypoint, explicitly requested for transfer, but no retrieval/service/API
   changes. It cannot add top-K or filter support to a pre-R15 checkout. It
   contains no private cases, reports, secrets, model settings, or data.
-- `R17` (current answer-coverage diagnostics transfer):
+- `R17` (answer-coverage diagnostics transfer):
   `company_evidence_rag_answer_coverage_r17_2026-10-05.zip`.
   This narrow additive overlay requires R5-R16 (or verified equivalent merged
   state). It contains only the updated evaluator runner and new phrase-coverage
@@ -204,6 +399,35 @@ work, and explain that inclusion in the README.
   Retrieval, prompts, Rank-1 scoring, and stored chunks are unchanged. Tests
   remain in company_code/ and are excluded from the ZIP. No private cases,
   reports, credentials, settings, or data are included. Deployment is unconfirmed.
+- `R18` (current precision and combined-coverage transfer):
+  `company_evidence_rag_precision_coverage_r18_2026-10-12.zip`.
+  Narrow additive overlay requiring R5-R17 or verified equivalent merged state.
+  Includes only cases.py, runner.py and the new metrics.py evaluator module;
+  no earlier unrelated production files are carried forward. Optional reviewed
+  source/chunk judgments enable Precision@K and passage reciprocal rank. Missing
+  judgments remain unscored. Combined retrieved, Rank-1 context and generated
+  answer phrase coverage have explicit denominators and macro summaries by K.
+  Full returned text and ranking scores remain visible. Rank-1 generation and
+  pass/fail are unchanged. File-first manifest, hash/precondition preflight and
+  report commands are included; tests remain outside the ZIP. No private cases,
+  reports, settings, dependencies, data or deployment files are included.
+  Local and company snapshot offline tests pass; live rollout is unconfirmed.
+
+- `R19` (current retrieval-only evaluator transfer):
+  `company_evidence_rag_retrieval_only_r19_2026-10-13.zip` and matching folder.
+  Narrow additive overlay requiring R5鈥揜18 or verified equivalent merged state.
+  Five changed evaluator modules: __init__.py, cases.py, diagnostics.py,
+  metrics.py and runner.py. Report v19 removes answer generation, uses one
+  search per case, retains every rank once and measures Source Hit, reviewed
+  passage Precision/MRR and literal phrase coverage at supported 1/3/5 cutoffs
+  plus the configured limit. Missing labels remain unscored; insufficient-
+  evidence cases appear separately for inspection. No combined pass/fail or
+  source MRR. Retrieval, ingestion, chat, providers and data are unchanged.
+  FILES_TO_COPY.txt, README, stdlib preflight and SHA256 manifest included;
+  tests/private cases/reports/settings/deployment files excluded. 58 offline
+  tests pass, two private/live checks skip; preflight and ZIP bytes verified.
+  Package transport uses staging outside the checkout and individual file
+  comparison/copy. Live company deployment and quality remain unverified.
 
 ### Qwen3 consolidated fresh-database schema
 
@@ -251,7 +475,7 @@ work, and explain that inclusion in the README.
   migrations, frontend files, or deployment changes.
 - `R4`:
   `company_ai_agent_tool_orchestration_r4_2026-09-30.zip`.
-  This narrow additive overlay requires R1–R3. It lets simple chat and agent
+  This narrow additive overlay requires R1鈥揜3. It lets simple chat and agent
   questions receive concise answers while preserving detailed reports for
   complex investigations. Recommended Next Steps may suggest a previously
   successful fix, such as a restart, when supported by retrieved history;
@@ -259,10 +483,10 @@ work, and explain that inclusion in the README.
   production files, file-first copy instructions, a manifest, and preflight;
   no tests, settings, `.env`, secrets, certificates, migrations, frontend
   files, data, or deployment changes.
-- `R5` (current):
+- `R5` (required prior overlay):
   `company_ai_agent_tool_orchestration_r5_2026-10-05.zip`.
   This additive, non-cumulative browser-chat and routing overlay requires
-  AI-agent R1–R4 and the existing evidence-first R5 baseline required by R2.
+  AI-agent R1鈥揜4 and the existing evidence-first R5 baseline required by R2.
   It favors one-line answers, presents detailed browser replies as Overview,
   Systems/relationships, and Recommendations, hides browser verifier metadata,
   and preserves confident model routes with deterministic low-confidence
@@ -270,6 +494,19 @@ work, and explain that inclusion in the README.
   question-shape policy method required by routing. Its eight production files
   exclude clients, settings, workflow/service replacements, tests, private data,
   credentials, migrations, and deployment configuration.
+
+- `R6` (current additive):
+  `company_ai_agent_tool_orchestration_r6_2026-10-13.zip` and matching folder.
+  Non-cumulative; requires AI-agent R1–R5 and the current company evidence/Docling
+  baseline. Contains 24 production files for capability discovery, structured
+  operational queries and aggregation, cited passage expansion, model-selected
+  source composition and completeness verification. Preserves company JSON
+  parsing, diagnostics, provider-neutral clients and R5 presentation/routing.
+  No tests, frontend, settings, migrations, dependencies or secrets are packaged.
+  74 focused tests passed on a temporary company overlay with R5 prerequisites;
+  no live company deployment or model/database verification performed. The
+  transport ZIP was recreated under the same R6 name after duplicate ZIP cleanup,
+  with MANIFEST.txt replacing MANIFEST.json; production files are unchanged.
 
 ### Persistent database volumes and Neo4j authentication
 

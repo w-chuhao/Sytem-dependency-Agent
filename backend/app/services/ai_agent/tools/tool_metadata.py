@@ -40,6 +40,8 @@ LONG_TERM_MEMORY_TOOL_METADATA: dict[str, ToolMetadata] = {
 EVIDENCE_SEARCH_TOOL_METADATA: dict[str, ToolMetadata] = {
     "searchUploadedEvidence": ToolMetadata(domain="evidence", mode="read_only", risk="medium"),
     "queryOperationalData": ToolMetadata(domain="evidence", mode="read_only", risk="medium"),
+    "getEvidenceContext": ToolMetadata(domain="evidence", mode="read_only", risk="medium"),
+    "describeDataCapabilities": ToolMetadata(domain="capability", mode="read_only", risk="low"),
 }
 
 GRAPH_TOOL_METADATA: dict[str, ToolMetadata] = {

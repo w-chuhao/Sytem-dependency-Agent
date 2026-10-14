@@ -1,204 +1,134 @@
-# Evidence RAG Evaluation Cases
+# Retrieval-only evidence evaluation — report v19
 
-The evaluator reads the company-local `evaluation_cases.json`. Keep this filled
-file outside source transfers and Git because it contains internal evidence
-identifiers and expected answers. `evaluation_cases.sample.json` remains an
-optional checked-in starting point, but the test suite does not require or load
-the sample file.
+This company evaluator measures document retrieval independently of answer
+quality and live-chat tool routing. It searches once per case, makes embedding
+calls, and never constructs an answer-generation client. Retrieval ranking,
+chunking, ingestion, and chat behavior are unchanged.
 
-Each case records the user question, the evidence expected to support it, and the
-expected answer or abstention. This runner is deliberately **document-only**:
-it retrieves up to five ranked chunks for retrieval metrics, gives only Rank 1
-to the configured text model, and saves the generated answer beside it. It does not run graph,
-dependency, memory, or other tools. Start with 75 to 150 direct-document,
-identifier, follow-up, and insufficient-evidence cases.
+## Run
 
-Use `POST /api/evidence/search` with the question to find the real `sourceId` values.
+From the company backend directory:
 
-For `answer` cases, `expectedAnswerSpans` are the short factual phrases that
-must occur in the generated answer. Use a distinctive phrase such as `30
-seconds`, not a whole evidence paragraph: the model may safely paraphrase the
-source. Matching normalizes case and whitespace and checks substring presence,
-not equality with the entire answer. Extra surrounding text does not fail a
-case. Paraphrases such as `half a minute` versus `30 seconds` can still fail
-literal phrase matching; use short required facts rather than whole paragraphs.
-Do not use whole-text similarity as a pass threshold or loosen assertions just
-to accept unrelated answers. Phrase coverage does not verify semantic correctness,
-contradictions, or whether additional generated claims are supported.
+```sh
+EVIDENCE_RAG_EVALUATION_CASES=app/evaluation_test/evidence_rag/evaluation_cases.json \
+EVIDENCE_RAG_EVALUATION_REPORT=/tmp/evidence-retrieval-v19.json \
+python -m app.evaluation_test.evidence_rag.runner
+```
 
-For `insufficient_evidence` cases, leave `expectedSourceIds`, `expectedChunkIds`, and `expectedAnswerSpans` empty. These cases measure whether the system avoids confident but unrelated answers.
+Existing environment variables remain supported:
 
-## Find the source ID
+- `EVIDENCE_RAG_EVALUATION_CASES`: private case file; defaults beside runner.py.
+- `EVIDENCE_RAG_EVALUATION_SCOPE`: optional scope override; otherwise the case
+  file scope, then `default-team`.
+- `EVIDENCE_RAG_EVALUATION_LIMIT`: default 5, bounded to 1–20.
+- `EVIDENCE_RAG_EVALUATION_REPORT`: optional output path. Use a new filename
+  for v19 so historical R18 reports remain unchanged.
 
-Usually, one uploaded document is one evidence source, so most cases need one
-value in `expectedSourceIds`. The field is a list only because a future
-multi-document answer can expect more than one source.
+Exit code 0 means evaluation completed, including runs with zero-quality
+metrics. Invalid input, provider/database errors, malformed retrieval results,
+and report-writing failures return nonzero. Errors are never converted into
+empty successful searches. A failed run does not write a new report; an existing
+file at the output path is not evidence that the latest run succeeded.
 
-The simplest way to get the ID is from the upload-preview response. After
-uploading a document through `POST /api/evidence/uploads/preview`, copy its
-`sourceId` value:
+## Existing case files
+
+The existing case contract is retained: `caseId`, `question`, `expectedOutcome`,
+`systemIds`, `filters`, `conversationHistory`, `expectedSourceIds`,
+`expectedChunkIds`, `expectedCitations`, and `expectedAnswerSpans`.
+`standaloneRetrievalQuery` is used when present. Filters remain limited to
+`documentType`, `lifecycleStatus`, and ISO `sourceDate`. Placeholders must be
+filled before live execution.
+
+`answer_with_graph_context` remains readable and is measured as an answerable
+retrieval case; no graph tools run. Conversation history remains accepted but
+this benchmark does not evaluate conversational query rewriting.
+
+For passage metrics, add optional manual `relevanceJudgments`:
 
 ```json
-{
-  "sourceId": "2a5d0000-0000-0000-0000-000000000001",
-  "status": "draft"
-}
+"relevanceJudgments": [
+  {"sourceId": "document-id", "chunkId": "label-only", "relevant": false},
+  {"sourceId": "document-id", "chunkId": "owner-update", "relevant": true}
+]
 ```
 
-After the source is confirmed and processed, you can also search it through
-`POST /api/evidence/search`. Every returned result includes the same source ID:
+Review relevance against the question. Matching a document ID, a retrieval
+score, or expected phrases never automatically establishes relevance. Labels
+use both source and chunk IDs; re-indexing can require relabelling. Missing
+labels stay unscored rather than becoming implicit negatives. Duplicate label
+pairs and malformed labels are rejected.
 
-```json
-{
-  "sourceId": "2a5d0000-0000-0000-0000-000000000001",
-  "chunkId": "8c910000-0000-0000-0000-000000000001",
-  "citation": "payment-runbook.docx · Mitigation actions"
-}
+## Report and metrics
+
+The JSON schema intentionally changes to report version 19, with
+`evaluationMode: "retrieval-only"`. Run identity and retrieval limit occur once.
+`results` contains answerable cases. `insufficientEvidenceResults` is a separate
+inspection group showing result counts and passages without quality metrics.
+No-result searches alone do not prove insufficient evidence.
+
+Each case retains the question/query, filters, configured systems, expected
+phrases, and `referenceLabels` (expected sources/chunks/citations and any manual
+judgments). Each passage occurs once under `retrievedTopK`, in its original
+rank position, with full text, IDs, citation, available location/system metadata,
+reviewed `relevant`, identity `duplicate`, and `matchedPhraseIndices`.
+Indices are zero-based positions in that case's `expectedAnswerSpans`.
+Repeated normalized reference phrases use their first original index and count
+once. Coverage and missing indices are derived in the console rather than
+repeating phrases and counts throughout the JSON.
+
+Passage ranking scores occur once under `scores.semantic`, `scores.lexical`,
+and `scores.hybrid`. They are diagnostic ranking signals, not probabilities,
+accuracy, or benchmark averages. Empty optional provenance fields are omitted.
+
+Case `metrics.byK` contains supported cutoffs 1, 3, and 5, plus the configured
+limit if different. For example, limit 4 reports 1/3/4 and limit 10 reports
+1/3/5/10. A cutoff is still scored when fewer passages were returned.
+
+| Case metric | Definition |
+| --- | --- |
+| `sourceHit` | 1 if any expected document appears within K; 0 for a miss; null without expected document labels. This is Hit@K, not multi-document recall. |
+| `precision` | Reviewed relevant distinct passage identities in the first K positions divided by K. |
+| `passageReciprocalRank` | 1 divided by the first reviewed relevant passage rank within K; 0 for a fully judged miss. |
+| `literalPhraseCoverage` | Distinct normalized expected phrases found within individual retrieved passages, divided by distinct expected phrases. |
+| `relevanceStatus` | `scored`, `unlabelled`, or `incomplete_labels` for that cutoff. |
+
+Precision and passage reciprocal rank require all returned passages within the
+cutoff to have manual labels. An explicitly supplied label list permits an
+empty result set to score zero; an omitted label list stays unscored. Repeated
+source/chunk identities receive no extra precision credit but retain rank
+positions. Identical text with different identities is separately reviewable.
+
+Different phrases can occur in different passages, but fragments cannot be
+joined across passage boundaries to manufacture a match. Phrase matching is
+case-insensitive and whitespace-normalized literal substring matching, not
+semantic correctness or faithfulness.
+
+`summary.qualityMetrics.byK` macro-averages each metric across answerable scored
+cases. Passage reciprocal rank becomes `passageMRR` in the summary. Every
+metric exposes `score`, `scoredCaseCount`, and `unscoredCaseCount`; null means
+unmeasured. Inspection cases are excluded from both denominators.
+
+Generated answers, generation/context metrics, combined pass/fail, source MRR,
+legacy answer-span coverage, repeated Rank-1 views/scores, and insufficient-
+evidence accuracy are removed. Recall@K needs a reviewed relevant-passage
+reference set and is deferred; nDCG and MAP are also deferred. There is no
+new model, migration, re-ingestion, or evaluation-library dependency.
+
+## Verification
+
+From the company snapshot root (or the live checkout with matching tests):
+
+```sh
+PYTHONPATH=backend python -m pytest backend/tests/test_evidence_rag_evaluation.py \
+  backend/tests/test_evidence_rag_metrics.py -q
 ```
 
-`expectedSourceIds` is optional for answer cases. Start with `[]` when you do
-not yet know which source should win; inspect the Rank-1 source in the report,
-then add its ID back as a strict source assertion after review.
-`expectedAnswerSpans` remains required for
-answer cases. Keep `expectedChunkIds` and `expectedCitations` empty unless you
-specifically need to measure exact-passage ranking; those values can change
-after a document is re-chunked or re-indexed.
+The live test is disabled unless `RUN_EVIDENCE_RAG_EVALUATION=1` is explicitly
+set. Low metric scores do not fail it; input/retrieval failures do. Use the
+standalone command above for a private live report without pytest.
 
-`systemIds` is passed to the current retrieval service as an optional filter.
-Leave it as `[]` to search all active evidence. Retrieved results still report
-their confirmed `systemIds` in the evaluation JSON as `returnedSystemIds`.
-When `standaloneRetrievalQuery` is populated, retrieval uses that reviewed
-query while answer generation still receives the original user question.
-This makes conversational follow-up cases measurable without adding another
-live model call. The runner also applies these optional structured filters:
-`documentType`, `lifecycleStatus`, and ISO `sourceDate` (`YYYY-MM-DD`). Unknown
-filter names and malformed dates are rejected. Document type and source date
-must exist in source metadata (category slugs are also accepted as document
-types); filters do not infer missing metadata.
-
-The evaluator intentionally makes one retrieval call only. If a case returns
-zero results with `systemIds`, investigate source-to-system associations in a
-separate search rather than adding a fallback result to this top-one comparison.
-
-## Run it
-
-The contract check is safe and does not call Postgres or an embedding provider:
-
-```powershell
-pytest backend/tests/test_evidence_rag_evaluation.py -q
-```
-
-After filling in `evaluation_cases.json`, run the live retrieval evaluation explicitly:
-
-```powershell
-$env:RUN_EVIDENCE_RAG_EVALUATION = "1"
-pytest backend/tests/test_evidence_rag_evaluation.py -q -rA
-```
-
-The same benchmark can run without pytest. On the company Linux/Coder machine,
-run it inside the backend container so it uses the container's approved CA,
-application environment, and persistent evidence-upload volume:
-
-```bash
-docker compose exec \
-  -e EVIDENCE_RAG_EVALUATION_LIMIT=5 \
-  -e EVIDENCE_RAG_EVALUATION_REPORT=/app/data/evidence_uploads/evaluation-reports/r15-baseline.json \
-  backend python -m app.evaluation_test.evidence_rag.runner
-```
-
-Do not use PowerShell's `$env:NAME = "value"` syntax in Bash. Avoid running
-the company benchmark with host Python when `SSL_CERT_FILE` points to a
-container-only certificate path; keep TLS verification enabled and use the
-container command above. For a local Windows PowerShell checkout only, use:
-
-```powershell
-$env:EVIDENCE_RAG_EVALUATION_REPORT = "backend/evaluation_reports/baseline.json"
-python -m backend.app.evaluation_test.evidence_rag.runner
-```
-
-The runner defaults to the existing `default-team` evidence scope. Set
-`EVIDENCE_RAG_EVALUATION_SCOPE` only when evaluating a different scope; case
-files do not need a `scopeId` field.
-
-Inside a Docker/Podman backend container, the application package is rooted at
-`/app`; run the same test as `python -m pytest tests/test_evidence_rag_evaluation.py -q -rA`.
-
-The live runner calls the existing `EvidenceRetrievalService` through
-`EvidenceService`, with a default retrieval limit of five, then calls the
-configured application text model using Rank 1 only and an evidence-grounded
-answer prompt. Set `EVIDENCE_RAG_EVALUATION_LIMIT` from 1 to 20 when a different
-diagnostic depth is required. It requires
-the normal Postgres, embedding, and text-model configuration. Source IDs,
-chunk IDs, and citations remain optional strict retrieval checks;
-`expectedAnswerSpans` now validate the generated answer.
-
-For repeatable before/after comparisons, set
-`EVIDENCE_RAG_EVALUATION_REPORT` to a writable JSON path. The report records
-source Recall@1/3/5, mean reciprocal rank, generated-answer span coverage, and the strict
-zero-result-and-abstention accuracy for `insufficient_evidence` cases. This is
-a document-only answer benchmark; it does not measure graph dependencies or
-multi-document synthesis.
-
-The live pytest output prints one compact comparison per case: question,
-expected answer, the returned source ID, the Rank-1 chunk used for generation,
-its semantic, lexical, and hybrid scores, and the generated answer. When no
-chunk is returned, the source and all three scores are explicitly unavailable.
-A failure reason is shown only for failed cases. Every retrieved rank also
-prints expected-phrase coverage (`none`, `partial`, `full`, or `unlabelled`),
-matched/expected phrase counts, found and missing phrases, text character count,
-and source/chunk IDs. Retrieval assertions and generated-answer phrase checks
-are displayed separately. Lower-ranked hits remain diagnostic and do not turn
-a Rank-1 failure into a passing case.
-
-## Inspect a result
-
-Each saved result exposes `returnedSourceId`, `semanticScore`, `lexicalScore`,
-and `hybridScore` at the top level, including explicit `null` values when Rank
-1 is absent. It also contains `caseId`, `passed`, `question`, `expectedAnswer`,
-`retrievedRank1`, and `generatedAnswer`, plus `reason` or `generationError`
-when applicable. `retrievedRank1` preserves the exact text, source ID, chunk
-ID, filename, citation, section, and the same three scores. The hybrid score is
-relative to that query's candidate set, not a confidence percentage. Keep the
-report private because it contains internal evidence and model output.
-
-`retrievedTopK` now preserves each passage's text, section, scores, and phrase
-coverage. `firstFullAnswerRank` identifies the first individual chunk containing
-all required phrases; it is `null` when none does, including no-answer cases
-without phrase labels. This differs from `expectedSourceRank`: the right source
-can return a passage that does not contain the answer. `generatedAnswerCoverage`
-shows found/missing phrases in the model output; `retrievalPassed` reflects source,
-chunk, and citation assertions, while `generationPassed` reflects model-call
-success and generated-answer checks. Neither is a claim-level grounding verdict.
-
-For example, `Rank 1: answer=full (2/2 phrases)` with a failed generation check
-means the supplied text contains the required phrases but the generated answer
-does not. Inspect the wording and omissions before changing chunking. A full
-hit only at Rank 3 suggests an ordering issue. Partial hits across several ranks
-suggest fragmented context, but the Rank-1 generator never sees those other
-chunks. Character count makes long context visible; it is not a measured noise
-ratio. Shorter chunking or bounded context extraction should be evaluated on
-selected documents only after confirming that excess context is the problem.
-
-The generated answer comes from a real configured-model call, and a failed
-model call fails the case rather than being hidden. It uses no graph/dependency
-information, so do not use this report as proof of an impact-analysis answer;
-evaluate that separately when graph behavior matters.
-
-Only cases with non-empty `expectedSourceIds` count toward source recall at
-one. An answer case without a source assertion can still pass when its generated
-answer contains the expected spans; inspect `retrievedRank1.sourceId` before
-turning it into a strict source-labelled case.
-
-The live benchmark is strict: any failed case makes pytest return exit status
-`1`, even when the report was written successfully. This is a benchmark score,
-not a Docker or embedding-provider crash. The configured report path is inside
-the persistent `evidence_uploads` volume, not the Git working tree. To retain
-an ignored repository copy after a run, use:
-
-```bash
-mkdir -p backend/evaluation_reports
-docker compose exec backend cat /app/data/evidence_uploads/evaluation-reports/r15-baseline.json > backend/evaluation_reports/r15-baseline.json
-```
-
-`/backend/evaluation_reports/` is ignored by the repository because reports
-contain internal evidence IDs and retrieved text excerpts.
+Offline regressions cover cutoffs, label completeness, duplicates, fewer-than-K
+and empty results, normalization, split evidence, schema/console repetition,
+CLI errors, and client construction. The synthetic ABC owner case has a source
+hit at rank 1, no expected phrase at rank 1, and full coverage at ranks 3 and 5;
+all five passages remain visible. This does not establish live-company quality.

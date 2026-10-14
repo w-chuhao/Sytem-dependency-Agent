@@ -53,6 +53,15 @@ class ToolExecutionGuard:
             if not query_decision.allowed:
                 return query_decision
 
+        if tool_name == "queryOperationalData":
+            from ..operational_data.catalog import validate_query
+            from ..operational_data.schemas import OperationalDataQueryArgs
+
+            try:
+                validate_query(OperationalDataQueryArgs.model_validate(args))
+            except ValueError as error:
+                return self._reject("invalid_tool_args", str(error), metadata)
+
         return ToolExecutionDecision(allowed=True, metadata=metadata)
 
     def _validate_dependency_graph_query_args(

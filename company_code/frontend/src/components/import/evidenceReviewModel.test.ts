@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assignSectionSystems, evidenceSystemsOverview, sectionReviewIssues } from "./evidenceReviewModel.js";
+import { assignSectionSystems, canConfirmSections, evidenceSystemsOverview, sectionReviewIssues } from "./evidenceReviewModel.js";
 import type { EvidenceSection } from "./evidenceReviewModel.js";
 
 const systems = [{ systemId: "checkout", name: "Checkout" }, { systemId: "payment", name: "Payment" }];
@@ -8,6 +8,12 @@ const section = (changes: Partial<EvidenceSection> = {}): EvidenceSection => ({
 });
 
 describe("evidence section review", () => {
+  it("allows general operational documents to follow the same section confirmation flow", () => {
+    expect(sectionReviewIssues(section({ category: "general_document" }), systems)).toEqual([]);
+    expect(canConfirmSections([section({ category: "general_document" })])).toBe(true);
+    expect(canConfirmSections([section({ category: "" })])).toBe(false);
+    expect(canConfirmSections([section({ included: false })])).toBe(false);
+  });
   it("adds bulk links only to selected included sections, preserving existing links and inputs", () => {
     const original = [section(), section({ sectionId: "excluded", included: false }), section({ sectionId: "other" })];
     const result = assignSectionSystems(original, ["overview", "excluded"], ["payment", "checkout", "payment"]);

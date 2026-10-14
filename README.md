@@ -17,6 +17,9 @@ Neo4j dependency graph, and Postgres-backed chat, memory, and evidence state.
   incidents through Postgres and pgvector.
 - Supports evidence upload, asynchronous extraction/indexing, cited search,
   and reviewable memory drafts.
+- Uses Docling as the primary converter for PDFs (including scans), DOCX,
+  PPTX, Markdown, uploaded HTML, and PNG/JPEG documents. See the
+  [Docling trial guide](docs/app/docling-trial.md) for setup and limits.
 - Offers a Telegram adapter over the same backend services.
 
 ## Architecture
@@ -83,23 +86,27 @@ docs/      Current flows, AI architecture, database, and roadmap docs
    the base URL and model value with an approved gateway without code renaming.
 
 3. Apply the Postgres schema before starting features that use sessions,
-   memory, or evidence. See [Database migrations](#database-migrations).
+   memory, or evidence. Existing installations must also apply
+   `backend/migrations/20261008_docling_preparation.sql` before starting v6.
+   See [Database migrations](#database-migrations).
 
 4. Build and start the stack:
 
    ```powershell
    docker compose up -d --build
    docker compose ps
-   docker compose logs --tail=100 backend memory-worker frontend
+   docker compose logs --tail=100 backend memory-worker evidence-worker docling frontend
    ```
 
 5. Open <http://localhost:8080>. The API health endpoint is
    <http://localhost:8000/health> and FastAPI docs are at
    <http://localhost:8000/docs>.
 
-`backend` and `memory-worker` intentionally share one image. The named
-`evidence_uploads` volume is mounted in both so a queued evidence job can read
-the uploaded file.
+`backend`, `memory-worker`, and `evidence-worker` share one application image.
+The API and evidence worker share `evidence_uploads`, including prepared
+conversion artifacts. Docling runs in its own pinned CPU image, with models
+included in the image. The memory worker handles memory jobs while the evidence
+worker prepares and indexes uploaded sources.
 
 ### Normal local lifecycle
 
@@ -115,8 +122,8 @@ Do not add `-v` to routine commands. Removing volumes deletes durable data.
 For a backend or worker source change, rebuild and replace both consumers:
 
 ```powershell
-docker compose build --no-cache backend
-docker compose up -d --force-recreate --no-deps backend memory-worker
+docker compose build backend
+docker compose up -d --force-recreate --no-deps backend memory-worker evidence-worker
 ```
 
 ## Local development without containers
@@ -133,8 +140,11 @@ Run the worker separately when testing asynchronous memory or evidence jobs:
 
 ```powershell
 cd backend
-python -m app.memory_worker --loop
+python -m app.memory_worker --loop --memory-only
 ```
+
+In another terminal, run `python -m app.evidence_worker --loop`. Local Docling
+connection options are described in the [trial guide](docs/app/docling-trial.md).
 
 Frontend:
 

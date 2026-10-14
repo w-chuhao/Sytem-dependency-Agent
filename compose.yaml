@@ -7,6 +7,8 @@ services:
       context: ./backend
     env_file:
       - ./backend/.env
+    environment:
+      DOCLING_URL: http://docling:5001
     ports:
       - "8000:8000"
     volumes:
@@ -36,12 +38,53 @@ services:
       - -m
       - app.memory_worker
       - --loop
+      - --memory-only
     env_file:
       - ./backend/.env
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
       - evidence_uploads:/app/data/evidence_uploads
+    init: true
+    restart: unless-stopped
+
+  evidence-worker:
+    image: system-dependency-backend:local
+    command: ["python", "-m", "app.evidence_worker", "--loop"]
+    env_file:
+      - ./backend/.env
+    environment:
+      DOCLING_URL: http://docling:5001
+    depends_on:
+      backend:
+        condition: service_healthy
+      docling:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - evidence_uploads:/app/data/evidence_uploads
+    init: true
+    restart: unless-stopped
+
+  docling:
+    image: quay.io/docling-project/docling-serve-cpu:v1.36.0
+    environment:
+      DOCLING_SERVE_ENABLE_UI: "false"
+      DOCLING_SERVE_ENG_LOC_NUM_WORKERS: "1"
+      DOCLING_SERVE_MAX_NUM_PAGES: "200"
+      DOCLING_SERVE_MAX_FILE_SIZE: "10000000"
+      DOCLING_SERVE_MAX_DOCUMENT_TIMEOUT: "600"
+      DOCLING_SERVE_MAX_SYNC_WAIT: "600"
+      DOCLING_NUM_THREADS: "2"
+    # This pinned image includes its models. Keep them in shared image layers;
+    # mounting over the model directory would duplicate them into a volume.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5001/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 120s
     init: true
     restart: unless-stopped
 

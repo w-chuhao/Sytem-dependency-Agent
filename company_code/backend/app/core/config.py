@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -69,6 +70,19 @@ class Settings(BaseSettings):
     evidence_chunk_token_target: int = Field(default=150, validation_alias=AliasChoices("EVIDENCE_CHUNK_TOKEN_TARGET"))
     evidence_chunk_token_overlap: int = Field(default=20, validation_alias=AliasChoices("EVIDENCE_CHUNK_TOKEN_OVERLAP"))
     evidence_retrieval_default_limit: int = Field(default=5, validation_alias=AliasChoices("EVIDENCE_RETRIEVAL_DEFAULT_LIMIT"))
+    evidence_conversion_engine: Literal["docling", "native"] = Field(default="docling", validation_alias="EVIDENCE_CONVERSION_ENGINE")
+    docling_url: str = Field(default="http://localhost:5001", validation_alias="DOCLING_URL")
+    docling_api_key: str = Field(default="", validation_alias="DOCLING_API_KEY")
+    docling_version: str = Field(default="1.36.0", validation_alias="DOCLING_VERSION")
+    docling_http_runtime: str = Field(default="docling-serve", validation_alias="DOCLING_HTTP_RUNTIME")
+    docling_timeout_seconds: float = Field(default=600, ge=1, le=1800, validation_alias="DOCLING_TIMEOUT_SECONDS")
+    docling_backend: Literal["python", "http"] = Field(default="python", validation_alias="DOCLING_BACKEND")
+    docling_python_version: str = Field(default="2.92.0", validation_alias="DOCLING_PYTHON_VERSION")
+    docling_python_executable: str = Field(default="/opt/docling/bin/python", validation_alias="DOCLING_PYTHON_EXECUTABLE")
+    docling_artifacts_path: str = Field(default="/opt/docling-models", validation_alias="DOCLING_ARTIFACTS_PATH")
+    docling_ocr_languages: list[str] = Field(default_factory=lambda: ["en"], validation_alias="DOCLING_OCR_LANGUAGES")
+    docling_num_threads: int = Field(default=2, ge=1, le=16, validation_alias="DOCLING_NUM_THREADS")
+    docling_max_pages: int = Field(default=200, ge=1, le=1000, validation_alias="DOCLING_MAX_PAGES")
 
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",

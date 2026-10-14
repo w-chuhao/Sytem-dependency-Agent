@@ -120,7 +120,9 @@ class LongTermMemoryToolProvider(ToolProvider):
                 name="recallLongTermMemory",
                 description=(
                     "Recall active long-term memories for the current user by query, optional "
-                    "memory type, system IDs, structured incident metadata, and limit."
+                    "memory type, system IDs, structured incident metadata, and limit. "
+                    "Use when prior incidents, observations or resolutions help answer the question; "
+                    "these records do not establish current topology, live health or current cause."
                 ),
                 args_schema=RecallLongTermMemoryArgs,
             ),

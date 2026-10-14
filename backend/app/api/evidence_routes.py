@@ -52,6 +52,19 @@ def list_categories(service: EvidenceService = Depends(get_evidence_service)) ->
     return service.categories()
 
 
+@router.get("/formats")
+def evidence_formats(service: EvidenceService = Depends(get_evidence_service)) -> dict[str, Any]:
+    return service.formats()
+
+
+@router.get("/sources/{source_id}/preview")
+def source_preview(source_id: str, scopeId: str = "default-team", service: EvidenceService = Depends(get_evidence_service)) -> dict[str, Any]:
+    try:
+        return service.source_preview(source_id, scopeId)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
 @router.get("/jobs/{job_id}")
 def get_evidence_job(job_id: str, scopeId: str = "default-team", service: EvidenceService = Depends(get_evidence_service)) -> dict[str, Any]:
     try:

@@ -179,7 +179,7 @@ def test_memory_draft_batches_a_large_document_before_synthesis(tmp_path):
         def generate_text(self, prompt, purpose):
             self.calls.append((prompt, purpose))
             if purpose == "evidence memory draft notes":
-                return '{"notes":["A bounded batch fact."]}'
+                return '{"notes":["A bounded batch fact.","The report identifies the service.","The report records an incident.","The incident affected requests.","The report supports further review."]}'
             return '{"memoryType":"investigation_summary","title":"Large report","summary":"The report contains bounded batch facts.","confidence":0.8}'
 
     text_client = TextClient()
@@ -241,7 +241,7 @@ def test_memory_draft_repairs_invalid_notes_and_final_json_once(tmp_path):
         def __init__(self):
             self.calls = []
             self.responses = {
-                "evidence memory draft notes": ["not-json", '{"notes":["Gateway timed out."]}'],
+                "evidence memory draft notes": ["not-json", '{"notes":["Gateway timed out.","The report identifies the service.","The report records an incident.","The incident affected requests.","The report supports further review."]}'],
                 "evidence memory draft synthesis": ["not-json", '```json\n{"memoryType":"failure_pattern","title":"Gateway timeout","summary":"Gateway timed out.","confidence":0.9}\n```'],
             }
         def generate_text(self, _prompt, purpose):
@@ -291,7 +291,7 @@ def test_memory_draft_empty_model_response_retries_without_queuing_memory(tmp_pa
     service.document_processor = EvidenceDocumentProcessor()
     service.settings = SimpleNamespace(memory_pipeline_max_source_chars=12_000)
 
-    with pytest.raises(ValueError, match="valid memory batch notes after one retry"):
+    with pytest.raises(ValueError, match="batch notes service was unavailable"):
         service.draft_memory(source_id, scope_id="default-team")
     assert text_client.calls == 2
 

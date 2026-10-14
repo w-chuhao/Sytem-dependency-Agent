@@ -1,28 +1,22 @@
-"""Literal answer coverage per retrieved passage, independent of ranking scores."""
-
-from typing import Any
+"""Literal phrase diagnostics; indices refer to the original case reference list."""
 
 
-def answer_coverage(text: str, expected_spans: list[Any]) -> dict[str, Any]:
-    """Check required phrases as substrings; surrounding text never penalizes a hit.
+def unique_phrase_indices(spans: list[str]) -> list[int]:
+    """Count duplicate normalized reference phrases once without renumbering them."""
+    seen = set()
+    indices = []
+    for index, span in enumerate(spans):
+        normalized = " ".join(span.casefold().split())
+        if normalized and normalized not in seen:
+            seen.add(normalized)
+            indices.append(index)
+    return indices
 
-    This is phrase coverage, not semantic correctness or citation verification.
-    No-answer cases have no labelled phrases and therefore no coverage verdict.
-    """
+
+def matched_phrase_indices(text: str, spans: list[str]) -> list[int]:
+    """Match whole reference phrases within one passage, never across boundaries."""
     normalized = " ".join(text.casefold().split())
-    matched, missing = [], []
-    for span in expected_spans:
-        phrase = str(span)
-        expected = " ".join(phrase.casefold().split())
-        (matched if expected and expected in normalized else missing).append(phrase)
-    return {
-        "answerCoverage": (
-            "unlabelled" if not expected_spans else
-            "full" if not missing else "partial" if matched else "none"
-        ),
-        "matchedAnswerSpans": matched,
-        "missingAnswerSpans": missing,
-        "matchedAnswerSpanCount": len(matched),
-        "expectedAnswerSpanCount": len(expected_spans),
-        "textCharacterCount": len(text),
-    }
+    return [
+        index for index in unique_phrase_indices(spans)
+        if " ".join(spans[index].casefold().split()) in normalized
+    ]

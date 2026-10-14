@@ -10,11 +10,9 @@ import pytest
 try:  # Container image: /app is the Python package root.
     from app.evaluation_test.evidence_rag import DocumentOnlyAnswerGenerator, evaluate_case, load_cases, summarize_retrieval_metrics
     from app.evaluation_test.evidence_rag import runner as rag_runner
-    from app.services.evidence import EvidenceService
 except ModuleNotFoundError:  # Repository-root pytest: backend is the package root.
     from backend.app.evaluation_test.evidence_rag import DocumentOnlyAnswerGenerator, evaluate_case, load_cases, summarize_retrieval_metrics
     from backend.app.evaluation_test.evidence_rag import runner as rag_runner
-    from backend.app.services.evidence import EvidenceService
 
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
@@ -350,6 +348,11 @@ def test_filled_evidence_rag_cases_against_live_retrieval(capsys: pytest.Capture
     """Run only when explicitly enabled because it calls Postgres and embeddings."""
     if os.getenv("RUN_EVIDENCE_RAG_EVALUATION") != "1":
         pytest.skip("Set RUN_EVIDENCE_RAG_EVALUATION=1 to run filled evidence-RAG cases live.")
+
+    try:
+        from app.services.evidence import EvidenceService
+    except ModuleNotFoundError:
+        from backend.app.services.evidence import EvidenceService
 
     case_path = Path(os.getenv("EVIDENCE_RAG_EVALUATION_CASES") or DEFAULT_CASES_PATH)
     payload = load_cases(case_path, require_filled=True)

@@ -85,6 +85,14 @@ line. Do not put `README.md`, manifests, preflight helpers, tests, private case
 files, reports, secrets, or transfer-only artifacts in this list unless the
 user explicitly asked to deploy one of them.
 
+Company transfer attachments can block `.json` filenames. Before creating a
+transfer ZIP, carry required JSON files with a `.txt` suffix at the same
+repo-relative path (for example, `package.json.txt`, `package-lock.json.txt`,
+or `MANIFEST.txt`) and preserve their contents. In the README, identify which
+files the recipient must rename to `.json` before using or deploying them.
+Make preflight accept the transported `.txt` manifest, and verify the ZIP has no
+`.json` members. Keep transfer-only manifests out of `FILES_TO_COPY.txt`.
+
 The transfer README must provide concrete commands based on its actual file
 list. Use explicit staging and target variables and show both comparison and
 copy steps. A suitable Linux/Coder pattern is:

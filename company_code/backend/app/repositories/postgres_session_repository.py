@@ -1,5 +1,7 @@
 """Repository logic for postgres session repository."""
 
+from datetime import date, datetime
+import json
 from typing import Any, Callable
 from uuid import UUID
 
@@ -181,9 +183,18 @@ class PostgresSessionRepository:
             )
 
     def _json(self, value: dict[str, Any]) -> Any:
-        """Internal helper for json."""
+        """Encode database identifiers/timestamps nested in session traces and state."""
         try:
             from psycopg.types.json import Jsonb
         except ImportError:
             return value
-        return Jsonb(value)
+        return Jsonb(value, dumps=lambda item: json.dumps(item, default=self._json_default))
+
+    @staticmethod
+    def _json_default(value: Any) -> str:
+        """Preserve known database scalar values without stringifying arbitrary objects."""
+        if isinstance(value, UUID):
+            return str(value)
+        if isinstance(value, (datetime, date)):
+            return value.isoformat()
+        raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")

@@ -1,5 +1,115 @@
 # RAG improvements and evaluation
 
+## October 14 live evaluation and app diagnosis
+
+The user confirms a live `reportVersion: 19` evaluation, reports only two
+ingested documents, high Source Hit, literal phrase coverage `0.0417` at an
+unspecified cutoff, and null passage relevance metrics. These figures do not
+establish top-5 answer recall or a Docling failure. A separate app attempt
+called system resolution and long-term memory recall; the user reports no
+`searchUploadedEvidence` call and no browser answer. The request's final status
+and complete non-sensitive trace are still needed. The recommended next work is
+to compare one completed app evidence search with its R19 case, inspect 5-10
+cases at ranks 5 and 20, and manually label a small passage subset before
+considering OpenSearch. See the [dated handover](current-session-2026-10-14.md)
+for exact observations, code boundaries, and next checks.
+
+## October 13 current evaluator — retrieval-only report v19
+
+The company snapshot now runs a retrieval-only benchmark. One search per case
+returns all ranked passages; no answer-generation client is constructed.
+Report v19 retains Source Hit@K, reviewed passage Precision@K and MRR@K,
+and literal phrase coverage at supported cutoffs 1/3/5 plus the configured
+limit. Missing labels remain unscored; metrics are macro-averaged across
+answerable cases with explicit scored/unscored counts. Insufficient-evidence
+cases appear separately for inspection, without an accuracy claim. A successful
+run exits zero regardless of metric values; execution/input failures are nonzero.
+
+Passages and their ranking scores appear once. Generated answers, generation
+metrics, combined pass/fail, source MRR, and repeated Rank-1 diagnostics are
+removed. Existing case files and environment variables remain readable.
+Retrieval ranking, ingestion, live-chat routing, dependencies, and data remain
+unchanged. Company deployment is unverified. Historical R18 reports/transfers
+are retained. The current narrow additive transfer is
+the folder `output/transfers/company_evidence_rag_retrieval_only_r19_2026-10-13/`, requiring R5–R18
+or equivalent merged state. It contains five changed evaluator modules plus
+file-first instructions and preflight, excludes tests/private data, and passes
+local archive integrity and preflight checks. No live deployment is confirmed.
+
+Use the company evaluator guide for current commands and schema:
+[Current company evaluator guide](../../company_code/backend/app/evaluation_test/evidence_rag/README.md).
+
+
+## October 13 evaluation findings and next steps
+
+The user-provided anonymized R18 report had 25 cases and 0 strict passes. It is
+historical R18 evidence, not a measured R19 outcome. In its owner example, all
+uses of each fictional name refer to the same entity. The expected document
+ranked first, but rank 1 said only "System Owner (ABC), ICA"; the passage with
+the expected person's name ranked third (and appeared again at rank 4). R18
+passed only rank 1 to its answer model, which abstained. The case demonstrates
+that finding the correct document is weaker than finding the answer-bearing
+passage. A hybrid ranking score of 1.0 is not an answer-confidence score.
+
+R19 measures retrieval alone. Existing private `evaluation_cases.json` files
+remain valid: `expectedAnswerSpans` provides literal phrase coverage without
+any added labels. `sourceHit` uses expected document IDs. Passage `precision`
+and `passageReciprocalRank` require manual `relevanceJudgments` for every
+returned source/chunk pair inside the measured cutoff. Null means unmeasured;
+a numeric zero means a measured miss. `scoredCaseCount` and
+`unscoredCaseCount` identify the denominator for each summary metric. Summary
+literal phrase coverage averages case scores and matches only normalized
+wording, not semantic correctness. New or re-indexed chunk IDs need review
+before reviewed relevance metrics can be scored again.
+
+The next **planned retrieval-only improvement**, still absent from R19, is
+Answer Hit@K, first complete-answer rank, and answer reciprocal rank. Compute
+them automatically from the expected spans already in each case: all distinct
+phrases must appear within individual passages by rank K; different phrases
+may occur in different passages, but fragments cannot be joined across
+passage boundaries. The first prefix covering all phrases sets the rank;
+reciprocal rank is `1 / rank`, or zero if no prefix covers the answer. Keep
+these phrase-based signals separate from reviewed Precision@K and passage MRR:
+they can miss paraphrases or count stale/contradictory passages. Use a small,
+fixed manually reviewed subset for trustworthy relevance checks. An AI
+relevance judge is optional later, after comparing its labels with that subset;
+its estimates must be identified as model judgments. Proper Recall@K remains
+deferred until a relevant-passage reference set also accounts for missed
+passages. R19 company rollout and live accuracy remain unconfirmed.
+
+### Separate live app-answer investigation
+
+The actual app answer in the sample said the owner was unavailable because
+the Neo4j `System` node lacks an owner property. That comes from a different
+execution path than the R18 document-only benchmark. The company snapshot's
+deterministic evidence-intent terms include `maintenance`, `report`, and
+`runbook`, but omit `owner`, so graph-only routing is plausible; it has not
+been confirmed from the live trace. A separate app-answer task should inspect
+`routeDecision`, `toolTrace`, evidence search arguments/results, and the final
+answer context for the same owner question, then fix routing or grounding as
+the trace warrants. A missing Neo4j owner property establishes only what the
+graph records; a cited document may state ownership subject to date/version
+checks. The retrieval-only R19 benchmark does not test LangGraph routing or
+live-chat answers. No app-answer change is part of the current RAG work.
+
+## Historical October 12 R18 metric reporting
+
+R18 extends the existing private report command with reviewed passage
+Precision@K, combined retrieved phrase coverage, Rank-1 context coverage,
+generated-answer phrase coverage and passage reciprocal rank. Optional
+`relevanceJudgments` label each source/chunk pair explicitly; missing or
+incomplete judgments produce null precision. Full text, scores, relevance and
+generation-context membership appear per rank. Macro summaries are grouped
+by K and expose scored/unscored counts. Legacy source-recall keys remain
+any-expected-source hit rates; the console now names that distinction.
+
+Coverage is literal phrase matching, not semantic correctness or faithfulness.
+Rank-1 generation and pass/fail remain unchanged. The additive three-file
+transfer requires R5-R17; no re-ingestion or model/dependency change is needed.
+Tests and private data/reports stay outside the ZIP. See
+[R18 instructions](../../output/transfers/company_evidence_rag_precision_coverage_r18_2026-10-12/README.md).
+This is prepared source, not confirmed company deployment or measured accuracy.
+
 The long-term strategy is documented in
 [Future RAG improvements](../future-rag-improvements.md). The current evaluator
 and company rollout state are described here.
@@ -22,7 +132,7 @@ Existing structural chunks are filtered at retrieval time. Re-ingestion is
 needed only when the operator wants to prevent those legacy chunks from
 remaining in storage.
 
-## Current Rank-1 document-answer evaluator
+## Historical R9–R18 Rank-1 document-answer evaluator
 
 The harness lives in `backend/app/evaluation_test/evidence_rag/`, with its
 pytest entrypoint at `backend/tests/test_evidence_rag_evaluation.py`. R9-R14

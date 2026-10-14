@@ -26,10 +26,6 @@ SYSTEM_STATUS_MEMORY_SIGNALS = re.compile(
     r")\b",
     re.IGNORECASE,
 )
-ROOT_CAUSE_QUESTION_SIGNALS = re.compile(
-    r"\b(root cause|root-cause|root causes|caused by|cause of|why|upstream)\b",
-    re.IGNORECASE,
-)
 CURRENT_GRAPH_CHECK_TOOLS = {"listAffectedSystems", "listRootCauses", "getDownstreamGraph", "queryDependencyGraph"}
 
 
@@ -38,7 +34,7 @@ class LangGraphWorkflowNodeMixin:
 
     # Normalizes missing state fields before the model sees the request.
     def _prepare_request_node(self, state: AgentState) -> AgentState:
-        """Internal helper for prepare request node."""
+        """Initialize state; the agent selects sources without keyword-driven calls."""
         prepared = {
             **state,
             "intent": state.get("intent") or "graph_query",
@@ -48,10 +44,6 @@ class LangGraphWorkflowNodeMixin:
             "answerDraft": state.get("answerDraft") or {},
             "verification": state.get("verification") or {},
         }
-        if state.get("evidenceFirst"):
-            action = self._required_evidence_search_action()
-            if action:
-                return {**prepared, "nextAction": action, "status": "tool_call"}
         return prepared
 
     # Calls AI_AGENT only for tool selection and evidence-grounded drafting.
@@ -78,18 +70,6 @@ class LangGraphWorkflowNodeMixin:
         if parsed.get("type") == "tool_call":
             return {**state, "nextAction": parsed, "status": "tool_call"}
         if parsed.get("type") in {"answer_draft", "final_answer"}:
-            required_action = self._required_evidence_search_action()
-            if required_action:
-                return {**state, "nextAction": required_action, "status": "tool_call"}
-            required_action = self._required_system_resolution_action()
-            if required_action:
-                return {**state, "nextAction": required_action, "status": "tool_call"}
-            required_action = self._required_long_term_memory_recall_action()
-            if required_action:
-                return {**state, "nextAction": required_action, "status": "tool_call"}
-            required_action = self._required_current_graph_check_action()
-            if required_action:
-                return {**state, "nextAction": required_action, "status": "tool_call"}
             if self.legacy_single_model:
                 return {**state, "finalAnswer": parsed, "answerDraft": parsed, "status": "final_answer"}
             draft = {**parsed, "type": "answer_draft"}
@@ -145,6 +125,8 @@ class LangGraphWorkflowNodeMixin:
                 "toolTrace": authoritative_verification_tool_trace({"toolTrace": context.tool_trace}),
                 "graphData": context.primary_tool_data if context.primary_tool_data is not None else context.last_tool_data,
                 "memoryReferences": context.long_term_memory_references,
+                "availableTools": self.available_tools,
+                "evidence": [item for item in context.evidence if item.get("status") == "ok"],
             }
         )
         status = verification.get("status")
@@ -184,92 +166,6 @@ class LangGraphWorkflowNodeMixin:
             "status": "final_answer",
         }
 
-    def _required_evidence_search_action(self) -> dict[str, Any] | None:
-        """Search the user's focused wording before trying a bounded fallback."""
-        if getattr(self, "legacy_single_model", False):
-            return None
-        context = get_current_run_context()
-        if context is None or "searchUploadedEvidence" not in self.tool_map:
-            return None
-        query = self._evidence_search_query(context)
-        searches = [
-            item for item in context.tool_trace
-            if isinstance(item, dict) and item.get("tool") == "searchUploadedEvidence"
-        ]
-        primary_search = next(
-            (item for item in searches if str(item.get("args", {}).get("query") or "").strip() == query),
-            None,
-        )
-        if primary_search is None:
-            return {
-                "type": "tool_call",
-                "tool": "searchUploadedEvidence",
-                "args": {"query": query, "limit": 3},
-                "reason": "Backend-required focused evidence search before finalizing an investigation answer.",
-            }
-        if self._evidence_search_found_results(primary_search):
-            return None
-        fallback_query = self._evidence_search_fallback_query(context)
-        if any(str(item.get("args", {}).get("query") or "").strip() == fallback_query for item in searches):
-            return None
-        return {
-            "type": "tool_call",
-            "tool": "searchUploadedEvidence",
-            "args": {"query": fallback_query, "limit": 3},
-            "reason": "Focused evidence search returned no results; retrying with a bounded investigation fallback.",
-        }
-
-    def _evidence_search_query(self, context: AgentRunContext) -> str:
-        """Keep the primary search anchored to the user's question and system reference."""
-        question = " ".join(str(context.question or "").split())
-        system_reference = " ".join(str((context.incident_frame or {}).get("affectedSystemReference") or "").split())
-        terms = [question]
-        if system_reference and system_reference.lower() not in question.lower():
-            terms.append(system_reference)
-        return " ".join(terms)
-
-    def _evidence_search_fallback_query(self, context: AgentRunContext) -> str:
-        """Use a small, traceable fallback only when focused search found no evidence."""
-        primary_query = self._evidence_search_query(context)
-        if not SYSTEM_STATUS_MEMORY_SIGNALS.search(primary_query):
-            return primary_query
-        return f"{primary_query} incident investigation"
-
-    def _evidence_search_found_results(self, search: dict[str, Any]) -> bool:
-        """Retry only a successful empty search; tool failures need no duplicate request."""
-        if search.get("status") != "ok":
-            return True
-        result = search.get("result") if isinstance(search.get("result"), dict) else {}
-        return bool(result.get("count") or result.get("results"))
-
-    def _required_system_resolution_action(self) -> dict[str, Any] | None:
-        """Require resolution before an outage answer can omit current graph evidence."""
-        context = get_current_run_context()
-        if context is None or "resolveSystemReference" not in self.tool_map:
-            return None
-        if not self._requires_current_graph_check(context.question):
-            return None
-
-        system_reference = str(
-            (context.incident_frame or {}).get("affectedSystemReference") or ""
-        ).strip()
-        if not system_reference or self._current_turn_resolved_system_ids(context.tool_trace):
-            return None
-        if any(
-            isinstance(item, dict) and item.get("tool") == "resolveSystemReference"
-            for item in context.tool_trace
-        ):
-            return None
-
-        return {
-            "type": "tool_call",
-            "tool": "resolveSystemReference",
-            "args": {"rawSystemId": system_reference},
-            "reason": (
-                "Backend-required system resolution before finalizing an outage or "
-                "impact answer with current dependency evidence."
-            ),
-        }
 
     # Calls the selected backend tool after deterministic safety validation.
     def _tools_node(
@@ -292,6 +188,9 @@ class LangGraphWorkflowNodeMixin:
         decision = self.execution_guard.validate(tool_name, tool, args)
         source = self._tool_trace_source(tool_name, decision.metadata)
         if not decision.allowed:
+            # An unsupported field can be corrected from the capability catalog.
+            # Invalid tools and prohibited domains still terminate the run.
+            recoverable = tool_name == "queryOperationalData" and decision.error_type == "invalid_tool_args"
             result = build_tool_error_result(tool_name, decision)
             record_tool_result(
                 context,
@@ -311,7 +210,7 @@ class LangGraphWorkflowNodeMixin:
                 "references": context.references,
                 "lastToolData": context.last_tool_data,
                 "nextAction": {},
-                "status": "unsupported",
+                "status": "tool_executed" if recoverable else "unsupported",
                 "reason": decision.message,
             }
 
@@ -454,14 +353,6 @@ class LangGraphWorkflowNodeMixin:
                 "status": "final_answer",
                 "finalAnswer": self._build_reference_resolution_answer(result),
             }
-        if tool_name == "resolveSystemReference":
-            self._auto_recall_long_term_memory(context, result)
-        elif tool_name in CURRENT_GRAPH_CHECK_TOOLS:
-            self._auto_recall_long_term_memory_for_system_id(
-                context,
-                self._system_id_arg(args),
-                "Automatically recalled long-term memory after checking the current dependency graph.",
-            )
         return {
             **state,
             "toolTrace": context.tool_trace,
@@ -495,7 +386,7 @@ class LangGraphWorkflowNodeMixin:
     def _classify_tool_exception(self, error: Exception) -> str:
         """Internal helper for classify tool exception."""
         error_type_name = type(error).__name__.lower()
-        if "validation" in error_type_name or "schema" in error_type_name:
+        if isinstance(error, ValueError) or "validation" in error_type_name or "schema" in error_type_name:
             return "invalid_tool_args"
         return "tool_runtime_error"
 
@@ -509,6 +400,8 @@ class LangGraphWorkflowNodeMixin:
     # Reads tool-result source category for trace rendering and memory handling.
     def _tool_trace_source(self, tool_name: str, metadata: Any) -> str:
         """Internal helper for tool trace source."""
+        if tool_name == "describeDataCapabilities":
+            return "capability"
         if tool_name in {"recallLongTermMemory", "proposeLongTermMemory"}:
             return "long_term_memory"
         if metadata and metadata.mode == "memory_proposal":
@@ -578,175 +471,6 @@ class LangGraphWorkflowNodeMixin:
             return True
         return False
 
-    # Recalls durable memories after a system is grounded, without depending on model tool choice.
-    def _auto_recall_long_term_memory(
-        self,
-        context: AgentRunContext,
-        resolve_result: Any,
-    ) -> None:
-        """Internal helper for auto recall long term memory."""
-        if not isinstance(resolve_result, dict) or resolve_result.get("status") != "resolved":
-            return
-
-        system_id = str(resolve_result.get("resolvedSystemId") or "").strip()
-        self._auto_recall_long_term_memory_for_system_id(
-            context,
-            system_id,
-            "Automatically recalled long-term memory after resolving the current system.",
-        )
-
-    def _auto_recall_long_term_memory_for_system_id(
-        self,
-        context: AgentRunContext,
-        system_id: str,
-        reason: str,
-    ) -> None:
-        """Internal helper for auto recall long term memory for system id."""
-        system_id = str(system_id or "").strip()
-        if not system_id or not context.user_id or not context.long_term_memory_service:
-            return
-        if not self._looks_like_memory_relevant_system_question(context.question):
-            return
-        if not self._system_id_is_grounded_in_question(context, system_id):
-            return
-        if self._already_recalled_long_term_memory(context, system_id):
-            return
-
-        args = {"query": context.question, "systemIds": [system_id], "limit": 5}
-        started_at = time.perf_counter()
-        try:
-            memories = context.long_term_memory_service.recall_memories(
-                context.user_id,
-                context.question,
-                system_ids=[system_id],
-                limit=5,
-            )
-        except Exception as error:
-            duration_ms = self._elapsed_ms(started_at)
-            result = {
-                "status": "tool_runtime_error",
-                "tool": "recallLongTermMemory",
-                "message": "recallLongTermMemory failed during execution.",
-                "issues": [str(error) or "Tool invocation failed."],
-            }
-            record_tool_result(
-                context,
-                self.summarizer,
-                "recallLongTermMemory",
-                args,
-                result,
-                reason,
-                status="error",
-                error_type="tool_runtime_error",
-                duration_ms=duration_ms,
-                source="long_term_memory",
-            )
-            return
-
-        duration_ms = self._elapsed_ms(started_at)
-        context.long_term_memory_references = memories
-        record_tool_result(
-            context,
-            self.summarizer,
-            "recallLongTermMemory",
-            args,
-            memories,
-            reason,
-            status="ok",
-            error_type=None,
-            duration_ms=duration_ms,
-            source="long_term_memory",
-        )
-
-    def _already_recalled_long_term_memory(self, context: AgentRunContext, system_id: str) -> bool:
-        """Internal helper for already recalled long term memory."""
-        for trace_item in context.tool_trace:
-            if not isinstance(trace_item, dict) or trace_item.get("tool") != "recallLongTermMemory":
-                continue
-            args = trace_item.get("args") if isinstance(trace_item.get("args"), dict) else {}
-            recalled_system_ids = [str(item).strip() for item in args.get("systemIds", []) if str(item).strip()]
-            if system_id in recalled_system_ids:
-                return True
-        return False
-
-    # Ensures a final incident answer has seen exact-system memories when a grounded system is known.
-    def _required_long_term_memory_recall_action(self) -> dict[str, Any] | None:
-        """Internal helper for required long term memory recall action."""
-        context = get_current_run_context()
-        if context is None or not context.user_id or not context.long_term_memory_service:
-            return None
-        if not self._looks_like_memory_relevant_system_question(context.question):
-            return None
-
-        system_id = self._current_turn_system_id_for_graph_check(context)
-        if not system_id or self._already_recalled_long_term_memory(context, system_id):
-            return None
-
-        return {
-            "type": "tool_call",
-            "tool": "recallLongTermMemory",
-            "args": {"query": context.question, "systemIds": [system_id], "limit": 5},
-            "reason": "Backend-required long-term memory recall before finalizing a current incident/status answer.",
-        }
-
-    # Ensures memory can enrich current incident answers but cannot replace the
-    # graph traversal that establishes present dependency impact or root-cause candidates.
-    def _required_current_graph_check_action(self) -> dict[str, Any] | None:
-        """Internal helper for required current graph check action."""
-        context = get_current_run_context()
-        if context is None or not self._requires_current_graph_check(context.question):
-            return None
-
-        system_id = self._current_turn_system_id_for_graph_check(context)
-        if not system_id:
-            return None
-
-        tool_name = self._required_current_graph_tool(context.question)
-        if self._already_checked_current_graph(context, system_id, tool_name):
-            return None
-
-        return {
-            "type": "tool_call",
-            "tool": tool_name,
-            "args": {"systemId": system_id},
-            "reason": (
-                "Backend-required current graph check before finalizing a current "
-                "incident/status answer; long-term memory is advisory context only."
-            ),
-        }
-
-    def _requires_current_graph_check(self, question: str) -> bool:
-        """Internal helper for requires current graph check."""
-        return self._looks_like_memory_relevant_system_question(question)
-
-    def _required_current_graph_tool(self, question: str) -> str:
-        """Internal helper for required current graph tool."""
-        if ROOT_CAUSE_QUESTION_SIGNALS.search(str(question or "")):
-            return "listRootCauses"
-        return "listAffectedSystems"
-
-    def _already_checked_current_graph(
-        self,
-        context: AgentRunContext,
-        system_id: str,
-        required_tool: str,
-    ) -> bool:
-        """Internal helper for already checked current graph."""
-        acceptable_tools = {required_tool}
-        if required_tool == "listAffectedSystems":
-            acceptable_tools.update({"getDownstreamGraph", "queryDependencyGraph"})
-
-        for trace_item in context.tool_trace:
-            if not isinstance(trace_item, dict) or trace_item.get("status") != "ok":
-                continue
-            if trace_item.get("tool") not in acceptable_tools:
-                continue
-            args = trace_item.get("args") if isinstance(trace_item.get("args"), dict) else {}
-            checked_system_id = str(args.get("systemId") or args.get("startSystemId") or "").strip()
-            if checked_system_id == system_id:
-                return True
-        return False
-
     def _is_duplicate_successful_graph_tool_call(
         self,
         context: AgentRunContext,
@@ -767,42 +491,13 @@ class LangGraphWorkflowNodeMixin:
             if trace_item.get("tool") != tool_name:
                 continue
             previous_args = trace_item.get("args") if isinstance(trace_item.get("args"), dict) else {}
-            if self._system_id_arg(previous_args) == system_id:
+            if previous_args == args:
                 return True
         return False
-
-    def _current_turn_system_id_for_graph_check(self, context: AgentRunContext) -> str:
-        """Internal helper for current turn system id for graph check."""
-        resolved_ids = self._current_turn_resolved_system_ids(context.tool_trace)
-        if resolved_ids:
-            return sorted(resolved_ids)[0]
-
-        for trace_item in reversed(context.tool_trace):
-            if not isinstance(trace_item, dict):
-                continue
-            args = trace_item.get("args") if isinstance(trace_item.get("args"), dict) else {}
-            candidate_ids = []
-            if trace_item.get("tool") == "recallLongTermMemory":
-                candidate_ids = [str(item).strip() for item in args.get("systemIds", []) if str(item).strip()]
-            elif trace_item.get("tool") in CURRENT_GRAPH_CHECK_TOOLS:
-                candidate_ids = [str(args.get("systemId") or args.get("startSystemId") or "").strip()]
-
-            for candidate_id in candidate_ids:
-                if candidate_id and self._system_id_is_grounded_in_question(context, candidate_id):
-                    return candidate_id
-        return ""
 
     def _system_id_arg(self, args: dict[str, Any]) -> str:
         """Internal helper for system id arg."""
         return str(args.get("systemId") or args.get("startSystemId") or "").strip()
-
-    def _system_id_is_grounded_in_question(self, context: AgentRunContext, system_id: str) -> bool:
-        """Internal helper for system id is grounded in question."""
-        if system_id in self._current_turn_resolved_system_ids(context.tool_trace):
-            return True
-        normalized_question = self._normalize_identifier(context.question)
-        normalized_system_id = self._normalize_identifier(system_id)
-        return bool(normalized_system_id and normalized_system_id in normalized_question)
 
     def _looks_like_memory_relevant_system_question(self, question: str) -> bool:
         """Internal helper for looks like memory relevant system question."""

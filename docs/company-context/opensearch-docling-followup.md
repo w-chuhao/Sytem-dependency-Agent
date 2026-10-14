@@ -1,6 +1,11 @@
 # OpenSearch and Docling follow-up — 2026-10-06
 
-The user paused the Docling discussion and asked to remember it for next time.
+Docling follow-up has advanced to the October 9 R8 source candidate; see
+[current progress](current-session-2026-10-09.md). The temporary host converter
+was chosen; earlier API-container/image options below are historical alternatives.
+The production rollout remains unconfirmed, and OpenSearch availability remains open.
+
+At this October 6 checkpoint, the user paused the Docling discussion and asked to remember it for next time.
 This is a discussion checkpoint, not a deployment record.
 
 ## Confirmed by the user

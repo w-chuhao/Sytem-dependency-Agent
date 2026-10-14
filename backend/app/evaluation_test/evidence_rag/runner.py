@@ -8,9 +8,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from ...services.evidence import EvidenceService
 from .cases import DocumentOnlyAnswerGenerator, evaluate_case, load_cases, summarize_retrieval_metrics
 from .diagnostics import answer_coverage
+from .metrics import summarize_metrics
 
 
 DEFAULT_CASES_PATH = Path(__file__).with_name("evaluation_cases.json")
@@ -24,6 +24,8 @@ def run_evaluation(
     retrieval_limit: int = 5,
 ) -> dict[str, Any]:
     """Run the private benchmark and return a serializable comparison report."""
+    from ...services.evidence import EvidenceService
+
     payload = load_cases(case_path, require_filled=True)
     resolved_scope = str(scope_id or payload.get("scopeId") or DEFAULT_SCOPE_ID).strip()
     service = EvidenceService()
@@ -39,6 +41,9 @@ def run_evaluation(
         for case in payload["cases"]
     ]
     return {
+        "reportVersion": 18,
+        "generationContext": "rank1-only",
+        "retrievalLimit": max(1, min(20, int(retrieval_limit))),
         "datasetName": payload.get("datasetName", ""),
         "datasetVersion": payload.get("datasetVersion", ""),
         "scopeId": resolved_scope,
@@ -59,6 +64,8 @@ def summarize_results(results: list[dict[str, Any]]) -> dict[str, Any]:
         "failedCases": sum(not result["passed"] for result in results),
         "passRate": _ratio(sum(bool(result["passed"]) for result in results), len(results)),
         "answerCaseCount": len(answer_results),
+        "generationErrorCount": sum(result.get("generation", {}).get("status") == "failed" for result in results),
+        "qualityMetrics": summarize_metrics(results),
         **summarize_retrieval_metrics(results),
         "answerSpanCoverage": _ratio(
             sum(int(result.get("matchedAnswerSpanCount", 0)) for result in answer_results),
@@ -86,6 +93,19 @@ def compact_result(result: dict[str, Any]) -> dict[str, Any]:
         _compact_ranked_result(item, expected_answer)
         for item in result.get("retrievedEvidence") or []
     ]
+    for item, judgment, original in zip(top_k, result.get("passageJudgments") or [], result.get("retrievedEvidence") or []):
+        item.update({
+            **judgment,
+            "usedForGeneration": item["rank"] == 1,
+            "filename": original.get("filename") or "",
+            "pageNumbers": original.get("pageNumbers") or [],
+            "tableNumbers": original.get("tableNumbers") or [],
+            "systemIds": original.get("systemIds") or [],
+            "phraseCoverageScore": (
+                round(item["matchedAnswerSpanCount"] / item["expectedAnswerSpanCount"], 4)
+                if item["expectedAnswerSpanCount"] else None
+            ),
+        })
     compact = {
         "caseId": result["caseId"],
         "passed": bool(result["passed"]),
@@ -109,6 +129,15 @@ def compact_result(result: dict[str, Any]) -> dict[str, Any]:
         "generatedAnswerCoverage": answer_coverage(generation.get("answer") or "", expected_answer),
         "generatedAnswer": generation.get("answer") or "",
     }
+    if "metrics" in result:
+        compact.update({
+            "metrics": result["metrics"],
+            "retrievalLimit": result["retrievalLimit"],
+            "generationMode": result["generationMode"],
+            "configuredSystemIds": result.get("configuredSystemIds") or [],
+            "expectedOutcome": result.get("expectedOutcome"),
+            "sourceAssertionProvided": result.get("sourceAssertionProvided", False),
+        })
     if result.get("reason"):
         compact["reason"] = result["reason"]
     if generation.get("status") == "failed":
@@ -122,16 +151,34 @@ def format_console_report(report: dict[str, Any]) -> str:
     lines = [
         f"Evidence RAG benchmark: {summary['passedCases']}/{summary['totalCases']} passed "
         f"({summary['passRate'] or 0:.1%})",
-        "Retrieval: "
-        f"R@1={_format_metric(summary.get('answerSourceRecallAt1'))}, "
-        f"R@3={_format_metric(summary.get('answerSourceRecallAt3'))}, "
-        f"R@5={_format_metric(summary.get('answerSourceRecallAt5'))}, "
-        f"MRR={_format_metric(summary.get('meanReciprocalRank'))}",
+        "Source retrieval (legacy recall fields are any-expected-source hit rates): "
+        f"Hit@1={_format_metric(summary.get('answerSourceRecallAt1'))}, "
+        f"Hit@3={_format_metric(summary.get('answerSourceRecallAt3'))}, "
+        f"Hit@5={_format_metric(summary.get('answerSourceRecallAt5'))}, "
+        f"source MRR={_format_metric(summary.get('meanReciprocalRank'))}",
     ]
+    for k, group in (summary.get("qualityMetrics", {}).get("byK") or {}).items():
+        lines.append(f"Quality metrics @{k} (macro averages; coverage is literal phrase matching):")
+        for name, metric in group.items():
+            if isinstance(metric, dict):
+                lines.append(f"  {name}: {_format_metric(metric['score'])} ({metric['scoredCaseCount']} scored cases)")
     for result in report["results"]:
         status = "PASS" if result["passed"] else "FAIL"
         expected = "; ".join(result["expectedAnswer"]) or "insufficient evidence"
         lines.extend(["", f"{status} {result['caseId']}", f"  Question: {result['question']}", f"  Expected: {expected}"])
+        metrics = result.get("metrics") or {}
+        if metrics:
+            precision = metrics["precisionAtK"]
+            lines.append(
+                f"  Precision@{precision['k']}: {_format_metric(precision['score'])} "
+                f"({precision['relevantChunks']} relevant; {precision['returnedChunks']} returned; "
+                f"{precision['unjudgedChunks']} unjudged; {precision['status']})"
+            )
+            lines.append(
+                f"  Phrase coverage: retrieved@{precision['k']}={_format_metric(metrics['retrievedPhraseCoverageAtK']['score'])}, "
+                f"Rank-1 context={_format_metric(metrics['generationContextPhraseCoverage']['score'])}, "
+                f"generated answer={_format_metric(metrics['generatedAnswerPhraseCoverage']['score'])}"
+            )
         if result.get("retrievalQuery") != result.get("question"):
             lines.append(f"  Retrieval query: {result['retrievalQuery']}")
         if result.get("appliedFilters"):
@@ -150,6 +197,15 @@ def format_console_report(report: dict[str, Any]) -> str:
                 lines.append(f"    Found: {'; '.join(item['matchedAnswerSpans'])}")
             if item["missingAnswerSpans"]:
                 lines.append(f"    Missing: {'; '.join(item['missingAnswerSpans'])}")
+            if "relevant" in item:
+                relevance = "unlabelled" if item["relevant"] is None else str(item["relevant"]).lower()
+                lines.append(f"    Relevant: {relevance}; used for generation: {item['usedForGeneration']}; duplicate: {item['duplicate']}")
+                lines.append(
+                    f"    Scores: semantic={_format_metric(item['semanticScore'])}, "
+                    f"lexical={_format_metric(item['lexicalScore'])}, hybrid={_format_metric(item['hybridScore'])}"
+                )
+                lines.append(f"    Citation: {item['citation']}")
+                lines.append(f"    Text: {item['text']}")
         coverage = result.get("generatedAnswerCoverage") or {}
         lines.append(
             f"  Checks: retrieval assertions={result.get('retrievalPassed')}, "

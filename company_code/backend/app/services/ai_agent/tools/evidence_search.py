@@ -47,6 +47,6 @@ class EvidenceSearchToolProvider(ToolProvider):
         return [make_structured_tool(
             search_uploaded_evidence,
             name="searchUploadedEvidence",
-            description="Search active uploaded PDF, DOCX, or text evidence with hybrid semantic and exact-term retrieval. Returns citeable chunks only; it never changes evidence.",
+            description="Search active uploaded document evidence, including converted PDFs, Office documents, HTML, Markdown, and scanned images, with hybrid semantic and exact-term retrieval. Returns citeable chunks only; it never changes evidence.",
             args_schema=SearchEvidenceArgs,
         )]

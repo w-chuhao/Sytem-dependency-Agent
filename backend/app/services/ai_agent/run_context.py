@@ -72,7 +72,8 @@ def record_tool_result(
     """Perform record tool result."""
     step = len(context.tool_trace) + 1
     summarized = summarizer.summarize(result)
-    context.last_tool_data = result
+    if tool != "describeDataCapabilities":
+        context.last_tool_data = result
     if is_primary_graph_result(tool, result, context.primary_tool_data):
         context.primary_tool_data = result
     trace_item = {
@@ -98,7 +99,8 @@ def record_tool_result(
     }
     if duration_ms is not None:
         evidence_item["durationMs"] = duration_ms
-    context.evidence.append(evidence_item)
+    if tool != "describeDataCapabilities":
+        context.evidence.append(evidence_item)
     print(
         "[AI] investigation tool response:",
         {"step": step, "tool": tool, "args": args, "status": status, "errorType": error_type, "result": summarized},

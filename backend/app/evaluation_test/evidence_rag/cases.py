@@ -9,6 +9,8 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
 
+from .metrics import evaluate_metrics, passage_judgments, validate_relevance_judgments
+
 
 OUTCOMES = {"answer", "answer_with_graph_context", "insufficient_evidence"}
 PLACEHOLDER_PATTERN = re.compile(r"<[^>]+>")
@@ -45,6 +47,7 @@ def validate_cases(payload: Any) -> None:
         if case_id in seen_case_ids:
             raise ValueError(f"Evidence RAG case IDs must be unique: {case_id}")
         seen_case_ids.add(case_id)
+        validate_relevance_judgments(case)
         _required_text(case, "question", index)
         outcome = _required_text(case, "expectedOutcome", index)
         if outcome not in OUTCOMES:
@@ -75,6 +78,8 @@ def validate_cases(payload: Any) -> None:
                     raise ValueError(f"Insufficient-evidence case {case_id} must leave {field} empty.")
         elif not case["expectedAnswerSpans"]:
             raise ValueError(f"Answer case {case_id} must define at least one expectedAnswerSpans value.")
+        if any(not isinstance(span, str) or not span.strip() for span in case["expectedAnswerSpans"]):
+            raise ValueError(f"Evidence RAG case {case_id} expectedAnswerSpans must contain non-empty strings.")
 
         for citation in case["expectedCitations"]:
             if not isinstance(citation, dict) or not str(citation.get("sourceId") or "").strip() or not str(citation.get("chunkId") or "").strip():
@@ -122,6 +127,8 @@ def evaluate_case(
     limit: int = 5,
 ) -> dict[str, Any]:
     """Evaluate top-K retrieval while generating an answer from Rank 1 only."""
+    validate_relevance_judgments(case)
+    limit = max(1, min(20, int(limit)))
     configured_system_ids = [str(item).strip() for item in case.get("systemIds") or [] if str(item).strip()]
     retrieval_query = _retrieval_query(case)
     configured_filters = {
@@ -149,6 +156,12 @@ def evaluate_case(
         if str(system_id).strip()
     })
     expected_outcome = case["expectedOutcome"]
+    evaluation_details = {
+        "retrievalLimit": limit,
+        "generationMode": generation["mode"],
+        "metrics": evaluate_metrics(case, results, generation, limit),
+        "passageJudgments": passage_judgments(case, results),
+    }
 
     if expected_outcome == "insufficient_evidence":
         retrieval_passed = not results
@@ -156,6 +169,7 @@ def evaluate_case(
         passed = retrieval_passed and generation_passed
         return {
             **_base_result(case, configured_system_ids, retrieval_query, configured_filters),
+            **evaluation_details,
             "passed": passed,
             "reason": _insufficient_evidence_reason(results, generation),
             "returnedSourceIds": sorted(returned_sources),
@@ -212,6 +226,7 @@ def evaluate_case(
         reasons.append(f"Answer generation failed: {generation['error']}")
     return {
         **_base_result(case, configured_system_ids, retrieval_query, configured_filters),
+        **evaluation_details,
         "passed": passed,
         "reason": "; ".join(reasons),
         "returnedSourceIds": sorted(returned_sources),

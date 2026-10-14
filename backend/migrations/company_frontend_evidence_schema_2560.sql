@@ -29,7 +29,8 @@ INSERT INTO evidence_categories (id, slug, display_name, parent_id) VALUES
     ('00000000-0000-0000-0000-000000000402', 'incident_report', 'Incident report', '00000000-0000-0000-0000-000000000401'),
     ('00000000-0000-0000-0000-000000000403', 'telemetry', 'Telemetry', NULL),
     ('00000000-0000-0000-0000-000000000404', 'event', 'Event data', '00000000-0000-0000-0000-000000000403'),
-    ('00000000-0000-0000-0000-000000000405', 'metric', 'Metric data', '00000000-0000-0000-0000-000000000403')
+    ('00000000-0000-0000-0000-000000000405', 'metric', 'Metric data', '00000000-0000-0000-0000-000000000403'),
+    ('00000000-0000-0000-0000-000000000408', 'general_document', 'General document', '00000000-0000-0000-0000-000000000401')
 ON CONFLICT (slug) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS evidence_sources (
@@ -42,7 +43,7 @@ CREATE TABLE IF NOT EXISTS evidence_sources (
     content_type TEXT NOT NULL DEFAULT '',
     storage_path TEXT NOT NULL,
     checksum TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'queued', 'processing', 'active', 'failed', 'deleted')),
+    status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'preparing', 'queued', 'processing', 'active', 'failed', 'deleted')),
     metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -59,6 +60,7 @@ CREATE TABLE IF NOT EXISTS evidence_ingestion_jobs (
     id UUID PRIMARY KEY,
     source_id UUID NOT NULL REFERENCES evidence_sources(id) ON DELETE CASCADE,
     status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'processing', 'completed', 'completed_with_warnings', 'failed')),
+    purpose TEXT NOT NULL DEFAULT 'indexing' CHECK (purpose IN ('preparation', 'indexing')),
     stage TEXT NOT NULL DEFAULT 'validation' CHECK (stage IN ('validation', 'extraction', 'normalization', 'chunking', 'embedding', 'indexing')),
     attempts INTEGER NOT NULL DEFAULT 0,
     max_attempts INTEGER NOT NULL DEFAULT 3,

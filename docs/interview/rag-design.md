@@ -6,7 +6,134 @@ This guide consolidates the original in-depth RAG material with the newer implem
 
 ## Repository code walkthrough: preparing and retrieving evidence
 
-These examples show the current local Postgres/pgvector evidence path. The broader completed-architecture scenario below also discusses Docling, OpenSearch, and parent-child retrieval; those integrations are not demonstrated by these snippets. Each block is copied from the repository with surrounding setup omitted where indicated.
+These examples show the current local Docling preparation and Postgres/pgvector evidence path. The broader completed-architecture scenario below also discusses OpenSearch and parent-child retrieval; those integrations are not demonstrated by these snippets. Code excerpts omit surrounding setup where indicated. For deployment and conversion limits, see the [Docling trial guide](../app/docling-trial.md).
+
+### 0. Prepare PDF and DOCX uploads with Docling and the application normalizer
+
+**DoclingNormalizer is custom application code**, defined in
+[conversion/normalizer.py](../../backend/app/services/evidence/conversion/normalizer.py).
+It is an ordinary Python class that adapts Docling's structured output into
+the application's text, sections, chunks, and citation metadata. It is not an
+additional Docling dependency or a trained model.
+
+The current local Compose path uses Docling Serve in a separate CPU container.
+The backend calls its conversion API through `DoclingClient`; the Docling
+library and its pretrained conversion models run inside that service. Uploading
+a document runs conversion, rather than training models on the uploaded file.
+
+#### Upload, queue, and convert
+
+In [EvidenceService.preview_upload](../../backend/app/services/evidence/service.py),
+the backend validates the upload's size, nonempty content, and allowed format,
+then checks its checksum for an existing reusable source. A new document using
+the Docling engine is passed to `DocumentPreparationService.enqueue()`, which
+saves the original file, creates a source and preparation job in Postgres, and
+returns a `preparing` status. The UI polls while the evidence worker processes
+the job.
+
+The worker's preparation code makes these calls in
+[conversion/preparation.py](../../backend/app/services/evidence/conversion/preparation.py):
+
+```python
+raw = DoclingClient(settings).convert(path, source["original_filename"])
+document = DoclingNormalizer(service.document_processor).normalize(
+    raw, source["original_filename"]
+)
+```
+
+The first call converts the document. The second translates the result for
+the application. Inside
+[conversion/client.py](../../backend/app/services/evidence/conversion/client.py),
+the request options are:
+
+```python
+options = {
+    "from_formats": DOCUMENT_FORMATS[Path(filename).suffix.lower()],
+    "to_formats": "json",
+    "image_export_mode": "placeholder",
+    "do_ocr": "true", "do_table_structure": "true",
+    "abort_on_error": "true",
+}
+```
+
+With the file opened as a binary stream, the HTTP client sends it to the service:
+
+```python
+response = client.post(
+    "/v1/convert/file", data=options,
+    files={"files": (filename, stream)}, headers=headers,
+)
+```
+
+The client's base URL comes from `DOCLING_URL`, set to
+`http://docling:5001` in local Compose. The extension allowlist maps `.pdf` to
+`pdf` and `.docx` to `docx`; both use the same endpoint. The client requires a
+successful conversion and a structured `document.json_content` response.
+Partial conversion fails explicitly instead of becoming complete evidence.
+
+| Format | Conversion and application handling |
+| --- | --- |
+| PDF | Docling extracts embedded text, analyzes page layout and tables, and can use OCR for scanned content. The normalizer retains available PDF page numbers and element provenance for citations. |
+| DOCX | Docling reads the Word document's existing paragraphs, headings, and tables. The normalizer builds sections and retains heading and element references; it does not assign PDF-style page citations. |
+
+OCR is enabled in the request, but ordinary DOCX text is read from the document's
+structure. This configuration does not enable a vision-language model or imply
+reliable interpretation of charts and diagrams.
+
+#### Normalize and save a reviewable result
+
+`DoclingNormalizer.normalize()` follows the document body's references in
+reading order, skips page headers and footers, and tracks heading hierarchy.
+It creates section identifiers, converts tables into header-labelled row text,
+and calls the application's `_conservative_chunks()` helper shown below.
+Chunks retain the filename, section ID, headings, available page numbers,
+table numbers, and element provenance.
+
+For example, a table with columns `System` and `Owner` can become:
+
+```text
+Table 1, row 2: System: Payment API; Owner: Team A
+```
+
+Retaining the column names makes the row meaningful when retrieved separately
+from the rest of the table. Heading context is likewise included in chunk text.
+Preparation also reads explicit DOCX or PDF document properties to enrich a
+document-profile chunk; these reads do not perform a second text extraction.
+
+The application saves the normalized result beside the original upload as a
+`.conversion.json` artifact. It then proposes a category, related system IDs,
+and reviewable sections, and finishes preparation with the source in `draft`
+status. **Prepared documents remain unsearchable until confirmation and
+successful indexing.**
+
+#### Confirm, embed, index, and retrieve
+
+```text
+Upload and validate
+-> save original file and queue preparation
+-> Docling conversion
+-> custom normalization into text, sections, and chunks
+-> save conversion artifact and show review preview
+-> user confirms systems and, where applicable, DOCX section selections
+-> queue indexing and reuse saved conversion
+-> embed included chunks and store text, vectors, metadata, and citations
+-> mark source active for scoped hybrid retrieval
+```
+
+Confirmation records the user's choices and creates the indexing job. The
+worker reads the saved artifact through `ConversionArtifacts.extract()`;
+selected-section sources include only the selected sections' content chunks.
+It does not reconvert the document for indexing. The embedding and storage
+calls are shown in step 2 below, and retrieval is shown in step 3. Memory
+drafting and promotion are separate, optional operations and can also reuse
+the saved conversion.
+
+The responsibility split is: **Docling extracts document content and structure;
+the custom normalizer prepares application evidence; the backend owns review,
+classification, embedding, storage, and retrieval.** This is the current local
+implementation, separate from the broader OpenSearch and parent-child retrieval
+design later in this guide. Native conversion is an explicit configuration
+alternative, not a silent fallback after a failed Docling conversion.
 
 ### 1. Split extracted text into bounded, overlapping chunks
 
@@ -63,8 +190,7 @@ After the loop, the same service stores the batch and completes the job:
 
 ```python
 self.repository.insert_chunks(chunks)
-self.repository.update_job(job["id"], "indexing", status="completed", record_count=len(extracted["rows"]), chunk_count=len(chunks))
-self.repository.set_source_status(source["id"], "active")
+self.repository.finish_indexing(source["id"], job["id"], len(extracted["rows"]), len(chunks))
 ```
 
 This excerpt sits inside the ingestion job's loop over extracted chunks. An **embedding** is the numerical representation used for semantic matching. The service checks its dimension before storage so vectors match the configured database schema. Each record stores the original text, source ID, metadata, embedding model, and citation label; the vector supplements the evidence rather than replacing it.

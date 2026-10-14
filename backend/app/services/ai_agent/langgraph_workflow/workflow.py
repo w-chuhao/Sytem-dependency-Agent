@@ -77,7 +77,6 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
         session_events: list[dict[str, Any]] | None = None,
         long_term_memory_service: Any = None,
         incident_frame: dict[str, Any] | None = None,
-        evidence_first: bool = False,
     ) -> dict[str, Any]:
         """Perform run."""
         context = AgentRunContext(
@@ -104,7 +103,6 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
                     "sessionEvents": session_events or [],
                     "stateUpdates": {},
                     "intent": "graph_query",
-                    "evidenceFirst": evidence_first,
                     "plan": [],
                     "evidence": [],
                     "references": [],
@@ -190,11 +188,7 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
         workflow.add_node("finalize", self._finalize_node)
         workflow.add_node("unsupported", self._unsupported_node)
         workflow.set_entry_point("prepare_request")
-        workflow.add_conditional_edges(
-            "prepare_request",
-            self._should_start_with_evidence,
-            {"tools": "tools", "ai_agent": "ai_agent"},
-        )
+        workflow.add_edge("prepare_request", "ai_agent")
         workflow.add_conditional_edges(
             "ai_agent",
             self._should_continue_after_ai_agent,
@@ -276,6 +270,8 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
                     "description": getattr(tool, "description", "") or "",
                     "args": schema.get("properties", {}),
                     "required": schema.get("required", []),
+                    "$defs": schema.get("$defs", {}),
+                    "additionalProperties": schema.get("additionalProperties", True),
                 }
             )
         return descriptions

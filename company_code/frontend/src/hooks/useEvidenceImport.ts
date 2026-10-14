@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getMemoryJob } from "../api/aiApi.js";
-import { confirmEvidenceSource, generateEvidenceMemoryDraft, getEvidenceJob, previewEvidenceUpload, promoteEvidenceSource } from "../api/evidenceApi.js";
+import { getMemoryJob } from "../api/aiApi";
+import { confirmEvidenceSource, generateEvidenceMemoryDraft, getEvidenceFormats, getEvidencePreview, getEvidenceJob, previewEvidenceUpload, promoteEvidenceSource } from "../api/evidenceApi.js";
 
 const USER_ID_KEY = "systemDependencyUserId";
 
@@ -15,6 +15,9 @@ function userId() {
 
 export function useEvidenceImport() {
   const [preview, setPreview] = useState(null);
+  const [acceptedExtensions, setAcceptedExtensions] = useState<string[]>([]);
+  const [preparing, setPreparing] = useState(false);
+  const previewGeneration = useRef(0);
   const [loading, setLoading] = useState(false);
   const [loadingAction, setLoadingAction] = useState("");
   const [ingestionStatus, setIngestionStatus] = useState("");
@@ -23,7 +26,16 @@ export function useEvidenceImport() {
   const [summaryError, setSummaryError] = useState("");
   const pollingTimers = useRef(new Set<number>());
 
-  useEffect(() => () => pollingTimers.current.forEach(timer => window.clearTimeout(timer)), []);
+  useEffect(() => {
+    let mounted = true;
+    getEvidenceFormats().then(result => { if (mounted) setAcceptedExtensions(result.extensions); })
+      .catch(cause => { if (mounted) setIngestionError(`Could not load supported formats: ${cause.message}`); });
+    return () => {
+      mounted = false;
+      previewGeneration.current += 1;
+      pollingTimers.current.forEach(timer => window.clearTimeout(timer));
+    };
+  }, []);
 
   const run = useCallback(async (actionName, action, setStatus, setError, message) => {
     setLoading(true);
@@ -42,26 +54,30 @@ export function useEvidenceImport() {
     }
   }, []);
 
-  const pollJob = useCallback((loadJob, setStatus, setError, formatStatus, onTerminal = undefined) => {
+  const pollJob = useCallback((loadJob, setStatus, setError, formatStatus, onTerminal = undefined, isCurrent: () => boolean = () => true) => {
     const check = async () => {
+      if (!isCurrent()) return;
       try {
         const job = await loadJob();
+        if (!isCurrent()) return;
         setStatus(formatStatus(job));
         if (["completed", "completed_with_warnings", "failed"].includes(job.status)) {
-          onTerminal?.(job);
+          await onTerminal?.(job);
           return;
         }
-        const timer = window.setTimeout(check, 2000);
+        const timer = window.setTimeout(() => { pollingTimers.current.delete(timer); void check(); }, 2000);
         pollingTimers.current.add(timer);
       } catch (cause) {
-        setError(`Could not refresh job status: ${cause.message}`);
+        if (isCurrent()) setError(`Could not refresh job status: ${cause.message}`);
       }
     };
-    const timer = window.setTimeout(check, 1000);
+    const timer = window.setTimeout(() => { pollingTimers.current.delete(timer); void check(); }, 1000);
     pollingTimers.current.add(timer);
   }, []);
 
   const previewEvidence = file => {
+    const generation = ++previewGeneration.current;
+    setPreview(null);
     setSummaryStatus("");
     setSummaryError("");
     return run(
@@ -70,6 +86,29 @@ export function useEvidenceImport() {
       setIngestionStatus,
       setIngestionError,
       result => {
+        if (result.status === "preparing") {
+          setPreparing(true);
+          pollJob(
+            () => getEvidenceJob(result.jobId), setIngestionStatus,
+            message => { setIngestionError(message); setPreparing(false); },
+            job => job.status === "failed" ? `Document preparation failed: ${job.error || "unknown error"}`
+              : job.status === "queued" ? "Document preparation is queued…" : "Preparing document preview…",
+            async job => {
+              if (job.status === "failed") {
+                setIngestionError(job.error || "Document preparation failed.");
+                setPreparing(false);
+                return;
+              }
+              const prepared = await getEvidencePreview(result.sourceId);
+              if (generation !== previewGeneration.current) return;
+              setPreview(prepared);
+              setPreparing(false);
+              setIngestionStatus("Evidence preview is ready. Confirm systems before ingestion.");
+            },
+            () => generation === previewGeneration.current,
+          );
+          return "Document preparation is queued…";
+        }
         setPreview(result);
         return result.reused
           ? `This file already exists and is ${result.status}. Reusing the existing source.`
@@ -148,6 +187,8 @@ export function useEvidenceImport() {
 
   return {
     evidenceProps: {
+      acceptedExtensions,
+      preparing,
       preview,
       loading,
       loadingAction,

@@ -579,7 +579,7 @@ def test_graph_chat_service_uses_knowledge_fallback_for_low_confidence_informati
     assert result["status"] == "ok"
     assert result["routeDecision"]["route"] == "graph_query"
     assert result["routeDecision"]["possibleGraphIntent"] == "knowledge_lookup"
-    assert agent_runner.kwargs["evidence_first"] is True
+    assert "evidence_first" not in agent_runner.kwargs
 
 
 def test_graph_chat_service_preserves_confident_model_route_over_keyword_fallback():
@@ -736,7 +736,7 @@ def test_graph_chat_service_does_not_apply_default_grouping_without_explicit_too
     )
 
     assert result["data"] == ["order-app", "order-web", "payment-app", "payment-web"]
-    assert [item["tool"] for item in result["toolTrace"]] == ["listAffectedSystems", "recallLongTermMemory"]
+    assert [item["tool"] for item in result["toolTrace"]] == ["listAffectedSystems"]
     assert result["memoryReferences"] == []
 
 
@@ -995,16 +995,10 @@ def test_graph_chat_service_blocks_stale_system_id_and_recovers_with_current_res
     assert [item["tool"] for item in result["toolTrace"]] == [
         "listAffectedSystems",
         "resolveSystemReference",
-        "recallLongTermMemory",
         "listAffectedSystems",
     ]
     assert result["toolTrace"][0]["status"] == "error"
     assert result["toolTrace"][0]["errorType"] == "stale_or_ungrounded_system_id"
-    assert result["toolTrace"][2]["args"] == {
-        "query": "what will happen if payment gateway is down",
-        "systemIds": ["payment-gateway"],
-        "limit": 5,
-    }
     assert result["toolTrace"][-1]["args"] == {"systemId": "payment-gateway"}
     assert "payment-gateway" in result["answer"]
 
@@ -1515,11 +1509,12 @@ def test_langgraph_agent_runs_multi_step_tool_loop():
     assert len(model_client.prompts) == 3
 
 
-def test_langgraph_agent_auto_recalls_long_term_memory_after_system_resolution():
-    """Verify langgraph agent auto recalls long term memory after system resolution."""
+def test_langgraph_agent_selects_recall_long_term_memory_after_system_resolution():
+    """Verify langgraph agent selects recall long term memory after system resolution."""
     model_client = SequenceModelClient(
         [
             '{"type":"tool_call","tool":"resolveSystemReference","args":{"rawSystemId":"auth"},"reason":"Resolve approximate system."}',
+            '{"type":"tool_call","tool":"recallLongTermMemory","args":{"query":"What is affected if auth is down?","systemIds":["AUTH-SVC"],"limit":5},"reason":"Retrieve relevant prior incidents."}',
             '{"type":"tool_call","tool":"listAffectedSystems","args":{"systemId":"AUTH-SVC"},"reason":"Find downstream systems."}',
             '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.","answer":"AUTH-SVC affects PAYMENTS-SVC. Prior memory says to check Redis pools.","followUpSuggestions":[],"intent":"graphToolAgent"}',
         ]
@@ -1554,11 +1549,12 @@ def test_langgraph_agent_auto_recalls_long_term_memory_after_system_resolution()
     assert result["data"] == ["PAYMENTS-SVC"]
 
 
-def test_langgraph_agent_auto_recalls_long_term_memory_after_direct_graph_check():
-    """Verify langgraph agent auto recalls long term memory after direct graph check."""
+def test_langgraph_agent_selects_recall_long_term_memory_after_direct_graph_check():
+    """Verify langgraph agent selects recall long term memory after direct graph check."""
     model_client = SequenceModelClient(
         [
             '{"type":"tool_call","tool":"listAffectedSystems","args":{"systemId":"payment-app"},"reason":"Find downstream systems."}',
+            '{"type":"tool_call","tool":"recallLongTermMemory","args":{"query":"payment app is down","systemIds":["payment-app"],"limit":5},"reason":"Retrieve relevant prior incidents."}',
             '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.","answer":"payment-app affects order-app, order-web, payment-web, and reporting-app. Prior memory notes gateway latency correlation.","followUpSuggestions":[],"intent":"graphToolAgent"}',
         ]
     )
@@ -1601,19 +1597,16 @@ def test_langgraph_agent_auto_recalls_long_term_memory_after_direct_graph_check(
     ]
 
 
-def test_langgraph_agent_requires_current_graph_check_before_memory_only_incident_answer():
-    """Verify langgraph agent requires current graph check before memory only incident answer."""
+def test_langgraph_agent_selects_graph_and_memory_for_incident_answer():
+    """Verify the agent explicitly selects current graph check before memory only incident answer."""
     model_client = SequenceModelClient(
         [
             (
                 '{"type":"tool_call","tool":"resolveSystemReference",'
                 '"args":{"rawSystemId":"payment gateway"},"reason":"Resolve the current system."}'
             ),
-            (
-                '{"type":"final_answer","status":"ok","message":"Answered from memory.",'
-                '"answer":"Prior memory says payment-gateway has timeout-induced transaction failures.",'
-                '"followUpSuggestions":[],"intent":"graphToolAgent"}'
-            ),
+            '{"type": "tool_call", "tool": "recallLongTermMemory", "args": {"query": "Prior incidents", "systemIds": ["payment-gateway"]}, "reason": "Gather supporting evidence."}',
+            '{"type": "tool_call", "tool": "listAffectedSystems", "args": {"systemId": "payment-gateway"}, "reason": "Gather supporting evidence."}',
             (
                 '{"type":"final_answer","status":"ok","message":"Answered with graph and memory.",'
                 '"answer":"Current graph data shows payment-gateway affects order-app, order-web, payment-app, and payment-web. Prior memory adds a known timeout failure pattern.",'
@@ -1678,19 +1671,16 @@ def test_langgraph_agent_suppresses_duplicate_current_graph_check():
     assert len(model_client.prompts) == 3
 
 
-def test_langgraph_agent_requires_root_cause_check_for_memory_only_cause_answer():
-    """Verify langgraph agent requires root cause check for memory only cause answer."""
+def test_langgraph_agent_selects_root_cause_check_with_memory():
+    """Verify the agent explicitly selects root cause check for memory only cause answer."""
     model_client = SequenceModelClient(
         [
             (
                 '{"type":"tool_call","tool":"resolveSystemReference",'
                 '"args":{"rawSystemId":"payment app"},"reason":"Resolve the current system."}'
             ),
-            (
-                '{"type":"final_answer","status":"ok","message":"Answered from memory.",'
-                '"answer":"Prior memory says payment gateway can affect payment app.",'
-                '"followUpSuggestions":[],"intent":"graphToolAgent"}'
-            ),
+            '{"type": "tool_call", "tool": "recallLongTermMemory", "args": {"query": "Prior incidents", "systemIds": ["payment-app"]}, "reason": "Gather supporting evidence."}',
+            '{"type": "tool_call", "tool": "listRootCauses", "args": {"systemId": "payment-app"}, "reason": "Gather supporting evidence."}',
             (
                 '{"type":"final_answer","status":"ok","message":"Answered with graph and memory.",'
                 '"answer":"Current graph data lists payment-gateway as an upstream root-cause candidate for payment-app. Prior memory is advisory context.",'
@@ -1862,10 +1852,7 @@ def test_langgraph_agent_blocks_stale_grouping_for_new_outage_prompt():
                 '{"type":"tool_call","tool":"resolveSystemReference",'
                 '"args":{"rawSystemId":"payment gateway"},"reason":"Resolve current outage system."}'
             ),
-            (
-                '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.",'
-                '"answer":"payment-gateway is now grounded for investigation.","followUpSuggestions":[],"intent":"graphToolAgent"}'
-            ),
+            '{"type":"tool_call","tool":"listAffectedSystems","args":{"systemId":"payment-gateway"},"reason":"Check impact."}',
             (
                 '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.",'
                 '"answer":"payment-gateway affects order-app, order-web, payment-app, and payment-web.",'
@@ -2013,7 +2000,7 @@ def test_investigation_agent_prompt_uses_memory_tool_only_for_useful_memory():
     assert "backend validation may reject low-confidence proposals" in INVESTIGATION_AGENT_PROMPT
     assert "Do not store raw logs, raw metrics" in INVESTIGATION_AGENT_PROMPT
     assert "Memory-aware investigation flow:" in INVESTIGATION_AGENT_PROMPT
-    assert "After resolving mentioned systems, call recallLongTermMemory" in INVESTIGATION_AGENT_PROMPT
+    assert "Recall historical memory when prior incidents or resolutions can materially help" in INVESTIGATION_AGENT_PROMPT
 
 
 # Verifies max-step protection returns unsupported with preserved tool trace.
@@ -2223,101 +2210,38 @@ def payment_app_resolver_stub():
     return ResolverStub()
 
 
-def test_impact_question_uses_focused_evidence_search_then_a_bounded_fallback():
-    """Impact questions avoid broad query expansion unless the focused search is empty."""
-    class EvidenceSearchGate(LangGraphWorkflowNodeMixin):
-        tool_map = {"searchUploadedEvidence": object()}
-
-    context = AgentRunContext(
-        graph_service=StubGraphService(),
-        resolver=resolver_stub(),
-        question="What will happen if APS is down?",
-        incident_frame={"affectedSystemReference": "APS", "requestedInvestigation": "impact"},
-    )
-    token = set_current_run_context(context)
-    try:
-        action = EvidenceSearchGate()._required_evidence_search_action()
-        assert action["tool"] == "searchUploadedEvidence"
-        assert "APS" in action["args"]["query"]
-        assert "mitigation actions" not in action["args"]["query"]
-        assert action["args"]["limit"] == 3
-
-        context.tool_trace.append({"tool": "searchUploadedEvidence", "status": "ok", "args": action["args"], "result": {"results": [], "count": 0}})
-        fallback = EvidenceSearchGate()._required_evidence_search_action()
-        assert fallback["args"]["query"].endswith("incident investigation")
-
-        context.tool_trace.append({"tool": "searchUploadedEvidence", "status": "ok", "args": fallback["args"], "result": {"results": [], "count": 0}})
-        assert EvidenceSearchGate()._required_evidence_search_action() is None
-    finally:
-        reset_current_run_context(token)
+def test_graph_request_does_not_schedule_automatic_document_search():
+    state = LangGraphWorkflowNodeMixin()._prepare_request_node({"question": "What is affected if ABC is down?", "status": "running"})
+    assert state["status"] == "running"
+    assert "nextAction" not in state
 
 
-def test_operational_document_question_starts_with_evidence_search_before_model_routing():
-    """Maintenance-plan questions must query uploaded evidence before an agent can decline them."""
-    class EvidenceFirstGate(LangGraphWorkflowNodeMixin):
-        tool_map = {"searchUploadedEvidence": object()}
-
-    context = AgentRunContext(
-        graph_service=StubGraphService(),
-        resolver=resolver_stub(),
-        question="What is the maintenance plan for payment-app?",
-    )
-    token = set_current_run_context(context)
-    try:
-        state = EvidenceFirstGate()._prepare_request_node(
-            {
-                "evidenceFirst": True,
-                "status": "running",
-                "plan": [],
-                "evidence": [],
-                "references": [],
-            }
-        )
-
-        assert state["status"] == "tool_call"
-        assert state["nextAction"]["tool"] == "searchUploadedEvidence"
-        assert state["nextAction"]["args"]["query"] == "What is the maintenance plan for payment-app?"
-    finally:
-        reset_current_run_context(token)
+def test_operational_document_request_leaves_tool_choice_to_agent():
+    state = LangGraphWorkflowNodeMixin()._prepare_request_node({"evidenceFirst": True, "status": "running"})
+    assert state["status"] == "running"
+    assert "nextAction" not in state
 
 
-def test_outage_question_requires_resolution_before_final_answer():
-    """A model cannot finish an outage answer before resolving its named system."""
-    class ResolutionGate(LangGraphWorkflowNodeMixin):
-        tool_map = {"resolveSystemReference": object()}
-
-    context = AgentRunContext(
-        graph_service=StubGraphService(),
-        resolver=resolver_stub(),
-        question="payment gateway is down",
-        incident_frame={"affectedSystemReference": "payment gateway"},
-    )
-    token = set_current_run_context(context)
-    try:
-        action = ResolutionGate()._required_system_resolution_action()
-
-        assert action == {
-            "type": "tool_call",
-            "tool": "resolveSystemReference",
-            "args": {"rawSystemId": "payment gateway"},
-            "reason": "Backend-required system resolution before finalizing an outage or impact answer with current dependency evidence.",
-        }
-    finally:
-        reset_current_run_context(token)
+def test_incident_reference_still_grounds_agent_selected_resolution():
+    context = AgentRunContext(graph_service=StubGraphService(), resolver=resolver_stub(),
+                              question="payment gateway is down",
+                              incident_frame={"affectedSystemReference": "payment gateway"})
+    args = LangGraphWorkflowNodeMixin()._ground_incident_system_reference(context, "resolveSystemReference", {"rawSystemId": "wrong capability"})
+    assert args == {"rawSystemId": "payment gateway"}
 
 
-def test_outage_question_uses_knowledge_base_first():
-    """Outage investigations search uploaded evidence even without a runbook keyword."""
+def test_outage_question_is_recognized_as_evidence_relevant():
+    """Outage wording remains a routing hint; it does not impose a tool order."""
     policy = GraphToolRoutingPolicy()
 
     assert policy.has_evidence_intent("payment gateway is down")
     assert not policy.has_evidence_intent("How many systems are there?")
 
 
-def test_investigation_prompt_makes_operational_documents_evidence_first():
-    """Document answers should not trigger Neo4j merely because a chunk names a system."""
-    assert "searchUploadedEvidence is the required first tool" in INVESTIGATION_AGENT_PROMPT
-    assert "A system name in an evidence chunk alone is not a reason to query the graph" in INVESTIGATION_AGENT_PROMPT
+def test_investigation_prompt_uses_capabilities_without_forced_source_order():
+    assert "There is no mandatory source order" in INVESTIGATION_AGENT_PROMPT
+    assert "requested fact and supported fields" in INVESTIGATION_AGENT_PROMPT
+    assert "absent graph property does not establish" in INVESTIGATION_AGENT_PROMPT
 
 
 def test_evidence_search_trace_uses_knowledge_base_source():

@@ -165,7 +165,7 @@ class DependencyGraphToolProvider(ToolProvider):
             make_tool(
                 get_system_by_id,
                 name="getSystemById",
-                description="Get one stored system by exact resolved systemId, including canonical name and systemType.",
+                description="Get system identity by resolved systemId: canonical name and systemType. Does not expose ownership, procedures or live health. For facts outside these fields, consider documents or other registered sources.",
                 args_schema=SystemIdArgs,
             ),
             make_tool(

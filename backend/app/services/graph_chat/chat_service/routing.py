@@ -58,7 +58,6 @@ def apply_route_safety_overrides(
                 "Backend fallback: matched deterministic operational-evidence intent.",
             ),
             "possibleGraphIntent": "operational_evidence",
-            "evidenceFirst": True,
         }
 
     if routing_policy.has_graph_intent(question):
@@ -97,7 +96,6 @@ def apply_route_safety_overrides(
                 "Backend fallback: search internal knowledge before rejecting a read-only information request.",
             ),
             "possibleGraphIntent": "knowledge_lookup",
-            "evidenceFirst": True,
         }
 
     return route_decision

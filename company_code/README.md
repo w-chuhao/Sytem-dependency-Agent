@@ -1,4 +1,231 @@
-# Company code snapshot — 2026-09-01
+# Company code reference — updated 2026-10-13
+
+October 14 handover: the user reports a live R19 retrieval-only result and an
+unresolved blank app-chat response after a memory-first tool trace. See the
+[dated diagnosis](docs/company-context/current-session-2026-10-14.md) before
+attributing the behavior to retrieval, Docling, container freshness, or the
+browser. The company snapshot has not been refreshed from the live checkout.
+
+## October 13 retrieval-only evaluator — report v19
+
+The company evaluator now searches once per case and displays every returned
+passage without constructing answer-generation clients. It measures Source
+Hit, reviewed passage Precision/MRR, and diagnostic literal phrase coverage at
+supported cutoffs 1/3/5 plus the configured limit. Missing passage labels remain
+unscored. Insufficient-evidence cases have a separate inspection group and do
+not enter metric averages. Scores and passages appear once; generated answers,
+combined pass/fail, and redundant Rank-1 fields are removed. Existing private
+case files and report environment variables remain supported. Retrieval,
+ingestion, and live chat are unchanged. See the
+[evaluator guide](backend/app/evaluation_test/evidence_rag/README.md).
+Focused offline verification: 58 tests pass; two private/live checks skip.
+This is a local company-source update, not confirmation of deployment. Historical
+R18 transfers remain unchanged. The narrow additive R19 package is
+[available here](../output/transfers/company_evidence_rag_retrieval_only_r19_2026-10-13/README.md);
+it requires R5–R18 or equivalent merged state and deploys only five evaluator
+modules. Package hashes/preflight pass; live deployment remains unconfirmed.
+
+## October 12 evidence-RAG evaluator metrics — R18
+
+The snapshot now includes optional reviewed passage Precision@K, combined
+retrieved phrase coverage, Rank-1 context phrase coverage, generated-answer
+phrase coverage and passage reciprocal rank. Saved JSON and console retain
+all retrieved passages and ranking scores. Missing relevance labels stay
+unscored; coverage is literal matching, not semantic correctness. Rank-1
+generation and strict pass/fail remain unchanged. The narrow three-file R18
+transfer requires the existing R5-R17 baseline and uses the same private-report
+command. Focused tests remain here, outside the ZIP. Company rollout and live
+accuracy are unconfirmed. See the root transfer ledger and package README.
+
+## October 12 chat persistence correction — session JSON R1
+
+A subsequent live graph-chat traceback failed in append_event because a nested
+UUID reached Jsonb's default encoder. The session repository now supplies a
+per-value dumper for UUID/date values, also covering initial/updated session
+state. Native SQL UUIDs, global adapters, data and schema remain unchanged.
+Original failure reproduced; 18 focused tests pass. The independent one-file
+session JSON R1 package needs a shared backend rebuild and recreation of all
+three consumers. It does not supersede the separate Docling R10 SQL correction.
+Company deployment and any earlier reason for agent fallback remain unverified.
+
+## October 12 correction — Docling R10 after R9
+
+The user confirmed the retained Postgres volume contains `18/docker/PG_VERSION`
+with value `18`. R7–R9's PG16 replacement assumption was wrong; its Nexus base
+tag returned `manifest unknown` and prevented creating the local Postgres image.
+R10 changes only the SQL Dockerfile/entrypoint to the Nexus-listed
+`0.8.6-pg18-bookworm` and existing versioned cluster selection. Missing, ambiguous
+or non-18 stores stop before initialization. No volume/schema/password changes.
+Use R9 for the full baseline, then the two-file additive R10 correction.
+Twelve synthetic shell cases pass; actual Nexus pull, extension compatibility
+and database/app startup remain unverified. See
+[October 12 handover](../docs/company-context/current-session-2026-10-12.md).
+The following October 9 sections describe earlier preparation state.
+
+## Current compiled handoff — Docling R9
+
+The user discovered that earlier files were copied into the wrong folder and
+explicitly requested a FULL compiled package of all today's Docling changes.
+`company_docling_full_latest_r9_2026-10-09.zip` and its loose folder contain
+50 latest production paths: all R6 app/frontend/backend/schema/runtime/Neo4j
+files plus R7 SQL context and R8 retained-volume corrections. No earlier Docling
+ZIP must be copied first. This is an overlay onto the correct existing company
+app, not a complete repository or confirmation of deployment.
+
+The R8 operating behavior is unchanged: one Compose file, temporary host Docling,
+same four retained volumes, explicit --clear-databases for app records/graph,
+uploads and passwords retained, and no volume-deleting --reset-project option.
+README starts with verifying the actual checkout path before copying; private
+env files, company Dockerfiles/manifests and certificates remain prerequisites.
+No tests, JSON transport filenames, credentials, model weights or installed
+dependencies are bundled. Original SQL Dockerfile remains unrecovered.
+
+The latest request overrides the preceding NEW FILES ONLY preference for this
+one compilation. Future transfer scope should follow the user's then-current
+request. R1–R8 artifacts remain preserved. Exact 50-path revision union, current
+source agreement, provider-neutral scan, frontend overlay typecheck/build and
+archive hashes are locally verified; unchanged R8's 21 mocked tests/six Linux
+cluster cases carry forward. Company copy/build/clearing/migration remains pending.
+
+
+## Current progress — October 9, 2026
+
+The operating behavior was finalized in **Docling R8**; its six-file additive
+transfer required R6 app source plus R7 SQL context. The current **R9 cumulative
+compilation** includes all of these files and does not require copying prior ZIPs. R6 is the cumulative app
+baseline; its volume-deleting reset is superseded, and must not be run.
+
+The user plans to manually remove project containers/images to free space, keep
+all four named volumes and the existing database credentials, then rebuild and
+clear application SQL records and the Neo4j graph. This has **not been reported
+executed**. Uploaded files remain; clearing SQL makes old files unreferenced.
+No volume deletion, replacement-volume creation or automatic re-ingestion is
+part of the current setup. The original SQL Dockerfile was not recovered; the
+R7/R8 replacement and its company Nexus image availability remain unverified live.
+
+Docling is a host process under `/tmp`, accessed at `127.0.0.1:5001`; it is not
+a Compose container. One combined `compose.yaml` owns the six app/database/worker
+services. `compose.docling.yaml` is superseded. Restoring Docling after `/tmp`
+loss is separate from rebuilding images or explicitly clearing database records.
+
+Confirmed on company Coder: the earlier Torch/Docling diagnostic converts
+MD/HTML/DOCX, and the user reports the extensionless `../api/aiApi` import works.
+Locally: 21 mocked setup/clearing/deployment tests, six Linux existing-cluster
+checks, Compose contracts and R8 ZIP hashes pass. Earlier frontend builds/tests
+and basic conversion checks are recorded below. Company R8 copying, image build,
+store/password checks, clearing, migrations and end-to-end ingestion are pending;
+PDF/OCR remains unverified and requires approved weights.
+
+Base provenance: user-designated September 1 snapshot plus targeted candidate
+changes; this is not a fresh copy of the live company checkout. Read
+[the current handover](../docs/company-context/current-session-2026-10-09.md)
+and [transfer ledger](../docs/company-context/transfer-revisions.md) first.
+The sections below preserve revision history; older commands are not current
+instructions. No secrets or installed dependencies were mirrored.
+
+
+
+## Historical R6 — single Compose and superseded fresh reset
+
+October 9 Docling R6 was the cumulative baseline handoff (apply R8 corrections):
+`company_docling_temporary_full_r6_2026-10-09.zip` and matching loose folder,
+with 44 production paths. It incorporates R1–R5 except the separate Docling
+Compose override, whose worker/environment changes are now in compose.yaml.
+Copy the production files into the existing company repository; retain private
+configuration, certificates, Dockerfiles and the whole live infra/sql directory.
+At R6 preparation the SQL context was absent; R7/R8 later reconstructed it.
+
+fresh-setup.sh --check is read-only. The explicit --reset-project option removes
+only this project's six containers, captured image IDs and four exact volumes,
+destroying the project graph/memory/session/upload data without an automatic
+backup. It refuses unexpected mounts and unrelated image/volume users. It then
+builds the images, bootstraps fresh Neo4j interactively, applies complete memory
+and evidence schemas followed by the Docling migration, and starts/checks the app.
+Setup progress permits retrying unfinished initialization without another reset.
+Existing company Neo4j bootstrap files and two complete SQL schemas are included
+because fresh volumes cannot use only the upgrade helper.
+
+Ordinary frontend/backend updates now use docker compose with compose.yaml alone.
+Restoring /tmp uses docling-runtime.sh start, then compose up if containers need
+starting; it does not reset volumes. The converter remains a host process.
+The existing low-space app deployment helper also uses the single Compose file.
+README gives replacement paths, retained prerequisites, reset/install, code
+updates, restart recovery and limitations. A separate README copy is beside the ZIP.
+Seventeen mocked deployment/setup tests, single-file Compose config, Python/shell
+syntax and archive hashes pass locally. Application source is unchanged from R5;
+its frontend and conversion validation carries forward. No live company reset,
+Nexus installation, image build, Neo4j password bootstrap or SQL execution occurred.
+R1–R5 historical artifacts remain unchanged.
+
+
+October 9 Docling R5: the current cumulative transfer is
+`company_docling_temporary_full_r5_2026-10-09.zip` (36 production paths).
+For the user's full persistent store, copy its files into the existing checkout
+and run `bash scripts/company/docling-deploy.sh --reclaim-app-images` there.
+This explicitly takes the app offline, records and removes only current app
+containers/images, retains database containers/images and all named volumes,
+backs up Postgres, builds replacements and applies the additive migration.
+Interrupted cleanup resumes with the same command. Old app images are unavailable
+for rollback, and data, backup and replacement images still need to fit.
+`bash scripts/company/compose.sh ...` supplies both configuration files for future
+operations. The hook now uses the extensionless API import confirmed by the user.
+Ten mocked deployment checks cover deletion scope, database protection, unrelated
+image users, volume mismatch, interrupted cleanup, backups and operation order.
+Frontend typecheck/build, shell syntax and ZIP checksums are locally verified.
+Live company deployment remains unverified. R1-R4 artifacts are preserved.
+
+
+October 9 Docling R4 transfer repair: use
+`company_docling_temporary_full_r4_2026-10-09.zip` for the cumulative handoff.
+It adds the existing `frontend/src/api/aiApi.ts` omitted from R3, supplying
+`getMemoryJob` for the updated evidence-import hook. Users who already copied
+R3 need only merge that API file and rebuild frontend. Runtime/backend behavior
+is unchanged. The older-API failure was reproduced, and the R4 overlay passes
+frontend typecheck, build and 12 tests.
+
+October 9 Docling R3 candidate: the cumulative transfer is now
+`company_docling_temporary_full_r3_2026-10-09.zip`. Copy its `COPY_TO_REPO`
+contents into the existing checkout, then run `bash scripts/company/docling-deploy.sh`.
+The normal app image is shared by backend and both workers; Docling/Torch run in
+a separate host `/tmp` environment behind an authenticated loopback HTTP adapter.
+Persistent settings, dependency records, uploads and databases stay in home.
+R3 includes the required R1/R2 production files and supersedes their heavyweight
+worker-image/service setup. PDF/OCR weights and live company deployment remain
+unverified. See the [October 9 implementation handover](../docs/company-context/current-session-2026-10-09.md).
+
+October 8 Docling R2 candidate update: direct Python conversion now replaces the
+Docling Serve requirement for the company trial. A dedicated derived worker image
+installs docling-slim 2.92.0 and CPU dependencies in /opt/docling; local layout,
+table and EasyOCR artifacts mount read-only. Conversion runs in a bounded child
+process with downloads/remote inference disabled. Qwen, Postgres, saved artifacts,
+review/confirmation and company multi-source contracts remain in place. R2 is a
+nine-file additive overlay requiring R1 source before building, not a standalone
+transfer. See company_docling_python_r2_2026-10-08.zip and its deployment guide.
+The screenshots show a PyPI wheel, not a service image. Nexus dependency coverage,
+CPU image build, model loading/OCR and live company deployment remain unverified.
+The R1 paragraph below is historical; its pending Serve URL is superseded by R2.
+
+
+R2 verification completed: 79 backend tests passed, including six real offline
+DOCX/PPTX/HTML/HTM/MD/Markdown conversions. Preflight passed before and after the
+R2 overlay; merged Compose validated with placeholder settings. No frontend files
+changed in R2. Tests remain in company_code/backend/tests and outside the ZIP.
+
+October 8 Docling R1 candidate update: the snapshot now includes the company
+adaptation of local v6 primary conversion, saved conversion artifacts, durable
+preview preparation, an independent evidence worker, additional document formats
+and the incremental preparation migration. Multi-source drafts/promotions,
+classification repair, retrieval filters and company CA trust are preserved.
+The processor now supplies the profile helpers required by conversion. Two new
+Compose files merge with the existing host-network deployment; Dockerfiles,
+main Compose, model clients and private configuration are not replaced. The
+matching `company_docling_primary_r1_2026-10-08.zip` contains 22 production files
+and a deployment guide; tests remain here outside the ZIP. Company-adapted
+verification passed 60 backend tests, 12 frontend tests, frontend build, preflight
+and static SQL/Compose checks. Three obsolete memory-test fixtures were corrected
+after reproducing their failures on the unchanged snapshot. The internal Docling
+image/service URL remains pending screenshots. This is a preparation candidate,
+not a confirmed company deployment or live OCR result. See the October 8 handover.
 
 October 7 graph-chat workspace R2 candidate update: GraphWorkspace.tsx and
 graph-workspace.css now stack the full-width graph above a full-width bounded
@@ -158,3 +385,69 @@ compare it with the live `backend/app/services/ai_model/ai_clients.py` and
 ensure every settings attribute used by that client is defined before deploy.
 
 Read [the company context guide](../docs/company-context/README.md) before applying changes. Historical, additive overlays are retained as ZIP files in `output/transfers/`; they are references, not automatic replacements for this snapshot.
+
+
+## Missing SQL directory reconstruction — R7
+
+October 9 Docling SQL recovery R7:
+`company_docling_sql_recovery_r7_2026-10-09.zip` and matching loose folder provide
+an additive four-file SQL build context requiring the R6 single-Compose setup.
+The original SQL Dockerfile was not recovered. This is a fresh-install replacement
+using the company Nexus proxy for pgvector 0.8.7/PostgreSQL 16 bookworm, company
+port 5434 and PGDATA=/var/lib/postgresql/pgdata under the exact existing parent
+volume mount. It avoids active data in the upstream image's anonymous /data volume.
+The image inherits the upstream initialization entrypoint. Full application schema
+initialization remains owned by R6's three ordered SQL scripts.
+
+Files: infra/sql/Dockerfile, postgres.env.example, .dockerignore and .gitignore.
+The user creates private postgres.env and aligns its password with backend
+POSTGRES_DSN (postgres/postgres at 127.0.0.1:5434). Credentials are not packaged;
+the build context excludes all files except the Dockerfile and ignore file.
+README recommends checking/building Postgres through Nexus before a destructive
+reset. This is not a migration for existing populated stores: changed PGDATA could
+select an empty store. No Compose or application source changes are needed.
+
+Archive members/hashes and configuration/file contracts are verified locally.
+Upstream pgvector supported tags and PostgreSQL 16 entrypoint/data-volume behavior
+were checked in primary source docs. Company Nexus tag availability, actual image
+build and live database/schema startup remain unverified. R1–R6 artifacts retained.
+
+
+## Retained-volume reset correction — R8
+
+October 9 R8 corrects reset semantics at the user's explicit request.
+The user will manually remove project containers/images, retains all four named
+volumes and existing databases/credentials, and wants only application records
+and the graph cleared. `company_docling_retained_volumes_r8_2026-10-09.zip` and
+matching folder contain SIX changed/new production files only: compose.yaml,
+docling_runtime/setup.py and database_clear.py, SQL Dockerfile/entrypoint/ignore.
+Requires the existing R6 single-Compose setup and R7 SQL folder. No unchanged
+prior production files, tests, JSON transport files, credentials or data bundled.
+
+The replaced setup has no volume-deletion or creation path and rejects the old
+--reset-project flag. It requires all four existing named volumes, rebuilds
+images, probes both retained database stores read-only before starting them,
+then optionally clears records with --clear-databases while app consumers are
+offline. It retains upload files and category seeds; SQL truncates only known
+app tables using RESTRICT rather than cascading into unrelated tables. Neo4j
+deletes graph nodes/relationships in bounded batches and preserves definitions.
+Credentials are read from existing backend settings, never passed as argv text.
+Graph authentication is checked before SQL clearing commits. Clearing across
+the two stores is non-atomic; progress records resume incomplete clearing and
+skip it after completion during later setup retries. No automatic backup runs.
+
+The R7 fresh-only PGDATA could choose a different store on an existing volume.
+R8 adds an alternate mount of the SAME Postgres volume at /company-postgres-store
+and an entrypoint detecting its existing pgdata/data/root cluster. This bypasses
+the upstream image's nested anonymous-volume mount. Missing, multiple or non-PG16
+clusters fail instead of being silently replaced. No files/directories are moved.
+If original data lived in an anonymous/other volume, it must be located separately;
+no data recovery or volume substitution is assumed. Existing passwords remain.
+
+README now covers the six replacements, manual cleanup retaining volumes, explicit
+clearing, retries, ordinary one-Compose updates and temporary converter restoration.
+It explains unreferenced uploads retained and Neo4j store space retained for reuse.
+Twenty-one mocked setup/clearing/deployment tests passed. Compose retained-volume
+mapping, six Linux cluster detection cases, syntax and archive hashes are verified.
+No real company clearing/build/migration occurred. Historical R1–R7 artifacts
+are preserved; R6's old volume-delete reset workflow is superseded by R8.

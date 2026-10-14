@@ -1,5 +1,48 @@
 # Coder environment and safe operations
 
+## October 12 confirmed PostgreSQL layout
+
+The live retained volume `cs-innovation_htx-postgres-data` contains
+`18/docker/PG_VERSION = 18`. Use the R10 SQL correction after R9: the image is
+the Nexus-listed pgvector `0.8.6-pg18-bookworm`, and the entrypoint selects the
+existing cluster through `/company-postgres-store/18/docker`. The R7–R9 PG16
+assumption and unavailable `0.8.7-pg16-bookworm` image are superseded. No data
+directory move or major-version migration is needed. Verify the real Nexus build,
+database/extension versions and startup; they are not established by the screenshot.
+Docling can be started/status-checked independently of containers. Interrupted
+fresh-setup retains its original clearing intent even if a retry omits the flag.
+
+## October 9 current setup candidate
+
+The latest [handover](current-session-2026-10-09.md) is R8, prepared locally and
+not confirmed deployed. The user will manually remove only project containers
+and images, retaining the four exact named volumes and stored credentials.
+The updated setup requires existing volumes/stores; `--reset-project` is rejected.
+Run `bash scripts/company/fresh-setup.sh --check`, then `--clear-databases` only
+for the explicitly requested record clearing. A plain setup does not clear data.
+Uploads remain in their volume. SQL clearing and graph clearing are non-atomic,
+with durable retry phases and no automatic backup; graph files may retain their
+size for space reuse. Missing stores or incompatible PG16 data stop the workflow.
+
+The current single `compose.yaml` includes backend, memory-worker, evidence-worker,
+frontend, postgres and neo4j. It mounts the SAME Postgres volume at both
+`/var/lib/postgresql` and `/company-postgres-store` so R8 can find the original
+cluster despite the base image's nested anonymous volume. Do not substitute a
+new volume or change existing passwords to try to make a missing store work.
+
+Docling runs on the host at 127.0.0.1:5001 with dependencies/caches/models/scratch
+under `/tmp`; small `.runtime-records` settings/locks stay persistent. Clearing
+`/tmp` calls for `bash scripts/company/docling-runtime.sh start`, then normal
+Compose up if needed, not a database reset. `compose.docling.yaml` is retired.
+
+For routine backend changes, build backend and recreate backend, memory-worker
+and evidence-worker together; for frontend changes, build/recreate frontend only.
+All use the normal single Compose file. Run from the actual checkout root:
+the user screenshot shows `~/projects/systems`; `/home/coder/projects/cs-innovation`
+below is the historical location. Existing Podman/Nexus/TLS conventions still apply.
+
+## Established environment and historical observations
+
 For the latest graph-chat runtime diagnosis and test-layout caveats, read
 [the September 7 handover](current-session-2026-09-07.md). Unit tests with
 dummy graph services do not validate the live model or Neo4j. The production
@@ -8,7 +51,7 @@ must be present and imports compatible before running them in a container.
 
 The company deployment is the separate Linux Coder workspace at `/home/coder/projects/cs-innovation`. Its `docker compose` command delegates to Podman Compose 1.0.6, so Docker Compose options are not universally supported. It uses host networking; do not infer port mappings from Compose output.
 
-The normal services are `postgres`, `neo4j`, `backend`, `memory-worker`, and `frontend`. The backend and memory worker share an image. A restart or plain build can leave the worker running older code, so use the targeted rebuild/recreate command in the context guide for backend or worker source changes.
+The earlier baseline had `postgres`, `neo4j`, `backend`, `memory-worker` and `frontend`; the current Docling candidate adds `evidence-worker`. Backend and both workers share an image. A restart or plain build can leave the worker running older code, so use the targeted rebuild/recreate command in the context guide for backend or worker source changes.
 
 Preserve named data volumes, including the shared `evidence_uploads` volume mounted at `/app/data/evidence_uploads` in both backend and worker. Do not disable TLS, replace company Nexus configuration, or use public package registries in the company Dockerfiles.
 

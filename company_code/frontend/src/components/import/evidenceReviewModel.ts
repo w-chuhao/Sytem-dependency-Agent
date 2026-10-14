@@ -19,7 +19,13 @@ export interface EvidenceSection {
 export const SECTION_CATEGORIES = {
   incident_report: "Incident report",
   system_profile: "System profile",
+  general_document: "General document",
 };
+
+export function canConfirmSections(sections: EvidenceSection[]) {
+  const included = sections.filter(section => section.included);
+  return included.length > 0 && included.every(section => Object.hasOwn(SECTION_CATEGORIES, section.category));
+}
 
 /** System-match warnings are advisory; a supported category is required to ingest. */
 export function sectionReviewIssues(section: EvidenceSection, systems: EvidenceSystem[]) {

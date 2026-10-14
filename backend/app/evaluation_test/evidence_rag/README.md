@@ -1,5 +1,82 @@
 # Evidence RAG Evaluation Cases
 
+## R18 precision and combined coverage
+
+The existing command and private case file still work. R18 adds `metrics` to
+each result and `summary.qualityMetrics.byK` to the saved JSON and console.
+Generation and strict pass/fail still use Rank 1 only. No re-ingestion or new
+model/dependency is required. This evaluates document retrieval, not the full
+chat workflow or semantic answer correctness.
+
+For reviewed passage precision, add optional `relevanceJudgments` to each
+answer case (use actual returned IDs, and judge every returned passage):
+
+```json
+"relevanceJudgments": [
+  {"sourceId": "reviewed-source-id", "chunkId": "useful-chunk-id", "relevant": true},
+  {"sourceId": "reviewed-source-id", "chunkId": "wrong-passage-id", "relevant": false}
+]
+```
+
+The same source may contain relevant and irrelevant passages. A high hybrid
+score or matching source ID never automatically establishes relevance. Review
+the passage against the question and expected answer. Labels use the pair of
+source and chunk IDs; re-indexing may require relabelling. Duplicate label pairs,
+non-boolean relevance values, and blank IDs are rejected.
+
+| JSON field under `results[].metrics` | Meaning |
+| --- | --- |
+| `precisionAtK` | Relevant distinct passages in the first K positions / K; default K=5. Includes actual returned count, duplicate count, unjudged count, and status. |
+| `precisionAtK.precisionAmongReturned` | Same numerator / actual returned count; null for no returned passages. |
+| `retrievedPhraseCoverageAtK` | Distinct required phrases found across the retrieved passages / distinct required phrases. |
+| `generationContextPhraseCoverage` | Required-phrase coverage of the Rank-1 passage supplied to generation. |
+| `generatedAnswerPhraseCoverage` | Required-phrase coverage in the generated answer; null if generation fails. |
+| `passageReciprocalRankAtK` | Reciprocal rank of the first reviewed relevant passage, zero for a fully judged miss. |
+
+All score objects expose a numeric `score` from 0 to 1 or null when unavailable.
+Coverage is explicitly `normalized_literal_phrase_match`, not semantic context
+recall, correctness or faithfulness. A phrase must occur inside an individual
+passage; joining fragments from unrelated passages cannot manufacture a match.
+Different required phrases may occur in different passages. Repeated normalized
+reference phrases count once in the new metrics.
+
+Precision is null (`unlabelled` or `incomplete_labels`) until all returned
+passages have reviewed judgments. The empty list `relevanceJudgments: []` means
+labels were supplied but none exist: nonempty results remain unjudged; an empty
+answerable search scores zero. Insufficient-evidence cases have no precision or
+coverage score and continue to use the separate strict abstention metric.
+Duplicate returned passages do not add precision credit. Fewer than K results
+still use K as the Precision@K denominator. K follows the configured bounded
+retrieval limit (1 to 20), so a run at K=3 is never described as Precision@5.
+
+Summary metrics are macro averages per case, grouped by K, with explicit scored
+and unscored case counts. Generation errors are counted separately. Existing
+`answerSpanCoverage` remains the legacy micro-average generated-phrase score;
+`answerSourceRecallAt1/3/5` remain compatibility keys for any-expected-source hit
+rates, not multi-source recall. Existing pass rate is the Rank-1 phrase/source
+assertion pass rate, not an overall semantic accuracy claim.
+
+Each `retrievedTopK` entry preserves full text, citation, section, source/chunk
+IDs, semantic/lexical/hybrid scores, reviewed relevance (null if unlabelled),
+duplicate status, numeric phrase coverage, and `usedForGeneration`. Hybrid
+scores are query-relative ranking values, not correctness probabilities, and
+are not averaged into a quality score. Full retrieved text and scores also
+print in the console report.
+
+Suggested workflow: run existing cases; inspect all returned passages; add
+reviewed judgments; rerun into a new report filename. Keep a held-out reviewed
+set for comparisons. Never label only the first passage or silently mark new
+unreviewed candidates irrelevant. No Ragas or LLM judge is added in R18.
+
+Offline verification (no database/model calls):
+
+```sh
+python -m pytest backend/tests/test_evidence_rag_evaluation.py backend/tests/test_evidence_rag_metrics.py -q -k 'not filled_evidence_rag_cases_against_live_retrieval and not cases_have_a_valid_contract'
+```
+
+Use the existing live command below with a new filename such as
+`/app/data/evidence_uploads/evaluation-reports/aps-baseline-r18.json`.
+
 The evaluator reads the company-local `evaluation_cases.json`. Keep this filled
 file outside source transfers and Git because it contains internal evidence
 identifiers and expected answers. `evaluation_cases.sample.json` remains an

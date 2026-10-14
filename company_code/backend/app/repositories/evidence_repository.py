@@ -31,7 +31,7 @@ class EvidenceRepository:
         return self._row("""
             SELECT * FROM evidence_sources
             WHERE scope_id = %s AND checksum = %s
-              AND status IN ('draft', 'queued', 'processing', 'active')
+              AND status IN ('draft', 'preparing', 'queued', 'processing', 'active')
             ORDER BY created_at ASC
             LIMIT 1
         """, (scope_id, checksum))
@@ -62,6 +62,23 @@ class EvidenceRepository:
     def create_job(self, job_id: UUID, source_id: UUID) -> dict[str, Any]:
         return self._row("INSERT INTO evidence_ingestion_jobs (id, source_id) VALUES (%s, %s) RETURNING *", (job_id, source_id))
 
+    def create_preparation(self, source: dict[str, Any], job_id: UUID) -> None:
+        """Persist the unclassified source and preparation job atomically."""
+        with self.connection_factory() as connection:
+            connection.execute("""
+                INSERT INTO evidence_sources (id, user_id, scope_id, category_id, title, original_filename,
+                    content_type, storage_path, checksum, status, metadata)
+                VALUES (%(id)s, %(user_id)s, %(scope_id)s, %(category_id)s, %(title)s, %(original_filename)s,
+                    %(content_type)s, %(storage_path)s, %(checksum)s, 'preparing', %(metadata)s)
+            """, {**source, "metadata": self._json(source["metadata"])})
+            connection.execute("INSERT INTO evidence_ingestion_jobs (id, source_id, purpose) VALUES (%s, %s, 'preparation')", (job_id, source["id"]))
+
+    def finish_preparation(self, source_id: UUID, job_id: UUID, category_id: UUID, metadata: dict[str, Any]) -> None:
+        """Make a preview reviewable without making its evidence searchable."""
+        with self.connection_factory() as connection:
+            connection.execute("UPDATE evidence_sources SET category_id = %s, metadata = %s, status = 'draft', updated_at = now() WHERE id = %s", (category_id, self._json(metadata), source_id))
+            connection.execute("UPDATE evidence_ingestion_jobs SET status = 'completed', stage = 'normalization', completed_at = now(), updated_at = now(), error_message = NULL WHERE id = %s", (job_id,))
+
     def job(self, job_id: UUID, scope_id: str) -> dict[str, Any] | None:
         """Return one evidence job only when its source belongs to the requested scope."""
         return self._row("""
@@ -74,9 +91,32 @@ class EvidenceRepository:
     def claim_jobs(self, limit: int) -> list[dict[str, Any]]:
         return self._rows("""
             UPDATE evidence_ingestion_jobs SET status = 'processing', attempts = attempts + 1, updated_at = now(), error_message = NULL
-            WHERE id IN (SELECT id FROM evidence_ingestion_jobs WHERE status = 'queued' OR (status = 'failed' AND attempts < max_attempts) ORDER BY updated_at LIMIT %s FOR UPDATE SKIP LOCKED)
+            WHERE id IN (SELECT id FROM evidence_ingestion_jobs WHERE status = 'queued' ORDER BY updated_at LIMIT %s FOR UPDATE SKIP LOCKED)
             RETURNING *
         """, (limit,))
+
+    def recover_stalled_jobs(self) -> None:
+        """Requeue abandoned work after an hour; conversion requests are bounded to 30 minutes."""
+        with self.connection_factory() as connection:
+            connection.execute("""UPDATE evidence_ingestion_jobs
+                SET status = CASE WHEN attempts < max_attempts THEN 'queued' ELSE 'failed' END,
+                    error_message = 'Worker stopped before completing this job.', updated_at = now()
+                WHERE status = 'processing' AND updated_at < now() - interval '1 hour'""")
+            connection.execute("""UPDATE evidence_sources SET status = 'failed', updated_at = now()
+                WHERE status IN ('preparing', 'processing', 'queued') AND id IN
+                    (SELECT source_id FROM evidence_ingestion_jobs WHERE status = 'failed' AND attempts >= max_attempts)""")
+
+    def touch_job(self, job_id: UUID) -> None:
+        with self.connection_factory() as connection:
+            connection.execute("UPDATE evidence_ingestion_jobs SET updated_at = now() WHERE id = %s AND status = 'processing'", (job_id,))
+
+    def fail_job(self, job: dict[str, Any], stage: str, message: str) -> str:
+        """Only expose a terminal failure after bounded retries are exhausted."""
+        status = "queued" if job.get("attempts", 1) < job.get("max_attempts", 3) else "failed"
+        self.update_job(job["id"], stage, status=status, error_count=1, error_message=message)
+        if status == "failed":
+            self.set_source_status(job["source_id"], "failed")
+        return status
 
     def update_job(self, job_id: UUID, stage: str, **values: Any) -> None:
         columns = ["stage = %(stage)s", "updated_at = now()"]
@@ -94,9 +134,18 @@ class EvidenceRepository:
         with self.connection_factory() as connection:
             connection.execute("UPDATE evidence_sources SET status = %s, updated_at = now() WHERE id = %s", (status, source_id))
 
+    def finish_indexing(self, source_id: UUID, job_id: UUID, record_count: int, chunk_count: int) -> None:
+        """Publish evidence and its completed job together after all writes succeed."""
+        with self.connection_factory() as connection:
+            connection.execute("UPDATE evidence_sources SET status = 'active', updated_at = now() WHERE id = %s", (source_id,))
+            connection.execute("""UPDATE evidence_ingestion_jobs SET status = 'completed', stage = 'indexing',
+                record_count = %s, chunk_count = %s, error_count = 0, error_message = NULL,
+                updated_at = now(), completed_at = now() WHERE id = %s""", (record_count, chunk_count, job_id))
+
     def insert_chunks(self, chunks: list[dict[str, Any]]) -> None:
         self._insert_many("""INSERT INTO evidence_chunks (id, source_id, chunk_index, chunk_text, citation_label, token_count, metadata, embedding_provider, embedding_model, embedding)
-            VALUES (%(id)s, %(source_id)s, %(chunk_index)s, %(chunk_text)s, %(citation_label)s, %(token_count)s, %(metadata)s, %(embedding_provider)s, %(embedding_model)s, %(embedding)s::halfvec)""", chunks, ("metadata",))
+            VALUES (%(id)s, %(source_id)s, %(chunk_index)s, %(chunk_text)s, %(citation_label)s, %(token_count)s, %(metadata)s, %(embedding_provider)s, %(embedding_model)s, %(embedding)s::halfvec)
+            ON CONFLICT (source_id, chunk_index) DO NOTHING""", chunks, ("metadata",))
 
     def top_chunks_for_memory_link(
         self,
@@ -240,11 +289,13 @@ class EvidenceRepository:
 
     def insert_events(self, rows: list[dict[str, Any]]) -> None:
         self._insert_many("""INSERT INTO evidence_events (id, source_id, source_row, occurred_at, event_type, message, system_id, metadata)
-            VALUES (%(id)s, %(source_id)s, %(source_row)s, %(occurred_at)s, %(event_type)s, %(message)s, %(system_id)s, %(metadata)s""", rows, ("metadata",))
+            VALUES (%(id)s, %(source_id)s, %(source_row)s, %(occurred_at)s, %(event_type)s, %(message)s, %(system_id)s, %(metadata)s)
+            ON CONFLICT (source_id, source_row) DO NOTHING""", rows, ("metadata",))
 
     def insert_metrics(self, rows: list[dict[str, Any]]) -> None:
         self._insert_many("""INSERT INTO evidence_metric_samples (id, source_id, source_row, observed_at, metric_name, metric_value, system_id, source_name, unit, tags)
-            VALUES (%(id)s, %(source_id)s, %(source_row)s, %(observed_at)s, %(metric_name)s, %(metric_value)s, %(system_id)s, %(source_name)s, %(unit)s, %(tags)s""", rows, ("tags",))
+            VALUES (%(id)s, %(source_id)s, %(source_row)s, %(observed_at)s, %(metric_name)s, %(metric_value)s, %(system_id)s, %(source_name)s, %(unit)s, %(tags)s)
+            ON CONFLICT (source_id, source_row) DO NOTHING""", rows, ("tags",))
 
     def create_promotion(self, promotion: dict[str, Any]) -> dict[str, Any]:
         return self._row("""INSERT INTO evidence_memory_promotions (id, source_id, user_id, scope_id, memory_job_id, memory_type, draft, selected_references)
