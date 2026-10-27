@@ -6,10 +6,11 @@ import json
 import re
 from datetime import date
 from pathlib import Path
+from time import perf_counter
 from typing import Any
 
-from .diagnostics import matched_phrase_indices
-from .metrics import evaluate_metrics, passage_judgments, validate_relevance_judgments
+from .diagnostics import answer_coverage, first_answer_hit
+from .metrics import evaluate_metrics, passage_judgments, reviewed_precision, validate_relevance_judgments
 
 
 OUTCOMES = {"answer", "answer_with_graph_context", "insufficient_evidence"}
@@ -98,81 +99,97 @@ def evaluate_case(
     case: dict[str, Any],
     *,
     scope_id: str,
-    limit: int = 5,
+    limit: int = 10,
+    detailed: bool = True,
+    relevance_judge: Any | None = None,
 ) -> dict[str, Any]:
-    """Search once and score every returned rank without constructing a text client."""
+    """Measure one document search, with no answer generation or second search."""
     validate_cases({"cases": [case]})
-    limit = max(1, min(20, int(limit)))
-    system_ids = [item.strip() for item in case["systemIds"] if item.strip()]
-    query = str(case.get("standaloneRetrievalQuery") or "").strip() or case["question"].strip()
+    limit = max(1, min(10, int(limit)))
+    system_ids = [str(item).strip() for item in case.get("systemIds") or [] if str(item).strip()]
+    query = str(case.get("standaloneRetrievalQuery") or case["question"]).strip()
     filters = {
-        key: str(value).strip() for key, value in case["filters"].items()
+        str(key): str(value) for key, value in (case.get("filters") or {}).items()
         if str(value or "").strip()
     }
-    results = retrieval_service.search(
-        query=query, scope_id=scope_id, system_ids=system_ids, filters=filters, limit=limit,
-    )
-    # A broken search contract is an execution failure, never an empty-search hit.
-    if not isinstance(results, list) or any(
-        not isinstance(item, dict)
-        or not isinstance(item.get("sourceId"), str) or not item["sourceId"].strip()
-        or not isinstance(item.get("chunkId"), str) or not item["chunkId"].strip()
-        for item in results
-    ):
-        raise ValueError(f"Evidence retrieval returned invalid passages for case {case['caseId']}.")
-    results = results[:limit]
-    passages = []
-    for rank, (item, judgment) in enumerate(zip(results, passage_judgments(case, results)), 1):
-        passage = {
-            "rank": rank,
-            "sourceId": item["sourceId"],
-            "chunkId": item["chunkId"],
-            "citation": item.get("citation") or "",
-            "text": str(item.get("text") or ""),
-            "scores": {
-                "semantic": item.get("semanticScore"),
-                "lexical": item.get("lexicalScore"),
-                "hybrid": item.get("hybridScore"),
-            },
-            **judgment,
-            "matchedPhraseIndices": matched_phrase_indices(
-                str(item.get("text") or ""), case["expectedAnswerSpans"],
-            ),
-        }
-        for field in (
-            "filename", "section", "pageNumbers", "tableNumbers", "slideNumbers",
-            "systemIds", "provenance", "chunkType", "documentType", "lifecycleStatus", "sourceDate",
-        ):
-            if item.get(field):
-                passage[field] = item[field]
-        passages.append(passage)
-    references = {field: case[field] for field in (
-        "expectedSourceIds", "expectedChunkIds", "expectedCitations",
-    )}
-    if "relevanceJudgments" in case:
-        references["relevanceJudgments"] = case["relevanceJudgments"]
     result = {
-        "caseId": case["caseId"],
-        "question": case["question"],
-        "retrievalQuery": query,
-        "appliedFilters": filters,
-        "configuredSystemIds": system_ids,
-        "expectedOutcome": case["expectedOutcome"],
-        "expectedAnswerSpans": case["expectedAnswerSpans"],
-        "referenceLabels": references,
-        "resultCount": len(passages),
-        "retrievedTopK": passages,
+        "caseId": case["caseId"], "question": case["question"],
+        "retrievalQuery": query, "expectedOutcome": case["expectedOutcome"],
+        "conversationHistory": case.get("conversationHistory") or [],
+        "configuredSystemIds": system_ids, "appliedFilters": filters,
+        "expectedSourceIds": case.get("expectedSourceIds") or [],
+        "expectedChunkIds": case.get("expectedChunkIds") or [],
+        "expectedCitations": case.get("expectedCitations") or [],
+        "expectedAnswerSpans": case.get("expectedAnswerSpans") or [],
+        "retrievalLimit": limit, "status": "completed",
+        "retrievedTopK": [], "metricsByK": {},
     }
-    if case["expectedOutcome"] != "insufficient_evidence":
-        result["metrics"] = evaluate_metrics(case, passages, limit)
+    started = perf_counter()
+    backend = None
+    try:
+        arguments = dict(query=query, scope_id=scope_id, system_ids=system_ids, filters=filters, limit=limit)
+        if callable(getattr(retrieval_service, "search_with_backend", None)):
+            rows, backend = retrieval_service.search_with_backend(**arguments)
+        else:
+            rows = retrieval_service.search(**arguments)
+        if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+            raise TypeError("Evidence search must return a list of passage objects.")
+    except Exception as error:
+        result.update(status="error", error=str(error) or type(error).__name__)
+        rows = []
+    result["searchLatencyMs"] = round((perf_counter() - started) * 1000, 3)
+    settings = getattr(retrieval_service, "settings", None)
+    configured = getattr(settings, "evidence_search_backend", None)
+    expects_opensearch = configured == "opensearch" or (
+        configured == "auto" and bool(getattr(settings, "opensearch_url", None))
+    )
+    result["searchBackend"] = backend
+    result["fallbackUsed"] = (
+        backend == "postgres" if expects_opensearch and backend is not None else
+        False if backend is not None and configured in {"auto", "postgres"} else None
+    )
+    if result["status"] == "error":
+        return result
+
+    rows = rows[:limit]
+    spans = result["expectedAnswerSpans"]
+    result.update(returnedCount=len(rows), **first_answer_hit(rows, spans))
+    phrase_count = len({" ".join(span.casefold().split()) for span in spans if span.strip()})
+    rank = result["firstCompleteAnswerRank"]
+    result["phraseCoverage"] = (
+        round((phrase_count - len(result["missingAnswerSpans"])) / phrase_count, 4) if phrase_count else None
+    )
+    result["answerReciprocalRank"] = round(1 / rank, 4) if rank else 0.0 if phrase_count else None
+    result["reviewedPrecision"] = reviewed_precision(case, rows, limit)
+    if relevance_judge is not None:
+        result["aiPrecision"] = relevance_judge.judge_case(case, rows, scope_id=scope_id, limit=limit)
+    if not detailed:
+        return result
+    labels = passage_judgments(case, rows)
+    result["retrievedTopK"] = [
+        {**item, "rank": rank, **label, **answer_coverage(str(item.get("text") or ""), spans)}
+        for rank, (item, label) in enumerate(zip(rows, labels), 1)
+    ]
+    # Include the configured cutoff for nonstandard limits such as K=2.
+    cutoffs = sorted({k for k in (1, 3, 5, 10, limit) if k <= limit})
+    result["metricsByK"] = {str(k): evaluate_metrics(case, rows, k) for k in cutoffs}
+    final = result["metricsByK"][str(limit)]
+    result.update(
+        returnedCount=len(rows),
+        firstCompleteAnswerRank=final["firstCompleteAnswerRank"],
+        firstFullAnswerRank=next(
+            (item["rank"] for item in result["retrievedTopK"] if item["answerCoverage"] == "full"), None
+        ),
+        answerReciprocalRank=final["answerReciprocalRankAtK"]["score"],
+    )
     return result
 
 
 def _required_text(case: dict[str, Any], field: str, index: int) -> str:
-    value = case.get(field)
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError(f"Evidence RAG case {index} must define {field} as non-empty text.")
-    return value.strip()
+    value = str(case.get(field) or "").strip()
+    if not value:
+        raise ValueError(f"Evidence RAG case {index} must define {field}.")
+    return value
 
 
 def _contains_placeholder(value: Any) -> bool:

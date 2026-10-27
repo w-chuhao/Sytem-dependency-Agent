@@ -4,8 +4,8 @@ This document is the detailed AI, tool-use, and memory reference for the
 system dependency platform. Use it when changing graph chat, LangGraph workflow
 behavior, tool safety, structured evidence, verifier behavior, or memory.
 
-For the current end-to-end request flow, see `structure.md`. For future
-OpenSearch evidence architecture, see
+For the current end-to-end request flow, see `structure.md`. For current
+OpenSearch evidence architecture and its future expansion, see
 `docs/architecture/opensearch-evidence.md`. If OpenSearch is unavailable, use
 `docs/rag-plan-b-without-opensearch.md` for the Postgres/pgvector, Loki, and
 Prometheus fallback design. For durable repo rules, see `AGENTS.md`.
@@ -17,6 +17,11 @@ AI agent, reasoning, and verifier model roles,
 LangGraph, LangChain `StructuredTool` wrappers, Neo4j graph services, Postgres
 session and shared long-term memory, answer verification, and frontend-ready structured
 references.
+
+The tool-using agent selects evidence sources per request. OpenSearch is entered
+through `searchUploadedEvidence`; `recallLongTermMemory` remains a separate
+Postgres/pgvector path, and graph resolution remains in Neo4j. A successful
+chat response or memory-recall log is not evidence that OpenSearch ran.
 
 Current implementation:
 

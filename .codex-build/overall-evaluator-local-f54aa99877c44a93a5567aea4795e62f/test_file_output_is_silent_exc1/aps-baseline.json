@@ -1,0 +1,35 @@
+{
+  "reportDetail": "compact",
+  "summary": {
+    "totalCases": 1,
+    "hitCases": 0,
+    "missCases": 0,
+    "inspectionCases": 0,
+    "executionErrorCount": 1,
+    "hitRate": null,
+    "scoredAnswerCases": 0,
+    "coverage": null,
+    "answerMrr": null,
+    "precisionAtK": {
+      "k": 10,
+      "score": null,
+      "scoredCaseCount": 0,
+      "unscoredCaseCount": 0
+    },
+    "answerHitAtK": {
+      "1": null,
+      "3": null,
+      "5": null,
+      "10": null
+    },
+    "backendCounts": {},
+    "fallbackCases": 0
+  },
+  "results": [
+    {
+      "caseId": "resolution",
+      "status": "error",
+      "error": "Evidence search must return a list of passage objects."
+    }
+  ]
+}

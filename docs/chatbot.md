@@ -117,12 +117,23 @@ approve, revise, or return structured evidence requests to the AI agent. The
 workflow permits at most ten tool executions and three reasoning/verifier
 passes before safe deterministic fallback.
 
-Future OpenSearch, log, metric, incident, ticket, runbook, and memory tools
-should follow the same contract. The model may select a tool and provide
+The current OpenSearch-backed uploaded-evidence tool and future log, metric,
+incident, ticket, runbook, and memory tools follow the same contract. The model may select a tool and provide
 validated structured arguments, but backend services must build the actual
 Cypher, SQL, OpenSearch DSL, PromQL, or log-store query.
 
 ## Current Tools
+
+Uploaded-evidence tools keep their existing public contract while the backend
+uses OpenSearch for candidate retrieval and Postgres for authorization,
+lifecycle, citation text, parent context, and fallback. The model never emits
+or executes OpenSearch DSL directly.
+
+OpenSearch is used only when the workflow calls `searchUploadedEvidence` (or a
+client calls the evidence-search API directly). A successful graph-chat request
+may instead use Neo4j tools, `recallLongTermMemory`, or both without performing
+document search. Questions that require both prior-memory context and uploaded
+reports may call both tools; neither path implicitly replaces the other.
 
 Dependency graph tools:
 

@@ -1,0 +1,41 @@
+{
+  "reportDetail": "compact",
+  "summary": {
+    "totalCases": 1,
+    "hitCases": 0,
+    "missCases": 1,
+    "inspectionCases": 0,
+    "executionErrorCount": 0,
+    "hitRate": 0.0,
+    "scoredAnswerCases": 1,
+    "coverage": 0.0,
+    "answerMrr": 0.0,
+    "precisionAtK": {
+      "k": 10,
+      "score": null,
+      "scoredCaseCount": 0,
+      "unscoredCaseCount": 1
+    },
+    "answerHitAtK": {
+      "1": 0.0,
+      "3": 0.0,
+      "5": 0.0,
+      "10": 0.0
+    },
+    "backendCounts": {
+      "unknown": 1
+    },
+    "fallbackCases": 0
+  },
+  "results": [
+    {
+      "caseId": "resolution",
+      "status": "miss",
+      "checkedRanks": 0,
+      "missingAnswerSpans": [
+        "pool limit",
+        "restart workers"
+      ]
+    }
+  ]
+}

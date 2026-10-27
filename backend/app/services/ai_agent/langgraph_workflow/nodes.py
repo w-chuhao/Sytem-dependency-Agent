@@ -6,6 +6,7 @@ from typing import Any
 
 from ...graph import extract_json
 from ...memory.tool_trace import authoritative_verification_tool_trace
+from ..knowledge_intent import requires_knowledge_search
 from ..run_context import (
     AgentRunContext,
     get_current_run_context,
@@ -34,7 +35,7 @@ class LangGraphWorkflowNodeMixin:
 
     # Normalizes missing state fields before the model sees the request.
     def _prepare_request_node(self, state: AgentState) -> AgentState:
-        """Initialize state; the agent selects sources without keyword-driven calls."""
+        """Require shared retrieval for knowledge questions before model tool selection."""
         prepared = {
             **state,
             "intent": state.get("intent") or "graph_query",
@@ -44,6 +45,12 @@ class LangGraphWorkflowNodeMixin:
             "answerDraft": state.get("answerDraft") or {},
             "verification": state.get("verification") or {},
         }
+        if requires_knowledge_search(str(state.get("question") or "")) and "searchKnowledge" in self.tool_map:
+            return {**prepared, "status": "tool_call", "nextAction": {
+                "type": "tool_call", "tool": "searchKnowledge",
+                "args": {"query": str(state.get("question") or ""), "limit": 5},
+                "reason": "Backend-required search of documents and active memory.",
+            }}
         return prepared
 
     # Calls AI_AGENT only for tool selection and evidence-grounded drafting.

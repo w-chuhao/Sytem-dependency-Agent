@@ -1,36 +1,20 @@
-"""Offline metric regressions using reviewed synthetic retrieval passages."""
+"""Offline regressions for literal answer coverage and reviewed retrieval metrics."""
 
 import pytest
 
 try:
-    from app.evaluation_test.evidence_rag import evaluate_case, validate_cases
-    from app.evaluation_test.evidence_rag.metrics import evaluation_cutoffs
+    from app.evaluation_test.evidence_rag.cases import evaluate_case, validate_cases
     from app.evaluation_test.evidence_rag.runner import summarize_results
 except ModuleNotFoundError:
-    from backend.app.evaluation_test.evidence_rag import evaluate_case, validate_cases
-    from backend.app.evaluation_test.evidence_rag.metrics import evaluation_cutoffs
+    from backend.app.evaluation_test.evidence_rag.cases import evaluate_case, validate_cases
     from backend.app.evaluation_test.evidence_rag.runner import summarize_results
 
 
-class Retrieval:
-    def __init__(self, rows):
-        self.rows = rows
-        self.calls = []
-
-    def search(self, **kwargs):
-        self.calls.append(kwargs)
-        return self.rows
-
-
 def passage(chunk, text, source="runbook"):
-    return {
-        "sourceId": source, "chunkId": chunk, "text": text,
-        "citation": f"{source} / {chunk}", "filename": "runbook.docx",
-        "semanticScore": 0.8, "lexicalScore": 0.5, "hybridScore": 0.7,
-    }
+    return {"sourceId": source, "chunkId": chunk, "text": text}
 
 
-def case():
+def make_case(**overrides):
     return {
         "caseId": "retry", "question": "How should PAY-429 be handled?", "expectedOutcome": "answer",
         "systemIds": [], "filters": {}, "conversationHistory": [], "expectedSourceIds": ["runbook"],
@@ -40,170 +24,139 @@ def case():
             {"sourceId": "runbook", "chunkId": "c2", "relevant": True},
             {"sourceId": "runbook", "chunkId": "c3", "relevant": True},
         ],
+        **overrides,
     }
 
 
-def evaluate(query_case=None, rows=None, limit=5):
-    return evaluate_case(
-        Retrieval(rows if rows is not None else [
-            passage("c1", "Check health."), passage("c2", "Wait 30 seconds."), passage("c3", "Add jitter."),
-        ]), query_case or case(), scope_id="offline-test", limit=limit,
-    )
+def evaluate(case=None, rows=None, limit=5):
+    class Retrieval:
+        def search(self, **kwargs):
+            return rows if rows is not None else [
+                passage("c1", "Check health."), passage("c2", "Wait 30 seconds."), passage("c3", "Add jitter."),
+            ]
+    return evaluate_case(Retrieval(), case or make_case(), scope_id="offline-test", limit=limit)
 
 
-def test_standard_metrics_use_reviewed_passages_and_prefixes():
+def test_precision_and_answer_ranking_measure_different_things():
     result = evaluate()
-    metrics = result["metrics"]["byK"]
-    assert metrics["1"] == {
-        "sourceHit": 1, "precision": 0, "passageReciprocalRank": 0,
-        "literalPhraseCoverage": 0, "relevanceStatus": "scored",
-    }
-    assert metrics["3"]["precision"] == 0.6667
-    assert metrics["5"]["precision"] == 0.4  # Fixed K, despite only three returned passages.
-    assert metrics["5"]["passageReciprocalRank"] == 0.5
-    assert metrics["5"]["literalPhraseCoverage"] == 1
-    assert [row["matchedPhraseIndices"] for row in result["retrievedTopK"]] == [[], [0], [1]]
-
-
-@pytest.mark.parametrize("limit,cutoffs", [
-    (1, [1]), (2, [1, 2]), (3, [1, 3]), (4, [1, 3, 4]),
-    (5, [1, 3, 5]), (10, [1, 3, 5, 10]), (20, [1, 3, 5, 20]),
-    (0, [1]), (25, [1, 3, 5, 20]),
-])
-def test_cutoffs_follow_configured_limit(limit, cutoffs):
-    assert evaluation_cutoffs(limit) == cutoffs
-    assert list(evaluate(limit=limit)["metrics"]["byK"]) == [str(k) for k in cutoffs]
+    at5 = result["metricsByK"]["5"]
+    assert at5["precisionAtK"]["score"] == 0.4
+    assert at5["precisionAtK"]["precisionAmongReturned"] == 0.6667
+    assert at5["retrievedPhraseCoverageAtK"]["score"] == 1
+    assert at5["answerHitAtK"]["score"] == 1
+    assert at5["passageReciprocalRankAtK"]["score"] == 0.5
+    assert at5["answerReciprocalRankAtK"]["score"] == 0.3333
+    assert result["firstCompleteAnswerRank"] == 3
+    assert result["firstFullAnswerRank"] is None
+    assert result["metricsByK"]["1"]["sourceHitAtK"]["score"] == 1
+    assert result["metricsByK"]["1"]["answerHitAtK"]["score"] == 0
 
 
 @pytest.mark.parametrize("labels,status", [(None, "unlabelled"), ([], "incomplete_labels")])
-def test_missing_judgments_are_unscored(labels, status):
-    query_case = case()
+def test_missing_judgments_remain_unscored(labels, status):
+    case = make_case()
     if labels is None:
-        query_case.pop("relevanceJudgments")
+        case.pop("relevanceJudgments")
     else:
-        query_case["relevanceJudgments"] = labels
-    for metric in evaluate(query_case)["metrics"]["byK"].values():
-        assert metric["precision"] is None
-        assert metric["passageReciprocalRank"] is None
-        assert metric["relevanceStatus"] == status
-        assert metric["literalPhraseCoverage"] is not None
+        case["relevanceJudgments"] = labels
+    at5 = evaluate(case)["metricsByK"]["5"]
+    assert at5["precisionAtK"]["score"] is None
+    assert at5["precisionAtK"]["status"] == status
+    assert at5["passageReciprocalRankAtK"]["score"] is None
+    assert at5["answerHitAtK"]["score"] == 1
 
 
-def test_labels_are_checked_per_cutoff_and_full_identity():
-    query_case = case()
-    query_case["relevanceJudgments"] = query_case["relevanceJudgments"][:1]
-    metrics = evaluate(query_case)["metrics"]["byK"]
-    assert metrics["1"]["precision"] == 0
-    assert metrics["3"]["precision"] is None
-    assert metrics["3"]["relevanceStatus"] == "incomplete_labels"
-    wrong_source = evaluate(rows=[passage("c2", "30 seconds and jitter", source="other")])
-    assert wrong_source["metrics"]["byK"]["1"]["sourceHit"] == 0
-    assert wrong_source["retrievedTopK"][0]["relevant"] is None
+def test_label_completeness_is_checked_independently_at_each_cutoff():
+    case = make_case(relevanceJudgments=[{"sourceId": "runbook", "chunkId": "c1", "relevant": False}])
+    result = evaluate(case)
+    assert result["metricsByK"]["1"]["precisionAtK"]["score"] == 0
+    assert result["metricsByK"]["3"]["precisionAtK"]["status"] == "incomplete_labels"
 
 
-def test_duplicate_identities_get_no_extra_precision_credit_and_keep_ranks():
-    rows = [passage("c2", "Wait 30 seconds."), passage("c2", "Wait 30 seconds."), passage("c3", "Wait 30 seconds.")]
-    result = evaluate(rows=rows)
-    assert [row["duplicate"] for row in result["retrievedTopK"]] == [False, True, False]
-    assert [row["rank"] for row in result["retrievedTopK"]] == [1, 2, 3]
-    assert result["metrics"]["byK"]["3"]["precision"] == 0.6667
-    assert result["metrics"]["byK"]["5"]["precision"] == 0.4
-    assert result["metrics"]["byK"]["3"]["passageReciprocalRank"] == 1
+def test_same_chunk_id_from_another_source_needs_its_own_label():
+    at5 = evaluate(rows=[passage("c2", "30 seconds", source="other")])["metricsByK"]["5"]
+    assert at5["precisionAtK"]["unjudgedChunks"] == 1
+    assert at5["precisionAtK"]["score"] is None
 
 
-@pytest.mark.parametrize("labelled", [False, True])
-def test_empty_successful_search_has_zero_coverage_and_respects_label_availability(labelled):
-    query_case = case()
-    if labelled:
-        query_case["relevanceJudgments"] = []
-    else:
-        query_case.pop("relevanceJudgments")
-    result = evaluate(query_case, rows=[])
-    assert result["resultCount"] == 0
-    assert result["retrievedTopK"] == []
-    for metric in result["metrics"]["byK"].values():
-        assert metric["sourceHit"] == 0
-        assert metric["literalPhraseCoverage"] == 0
-        assert metric["precision"] == (0 if labelled else None)
-        assert metric["passageReciprocalRank"] == (0 if labelled else None)
+def test_duplicates_keep_ranking_slots_without_inflating_precision():
+    at5 = evaluate(rows=[passage("c2", "30 seconds")] * 5)["metricsByK"]["5"]
+    assert at5["precisionAtK"]["score"] == 0.2
+    assert at5["precisionAtK"]["duplicateChunks"] == 4
+    assert at5["retrievedPhraseCoverageAtK"]["score"] == 0.5
+    assert at5["answerHitAtK"]["score"] == 0
+    assert at5["answerReciprocalRankAtK"]["score"] == 0
 
 
-def test_normalized_duplicate_reference_phrases_count_once_with_original_indices():
-    query_case = case()
-    query_case["expectedAnswerSpans"] = ["30 seconds", " 30  SECONDS ", "jitter"]
-    result = evaluate(query_case)
-    assert result["retrievedTopK"][1]["matchedPhraseIndices"] == [0]
-    assert result["retrievedTopK"][2]["matchedPhraseIndices"] == [2]
-    assert result["metrics"]["byK"]["3"]["literalPhraseCoverage"] == 1
+def test_empty_answerable_search_is_a_measured_miss():
+    result = evaluate(rows=[])
+    at5 = result["metricsByK"]["5"]
+    assert at5["precisionAtK"]["score"] == 0
+    assert at5["retrievedPhraseCoverageAtK"]["score"] == 0
+    assert at5["answerHitAtK"]["score"] == 0
+    assert at5["answerReciprocalRankAtK"]["score"] == 0
+    assert result["firstCompleteAnswerRank"] is None
 
 
-def test_phrase_fragments_do_not_match_across_passage_boundaries():
-    query_case = case()
-    query_case["expectedAnswerSpans"] = ["30 seconds jitter"]
-    result = evaluate(query_case)
-    assert result["metrics"]["byK"]["5"]["literalPhraseCoverage"] == 0
-    result = evaluate(rows=[passage("c2", "WAIT 30\nSECONDS."), passage("c3", "JITTER!")])
-    assert result["metrics"]["byK"]["3"]["literalPhraseCoverage"] == 1
+def test_normalized_duplicate_phrases_count_once_and_fragments_never_join():
+    case = make_case(expectedAnswerSpans=["30 seconds", " 30 SECONDS ", "jitter"])
+    result = evaluate(case, rows=[passage("c2", "30"), passage("c3", "seconds. JITTER")])
+    coverage = result["metricsByK"]["5"]["retrievedPhraseCoverageAtK"]
+    assert coverage["score"] == 0.5
+    assert coverage["expectedAnswerSpanCount"] == 2
+    assert coverage["missingAnswerSpans"] == ["30 seconds"]
+    assert result["firstCompleteAnswerRank"] is None
+    assert result["retrievedTopK"][0]["expectedAnswerSpanCount"] == 2
 
 
-def test_macro_averages_exclude_inspection_cases_and_expose_missing_labels():
-    scored = evaluate()
-    discovery_case = case()
-    discovery_case["caseId"] = "discovery"
-    discovery_case["expectedSourceIds"] = []
-    discovery_case.pop("relevanceJudgments")
-    discovery = evaluate(discovery_case, rows=[passage("c1", "30 seconds")])
-    negative = case()
-    negative.update({"caseId": "negative", "expectedOutcome": "insufficient_evidence"})
-    for field in ("expectedSourceIds", "expectedChunkIds", "expectedCitations", "expectedAnswerSpans"):
-        negative[field] = []
-    inspection = evaluate(negative)
-    assert "metrics" not in inspection
-    summary = summarize_results([scored, discovery, inspection])
-    assert summary["totalCases"] == 3
-    assert summary["answerCaseCount"] == 2
-    assert summary["insufficientEvidenceCaseCount"] == 1
-    metrics = summary["qualityMetrics"]["byK"]["5"]
-    assert metrics["sourceHit"] == {"score": 1, "scoredCaseCount": 1, "unscoredCaseCount": 1}
-    assert metrics["precision"] == {"score": 0.4, "scoredCaseCount": 1, "unscoredCaseCount": 1}
-    assert metrics["passageMRR"]["score"] == 0.5
-    assert metrics["literalPhraseCoverage"]["score"] == 0.75
+def test_extra_surrounding_text_does_not_penalize_phrase_coverage():
+    result = evaluate(rows=[passage("c2", "Background. " * 100 + "30 SECONDS with JITTER" + " Notes." * 100)])
+    assert result["firstFullAnswerRank"] == 1
+    assert result["answerReciprocalRank"] == 1
 
 
-@pytest.mark.parametrize("bad_labels", [
-    [{"sourceId": "runbook", "chunkId": "c1", "relevant": "yes"}],
-    [{"sourceId": "", "chunkId": "c1", "relevant": True}],
-    [{"sourceId": "runbook", "chunkId": "c1", "relevant": True}] * 2,
-    "not-a-list",
+def test_discovery_cases_do_not_inflate_source_or_id_hits():
+    result = evaluate(make_case(expectedSourceIds=[]))
+    at5 = result["metricsByK"]["5"]
+    for name in ("sourceHitAtK", "chunkHitAtK", "citationHitAtK"):
+        assert at5[name]["score"] is None
+    assert at5["answerHitAtK"]["score"] == 1
+
+
+def test_macro_aggregation_exposes_denominators_and_only_available_cutoffs():
+    unlabelled = make_case()
+    unlabelled.pop("relevanceJudgments")
+    results = [evaluate(), evaluate(unlabelled), evaluate(limit=1)]
+    by_k = summarize_results(results)["qualityMetrics"]["byK"]
+    assert by_k["5"]["precisionAtK"] == {
+        "score": 0.4, "scoredCaseCount": 1, "unscoredCaseCount": 1,
+    }
+    assert by_k["5"]["answerHitAtK"]["scoredCaseCount"] == 2
+    assert by_k["1"]["precisionAtK"]["score"] == 0
+    assert "10" not in by_k
+
+
+def test_first_complete_answer_at_ten_is_not_reported_as_hit_at_five():
+    rows = [passage(f"c{i}", "Background") for i in range(9)]
+    rows.append(passage("last", "30 seconds and jitter"))
+    result = evaluate(rows=rows, limit=10)
+    assert result["firstCompleteAnswerRank"] == 10
+    assert result["metricsByK"]["5"]["answerHitAtK"]["score"] == 0
+    assert result["metricsByK"]["10"]["answerHitAtK"]["score"] == 1
+    assert result["answerReciprocalRank"] == 0.1
+
+
+@pytest.mark.parametrize("judgments", [
+    None, {}, [None], [{"sourceId": "s", "chunkId": "c", "relevant": "true"}],
+    [{"sourceId": "", "chunkId": "c", "relevant": True}],
 ])
-def test_invalid_relevance_judgments_are_rejected(bad_labels):
-    query_case = case()
-    query_case["relevanceJudgments"] = bad_labels
+def test_invalid_labels_are_rejected_before_search(judgments):
     with pytest.raises(ValueError):
-        validate_cases({"cases": [query_case]})
+        validate_cases({"cases": [make_case(relevanceJudgments=judgments)]})
 
 
-def test_abc_regression_finds_owner_at_rank_three_without_generation():
-    query_case = case()
-    owner = "John, Head (Analytics & Modelling Branch), Division a"
-    query_case.update({
-        "caseId": "maintenance-plan-owner", "question": "Who is the System Owner for ABC?",
-        "standaloneRetrievalQuery": "ABC system owner", "expectedSourceIds": ["maintenance-plan"],
-        "expectedAnswerSpans": [owner],
-    })
-    query_case.pop("relevanceJudgments")
-    rows = [passage(str(i), text, source="maintenance-plan") for i, text in enumerate([
-        "System Owner (ABC), ICA", "(abc)", f"Update System Owner to {owner}",
-        f"Update System Owner to {owner}", "ABC HIGH-LEVEL ARCHITECTURE ABC API endpoints",
-    ], 1)]
-    service = Retrieval(rows)
-    result = evaluate_case(service, query_case, scope_id="default-team")
-    assert len(service.calls) == 1
-    assert result["retrievalQuery"] == "ABC system owner"
-    assert len(result["retrievedTopK"]) == 5
-    assert [row["rank"] for row in result["retrievedTopK"]] == [1, 2, 3, 4, 5]
-    metrics = result["metrics"]["byK"]
-    assert metrics["1"]["sourceHit"] == 1
-    assert metrics["1"]["literalPhraseCoverage"] == 0
-    assert metrics["3"]["literalPhraseCoverage"] == metrics["5"]["literalPhraseCoverage"] == 1
-    assert all(metric["precision"] is None for metric in metrics.values())
+def test_duplicate_labels_are_rejected():
+    case = make_case()
+    case["relevanceJudgments"].append(case["relevanceJudgments"][0].copy())
+    with pytest.raises(ValueError, match="Duplicate"):
+        evaluate(case)

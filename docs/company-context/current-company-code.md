@@ -1,5 +1,53 @@
 # Current company code reference
 
+## October 22 evaluator source and runtime boundary
+
+The targeted local/company evaluator reference now contains report v22 and the
+R28 compact, label-only judge. It inherits the existing client's output budget
+and keeps five-passage batches for all top ten results. R27 and R28 transfers
+were prepared; the broader snapshot has not been refreshed from the live machine.
+User-supplied company output confirms an R27-style run and one diagnostic
+truncation at the evaluator's 4,096-token override. R28 fixes that override, but
+company deployment and successful judging remain unconfirmed. Local tests:
+110 passed; company-focused tests: 116 passed; two private/live checks skip in
+each. See [October 22 handover](current-session-2026-10-22.md) for final decisions,
+private report paths, the one-case smoke check and image lifecycle guidance.
+
+## October 20 live search and local guidance
+
+The latest company chat trace successfully calls `searchKnowledge`, returns
+document passages and an active memory, and reports OpenSearch for both sources
+without fallback. CA connectivity and later availability recovery are demonstrated;
+corpus completeness, effective node settings and exact R24 source/worker rollout
+remain unaudited. See [the October 20 handover](current-session-2026-10-20.md).
+
+`company_code/AGENTS.md` is a locally prepared company-root guidance draft, pending
+the user's review before this session's packaging/deployment. No new package is
+created by this context update. This targeted documentation change is not a
+refresh of the older source snapshot from the live company checkout.
+
+## October 19 runtime evidence boundary
+
+Live logs show the OpenSearch node reaching green, `evidence-chunks-v1` later
+being created, and R23's memory-backfill import cycle. Index counts and
+successful OpenSearch-backed searches remain unverified. The prepared R24
+hotfix addresses the import cycle and missing memory-worker settings, but its
+live application is unconfirmed. The `company_code/` snapshot still has not
+been refreshed from the live checkout. See
+[the October 19 handover](current-session-2026-10-19.md) and the
+[backfill runbook](../app/opensearch-trial.md#backfill-reingestion-and-postgres-repair).
+
+## October 16 OpenSearch rollout boundary
+
+Evidence R22 is the current cumulative transfer and OpenSearch is the selected
+primary uploaded-evidence search path. The user reports that the server image
+was eventually built after an initial disk-space failure. The reference
+`company_code/` snapshot has not been refreshed from that live checkout. The
+last shared backend health request at that checkpoint could not connect. A
+later October 19 chat request returned HTTP 200, while CA mounting, effective
+OpenSearch environment, evidence-index population, and retrieval quality remain
+to be verified. See [the October 16 handover](current-session-2026-10-16.md).
+
 ## October 14 live diagnosis boundary
 
 The user reports an R19 run and a separate blank browser-chat response, but

@@ -121,6 +121,81 @@ class LongTermMemoryRepository:
             ).fetchone()
         return dict(row) if row else None
 
+    def active_chunk_rows(self, *, memory_id: UUID | None = None, after_id: UUID | None = None,
+                          limit: int = 200) -> list[dict[str, Any]]:
+        """Read active, unexpired memory chunks for a rebuildable search projection."""
+        with self.connection_factory() as connection:
+            rows = connection.execute(
+                """
+                SELECT * FROM (
+                    SELECT c.id, c.memory_id, c.scope_id, c.chunk_text, c.embedding::text AS embedding,
+                           m.title, m.summary, m.system_ids, m.memory_type, m.expires_at
+                    FROM long_term_memory_chunks c
+                    JOIN long_term_memories m ON m.id = c.memory_id
+                    WHERE m.status = 'active' AND (m.expires_at IS NULL OR m.expires_at > now())
+                      AND c.embedding IS NOT NULL
+                    UNION ALL
+                    SELECT m.id, m.id, m.scope_id, m.embedding_text, m.embedding::text,
+                           m.title, m.summary, m.system_ids, m.memory_type, m.expires_at
+                    FROM long_term_memories m
+                    WHERE m.status = 'active' AND (m.expires_at IS NULL OR m.expires_at > now())
+                      AND m.embedding IS NOT NULL
+                      AND NOT EXISTS (SELECT 1 FROM long_term_memory_chunks c WHERE c.memory_id = m.id)
+                ) projected
+                WHERE (%(memory_id)s::uuid IS NULL OR memory_id = %(memory_id)s::uuid)
+                  AND (%(after_id)s::uuid IS NULL OR id > %(after_id)s::uuid)
+                ORDER BY id LIMIT %(limit)s
+                """,
+                {"memory_id": memory_id, "after_id": after_id, "limit": limit},
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def active_chunks_by_ids(self, ids: list[UUID], scope_id: str,
+                             system_ids: list[str] | None = None) -> list[dict[str, Any]]:
+        """Validate OpenSearch candidates against current Postgres visibility and text."""
+        if not ids:
+            return []
+        with self.connection_factory() as connection:
+            rows = connection.execute(
+                """
+                SELECT projected.chunk_id, projected.chunk_text, m.*
+                FROM (
+                    SELECT c.id AS chunk_id, c.chunk_text, c.memory_id
+                    FROM long_term_memory_chunks c
+                    UNION ALL
+                    SELECT m.id, m.embedding_text, m.id FROM long_term_memories m
+                    WHERE NOT EXISTS (SELECT 1 FROM long_term_memory_chunks c WHERE c.memory_id = m.id)
+                ) projected
+                JOIN long_term_memories m ON m.id = projected.memory_id
+                WHERE projected.chunk_id = ANY(%(ids)s) AND m.scope_id = %(scope_id)s
+                  AND m.status = 'active' AND (m.expires_at IS NULL OR m.expires_at > now())
+                  AND (cardinality(%(system_ids)s::text[]) = 0 OR m.system_ids && %(system_ids)s::text[])
+                """,
+                {"ids": ids, "scope_id": scope_id, "system_ids": system_ids or []},
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def active_chunk_ids(self, ids: list[UUID]) -> set[UUID]:
+        """Identify currently valid projection rows across scopes for reconciliation."""
+        if not ids:
+            return set()
+        with self.connection_factory() as connection:
+            rows = connection.execute(
+                """
+                SELECT c.id FROM long_term_memory_chunks c
+                JOIN long_term_memories m ON m.id = c.memory_id
+                WHERE c.id = ANY(%s) AND m.status = 'active'
+                  AND (m.expires_at IS NULL OR m.expires_at > now())
+                UNION
+                SELECT m.id FROM long_term_memories m
+                WHERE m.id = ANY(%s) AND m.status = 'active'
+                  AND (m.expires_at IS NULL OR m.expires_at > now())
+                  AND NOT EXISTS (SELECT 1 FROM long_term_memory_chunks c WHERE c.memory_id = m.id)
+                """,
+                (ids, ids),
+            ).fetchall()
+        return {row["id"] for row in rows}
+
     def list_memories_by_status(
         self,
         scope_id: str,

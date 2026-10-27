@@ -17,16 +17,23 @@ Neo4j dependency graph, and Postgres-backed chat, memory, and evidence state.
   incidents through Postgres and pgvector.
 - Supports evidence upload, asynchronous extraction/indexing, cited search,
   and reviewable memory drafts.
+- Uses OpenSearch as the primary uploaded-evidence search engine, combining
+  BM25 and vector candidates with backend reciprocal-rank fusion. Postgres
+  remains authoritative and supplies the fallback search path.
 - Uses Docling as the primary converter for PDFs (including scans), DOCX,
   PPTX, Markdown, uploaded HTML, and PNG/JPEG documents. See the
   [Docling trial guide](docs/app/docling-trial.md) for setup and limits.
 - Offers a Telegram adapter over the same backend services.
+- Includes a document-retrieval evaluator with hit rate, phrase coverage,
+  answer MRR and separate reviewed/optional AI precision. See the
+  [evaluator guide](backend/app/evaluation_test/evidence_rag/README.md).
 
 ## Architecture
 
 ```text
 React/Vite UI -> FastAPI -> Neo4j       (dependency graph truth)
                          -> Postgres    (sessions, memory, evidence, audit)
+                         -> OpenSearch  (rebuildable evidence and active-memory search indexes)
                          -> AI tools    (bounded LangGraph workflow)
 ```
 
@@ -35,9 +42,13 @@ constructs and executes graph/database queries. Recalled memory can support an
 explicitly historical incident claim when its stored details and provenance
 support it, but it never establishes current graph state, impact, or cause.
 
-OpenSearch, Prometheus, Loki, Kubernetes discovery, and broader operational
-retrieval remain future architecture work. See [docs/index.md](docs/index.md)
-for focused documentation.
+OpenSearch retrieval for uploaded evidence, active long-term-memory search
+projection, and parent/child passage expansion are implemented locally.
+Broader OpenSearch indexing for incidents, tickets, and logs, plus Prometheus,
+Loki, and Kubernetes discovery, remain roadmap work. See the
+[backfill runbook](docs/app/opensearch-trial.md#backfill-reingestion-and-postgres-repair)
+for rebuilding search indexes from Postgres.
+See [docs/index.md](docs/index.md) for focused documentation.
 
 ## Repository layout
 
@@ -57,6 +68,12 @@ docs/      Current flows, AI architecture, database, and roadmap docs
   verification are enabled.
 
 ## Local setup with Docker Compose
+
+For an ordered setup with isolated local databases, development servers, and
+testing, see [local development setup](handover/setup-instructions/08-local-development.md).
+The checked-in Compose file does not provision Neo4j or Postgres. The guide also
+documents the current local embedding-client/model compatibility limitation;
+graph-only startup does not establish full AI/RAG readiness.
 
 1. Create `backend/.env` from [backend/.env.example](backend/.env.example).
    Keep real secrets only in that local file; do not commit it.
@@ -88,6 +105,8 @@ docs/      Current flows, AI architecture, database, and roadmap docs
 3. Apply the Postgres schema before starting features that use sessions,
    memory, or evidence. Existing installations must also apply
    `backend/migrations/20261008_docling_preparation.sql` before starting v6.
+   Apply `backend/migrations/20261014_evidence_chunk_parents.sql` before using
+   parent/child document retrieval; see [parent/child chunks](docs/app/parent-child-chunks.md).
    See [Database migrations](#database-migrations).
 
 4. Build and start the stack:
@@ -119,12 +138,18 @@ docker compose down
 
 Do not add `-v` to routine commands. Removing volumes deletes durable data.
 
-For a backend or worker source change, rebuild and replace both consumers:
+For a backend or worker source change, rebuild and replace all three consumers:
 
 ```powershell
 docker compose build backend
 docker compose up -d --force-recreate --no-deps backend memory-worker evidence-worker
 ```
+
+A build updates the image; recreation replaces the containers using it.
+Old images and build cache can remain, so deleting everything before a build
+is not required. Keep named volumes. For the company Podman environment's
+separate recreation commands and disk inspection, see
+[image lifecycle guidance](docs/company-context/coder-environment.md#image-rebuilds-container-recreation-and-disk-usage).
 
 ## Local development without containers
 
@@ -169,8 +194,10 @@ psql "$env:POSTGRES_DSN" -f backend/migrations/company_frontend_evidence_schema_
 
 On bash shells, replace `$env:POSTGRES_DSN` with `$POSTGRES_DSN`.
 
-Apply the two files in that order. They are the only active schema files; the
-older incremental and vector-conversion migrations have been retired.
+Apply the two consolidated fresh-database schemas in that order. Existing
+installations may also require the reviewed Docling-preparation and
+parent-passage migrations noted above; do not reinitialize retained stores.
+The older embedding-conversion migrations are historical.
 
 The following script deletes application rows while retaining tables, indexes,
 extensions, and seeded categories. It is destructive and is not a normal setup
@@ -208,11 +235,17 @@ it uses Podman through `docker compose`, a provider-neutral AI client, separate
 configured text-model roles, and Qwen3 2560-dimensional embeddings. Do not copy
 the local `.env`, credentials, or TLS configuration into that machine.
 
-Use the dedicated guide instead:
-[Company Coder README](output/other_machine_context_2026-08-21/company-machine-readme/README.md).
+Use the [step-by-step company setup](handover/setup-instructions/README.md)
+for CA/Nexus trust, private settings, containers and PostgreSQL 18, temporary
+Docling under `/tmp`, OpenSearch, recovery, and first-use tests. The
+[historical Company Coder README](output/other_machine_context_2026-08-21/company-machine-readme/README.md)
+is preserved for context; its older embedding/schema assumptions are superseded
+by the current company context and setup instructions.
 
 ## Further documentation
 
+- [Project handover](handover/README.md)
+- [Step-by-step setup and recovery](handover/setup-instructions/README.md)
 - [Current request and source flow](docs/app/current-flow.md)
 - [Graph chat flow](docs/app/graph-chat-flow.md)
 - [Memory flow](docs/app/memory-flow.md)

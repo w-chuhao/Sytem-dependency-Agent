@@ -17,6 +17,7 @@ from .constants import (
 from .metadata import map_memory_row, metadata_to_repository, optional_datetime, proposal_from_row
 from .online_evaluation import LongTermMemoryRecallEvaluationGate, LongTermMemoryRecallVerifier
 from .retrieval import LongTermMemoryRecallService
+from .search_projection import project_memory
 from .write_guard import LongTermMemoryWriteGuard
 
 
@@ -85,10 +86,14 @@ class LongTermMemoryService:
                 "expires_at": self._optional_datetime(proposal.get("expiresAt")),
             }
         )
+        if row["status"] == "active":
+            project_memory(self.repository, row["id"], row["status"])
         return self._map_memory(row)
 
     def update_status(self, memory_id: str | UUID, status: str) -> dict[str, Any] | None:
         row = self.repository.update_status(UUID(str(memory_id)), status)
+        if row:
+            project_memory(self.repository, row["id"], row["status"])
         return self._map_memory(row) if row else None
 
     def list_pending_review_memories(
@@ -140,6 +145,7 @@ class LongTermMemoryService:
         updated = self.repository.update_review_status(UUID(str(memory_id)), normalized_scope_id, "active")
         if not updated:
             raise ValueError("Long-term memory review status changed before approval.")
+        project_memory(self.repository, updated["id"], updated["status"])
         return self._map_memory(updated)
 
     def reject_pending_memory(
@@ -158,6 +164,7 @@ class LongTermMemoryService:
         updated = self.repository.update_review_status(UUID(str(memory_id)), normalized_scope_id, "rejected")
         if not updated:
             raise ValueError("Long-term memory review status changed before rejection.")
+        project_memory(self.repository, updated["id"], updated["status"])
         return self._map_memory(updated)
 
     def save_many(

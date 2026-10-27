@@ -1,5 +1,20 @@
 # Chat Retrieval Evaluation
 
+## Offline document evaluator (October 22)
+
+The separate [document benchmark](../../backend/app/evaluation_test/evidence_rag/README.md)
+now produces report v22. It measures one top-ten document search with compact
+hit ranks and macro hit rate, phrase coverage, answer MRR and optional reviewed
+precision. `EVIDENCE_RAG_EVALUATION_AI_JUDGE=1` enables separate AI-estimated
+passage precision using the configured verifier; it does not modify cases,
+human labels or the online recall gate. The R28 judge returns labels only using
+short IDs, with no evaluator output budget override. Versioned judgments are
+privately cached; full passage identities/text/labels stay in a sidecar instead
+of the compact report.
+This measures retrieval relevance, not generated-answer correctness or recall
+of all relevant evidence in the corpus. See the benchmark guide for costs,
+settings, scoring denominators and handling uncertain/error results.
+
 ## Current Online Recall Gate
 
 Online recall evaluation lives under
@@ -109,44 +124,72 @@ overlap rank within that narrowed set.
   resolution, dependency path, and freshness when those fields are present.
 - Graph chat exposes only verified accepted memories in `memoryReferences`.
 
+## Uploaded-evidence retrieval and evaluation
+
+Uploaded-evidence retrieval now uses OpenSearch BM25 and filtered vector
+candidates with backend reciprocal-rank fusion. Postgres rechecks active status,
+scope, filters, citation text, and context, and provides the fallback search
+path. The evaluator must compare the same reviewed cases across both backends
+and distinguish candidate recall from final ranking. A cross-encoder remains a
+future measured experiment when the answer is found within the candidate set
+but ranks below the final context cutoff.
+
 ## Retrieval Roadmap
 
 ### Uploaded-evidence benchmark labeling
 
-The uploaded-evidence benchmark is now a Rank-1 document-only answer evaluator.
-It retrieves one chunk, gives only that chunk to the configured text model, and
-checks expected spans against the generated answer. It does not replay full
-LangGraph routing, session-context rewriting, graph-system resolution, memory,
-or multi-document synthesis. Keep those as separate integration tests.
+The local uploaded-evidence benchmark is retrieval-only (report v22, R28 judge).
+It searches documents once per case, defaults/caps results at ten, and stops
+phrase checks once the complete answer prefix is found. Compact results show
+the hit rank or checked ranks/missing phrases. Verbose diagnostics are opt-in
+with `EVIDENCE_RAG_EVALUATION_VERBOSE=1`. AI precision is optional via
+`EVIDENCE_RAG_EVALUATION_AI_JUDGE=1`: it judges all returned passages in batches
+of five, even after a literal answer hit. It does not generate answers, expand
+parent context, or replay LangGraph routing, rewriting, graph resolution or memory search.
+Keep those as separate integration tests. See the
+[evaluator guide](../../backend/app/evaluation_test/evidence_rag/README.md).
 
-The compact report preserves the expected answer, exact Rank-1 text and source,
-semantic/lexical/hybrid scores, and generated answer. Source recall is measured
-at one and only over cases with a reviewed non-empty `expectedSourceIds` list.
+The verbose report preserves every returned passage once with IDs, text, citations,
+and ranking diagnostics. It measures Answer Hit, literal phrase coverage,
+answer reciprocal rank, and source hits at available cutoffs 1/3/5/10.
+Reviewed precision and passage MRR require complete source/chunk relevance
+labels within each cutoff. Missing labels are unscored. Backend/fallback and
+latency diagnostics are separate from quality; execution errors are not misses.
+The compact summary also exposes coverage, answer MRR and separate reviewed/AI
+precision denominators. No blended overall score is introduced; no Ragas
+dependency or private case-schema migration is required. Use the configured
+verifier budget rather than an evaluator-specific cap, and compare AI scores
+within one model/rubric version. The current rubric is
+`passage-relevance-v2-labels`; old cached labels remain isolated.
+
+For company runtime evidence, truncation diagnosis and the prepared R28
+one-case check, see [October 22 handover](../company-context/current-session-2026-10-22.md).
 
 For source labeling, use a two-pass workflow:
 
 ```text
 case with expectedSourceIds: [] and a reviewed answer span
--> run the Rank-1 document-answer evaluation
--> inspect the Rank-1 source ID and generated answer
+-> run the document retrieval evaluation
+-> inspect returned passages, source IDs, and answer-bearing ranks
 -> reviewer confirms the correct source
 -> add it as expectedSourceIds
--> rerun as a strict source-recall case
+-> rerun with scored source-hit metrics
 ```
 
-Discovery-mode cases can pass on answer-span coverage but must be marked as
-source-not-asserted. Source recall must use only cases with a reviewed expected
-source. This prevents unknown labels from inflating retrieval-hit metrics while
-still making benchmark construction practical.
+Discovery-mode cases still measure answer-span coverage, but source hits remain
+unscored until expected sources are reviewed. All distinct phrases must occur
+by K for Answer Hit; phrases may occur in different passages, but a phrase
+cannot be assembled from fragments across boundaries. No combined pass/fail,
+semantic correctness, or abstention accuracy is claimed.
 
-RAG-backed retrieval should be introduced through ingestion and evaluation, not
-only through a search API. A useful future ingestion lifecycle is:
+Further RAG-backed source families should be introduced through ingestion and
+evaluation, not only through a search API. The current evidence pipeline follows:
 
 ```text
 Bronze/raw source
 -> Silver extracted text and metadata
 -> Gold enriched chunks, embeddings, summaries, and evidence references
--> Postgres/pgvector retrieval tables or OpenSearch indexes
+-> authoritative Postgres records plus a rebuildable OpenSearch index
 ```
 
 For this project, source types may include runbooks, incident reports, tickets,

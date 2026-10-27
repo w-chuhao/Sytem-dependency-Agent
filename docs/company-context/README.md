@@ -1,8 +1,63 @@
 # Company Coder context
 
+Latest prepared ingestion/retrieval work:
+[R29 content-quality transfer](../../output/transfers/company_evidence_content_quality_r29_2026-10-22/README.md).
+The October 22 handover now records the supplied successful R28 smoke result,
+separate full-run judge failure, and an incident case demonstrating query,
+memory, chunk-quality and literal-reference differences. R29 is verified offline
+and not deployed; keep the earlier evaluator and company runtime baseline.
+
+Read the [October 22 evaluator and image-lifecycle handover](current-session-2026-10-22.md)
+first for the confirmed R27 token-limit failure, R28 correction, final batching
+decision, report behavior, offline verification and remaining company smoke test.
+
+The [R28 compact AI judge](../../output/transfers/company_evidence_rag_compact_judge_r28_2026-10-22/README.md)
+is the latest prepared evaluator overlay over R27. Two production files remove
+the 4,096-token override and use short-ID, label-only judgments in batches of
+five. The existing company verifier budget is inherited. Prior cache entries
+are retained under their old rubric; no live deployment or success is claimed.
+
+Earlier October 22 overlay: [R27 optional AI retrieval precision](../../output/transfers/company_evidence_rag_ai_judge_r27_2026-10-22/README.md)
+adds coverage, answer MRR, separate human/AI precision and private judge
+details over R26/R25. The October 22 handover records the later R27-style
+company runtime failures; the live source snapshot has not been refreshed.
+
 This is the starting point for work intended for the separate company/Linux Coder machine. It keeps the authoritative original handover notes intact, while making the current code reference and safety rules easy to find.
 
+For an incoming owner's ordered installation and testing procedure, use the [handover setup instructions](../../handover/setup-instructions/README.md). They cover CA/Nexus prerequisites, private configuration, retained versus empty test stores, temporary Docling recovery, OpenSearch and functional acceptance. Live deployment status still comes from the dated evidence below.
+
 ## Latest handover
+
+The October 21 [R26 compact evaluator transfer](../../output/transfers/company_evidence_rag_compact_report_r26_2026-10-21/README.md)
+updates R25 with compact report v21, early-stop phrase checks and silent file
+output. It is prepared source, not a live rollout or source refresh.
+
+The October 20 [R25 evaluator preparation](../../output/transfers/company_evidence_rag_answer_hit_r25_2026-10-20/README.md)
+adds document-only report v20 metrics up to ten results. It is an additive
+source transfer, not a live rollout; retain the R22–R24 application baseline.
+
+Read [October 20 shared-search recovery](current-session-2026-10-20.md) first.
+The latest completed chat trace reports both `documentBackend: opensearch` and
+`memoryBackend: opensearch`, with mixed cited results and no fallback. It also
+records the Lucene permission error, the proposed memory-mapping workaround,
+subsequent availability recovery, and the local company `AGENTS.md` draft.
+Full corpus counts, effective runtime settings and exact R24 rollout remain
+unaudited; the company source snapshot has not been refreshed from live.
+
+Read [October 19 OpenSearch runtime evidence](current-session-2026-10-19.md)
+for the preceding live-log boundary. Those logs show the CA-path error
+being resolved, `evidence-chunks-v1` being created, and R23 memory backfill
+failing on an import cycle; they still do not prove either index's document
+count or successful OpenSearch-backed search. R24 is a prepared hotfix, not a
+confirmed live rollout. For projection repair, commands, and when Postgres
+needs a migration or restore instead, use the
+[OpenSearch backfill runbook](../app/opensearch-trial.md#backfill-reingestion-and-postgres-repair).
+
+Read [October 16 OpenSearch rollout](current-session-2026-10-16.md) first for
+the R22 implementation decision, company container/volume/TLS layout, low-disk
+operations, environment replacement procedure, and remaining live health and
+index-verification checks. OpenSearch is now the primary uploaded-evidence
+search implementation; Postgres remains authoritative and provides fallback.
 
 Read [October 14 RAG and chat diagnosis](current-session-2026-10-14.md) for the
 reported R19 run, low literal coverage, Docling/retrieval distinction, and the
@@ -46,8 +101,8 @@ The agent must compare the relevant files and dates rather than assuming either 
 
 ## Read by task
 
-- Current retrieval-only evidence evaluator R19, interpretation of null scores,
-  the historical owner-question failure, and the next retrieval metrics:
+- Current report-v22/R28 evaluator, AI precision, null-score interpretation,
+  the historical owner-question failure and separate live app-answer investigation:
   [RAG and evaluation](rag-and-evaluation.md). The separate live app-answer
   investigation is handed off there as a distinct task.
 
@@ -61,7 +116,9 @@ The agent must compare the relevant files and dates rather than assuming either 
 - Docling R1 source plus R2 direct Python transfer, company adaptation and
   offline model/dependency prerequisites: [October 8 handover](current-session-2026-10-08.md).
 
-- Pending OpenSearch/Docling Nexus discovery and deployment discussion: [October 6 follow-up checkpoint](opensearch-docling-followup.md).
+- Current OpenSearch retrieval status: [October 20 handover](current-session-2026-10-20.md).
+- Earlier OpenSearch rollout layout: [October 16 handover](current-session-2026-10-16.md).
+- Historical OpenSearch/Docling Nexus discovery: [October 6 follow-up checkpoint](opensearch-docling-followup.md).
 - Deployment, Coder, TLS, containers, and volumes: [Coder environment](coder-environment.md).
 - Model clients, Qwen/GPT-OSS, and Qwen3 embeddings: [AI provider rules](ai-provider-and-models.md).
 - Current snapshot contents and recent change areas: [Current company code](current-company-code.md).
@@ -105,7 +162,9 @@ The agent must compare the relevant files and dates rather than assuming either 
 
   ```bash
   docker compose build --no-cache backend
-  docker compose up -d --force-recreate --no-deps backend memory-worker evidence-worker
+  docker compose up -d --force-recreate --no-deps backend
+  docker compose up -d --force-recreate --no-deps memory-worker
+  docker compose up -d --force-recreate --no-deps evidence-worker
   ```
 
 Details, including when a full-stack build is appropriate, are in the environment chapter and raw notes.

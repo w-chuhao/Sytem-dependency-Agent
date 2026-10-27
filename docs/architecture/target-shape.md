@@ -27,7 +27,7 @@ Logs, metrics, events, traces
 Uploaded and imported documents
   -> Native parser or backend-owned Docling conversion
   -> Bronze/Silver/Gold ingestion and enrichment
-  -> Postgres/pgvector fallback and future OpenSearch indexes
+  -> current OpenSearch evidence index with Postgres/pgvector fallback
 
 Postgres and pgvector
   -> Session memory, user preferences, long-term memories, audit records
@@ -42,6 +42,7 @@ OpenSearch
   -> Hybrid keyword/vector retrieval, filtering, and aggregations
 ```
 
-This is a roadmap target. The current application does not yet implement the
-multi-agent investigation, OpenSearch, Docling, or live MELT data plane shown
-above.
+This is a roadmap target. The current application implements uploaded-document
+conversion and OpenSearch evidence retrieval, while the multi-agent
+investigation, broader operational-source indexing, remote Docling service, and
+live MELT data plane remain future work.

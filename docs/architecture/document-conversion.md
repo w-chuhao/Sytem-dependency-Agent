@@ -33,7 +33,7 @@ uploaded source
   -> saved conversion artifact and reviewable preview
   -> explicit confirmation
   -> source-aware Gold chunks, summaries, and embeddings
-  -> Postgres/pgvector or future OpenSearch indexing
+  -> authoritative Postgres records and current OpenSearch evidence indexing
 ```
 
 `EVIDENCE_CONVERSION_ENGINE=native` retains the tested `python-docx`/`pypdf`

@@ -39,7 +39,7 @@ class DocumentPreparationService:
     def process(self, job: dict[str, Any], source: dict[str, Any]) -> dict[str, Any]:
         service = self.service
         settings = service.settings
-        fingerprint = f"docling-{settings.docling_version}-normalizer-1-{settings.evidence_chunk_token_target}-{settings.evidence_chunk_token_overlap}"
+        fingerprint = f"docling-{settings.docling_version}-normalizer-{DoclingNormalizer.VERSION}-{settings.evidence_chunk_token_target}-{settings.evidence_chunk_token_overlap}"
         document = self.artifacts.read(source, fingerprint)
         if document is None:
             path = Path(source["storage_path"])

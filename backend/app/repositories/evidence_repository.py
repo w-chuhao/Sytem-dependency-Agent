@@ -45,7 +45,7 @@ class EvidenceRepository:
     def passage_context(self, chunk_id: UUID, scope_id: str, window: int) -> list[dict[str, Any]]:
         """Fetch a bounded neighboring window from the same active, scoped source."""
         return self._rows("""
-            SELECT chunk.id, chunk.source_id, chunk.chunk_index,
+            SELECT chunk.id, chunk.source_id, chunk.parent_id, chunk.chunk_index,
                    left(chunk.chunk_text, 8000) AS chunk_text,
                    length(chunk.chunk_text) > 8000 AS text_truncated,
                    chunk.citation_label, chunk.metadata, source.title, source.original_filename,
@@ -57,8 +57,20 @@ class EvidenceRepository:
             WHERE anchor.id = %(chunk_id)s AND source.scope_id = %(scope_id)s
               AND source.status = 'active'
               AND chunk.chunk_index BETWEEN anchor.chunk_index - %(window)s AND anchor.chunk_index + %(window)s
+              AND (anchor.parent_id IS NULL OR chunk.parent_id = anchor.parent_id)
             ORDER BY chunk.chunk_index LIMIT 5
         """, {"chunk_id": chunk_id, "scope_id": scope_id, "window": max(0, min(2, window))})
+
+    def passage_parent(self, chunk_id: UUID, scope_id: str) -> dict[str, Any] | None:
+        """Read a bounded parent only through an active, scoped child anchor."""
+        return self._row("""
+            SELECT parent.id, parent.source_id, left(parent.parent_text, 8000) AS parent_text,
+                   length(parent.parent_text) > 8000 AS text_truncated, parent.metadata
+            FROM evidence_chunks child
+            JOIN evidence_sources source ON source.id = child.source_id
+            JOIN evidence_chunk_parents parent ON parent.id = child.parent_id AND parent.source_id = source.id
+            WHERE child.id = %s AND source.scope_id = %s AND source.status = 'active'
+        """, (chunk_id, scope_id))
 
     def child_sources(self, parent_source_id: UUID, scope_id: str) -> list[dict[str, Any]]:
         """Return active child evidence sources for one mixed-document parent in scope."""
@@ -161,9 +173,106 @@ class EvidenceRepository:
                 updated_at = now(), completed_at = now() WHERE id = %s""", (record_count, chunk_count, job_id))
 
     def insert_chunks(self, chunks: list[dict[str, Any]]) -> None:
-        self._insert_many("""INSERT INTO evidence_chunks (id, source_id, chunk_index, chunk_text, citation_label, token_count, metadata, embedding_provider, embedding_model, embedding)
-            VALUES (%(id)s, %(source_id)s, %(chunk_index)s, %(chunk_text)s, %(citation_label)s, %(token_count)s, %(metadata)s, %(embedding_provider)s, %(embedding_model)s, %(embedding)s::halfvec)
-            ON CONFLICT (source_id, chunk_index) DO NOTHING""", chunks, ("metadata",))
+        self._insert_many("""INSERT INTO evidence_chunks (id, source_id, parent_id, chunk_index, chunk_text, citation_label, token_count, metadata, embedding_provider, embedding_model, embedding)
+            VALUES (%(id)s, %(source_id)s, %(parent_id)s, %(chunk_index)s, %(chunk_text)s, %(citation_label)s, %(token_count)s, %(metadata)s, %(embedding_provider)s, %(embedding_model)s, %(embedding)s::halfvec)
+            ON CONFLICT (source_id, chunk_index) DO NOTHING""", [{**chunk, "parent_id": chunk.get("parent_id")} for chunk in chunks], ("metadata",))
+
+    def insert_chunk_parents(self, parents: list[dict[str, Any]]) -> None:
+        self._insert_many("""INSERT INTO evidence_chunk_parents (id, source_id, parent_index, parent_text, metadata)
+            VALUES (%(id)s, %(source_id)s, %(parent_index)s, %(parent_text)s, %(metadata)s)
+            ON CONFLICT (source_id, parent_index) DO NOTHING""", parents, ("metadata",))
+
+    def sources_missing_chunk_parents(self, *, after_id: UUID | None = None, limit: int = 100) -> list[dict[str, Any]]:
+        """Page active sources with legacy content chunks that need hierarchy links."""
+        return self._rows("""
+            SELECT source.id FROM evidence_sources source
+            WHERE source.status = 'active' AND (%(after_id)s::uuid IS NULL OR source.id > %(after_id)s::uuid)
+              AND EXISTS (SELECT 1 FROM evidence_chunks chunk WHERE chunk.source_id = source.id
+                  AND chunk.parent_id IS NULL AND COALESCE(chunk.metadata->>'chunkType', '') <> 'document_profile')
+            ORDER BY source.id LIMIT %(limit)s
+        """, {"after_id": after_id, "limit": max(1, min(500, int(limit)))})
+
+    def chunks_for_hierarchy(self, source_id: UUID) -> list[dict[str, Any]]:
+        """Read one active source in document order for a deterministic rebuild."""
+        return self._rows("""
+            SELECT chunk.id, chunk.source_id, chunk.chunk_index, chunk.chunk_text, chunk.metadata
+            FROM evidence_chunks chunk JOIN evidence_sources source ON source.id = chunk.source_id
+            WHERE source.id = %s AND source.status = 'active' ORDER BY chunk.chunk_index
+        """, (source_id,))
+
+    def assign_chunk_parents(self, chunks: list[dict[str, Any]]) -> None:
+        with self.connection_factory() as connection:
+            for chunk in chunks:
+                if chunk.get("parent_id"):
+                    connection.execute("UPDATE evidence_chunks SET parent_id = %s WHERE id = %s AND source_id = %s",
+                                       (chunk["parent_id"], chunk["id"], chunk["source_id"]))
+
+    def active_chunk_batch(self, *, after_id: UUID | None = None, limit: int = 100,
+                           source_id: UUID | None = None) -> list[dict[str, Any]]:
+        """Read durable, active chunks for a rebuildable search projection."""
+        return self._rows("""
+            SELECT chunk.id, chunk.source_id, chunk.chunk_text, chunk.embedding::text AS embedding,
+                   source.scope_id, source.original_filename,
+                   COALESCE(NULLIF(source.metadata->>'documentType', ''), category.slug) AS document_type,
+                   COALESCE(NULLIF(source.metadata->>'lifecycleStatus', ''), source.status) AS lifecycle_status,
+                   COALESCE(source.metadata->>'sourceDate', '') AS source_date,
+                   ARRAY(SELECT systems.system_id FROM evidence_source_systems systems
+                         WHERE systems.source_id = source.id ORDER BY systems.system_id) AS system_ids
+            FROM evidence_chunks chunk
+            JOIN evidence_sources source ON source.id = chunk.source_id
+            JOIN evidence_categories category ON category.id = source.category_id
+            WHERE source.status = 'active' AND chunk.embedding IS NOT NULL
+              AND (%(after_id)s::uuid IS NULL OR chunk.id > %(after_id)s::uuid)
+              AND (%(source_id)s::uuid IS NULL OR source.id = %(source_id)s::uuid)
+            ORDER BY chunk.id LIMIT %(limit)s
+        """, {"after_id": after_id, "source_id": source_id, "limit": max(1, min(500, int(limit)))})
+
+    def active_chunks_for_source(self, source_id: UUID):
+        """Return bounded batches for a newly published source."""
+        after_id = None
+        while rows := self.active_chunk_batch(after_id=after_id, source_id=source_id):
+            yield rows
+            after_id = rows[-1]["id"]
+
+    def active_sources_by_ids(self, ids: list[UUID], scope_id: str) -> list[dict[str, Any]]:
+        """Validate source-level memory references against current document visibility."""
+        if not ids:
+            return []
+        return self._rows("""
+            SELECT id, original_filename FROM evidence_sources
+            WHERE id = ANY(%(ids)s::uuid[]) AND scope_id = %(scope_id)s AND status = 'active'
+        """, {"ids": ids, "scope_id": scope_id})
+
+    def active_chunks_by_ids(self, *, ids: list[UUID], scope_id: str, system_ids: list[str],
+                             source_id: str | None, filters: dict[str, str]) -> list[dict[str, Any]]:
+        """Recheck OpenSearch hits against current Postgres visibility and metadata."""
+        if not ids:
+            return []
+        return self._rows("""
+            SELECT chunk.id, chunk.source_id, chunk.parent_id, chunk.chunk_text, chunk.citation_label, chunk.metadata,
+                   source.original_filename,
+                   COALESCE(NULLIF(source.metadata->>'documentType', ''), category.slug) AS document_type,
+                   COALESCE(NULLIF(source.metadata->>'lifecycleStatus', ''), source.status) AS lifecycle_status,
+                   COALESCE(source.metadata->>'sourceDate', '') AS source_date,
+                   ARRAY(SELECT systems.system_id FROM evidence_source_systems systems
+                         WHERE systems.source_id = source.id ORDER BY systems.system_id) AS system_ids
+            FROM evidence_chunks chunk
+            JOIN evidence_sources source ON source.id = chunk.source_id
+            JOIN evidence_categories category ON category.id = source.category_id
+            WHERE chunk.id = ANY(%(ids)s::uuid[]) AND source.scope_id = %(scope_id)s
+              AND source.status = 'active'
+              AND (%(source_id)s::uuid IS NULL OR source.id = %(source_id)s::uuid)
+              AND (%(document_type)s = '' OR category.slug = %(document_type)s OR source.metadata->>'documentType' = %(document_type)s)
+              AND (%(lifecycle_status)s = '' OR COALESCE(NULLIF(source.metadata->>'lifecycleStatus', ''), source.status) = %(lifecycle_status)s)
+              AND (%(source_date)s = '' OR source.metadata->>'sourceDate' = %(source_date)s)
+              AND (cardinality(%(system_ids)s::text[]) = 0 OR EXISTS (
+                  SELECT 1 FROM evidence_source_systems systems WHERE systems.source_id = source.id
+                  AND systems.system_id = ANY(%(system_ids)s::text[])
+              ))
+        """, {"ids": ids, "scope_id": scope_id, "source_id": source_id,
+              "document_type": filters.get("documentType", ""),
+              "lifecycle_status": filters.get("lifecycleStatus", ""),
+              "source_date": filters.get("sourceDate", ""), "system_ids": system_ids})
 
     def top_chunks_for_memory_link(
         self,
@@ -194,7 +303,7 @@ class EvidenceRepository:
         """Fetch semantic and lexical candidates through one scoped SQL query."""
         return self._rows("""
             WITH scoped AS (
-                SELECT chunk.id, chunk.source_id, chunk.chunk_text, chunk.citation_label, chunk.metadata, source.original_filename, chunk.embedding, chunk.search_vector,
+                SELECT chunk.id, chunk.source_id, chunk.parent_id, chunk.chunk_text, chunk.citation_label, chunk.metadata, source.original_filename, chunk.embedding, chunk.search_vector,
                     COALESCE(NULLIF(source.metadata->>'documentType', ''), category.slug) AS document_type,
                     COALESCE(NULLIF(source.metadata->>'lifecycleStatus', ''), source.status) AS lifecycle_status,
                     COALESCE(source.metadata->>'sourceDate', '') AS source_date,

@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 from typing import Any
 
+from .content_quality import EvidenceContentQuality
+
 try:
     from docx import Document
     from docx.table import Table
@@ -328,7 +330,7 @@ class EvidenceDocumentProcessor:
 
     def _conservative_chunks(self, text: str, filename: str, metadata: dict[str, Any]) -> list[EvidenceChunk]:
         """Bound chunks conservatively without a local tokenizer or model download."""
-        if self._is_structural_only(text):
+        if EvidenceContentQuality.is_structural_only(text, metadata):
             return []
         normalized = " ".join(str(text or "").split())
         if not normalized:
@@ -340,9 +342,16 @@ class EvidenceDocumentProcessor:
         while start < len(normalized):
             end = min(len(normalized), start + target_chars)
             if end < len(normalized):
-                boundary = normalized.rfind(" ", start, end)
-                if boundary > start:
-                    end = boundary
+                # Prefer a complete sentence when it occupies at least half of
+                # the available budget. Oversized sentences still split on words.
+                sentences = list(re.finditer(r"[.!?][\"')\]]*\s+", normalized[start:end + 1]))
+                boundary = start + sentences[-1].end() if sentences else 0
+                if boundary - start >= target_chars // 2:
+                    end = min(boundary, end)
+                else:
+                    boundary = normalized.rfind(" ", start, end + 1)
+                    if boundary > start:
+                        end = boundary
             text_chunk = normalized[start:end].strip()
             if text_chunk:
                 chunks.append(EvidenceChunk(text_chunk, self._approximate_token_count(text_chunk), {
@@ -351,19 +360,22 @@ class EvidenceDocumentProcessor:
                 }))
             if end >= len(normalized):
                 break
-            start = max(start + 1, end - overlap_chars)
+            next_start = max(start + 1, end - overlap_chars)
+            # An overlap is context, not permission to start in the middle of a
+            # word (for example "rvice was restored"). Retain the whole word.
+            if next_start < end and next_start > 0 and not normalized[next_start - 1].isspace():
+                word_start = normalized.rfind(" ", start, next_start) + 1
+                if word_start > start:
+                    next_start = word_start
+                else:
+                    word_end = normalized.find(" ", next_start, end + 1)
+                    next_start = word_end + 1 if word_end >= 0 else end
+            start = next_start
         return chunks
 
     def _is_structural_only(self, text: str) -> bool:
         """Keep headings as provenance rather than indexing them as answer evidence."""
-        lines = [line.strip() for line in str(text or "").splitlines() if line.strip()]
-        if not lines:
-            return True
-        return all(
-            re.fullmatch(r"#+\s+.+", line)
-            or re.fullmatch(r"Table\s+\d+:", line, re.IGNORECASE)
-            for line in lines
-        )
+        return EvidenceContentQuality.is_structural_only(text)
 
     def _approximate_token_count(self, text: str) -> int:
         return max(1, (len(str(text or "")) + 2) // 3)

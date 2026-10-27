@@ -1,21 +1,48 @@
 # RAG Progress and Improvement Roadmap
 
+October 22 next ingestion/retrieval increment is implemented as the local
+candidate and [company R29 overlay](../output/transfers/company_evidence_content_quality_r29_2026-10-22/README.md):
+body-aware structure filtering, coherent section/page-bounded Docling prose,
+conservative deduplication and sentence/word-aware splitting. See
+[content-quality behavior and rollout](app/evidence-content-quality.md).
+Company deployment and benchmark gains are not established. Compare filtering
+on the existing corpus first, then newly prepared documents separately; unchanged
+uploads and index backfills do not apply new chunking. Semantic fact coverage,
+app-level answer evaluation and controlled source reprocessing remain next work.
+
+The current implementation uses OpenSearch for uploaded-evidence retrieval and
+includes bounded parent passages linked to citeable child chunks, scoped
+parent-context retrieval, and migration/backfill paths for existing evidence.
+OpenSearch supplies BM25 and filtered vector candidates; backend RRF fuses them
+and Postgres rechecks scope, lifecycle, filters, text, and citations. See
+[OpenSearch evidence search](app/opensearch-trial.md) and
+[parent/child chunks](app/parent-child-chunks.md). This completes the hierarchy
+and initial OpenSearch portions of V3. FAQ pairing, incident-field
+representations, chapter summaries, and cross-encoder reranking remain future work.
+
 For the company/Linux Coder variant, the latest prepared evaluator is
-retrieval-only report v19, documented in
+document-retrieval report v22 (transfer R28 over R27/R26/R25), documented in
 [company RAG and evaluation](company-context/rag-and-evaluation.md). The
 October 5 baseline description below is historical: its Rank-1 answer
 generation, strict pass/fail and source-recall labels describe R18 and earlier.
-The next company retrieval metric proposal is automatic Answer Hit@K and first
-complete-answer rank from existing expected spans; neither is implemented yet.
+Automatic Answer Hit@K and first complete-answer rank from existing expected
+spans are implemented and capped at ten results. R27 retains compact hit ranks
+and adds coverage, answer MRR and separate reviewed/optional AI precision. The
+configured verifier judges all returned passages for precision, with compact
+label-only output and private cached decisions. R28 removes the evaluator
+output-budget override and keeps old rubric cache entries isolated; deterministic checks still stop on a hit.
+Verbose mode retains full diagnostics.
+Live deployment and measured quality remain unverified.
 The actual graph-chat answer path is a separate investigation.
 
 The current RAG implementation includes asynchronous evidence ingestion,
-citeable chunks, Postgres full-text plus pgvector hybrid search, scoped system
-filters, a LangGraph evidence tool, and an implemented baseline evaluation
-harness. Source metadata capture and version lifecycle filtering are deferred
-for now. The next priority is retrieval quality using the existing benchmark
-and stored chunks; document-aware chunking follows when coverage failures
-justify reprocessing.
+citeable parent/child chunks, OpenSearch BM25 plus vector retrieval with RRF,
+Postgres validation and fallback search, scoped system filters, a LangGraph
+evidence tool, and an implemented baseline evaluation harness. Source metadata
+capture and version lifecycle filtering are deferred. The next priority is
+retrieval quality using the existing benchmark; a cross-encoder is warranted
+only when answer-bearing passages are already present in the candidate set but
+rank too low.
 
 ## Current progress (2026-10-05)
 
@@ -41,7 +68,13 @@ capabilities, not a mandatory execution order.
 
 ## What exists today
 - DOCX extraction preserves heading hierarchy, tables, sections, and citations; PDF extraction is page-based. However, splitting is still a uniform default of roughly 150 estimated tokens with overlap, not semantic unit-aware per document class. Also, the current implementation uses pypdf and python-docx, not Docling. [document_processor.py](C:\\Users\\86159\\Documents\\HTX\\system_dependency\\backend\\app\\services\\evidence\\document_processor.py)
-- Hybrid search combines pgvector similarity and Postgres full-text search with a fixed normalized 0.6 semantic / 0.4 lexical score. P1-P3 filter structural chunks, reject semantic-only candidates below `0.30`, and bound automatic evidence retrieval, but there is still no reranker, identifier-specific boost, freshness weighting, or version filtering. [retrieval.py](C:\\Users\\86159\\Documents\\HTX\\system_dependency\\backend\\app\\services\\evidence\\retrieval.py)
+- OpenSearch retrieval runs BM25 and filtered Faiss HNSW vector searches and
+  combines their candidate ranks with backend reciprocal-rank fusion. Postgres
+  rechecks access and current records, and remains the error fallback. The
+  older Postgres 0.6 semantic / 0.4 lexical path remains available for baseline
+  comparison and rollback. There is still no cross-encoder reranker,
+  identifier-specific boost, freshness weighting, or version filtering.
+  See [retrieval.py](../backend/app/services/evidence/retrieval.py).
 - Retrieval is scoped to active sources and can filter by associated systems/source ID. Optional `documentType`, `lifecycleStatus`, and exact `sourceDate` filters are implemented through the API, agent tool, service, repository, and evaluation cases. They use JSON source metadata, with category and application source-status fallbacks. Normalized source columns, version/environment/effective-date filters, and current-version enforcement remain planned. See [retrieval.py](../backend/app/services/evidence/retrieval.py) and [evidence_repository.py](../backend/app/repositories/evidence_repository.py).
 - Normal upload creation stores classification, category, preview, and system candidates, but does not populate reviewed source dates, document lifecycle status, or source-level versions. Document-profile chunks can contain extracted version facts, but those are not source-level version filters. Application source status `active` does not establish that a document is the current approved version. See [service.py](../backend/app/services/evidence/service.py).
 - The agent can call searchUploadedEvidence and carries citations into its references. [evidence_search.py](C:\\Users\\86159\\Documents\\HTX\\system_dependency\\backend\\app\\services\\ai_agent\\tools\\evidence_search.py)

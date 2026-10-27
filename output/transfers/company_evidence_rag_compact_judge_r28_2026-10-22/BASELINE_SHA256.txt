@@ -1,0 +1,2 @@
+c0559b86f0ee2f17bdbef1a5958989d9d2712756ba09730aed567e826f4d129a  backend/app/evaluation_test/evidence_rag/relevance/contract.py
+fd0ed183d1cda1e4cb71f84c48043d50566f46179cdefac0d6ad12fb79e8cbcb  backend/app/evaluation_test/evidence_rag/relevance/service.py

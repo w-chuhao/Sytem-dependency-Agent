@@ -3,6 +3,14 @@ import { fetchJson } from "./fetchJson.js";
 
 const EVIDENCE_BASE = `${API_BASE.replace(/\/graph$/, "")}/evidence`;
 
+export function getEvidenceFormats() {
+  return fetchJson<{ extensions: string[] }>(`${EVIDENCE_BASE}/formats`, { method: "GET" });
+}
+
+export function getEvidencePreview(sourceId: string) {
+  return fetchJson<any>(`${EVIDENCE_BASE}/sources/${encodeURIComponent(sourceId)}/preview`, { method: "GET" });
+}
+
 export function previewEvidenceUpload({ userId, file }: { userId: string; file: File }) {
   const form = new FormData();
   form.set("userId", userId);

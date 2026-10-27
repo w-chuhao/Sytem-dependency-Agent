@@ -1,134 +1,303 @@
-# Retrieval-only evidence evaluation — report v19
+# Document Retrieval Evaluation
 
-This company evaluator measures document retrieval independently of answer
-quality and live-chat tool routing. It searches once per case, makes embedding
-calls, and never constructs an answer-generation client. Retrieval ranking,
-chunking, ingestion, and chat behavior are unchanged.
+Report version 22 measures uploaded-document retrieval through the company's
+existing OpenSearch-first EvidenceRetrievalService, including Postgres validation and
+fallback. It makes one search per case and does not generate an answer, replay LangGraph, search memories, or fetch parent context. Normal
+query embeddings are still required. AI passage relevance judging is optional (see below).
 
-## Run
+The default and maximum retrieval limit are **10**. Compact mode checks the
+returned passages in rank order and stops as soon as all expected phrases have
+been found. It never retries the search. The search engine still ranks the
+candidates; early stopping applies to evaluator checks, not backend ranking.
 
-From the company backend directory:
+## Compact output (default)
 
-```sh
-EVIDENCE_RAG_EVALUATION_CASES=app/evaluation_test/evidence_rag/evaluation_cases.json \
-EVIDENCE_RAG_EVALUATION_REPORT=/tmp/evidence-retrieval-v19.json \
-python -m app.evaluation_test.evidence_rag.runner
+A hit produces only its case ID, status, and first complete-answer rank:
+
+```json
+{"caseId": "timeout-resolution", "status": "hit", "hitRank": 3}
 ```
 
-Existing environment variables remain supported:
+A miss identifies how many available passages were checked and what is missing:
 
-- `EVIDENCE_RAG_EVALUATION_CASES`: private case file; defaults beside runner.py.
-- `EVIDENCE_RAG_EVALUATION_SCOPE`: optional scope override; otherwise the case
-  file scope, then `default-team`.
-- `EVIDENCE_RAG_EVALUATION_LIMIT`: default 5, bounded to 1–20.
-- `EVIDENCE_RAG_EVALUATION_REPORT`: optional output path. Use a new filename
-  for v19 so historical R18 reports remain unchanged.
+```json
+{"caseId": "timeout-resolution", "status": "miss", "checkedRanks": 10, "missingAnswerSpans": ["restarted workers"]}
+```
 
-Exit code 0 means evaluation completed, including runs with zero-quality
-metrics. Invalid input, provider/database errors, malformed retrieval results,
-and report-writing failures return nonzero. Errors are never converted into
-empty successful searches. A failed run does not write a new report; an existing
-file at the output path is not evidence that the latest run succeeded.
+Distinct phrases may be found in different passages; a phrase cannot be joined
+from fragments across boundaries. A hit is literal phrase coverage, not a
+semantic correctness claim. If only three passages are returned, a miss says
+three checked, with no additional search. Negative cases use `inspection`
+rather than claiming abstention accuracy. Errors remain explicit.
 
-## Existing case files
+The short summary contains hit/miss/error counts, Answer Hit at available
+cutoffs, backend counts and fallback count, plus these macro averages:
 
-The existing case contract is retained: `caseId`, `question`, `expectedOutcome`,
-`systemIds`, `filters`, `conversationHistory`, `expectedSourceIds`,
-`expectedChunkIds`, `expectedCitations`, and `expectedAnswerSpans`.
-`standaloneRetrievalQuery` is used when present. Filters remain limited to
-`documentType`, `lifecycleStatus`, and ISO `sourceDate`. Placeholders must be
-filled before live execution.
+| Summary field | Meaning |
+| --- | --- |
+| `hitRate` | Fraction of completed answer cases with all expected phrases found. |
+| `coverage` | Average fraction of distinct expected phrases found. |
+| `answerMrr` | Average 1 / first complete-answer prefix rank; zero for misses. |
+| `reviewedPrecisionAtK` | Human-reviewed distinct relevant passage IDs / K. |
+| `aiPrecisionAtK` | Optional, separate AI-estimated relevant passage IDs / K. |
 
-`answer_with_graph_context` remains readable and is measured as an answerable
-retrieval case; no graph tools run. Conversation history remains accepted but
-this benchmark does not evaluate conversational query rewriting.
+All scores range from 0 to 1; higher is better. Errors and negatives are
+excluded; `scoredAnswerCases` gives the hit/coverage/answer-MRR denominator.
+Precision exposes scored/unscored and uncertain/error case counts. Missing
+human labels leave human precision null. Use answer MRR as the primary ranking
+comparison alongside hit rate, coverage and precision. No blended score is
+introduced. Two relevant passages with K=10 score 0.2 even with fewer returns.
+Compact hits retain only their first hit rank.
 
-For passage metrics, add optional manual `relevanceJudgments`:
+Set `EVIDENCE_RAG_EVALUATION_VERBOSE=1` for the full diagnostic report described
+below, including all returned passages, reviewed precision/MRR, scores and
+latency. Omit it or set it to `0` for compact output. When
+`EVIDENCE_RAG_EVALUATION_REPORT` is set, the CLI writes the file silently;
+execution errors still go to stderr. Without a report path, the console shows
+the selected compact or detailed format.
+
+## Existing test cases
+
+Keep your private `evaluation_cases.json` in this directory or set
+`EVIDENCE_RAG_EVALUATION_CASES` to another file. Private cases and reports must
+remain outside Git and transfers. The checked-in sample is an optional template;
+it is not required to run a private case file.
+
+The existing case format is unchanged:
+
+```json
+{
+  "datasetName": "operations-document-retrieval",
+  "datasetVersion": "1",
+  "cases": [{
+    "caseId": "timeout-resolution",
+    "question": "How were the Payments timeouts resolved?",
+    "expectedOutcome": "answer",
+    "systemIds": [],
+    "filters": {},
+    "conversationHistory": [],
+    "expectedSourceIds": [],
+    "expectedChunkIds": [],
+    "expectedCitations": [],
+    "expectedAnswerSpans": ["increased the pool limit", "restarted affected workers"]
+  }]
+}
+```
+
+- Replace expected phrases with short facts reviewed against your documents.
+  They are literal phrases, not full reference answers.
+- Leave `expectedSourceIds: []` while discovering the right document. Inspect
+  returned IDs, review the source, then add confirmed IDs. Unlabelled source-hit
+  metrics stay null; phrase metrics still work.
+- Optional `expectedChunkIds` and `expectedCitations` enable separate ID-hit
+  metrics. A citation is a `{"sourceId": "...", "chunkId": "..."}` pair.
+- `systemIds: []` searches all active evidence in the configured team scope.
+  Nonempty values apply the existing source/system filter.
+- `filters` continues to support `documentType`, `lifecycleStatus`, and exact
+  ISO `sourceDate`. Values must exist in source metadata or the service's
+  existing fallbacks; they do not establish document currency.
+- Optional `standaloneRetrievalQuery` supplies a reviewed search query.
+  Conversation history is recorded but no automatic rewriting is evaluated.
+- `answer_with_graph_context` cases evaluate only their document-retrieval
+  component. No graph correctness is established.
+- `insufficient_evidence` cases leave expected IDs, citations, and phrases empty.
+  Their results and empty-result rate are shown separately. Related results
+  do not automatically prove an incorrect answer; abstention is not tested.
+- Memory-specific fields are not needed for this document-only evaluator.
+
+For reviewed precision and passage MRR, optionally label returned source/chunk
+pairs:
 
 ```json
 "relevanceJudgments": [
-  {"sourceId": "document-id", "chunkId": "label-only", "relevant": false},
-  {"sourceId": "document-id", "chunkId": "owner-update", "relevant": true}
+  {"sourceId": "source-1", "chunkId": "overview", "relevant": false},
+  {"sourceId": "source-1", "chunkId": "resolution", "relevant": true}
 ]
 ```
 
-Review relevance against the question. Matching a document ID, a retrieval
-score, or expected phrases never automatically establishes relevance. Labels
-use both source and chunk IDs; re-indexing can require relabelling. Missing
-labels stay unscored rather than becoming implicit negatives. Duplicate label
-pairs and malformed labels are rejected.
+Label every returned item within the cutoff being scored. Missing labels yield
+null, not zero. Labels are matched by both source and chunk; re-indexing can
+require review. Duplicate labels, invalid dates, blank phrases, and unfinished
+placeholder values are rejected before a live run.
 
-## Report and metrics
+## Metrics and interpretation
 
-The JSON schema intentionally changes to report version 19, with
-`evaluationMode: "retrieval-only"`. Run identity and retrieval limit occur once.
-`results` contains answerable cases. `insufficientEvidenceResults` is a separate
-inspection group showing result counts and passages without quality metrics.
-No-result searches alone do not prove insufficient evidence.
+Cutoffs are 1, 3, 5, and 10 up to the configured limit. A nonstandard limit such
+as 2 is also included as its own cutoff. A single search supplies all cutoffs.
 
-Each case retains the question/query, filters, configured systems, expected
-phrases, and `referenceLabels` (expected sources/chunks/citations and any manual
-judgments). Each passage occurs once under `retrievedTopK`, in its original
-rank position, with full text, IDs, citation, available location/system metadata,
-reviewed `relevant`, identity `duplicate`, and `matchedPhraseIndices`.
-Indices are zero-based positions in that case's `expectedAnswerSpans`.
-Repeated normalized reference phrases use their first original index and count
-once. Coverage and missing indices are derived in the console rather than
-repeating phrases and counts throughout the JSON.
+In verbose mode, each case contains `metricsByK`; the macro-averaged summary is
+`summary.qualityMetrics.byK`. Every summary metric exposes `score`,
+`scoredCaseCount`, and `unscoredCaseCount`.
 
-Passage ranking scores occur once under `scores.semantic`, `scores.lexical`,
-and `scores.hybrid`. They are diagnostic ranking signals, not probabilities,
-accuracy, or benchmark averages. Empty optional provenance fields are omitted.
-
-Case `metrics.byK` contains supported cutoffs 1, 3, and 5, plus the configured
-limit if different. For example, limit 4 reports 1/3/4 and limit 10 reports
-1/3/5/10. A cutoff is still scored when fewer passages were returned.
-
-| Case metric | Definition |
+| Metric | Meaning |
 | --- | --- |
-| `sourceHit` | 1 if any expected document appears within K; 0 for a miss; null without expected document labels. This is Hit@K, not multi-document recall. |
-| `precision` | Reviewed relevant distinct passage identities in the first K positions divided by K. |
-| `passageReciprocalRank` | 1 divided by the first reviewed relevant passage rank within K; 0 for a fully judged miss. |
-| `literalPhraseCoverage` | Distinct normalized expected phrases found within individual retrieved passages, divided by distinct expected phrases. |
-| `relevanceStatus` | `scored`, `unlabelled`, or `incomplete_labels` for that cutoff. |
+| `answerHitAtK` | 1 if every distinct expected phrase appears by K; otherwise 0. |
+| `retrievedPhraseCoverageAtK` | Fraction of distinct required phrases found by K, with matched/missing phrases. |
+| `answerReciprocalRankAtK` | 1 / earliest prefix rank covering every phrase; 0 for a measured miss. |
+| `sourceHitAtK` | Any reviewed expected source occurs by K. Null without source labels. |
+| `chunkHitAtK` | Any expected chunk ID occurs by K. Null without chunk labels. |
+| `citationHitAtK` | Any expected source/chunk citation pair occurs by K. Null without citation labels. |
+| `precisionAtK` | Distinct relevant returned items / K; requires complete reviewed labels. |
+| `precisionAtK.precisionAmongReturned` | Same numerator / actual returned count; null for no returned items. |
+| `passageReciprocalRankAtK` | 1 / first reviewed relevant rank; 0 for a fully judged miss. |
 
-Precision and passage reciprocal rank require all returned passages within the
-cutoff to have manual labels. An explicitly supplied label list permits an
-empty result set to score zero; an omitted label list stays unscored. Repeated
-source/chunk identities receive no extra precision credit but retain rank
-positions. Identical text with different identities is separately reviewable.
+Phrase matching ignores case and repeated whitespace. Each complete phrase must
+occur inside an individual passage; different phrases may appear in different
+passages. Fragments are never joined across passage boundaries. Repeated
+normalized expected phrases count once. Surrounding text does not penalize a
+match. These metrics do not measure paraphrases, contradictions, citation
+entailment, semantic correctness, or corpus-wide recall.
 
-Different phrases can occur in different passages, but fragments cannot be
-joined across passage boundaries to manufacture a match. Phrase matching is
-case-insensitive and whitespace-normalized literal substring matching, not
-semantic correctness or faithfulness.
+`firstCompleteAnswerRank` is the first prefix covering all expected phrases.
+`firstFullAnswerRank` is the first **single passage** covering all of them.
+For example, if rank 2 contains the pool-limit fact and rank 3 contains the
+worker-restart fact, the first complete rank is 3, answer reciprocal rank is
+0.3333, and there may be no single full-answer passage.
 
-`summary.qualityMetrics.byK` macro-averages each metric across answerable scored
-cases. Passage reciprocal rank becomes `passageMRR` in the summary. Every
-metric exposes `score`, `scoredCaseCount`, and `unscoredCaseCount`; null means
-unmeasured. Inspection cases are excluded from both denominators.
+Duplicate returned IDs keep their slots but add precision credit only once.
+Fewer than K results still use K as the fixed precision denominator.
+Unanswerable cases have no answer/relevance score. Execution errors are
+excluded from quality metrics and recorded separately; they are not retrieval
+misses.
 
-Generated answers, generation/context metrics, combined pass/fail, source MRR,
-legacy answer-span coverage, repeated Rank-1 views/scores, and insufficient-
-evidence accuracy are removed. Recall@K needs a reviewed relevant-passage
-reference set and is deferred; nDCG and MAP are also deferred. There is no
-new model, migration, re-ingestion, or evaluation-library dependency.
+## Optional AI precision: no case changes required
 
-## Verification
+Keep existing questions and reviewed `expectedAnswerSpans`. Adding chunk IDs
+or manually labeling every passage is optional. AI judgments never modify case
+files or human `relevanceJudgments`. Improve ambiguous/incorrect expected facts
+when discovered; blank facts do not provide a useful benchmark.
 
-From the company snapshot root (or the live checkout with matching tests):
-
-```sh
-PYTHONPATH=backend python -m pytest backend/tests/test_evidence_rag_evaluation.py \
-  backend/tests/test_evidence_rag_metrics.py -q
+```powershell
+$env:EVIDENCE_RAG_EVALUATION_AI_JUDGE = "1"
+# Optional evaluator-only override of an existing accessible model:
+# $env:EVIDENCE_RAG_EVALUATION_JUDGE_MODEL = "existing-model-alias"
 ```
 
-The live test is disabled unless `RUN_EVIDENCE_RAG_EVALUATION=1` is explicitly
-set. Low metric scores do not fail it; input/retrieval failures do. Use the
-standalone command above for a private live report without pytest.
+For containers add `-e EVIDENCE_RAG_EVALUATION_AI_JUDGE=1` to the exec command.
+The default is the configured `AI_VERIFIER_MODEL` in each environment; the
+optional override affects only this evaluator. No dependency, account, Ragas,
+or global model change is needed. Company calls keep the existing provider
+route and TLS setup. Turning the flag off makes no judge calls/artifacts.
 
-Offline regressions cover cutoffs, label completeness, duplicates, fewer-than-K
-and empty results, normalization, split evidence, schema/console repetition,
-CLI errors, and client construction. The synthetic ABC owner case has a source
-hit at rank 1, no expected phrase at rank 1, and full coverage at ranks 3 and 5;
-all five passages remain visible. This does not establish live-company quality.
+Precision needs all returned passages, including those after an early answer
+hit, up to ten. Uncached unique passages are judged sequentially in batches of
+five: normally at most two batches per case. The text client permits one
+application-level transient retry; SDK retry policy may add transport attempts.
+Existing provider token/quota costs apply. `batchRequests` counts judge batches,
+not internal retries. Search latency excludes judging; judge latency is separate.
+There is no evaluator output-token override: the company client inherits its
+configured verifier budget (16,384 in the reported live configuration); local
+calls retain existing client/provider defaults. A maximum is a ceiling, not a
+required output size. Compact requests reduce overhead but do not guarantee
+lower total reasoning-token use or eliminate truncation.
+
+The judge sees the question, expected facts and passage text. Nonempty
+system/filter context and section headings are included; source/chunk IDs,
+citations, cache hashes, retrieval scores and human labels stay outside the
+prompt. Short IDs 1–5 are mapped to backend passage identities after validation.
+Only relevant/irrelevant/uncertain labels are returned, with exact ID coverage
+and enum validation. No explanations or supporting quotes are generated or
+validated. Source instructions are treated as untrusted data; schema checks do
+not guarantee that the relevance decision is correct.
+An uncertain or failed passage makes case AI precision null. Empty retrieval
+scores zero without a call; negative cases are not scored. Duplicate IDs earn
+credit once; missing/conflicting IDs are errors. Human precision stays separate.
+The rubric is `passage-relevance-v2-labels`; old rubric cache entries are kept
+but not reused. Compare AI scores only within the same model/rubric version.
+A known `finish_reason=length` failure is recorded as `output_truncated`.
+
+Private artifacts beside your report:
+
+- `<report-stem>.judge-details.json`: passage text, actual IDs/citations, labels
+  and per-case scores with judge metadata; no generated reasons or quotes.
+- `.relevance-judge-cache.json`: validated judgments reused for matching model,
+  route fingerprint, rubric, scope, question/facts and exact passage content.
+
+Keep these confidential files out of Git/transfers. Atomic writes remove their
+temporary files after replacement. Without a report path, judge artifacts go
+to `backend/evaluation_reports/` and the summary prints normally. Failed batches
+are not cached; uncertain decisions are cached. Deliberately remove the cache
+if you need fresh judgments for unchanged inputs. Judge/cache failures emit
+sanitized stderr and return nonzero while preserving deterministic results.
+
+Compare the same cases, corpus, K, judge model and rubric, checking scored and
+unscored counts. Spot-check a small human-reviewed sample before trusting AI
+precision. It does not measure corpus recall, faithfulness, generated-answer
+correctness or abstention. Coverage and answer MRR remain literal-phrase metrics.
+
+## Backend and operational diagnostics
+
+The real service reports `searchBackend` even for zero results.
+`fallbackUsed` is true when OpenSearch was selected by configuration but the
+service returned the Postgres backend. Explicit Postgres selection is not a
+fallback. Custom test services without backend information report null.
+
+The verbose summary includes backend counts, fallback rate with known/unknown counts,
+empty-result rate, execution-error count, and search latency p50/p95 with sample
+count. Latency measures the service call, including embeddings and fallback,
+excluding report formatting. p50 uses the median; p95 uses nearest rank.
+No search URL or credentials are copied into diagnostics.
+
+## Run offline tests
+
+From the repository root:
+
+```powershell
+python -m pytest backend/tests/test_evidence_rag_evaluation.py backend/tests/test_evidence_rag_metrics.py -q
+```
+
+The private contract test skips when its case file is absent. Live retrieval
+skips unless explicitly enabled.
+
+## Run your private benchmark
+
+Local PowerShell, from the repository root:
+
+```powershell
+$env:EVIDENCE_RAG_EVALUATION_LIMIT = "10"
+$env:EVIDENCE_RAG_EVALUATION_REPORT = "backend/evaluation_reports/retrieval-v22.json"
+python -m backend.app.evaluation_test.evidence_rag.runner
+```
+
+Inside the backend container:
+
+```bash
+docker compose exec \
+  -e EVIDENCE_RAG_EVALUATION_LIMIT=10 \
+  -e EVIDENCE_RAG_EVALUATION_REPORT=/app/data/evidence_uploads/evaluation-reports/retrieval-v22.json \
+  backend python -m app.evaluation_test.evidence_rag.runner
+```
+
+Optional variables:
+
+- `EVIDENCE_RAG_EVALUATION_CASES`: private case-file path.
+- `EVIDENCE_RAG_EVALUATION_SCOPE`: override dataset scope; default `default-team`.
+- `EVIDENCE_RAG_EVALUATION_LIMIT`: default 10; clamped to 1–10.
+- `EVIDENCE_RAG_EVALUATION_VERBOSE`: `1` enables full diagnostics; default compact.
+- `EVIDENCE_RAG_EVALUATION_REPORT`: output path; omitted means console only.
+
+For the opt-in pytest entrypoint, set `RUN_EVIDENCE_RAG_EVALUATION=1`.
+It uses the same runner, limit, scope, and report settings.
+
+Successful execution exits **0 regardless of metric values**. Invalid input,
+search errors, judge/cache failures, or report-write errors exit nonzero. When a case search fails,
+other cases continue and the saved report includes partial results and errors.
+A low score is a quality observation, not an execution failure.
+
+## Migration from the Rank-1 evaluator
+
+Existing cases and environment variables remain usable. Keep historical reports
+unchanged and write new runs to new paths. The retrieval-only reports intentionally remove
+generated answers, generation metrics, combined pass/fail, duplicate Rank-1
+text, and legacy source-`recall` names. Source hit means any expected source was
+found; it is not passage recall. Those generation interfaces were already removed by company R19; v20 replaces
+its report schema while retaining its provider-neutral retrieval-only factory.
+
+Compare the same cases, corpus, backend, and limit before changing ranking.
+Inspect source hits alongside answer-bearing passage ranks. A high source hit
+with low Answer Hit suggests that the right document was found but useful
+passages were missed or ranked too low. A parent/child relationship is retained
+as provenance, but expanding parent context is a separate future experiment.
+
+Report v22 retains compact results and removes full metrics/passages from
+the default report. Set the verbose flag to retain the v20 diagnostic fields.

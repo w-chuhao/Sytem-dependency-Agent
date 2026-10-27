@@ -1,5 +1,131 @@
 # Coder environment and safe operations
 
+## Image rebuilds, container recreation and disk usage
+
+Source copied into the backend image requires a build followed by recreation;
+copying files into the checkout or restarting an existing container does not
+replace its image. Backend and both workers share the image. In the documented
+Podman Compose 1.0.6 environment, recreate each consumer separately:
+
+```sh
+docker compose build --no-cache backend
+docker compose up -d --force-recreate --no-deps backend
+docker compose up -d --force-recreate --no-deps memory-worker
+docker compose up -d --force-recreate --no-deps evidence-worker
+```
+
+A build creates/reuses image content and updates the target tag; container
+recreation replaces the old container with one using the selected image. The
+previous image can remain as untagged/dangling content or still be referenced
+by another container/tag. Repeated builds can accumulate images and build cache.
+`--no-cache` bypasses cached build steps; it does not delete previous images or
+cache and is not a space-reclamation command. Deleting everything before each
+build is not required. Actual disk use was not measured during the October 22
+session, and no cleanup was performed or confirmed.
+
+Inspect first:
+
+```sh
+podman system df
+podman images
+podman ps -a
+```
+
+After verifying the new application/worker containers, `podman image prune`
+prompts to remove unused dangling images. It is a Podman-wide operation, not
+limited to this project; inspect other workloads and retain rollback images
+before using it. It does not delete images still used by containers or named
+database/upload volumes, and it is not a promise to reclaim all build-cache
+space. Do not escalate routine cleanup to image prune `-a`, volume pruning,
+`down -v` or `podman system reset`. Named volumes and their underlying Podman
+storage hold persistent databases/uploads and must be preserved.
+
+See [October 22 handover](current-session-2026-10-22.md) for the R28 source
+handoff and the separate, still-pending company smoke check.
+
+## October 20 recovery and memory-mapped reads
+
+Live OpenSearch 3.6.0/Lucene 10.4.0 logs showed `Operation not permitted` in
+`MappedMemoryUtils.isLoaded0` during Lucene prefetch/search and segment merging.
+The proposed restricted-runtime workaround is `- node.store.allow_mmap=false`
+under the OpenSearch service's Compose environment, followed by recreation of
+only that service with its volume retained. It selects ordinary file reads for
+the default store; explicit `mmapfs`/`hybridfs` index settings need checking
+before disabling mapping. The exact host restriction and effective setting have
+not been verified. Do not describe this as a confirmed Podman seccomp diagnosis.
+
+A subsequent connection-refused/503 trace was followed by a container up for
+18 hours, a successful CA-verified authenticated root request, and a completed
+chat search reporting OpenSearch for both documents and memories. No fallback
+appeared in that final trace. Counts and worker projection health still need
+separate checks. See [the October 20 handover](current-session-2026-10-20.md).
+These runtime repairs do not themselves require reingestion or index renaming.
+
+## October 19 live-log update
+
+Later October 19 logs show an OpenSearch CA bind source that was a directory,
+which made `/app/opensearch-root-ca.pem` a directory in backend and caused
+`IsADirectoryError`. After correcting the file mount, both search indexes
+returned 404; subsequent logs show `evidence-chunks-v1` being created, but
+its count is still unknown. Do not treat index creation as completed projection.
+The R23 memory-backfill import cycle is addressed by prepared R24; R24 also
+adds the same OpenSearch connection settings and CA mount to `memory-worker`.
+The live checkout has not been compared with the R24 Compose file. See the
+[backfill runbook](../app/opensearch-trial.md#backfill-reingestion-and-postgres-repair)
+before clearing data or reingesting.
+
+The supplied OpenSearch logs show the single node reaching green. This confirms
+that the process and shard allocation were working for the captured interval,
+but it does not confirm application connectivity or evidence-index use. The
+created `top_queries-*` index is not the application's configured
+`evidence-chunks-v1` index. Verify the latter explicitly from backend using its
+mounted CA and configured credentials, without printing the password.
+
+The captured backend request also returned HTTP 200, superseding the earlier
+single failed curl as evidence that backend later served a request. Its trace
+used Neo4j resolution and Postgres/pgvector memory only. It provides no evidence
+about the backend container's effective OpenSearch environment or CA mount.
+Inspect non-secret settings inside both backend and evidence-worker, then use a
+direct evidence search and evidence-index count for acceptance.
+
+## October 16 OpenSearch deployment boundary
+
+The current company candidate adds OpenSearch as its own service in the main
+`compose.yaml`; it is not part of backend, memory-worker, or evidence-worker.
+The image is
+`public-docker-grp.nexus.ngine.htd.gov.sg/opensearchproject/opensearch:3.6.0`,
+the persistent external volume is `cs-innovation_opensearch-data`, and the
+service uses host networking like the rest of the stack. The user reports that
+the OpenSearch image builds successfully, and later logs show the node reaching
+green. Correct application CA use, the evidence index, completed projection,
+and live OpenSearch-backed retrieval have not yet been demonstrated.
+
+The root `.env` supplies `OPENSEARCH_INITIAL_ADMIN_PASSWORD` for Compose and
+the OpenSearch container. Compose maps that same private value into backend and
+evidence-worker as `OPENSEARCH_PASSWORD`. Retrieval selection and the stable
+index name belong in private `backend/.env`:
+`EVIDENCE_SEARCH_BACKEND=opensearch` (or `auto`) and
+`OPENSEARCH_EVIDENCE_INDEX=evidence-chunks-v1`. Do not commit either password.
+The public OpenSearch CA belongs at
+`scripts/company/opensearch_runtime/.runtime-records/root-ca.pem`; Compose
+mounts it read-only at `/app/opensearch-root-ca.pem`. This is separate from the
+existing company/Nexus CA.
+
+An `.env` change does not require an image build, but it does require container
+recreation. With Podman Compose 1.0.6, recreate stateless consumers one at a
+time and verify each result. If `--force-recreate --no-deps` only restarts the
+old container, remove that named stateless container and run `up --no-deps`
+for the service. Source changes still require one shared backend image build,
+followed by recreation of backend, evidence-worker, and memory-worker.
+
+The Coder home filesystem was reported at 9.8 GB total with 2.2 GB available.
+Safe reclaim candidates included `/home/coder/.cache/pip` and the npm cache.
+After a verified project rebuild, stopped project containers and dangling
+images may be pruned narrowly. Never use image prune `-a`, volume prune,
+`down -v`, or `podman system reset`; those can remove required data or reusable
+images. Container age and an `Up` status show that a process started, not that
+its health check, environment, or HTTP endpoint is working.
+
 ## October 12 confirmed PostgreSQL layout
 
 The live retained volume `cs-innovation_htx-postgres-data` contains

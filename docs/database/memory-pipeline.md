@@ -88,8 +88,9 @@ Main purpose:
 - Evaluate whether newly indexed memories can retrieve themselves.
 - Keep chunk metadata such as token window, memory type, related systems, and
   source type.
-- Provide a future bridge to OpenSearch `memory_chunks` if unified evidence
-  search is added later.
+- Supply active, unexpired chunks to the rebuildable OpenSearch
+  `memory-chunks-v1` projection used by shared knowledge search. Postgres
+  remains authoritative; see the [backfill runbook](../app/opensearch-trial.md#backfill-reingestion-and-postgres-repair).
 
 Important behavior:
 

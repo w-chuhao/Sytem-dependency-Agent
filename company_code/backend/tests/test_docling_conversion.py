@@ -8,6 +8,21 @@ import httpx
 import pytest
 
 
+def test_preparation_invalidates_cached_chunks_when_normalizer_version_changes(tmp_path, monkeypatch):
+    service = build_service(tmp_path)
+    calls = []
+    monkeypatch.setattr(DoclingClient, "convert", lambda *args: calls.append(True) or document())
+    queued = service.preview_upload(user_id="user", scope_id="team", category_slug="", filename="runbook.md", content_type="", content=b"runbook")
+    source = service.repository.sources[UUID(queued["sourceId"])]
+    job = service.repository.jobs[UUID(queued["jobId"])]
+    preparation = DocumentPreparationService(service)
+    preparation.process(job, source)
+    monkeypatch.setattr(DoclingNormalizer, "VERSION", DoclingNormalizer.VERSION + 1)
+    preparation.process(job, source)
+    assert len(calls) == 2
+    assert source["metadata"]["conversion"]["normalizerVersion"] == DoclingNormalizer.VERSION
+
+
 def test_company_multi_source_draft_uses_saved_selected_sections(tmp_path):
     from uuid import uuid4
     parent = {"storage_path": str(tmp_path / "not-reopened.docx"), "scope_id": "team-a", "checksum": "parent", "metadata": {}}
@@ -167,7 +182,7 @@ def test_saved_conversion_enforces_scope_and_selected_sections(tmp_path):
 
 class Repository:
     def __init__(self):
-        self.sources, self.jobs, self.chunks, self.systems = {}, {}, [], {}
+        self.sources, self.jobs, self.chunks, self.parents, self.systems = {}, {}, [], [], {}
     def category(self, slug): return {"id": slug}
     def reusable_source(self, scope, checksum): return None
     def create_preparation(self, source, job_id):
@@ -195,6 +210,7 @@ class Repository:
         self.jobs[job_id] = job
         return job
     def insert_chunks(self, chunks): self.chunks.extend(chunks)
+    def insert_chunk_parents(self, parents): self.parents.extend(parents)
     fail_job = EvidenceRepository.fail_job
 
 

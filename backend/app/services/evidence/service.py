@@ -15,7 +15,9 @@ from ...repositories.neo4j_graph_repository import Neo4jGraphRepository
 from ..ai_model import AIEmbeddingClient, AITextClient
 from ..memory.ingestion.pipeline import IngestionPipelineService
 from .document_processor import EvidenceChunk, EvidenceDocumentProcessor
+from .chunk_hierarchy import EvidenceChunkHierarchy
 from .retrieval import EvidenceRetrievalService
+from .opensearch_trial import try_index_completed_source
 from .conversion.formats import DOCUMENT_CATEGORIES, DOCUMENT_EXTENSIONS, supported_extensions
 from .conversion.artifacts import ConversionArtifacts
 from .conversion.preparation import DocumentPreparationService
@@ -87,6 +89,16 @@ class EvidenceService:
         return EvidenceRetrievalService(
             self.repository, self.embedding_client, self.settings.evidence_retrieval_default_limit
         ).search(query=query, scope_id=scope_id, system_ids=system_ids, source_id=source_id, filters=filters, limit=limit)
+
+    def search_with_backend(self, *, query: str, scope_id: str,
+                            system_ids: list[str] | None = None, limit: int = 5,
+                            filters: dict[str, str] | None = None) -> tuple[list[dict[str, Any]], str]:
+        """Expose the selected evidence backend even when no passages match."""
+        retrieval = EvidenceRetrievalService(
+            self.repository, self.embedding_client, self.settings.evidence_retrieval_default_limit
+        )
+        results = retrieval.search(query=query, scope_id=scope_id, system_ids=system_ids, limit=limit, filters=filters)
+        return results, retrieval.last_search_backend
 
     def preview_upload(self, *, user_id: str, scope_id: str, category_slug: str, filename: str, content_type: str, content: bytes) -> dict[str, Any]:
         self._required(user_id, "userId")
@@ -281,8 +293,11 @@ class EvidenceService:
                 citation = self._citation_label(source["original_filename"], index, metadata)
                 chunks.append({"id": uuid4(), "source_id": source["id"], "chunk_index": index, "chunk_text": text, "citation_label": citation, "token_count": token_count, "metadata": metadata, "embedding_provider": "configured", "embedding_model": self.settings.ai_embedding_model, "embedding": embedding})
             stage = "indexing"
+            parents = EvidenceChunkHierarchy().build(UUID(str(source["id"])), chunks)
+            self.repository.insert_chunk_parents(parents)
             self.repository.insert_chunks(chunks)
             self.repository.finish_indexing(source["id"], job["id"], len(extracted["rows"]), len(chunks))
+            try_index_completed_source(self.repository, self.settings, source["id"])
             return {"jobId": str(job["id"]), "status": "completed"}
         except Exception as error:
             if "purpose" in job:

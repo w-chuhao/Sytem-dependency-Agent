@@ -1,0 +1,58 @@
+{
+  "summary": {
+    "totalCases": 1,
+    "completedCases": 0,
+    "executionErrorCount": 1,
+    "answerCaseCount": 0,
+    "qualityMetrics": {
+      "aggregation": "macro_mean_per_case",
+      "byK": {}
+    },
+    "emptyResultRate": null,
+    "insufficientEvidence": {
+      "caseCount": 0,
+      "emptyResultRate": null,
+      "note": "Retrieval inspection only; this does not measure abstention or answer correctness."
+    },
+    "backendCounts": {},
+    "fallback": {
+      "rate": null,
+      "scoredCaseCount": 0,
+      "unscoredCaseCount": 0
+    },
+    "searchLatencyMs": {
+      "sampleCount": 1,
+      "p50": 0.011,
+      "p95": 0.011,
+      "method": "p50_median_p95_nearest_rank"
+    }
+  },
+  "results": [
+    {
+      "caseId": "resolution",
+      "question": "What resolved the timeouts?",
+      "retrievalQuery": "What resolved the timeouts?",
+      "expectedOutcome": "answer",
+      "conversationHistory": [],
+      "configuredSystemIds": [],
+      "appliedFilters": {},
+      "expectedSourceIds": [
+        "incident"
+      ],
+      "expectedChunkIds": [],
+      "expectedCitations": [],
+      "expectedAnswerSpans": [
+        "pool limit",
+        "restart workers"
+      ],
+      "retrievalLimit": 10,
+      "status": "error",
+      "retrievedTopK": [],
+      "metricsByK": {},
+      "error": "Evidence search must return a list of passage objects.",
+      "searchLatencyMs": 0.011,
+      "searchBackend": null,
+      "fallbackUsed": null
+    }
+  ]
+}

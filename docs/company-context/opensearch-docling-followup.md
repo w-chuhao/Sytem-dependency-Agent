@@ -1,9 +1,16 @@
 # OpenSearch and Docling follow-up — 2026-10-06
 
+> Historical checkpoint. The October 16 R22 candidate now implements the
+> uploaded-evidence OpenSearch path and places an OpenSearch 3.6.0 service in
+> the main company Compose file. See
+> [the October 20 handover](current-session-2026-10-20.md). A live shared search
+> now reports OpenSearch for documents and memories; corpus completeness and
+> retrieval quality still need broader verification.
+
 Docling follow-up has advanced to the October 9 R8 source candidate; see
 [current progress](current-session-2026-10-09.md). The temporary host converter
 was chosen; earlier API-container/image options below are historical alternatives.
-The production rollout remains unconfirmed, and OpenSearch availability remains open.
+The production rollout was unconfirmed at this checkpoint.
 
 At this October 6 checkpoint, the user paused the Docling discussion and asked to remember it for next time.
 This is a discussion checkpoint, not a deployment record.
@@ -11,8 +18,16 @@ This is a discussion checkpoint, not a deployment record.
 ## Confirmed by the user
 
 - Company Nexus `public-pypi-pxy` contains `opensearch-py==3.2.0`, a Python client wheel, not the OpenSearch server.
-- The user found an OpenSearch project with manifests and tags under `public-docker-pxy`. Its exact image path, server-versus-Dashboards identity, version, and pull command have not been supplied.
-- No shared internal OpenSearch endpoint has been established. Availability of a package or image does not prove a running shared service.
+- The October 14 Nexus browse image shows the **server** image
+  `opensearchproject/opensearch` under `public-docker-grp`, with tags including
+  `2.19.0`, `3.5.0` and `3.6.0`. This establishes a candidate image reference,
+  not a successful pull or running cluster. The separate `opensearch-py`
+  package under `public-pypi-pxy` is only a client.
+- No shared internal OpenSearch endpoint had been established at this
+  checkpoint. Availability of a package or image did not prove a running
+  service. The later evidence R22 implementation pins the main-Compose service
+  to `3.6.0`; live capacity, TLS, Podman Compose, and vector-index validation
+  remain required.
 
 ## Where to resume
 

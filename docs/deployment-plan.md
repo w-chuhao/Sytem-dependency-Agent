@@ -1,7 +1,8 @@
 # Deployment Plan
 
 Use this plan after the local Docker test passes. It describes the current
-application stack and marks Docling Serve as an optional future component.
+application stack, including the current OpenSearch evidence service, and marks
+Docling Serve as an optional future component.
 
 ## 1. Confirm the Release Candidate
 
@@ -12,18 +13,19 @@ application stack and marks Docling Serve as an optional future component.
 
 ## 2. Prepare Infrastructure
 
-- Provide persistent Postgres and Neo4j instances with backups.
+- Provide persistent Postgres and Neo4j instances with backups and a persistent
+  OpenSearch data volume for the rebuildable evidence index.
 - Provide a container runtime with enough persistent image storage.
 - Put the frontend behind the approved HTTPS ingress or reverse proxy.
 - Restrict backend, database, and graph ports to internal networks.
 
 ## 3. Configure and Deploy
 
-- Create production-only backend environment values for Neo4j, Postgres, AI
-  provider credentials, and optional Telegram settings.
+- Create production-only backend environment values for Neo4j, Postgres,
+  OpenSearch/TLS, AI provider credentials, and optional Telegram settings.
 - Apply the Postgres migrations before starting application services.
-- Deploy the backend and memory worker from the same image; deploy the
-  frontend separately.
+- Deploy OpenSearch as its own service. Deploy backend, memory-worker, and
+  evidence-worker from the shared backend image; deploy the frontend separately.
 - Start the frontend only after the backend health check passes.
 
 ## 4. Optional Future: Remote Docling
@@ -36,9 +38,10 @@ application stack and marks Docling Serve as an optional future component.
 
 ## 5. Verify and Operate
 
-- Smoke-test `/health`, graph reads, chat, memory-job processing, and a
-  representative document upload.
-- Confirm backups and recovery for Postgres and Neo4j.
+- Smoke-test `/health`, OpenSearch health, graph reads, chat, memory-job
+  processing, a representative document upload, and cited evidence search.
+- Confirm backups and recovery for Postgres and Neo4j. Confirm that the
+  OpenSearch projection can be rebuilt from authoritative Postgres evidence.
 - Monitor service health, worker failures, storage growth, and conversion
   failures; keep logs free of secrets and raw sensitive document content.
 - Roll back by restoring the prior frontend/backend images; use database

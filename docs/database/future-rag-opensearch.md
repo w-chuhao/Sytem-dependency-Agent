@@ -1,4 +1,24 @@
-# Future RAG And OpenSearch Storage
+# Evidence RAG And OpenSearch Storage
+
+## Current uploaded-evidence split
+
+Postgres is authoritative for uploaded sources, ingestion jobs, child chunks,
+parent passages, embeddings, scope, active/deleted status, and citation text.
+OpenSearch stores rebuildable projections of active evidence child chunks in
+`evidence-chunks-v1` and, with shared-search R23, active long-term memory
+chunks in `memory-chunks-v1`. It supplies BM25 and filtered vector candidates;
+the backend merges candidates before Postgres revalidates scope, lifecycle,
+expiry, and citations.
+
+New ingestion projects completed sources automatically; active memory writes
+also project after R23 and the company R24 worker configuration fix. Existing
+chunks can be backfilled idempotently from Postgres. Evidence backfill does not
+remove stale OpenSearch entries; memory backfill reconciles inactive or expired
+ones. A fresh evidence index name is preferred for a clean rebuild after
+deleting/reingesting sources or changing the embedding model or dimension.
+Postgres continues to own long-term memory and its pgvector embeddings. See
+the [backfill runbook](../app/opensearch-trial.md#backfill-reingestion-and-postgres-repair)
+for commands, validation, and when reingestion is required.
 
 ## Future Plan B Postgres RAG Role
 
@@ -63,7 +83,7 @@ large trace payloads in Postgres RAG tables. Those remain in the selected
 observability backends.
 
 
-## Future OpenSearch Role
+## Future OpenSearch Expansion
 
 OpenSearch should be treated as a search database for text-heavy operational
 evidence, not as the source of truth for dependencies, sessions, app-owned
@@ -78,8 +98,8 @@ It can support:
   environment, owner domain, and tags
 - aggregations over indexed operational records
 - citeable evidence records for the AI assistant and frontend evidence panels
-- optional rebuildable search/vector copies of selected Postgres long-term
-  memories, only when unified evidence-and-memory search is needed
+- additional rebuildable search/vector copies of Postgres-owned operational
+  records when a future retrieval workflow needs them
 
 Recommended future indexes:
 
@@ -91,13 +111,11 @@ alert_summaries
 log_events
 log_summaries
 investigation_summaries
-memory_chunks
 ```
 
-`memory_chunks` is not required for the first OpenSearch implementation while
-Postgres plus `pgvector` memory recall works well. Add it later only if the
-backend needs one OpenSearch-backed retrieval surface across operational
-evidence and selected long-term memories.
+The current `memory-chunks-v1` projection is described above; the names in this
+list are candidates for future operational-evidence sources, not existing
+indexes.
 
 Recommended indexed fields:
 
@@ -124,12 +142,12 @@ Neo4j remains authoritative for dependency relationships; OpenSearch evidence
 can support an answer but should not silently override the graph.
 
 
-## Future Long-Term Memory Split
+## Long-Term Memory Split
 
-Long-term memory should use Postgres as the source of truth and OpenSearch only
-as a search projection when richer unified retrieval is needed. The near-term
-implementation should keep long-term memory recall in Postgres with `pgvector`
-and use OpenSearch first for operational evidence.
+Long-term memory uses Postgres as its source of truth. The existing
+`recallLongTermMemory` path still uses Postgres/pgvector; shared knowledge
+search additionally uses the rebuildable `memory-chunks-v1` projection when
+configured, with Postgres fallback and validation.
 
 Postgres should own:
 

@@ -3,7 +3,7 @@
 This document is a roadmap. It describes the long-term product direction beyond
 the current dependency graph app. Current implementation details live in
 `structure.md`, AI/memory details live in `docs/ai-agent-architecture.md`,
-future OpenSearch evidence details live in
+  current OpenSearch evidence and future expansion details live in
 `docs/architecture/opensearch-evidence.md`, and the fallback
 Postgres/pgvector RAG design lives in
 `docs/rag-plan-b-without-opensearch.md`.
@@ -20,6 +20,9 @@ Current implementation:
 - Postgres-backed chat sessions, session events, session state, user
   preferences, shared long-term memories, memory review state, and memory
   pipeline jobs.
+- Uploaded-evidence ingestion with parent/child passages and an OpenSearch
+  search projection using BM25, filtered vector candidates, backend RRF, and
+  Postgres scope/lifecycle rechecks. Postgres search remains the fallback.
 - Telegram webhook/polling adapter over the graph-chat service.
 
 Roadmap, not yet fully implemented:
@@ -36,10 +39,8 @@ Roadmap, not yet fully implemented:
   Microsoft Teams as a later enterprise channel.
 - Broader RAG over prior investigations, incidents, runbooks, and evidence
   references.
-- OpenSearch for large-scale operational document search, hybrid keyword/vector
-  retrieval, indexed filtering, aggregations, log-style search, and high-volume
-  evidence retrieval over runbooks, incidents, tickets, logs, and investigation
-  artifacts.
+- Expansion of the current OpenSearch evidence index into large-scale incident,
+  ticket, alert, log, and investigation search, filtering, and aggregations.
 - Docling behind a backend-owned conversion interface for OCR, layout, and
   table-sensitive documents, with native PDF/DOCX parsing retained as a
   lightweight fallback and evaluation baseline.

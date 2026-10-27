@@ -1,0 +1,17 @@
+{
+  "backend/app/core/config.py": "48907a07e85d4e776a93400b2645e40d3f7923c806cfae4c709dda590d19e0a8",
+  "backend/app/services/evidence/conversion/local.py": "1a73aebf8e90291e40806aa8d63c250bb35aa79fcef6368e84278e99bd1c4ee9",
+  "backend/app/services/evidence/conversion/local_runner.py": "2b9490bb86bbaae4f0eb6fe996a02957cc143872022ad5643ae17a1f6896052e",
+  "backend/app/services/evidence/conversion/preparation.py": "d02b4c3799ff4e1ee8d30b4411032daeab22459a221882c440e3203fd15d8a7e",
+  "backend/app/services/evidence/conversion/runtime_check.py": "3ed02603f4d3e6ee48d7bf7b93361136925919d1a12d0428e17a369cc32a2ff9",
+  "backend/Dockerfile.evidence-worker": "6d210fc744bb71b2e2860418a51e441f845f8dbc6c155116521d365f781b1716",
+  "backend/docling_install.py": "73b2780bcd824d2fac31c3773298fa4c791e6ff1eccd3353f23a10ff8b1cb0db",
+  "backend/requirements-docling.txt": "bb8b0a390a418a7bb69c54b6f9154a5536c2185baa11fece8d4f25df751d5120",
+  "BASELINE.json": "0256043d1d79e13ab5dd5ed6f7acb8d6497d4b4ae0a2f85bf1ea9e13baa0d307",
+  "compose.docling.yaml": "c4303ba7fddba7b3b15d17fa173b1739020d80f3b59033e60a4697687f14d30c",
+  "FILES_TO_COPY.txt": "25243e7b291034c6d981f3d2f3766bc79da05d1ad294faa3e185babf590b26fc",
+  "PRE_DEPLOY_CHECK.py": "a85c4c0c534ff4c312bc9eea5ebb870b1401ad99529bab796a937bd7c44bcecf",
+  "PREPARE_MODELS.py": "bf98af97cb51f704252d9148d0b0b17b5936eb89c6d0e36e5108437fd9bde74c",
+  "PREREQUISITES.json": "c8dbf55570b342712305061f134ebf3f13fdd7d701fd2d7cd94b6bf990b89399",
+  "README.md": "aeca58437f6ac9bf86b5ac7136fe218baa50a708008470ade90db3d17725c5f3"
+}

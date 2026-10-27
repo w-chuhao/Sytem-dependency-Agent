@@ -9,6 +9,7 @@ from uuid import UUID
 
 from ...core.config import get_settings
 from ...repositories.evidence_repository import EvidenceRepository
+from .content_quality import EvidenceContentQuality
 
 
 class EvidenceRetrievalService:
@@ -85,6 +86,7 @@ class EvidenceRetrievalService:
         semantic_max = max((float(row.get("semantic_score") or 0) for row in rows), default=0.0)
         lexical_max = max((float(row.get("lexical_score") or 0) for row in rows), default=0.0)
         results = []
+        body_keys = {}
         for row in rows:
             semantic = float(row.get("semantic_score") or 0)
             lexical = float(row.get("lexical_score") or 0)
@@ -97,10 +99,19 @@ class EvidenceRetrievalService:
             is_profile = metadata.get("chunkType") == "document_profile"
             if is_profile and not self._is_document_profile_question(query):
                 continue
-            if self._is_structural_only(chunk_text):
+            if EvidenceContentQuality.is_structural_only(chunk_text, metadata):
                 continue
+            if EvidenceContentQuality.is_context_only(chunk_text, metadata):
+                temporal = EvidenceContentQuality.DATE_OR_TIME.fullmatch(EvidenceContentQuality.body(chunk_text, metadata))
+                if not temporal or not re.search(r"\b(when|date|dated|time|timestamp)\b", query, re.IGNORECASE):
+                    continue
             if not self._has_minimum_relevance(semantic, lexical):
                 continue
+            body_keys[str(row["id"])] = (
+                metadata.get("sectionId"), tuple(headings),
+                tuple(pages), tuple(metadata.get("slideNumbers") or []),
+                EvidenceContentQuality.body(chunk_text, metadata).casefold(),
+            )
             profile_bonus = 0.25 if is_profile and self._is_document_profile_question(query) else 0.0
             candidate_sources = []
             if semantic > 0:
@@ -128,7 +139,15 @@ class EvidenceRetrievalService:
                     "passedMinimumRelevance": True,
                 },
             })
-        ranked = sorted(results, key=lambda item: item["hybridScore"], reverse=True)
+        ranked = []
+        seen = set()
+        for item in sorted(results, key=lambda item: item["hybridScore"], reverse=True):
+            # Equal actions in different incident sections retain their citations.
+            key = (item["sourceId"], body_keys[item["chunkId"]])
+            if key in seen:
+                continue
+            seen.add(key)
+            ranked.append(item)
         for index, item in enumerate(ranked):
             next_score = ranked[index + 1]["hybridScore"] if index + 1 < len(ranked) else None
             item["retrievalDiagnostics"]["scoreMarginToNext"] = (
@@ -146,11 +165,4 @@ class EvidenceRetrievalService:
 
     def _is_structural_only(self, text: str) -> bool:
         """Filter legacy heading-only chunks that were indexed before ingestion filtering."""
-        lines = [line.strip() for line in str(text or "").splitlines() if line.strip()]
-        if not lines:
-            return True
-        return all(
-            re.fullmatch(r"#+\s+.+", line)
-            or re.fullmatch(r"Table\s+\d+:", line, re.IGNORECASE)
-            for line in lines
-        )
+        return EvidenceContentQuality.is_structural_only(text)

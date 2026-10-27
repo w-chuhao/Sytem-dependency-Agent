@@ -77,6 +77,6 @@ class EvidenceSearchToolProvider(ToolProvider):
             args_schema=SearchEvidenceArgs,
         ), make_structured_tool(
             get_evidence_context, name="getEvidenceContext",
-            description="Expand a chunkId already retrieved in this run with up to two neighboring chunks on each side, within its active document and team scope. Each passage retains its citation; text limits are explicit.",
+            description="Expand a retrieved chunk within its bounded parent passage and up to two neighboring cited children in the same active document and team scope. Cite child passages, not the parent text alone.",
             args_schema=EvidenceContextArgs,
         )]

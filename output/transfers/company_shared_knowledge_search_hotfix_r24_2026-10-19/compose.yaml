@@ -1,0 +1,195 @@
+version: "3.9"
+
+services:
+  backend:
+    container_name: backend
+    build:
+      context: ./backend
+      args:
+        NGINE_ROOT_CA_CERT: "${NGINE_ROOT_CA_CERT}"
+    image: localhost/system-dependency-backend:local
+    env_file:
+      - ./backend/.env
+      - ./scripts/company/docling_runtime/.runtime-records/runtime.env
+    environment:
+      NEO4J_URI: "bolt://127.0.0.1:7687"
+      NEO4J_USER: "neo4j"
+      NEO4J_PASSWORD: "${NEO4J_PASSWORD}"
+      OPENSEARCH_URL: "https://localhost:9200"
+      OPENSEARCH_USERNAME: "admin"
+      OPENSEARCH_PASSWORD: "${OPENSEARCH_INITIAL_ADMIN_PASSWORD}"
+      OPENSEARCH_CA_CERT: "/app/opensearch-root-ca.pem"
+    network_mode: host
+    depends_on:
+      - postgres
+      - neo4j
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    volumes:
+      - evidence_uploads:/app/data/evidence_uploads
+      - ./scripts/company/opensearch_runtime/.runtime-records/root-ca.pem:/app/opensearch-root-ca.pem:ro
+      - ./backend/app/evaluation_test/evidence_rag/evaluation_cases.json:/app/app/evaluation_test/evidence_rag/evaluation_cases.json:ro
+    restart: unless-stopped
+
+  memory-worker:
+    container_name: memory-worker
+    # Reuses the backend image; no separate Dockerfile/build is needed.
+    image: localhost/system-dependency-backend:local
+    env_file:
+      - ./backend/.env
+      - ./scripts/company/docling_runtime/.runtime-records/runtime.env
+    environment:
+      NEO4J_URI: "bolt://127.0.0.1:7687"
+      NEO4J_USER: "neo4j"
+      NEO4J_PASSWORD: "${NEO4J_PASSWORD}"
+      OPENSEARCH_URL: "https://localhost:9200"
+      OPENSEARCH_USERNAME: "admin"
+      OPENSEARCH_PASSWORD: "${OPENSEARCH_INITIAL_ADMIN_PASSWORD}"
+      OPENSEARCH_CA_CERT: "/app/opensearch-root-ca.pem"
+    network_mode: host
+    depends_on:
+      postgres:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    command:
+      - python
+      - -m
+      - app.memory_worker
+      - --loop
+      - --memory-only
+    volumes:
+      - evidence_uploads:/app/data/evidence_uploads
+      - ./scripts/company/opensearch_runtime/.runtime-records/root-ca.pem:/app/opensearch-root-ca.pem:ro
+    restart: unless-stopped
+
+  frontend:
+    container_name: frontend
+    build:
+      context: ./frontend
+      args:
+        NGINE_ROOT_CA_CERT: "${NGINE_ROOT_CA_CERT}"
+        VITE_API_ROOT: "api"
+        VITE_AI_API_BASE: "api/ai"
+    image: localhost/system-dependency-frontend:local
+    network_mode: host
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    container_name: postgres
+    build:
+      context: ./infra/sql
+    image: localhost/system-dependency-postgres:local
+    env_file:
+      - ./infra/sql/postgres.env
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+      PGPORT: "5434"
+    network_mode: host
+    volumes:
+      - htx-postgres-data:/var/lib/postgresql
+      # Same volume, visible without the upstream image's nested anonymous mount.
+      - htx-postgres-data:/company-postgres-store
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB -p 5434"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  neo4j:
+    container_name: neo4j
+    build:
+      context: ./infra/neo4j
+      dockerfile: Dockerfile
+    image: localhost/system-dependency-neo4j-direct:5.26.12
+    network_mode: host
+    environment:
+      NEO4J_AUTH: "neo4j/${NEO4J_PASSWORD}"
+      NEO4J_HEAP_INITIAL_SIZE: 512m
+      NEO4J_HEAP_MAX_SIZE: 512m
+    volumes:
+      - htx-neo4j-data:/data
+      - htx-neo4j-logs:/logs
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "bash -c 'echo > /dev/tcp/127.0.0.1/7687'"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+    restart: unless-stopped
+
+  evidence-worker:
+    container_name: evidence-worker
+    image: localhost/system-dependency-backend:local
+    env_file:
+      - ./backend/.env
+      - ./scripts/company/docling_runtime/.runtime-records/runtime.env
+    environment:
+      NEO4J_URI: "bolt://127.0.0.1:7687"
+      NEO4J_USER: "neo4j"
+      NEO4J_PASSWORD: "${NEO4J_PASSWORD}"
+      OPENSEARCH_URL: "https://localhost:9200"
+      OPENSEARCH_USERNAME: "admin"
+      OPENSEARCH_PASSWORD: "${OPENSEARCH_INITIAL_ADMIN_PASSWORD}"
+      OPENSEARCH_CA_CERT: "/app/opensearch-root-ca.pem"
+    network_mode: host
+    command: ["python", "-m", "app.evidence_worker", "--loop"]
+    volumes:
+      - evidence_uploads:/app/data/evidence_uploads
+      - ./scripts/company/opensearch_runtime/.runtime-records/root-ca.pem:/app/opensearch-root-ca.pem:ro
+    restart: unless-stopped
+
+  opensearch:
+    container_name: opensearch
+    image: public-docker-grp.nexus.ngine.htd.gov.sg/opensearchproject/opensearch:3.6.0
+    network_mode: host
+    environment:
+      - discovery.type=single-node
+      - http.host=127.0.0.1
+      - OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m
+      - OPENSEARCH_INITIAL_ADMIN_PASSWORD=${OPENSEARCH_INITIAL_ADMIN_PASSWORD}
+    volumes:
+      - opensearch_data:/usr/share/opensearch/data
+    restart: unless-stopped
+
+volumes:
+  htx-postgres-data:
+    external: true
+    name: cs-innovation_htx-postgres-data
+  htx-neo4j-data:
+    external: true
+    name: cs-innovation_htx-neo4j-data
+  htx-neo4j-logs:
+    external: true
+    name: cs-innovation_htx-neo4j-logs
+  evidence_uploads:
+    external: true
+    name: cs-innovation_evidence_uploads
+  opensearch_data:
+    external: true
+    name: cs-innovation_opensearch-data

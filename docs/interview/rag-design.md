@@ -6,7 +6,11 @@ This guide consolidates the original in-depth RAG material with the newer implem
 
 ## Repository code walkthrough: preparing and retrieving evidence
 
-These examples show the current local Docling preparation and Postgres/pgvector evidence path. The broader completed-architecture scenario below also discusses OpenSearch and parent-child retrieval; those integrations are not demonstrated by these snippets. Code excerpts omit surrounding setup where indicated. For deployment and conversion limits, see the [Docling trial guide](../app/docling-trial.md).
+These examples show Docling preparation, authoritative Postgres evidence storage,
+and the Postgres fallback path. OpenSearch and parent/child retrieval are now
+implemented elsewhere in the current code, although the older snippets below do
+not demonstrate them. Code excerpts omit surrounding setup where indicated. For
+deployment and conversion limits, see the [Docling trial guide](../app/docling-trial.md).
 
 ### 0. Prepare PDF and DOCX uploads with Docling and the application normalizer
 
@@ -1452,7 +1456,7 @@ GIN, HNSW and BM25 are therefore not competing choices. GIN accelerates token or
 
 ### Hybrid retrieval strategy
 
-The hybrid retrieval service supports OpenSearch evidence search and the Postgres retrieval fallback behind one typed contract. The full retrieval path combines exact-term, BM25 lexical, and vector candidates, then applies rank fusion, authority/freshness rules, bounded reranking, and parent expansion. The Postgres fallback combines normalized semantic and full-text scores, preserving scope and citations.
+The hybrid retrieval service supports OpenSearch evidence search and the Postgres retrieval fallback behind one typed contract. The current OpenSearch path combines BM25 lexical and vector candidates with reciprocal rank fusion, then applies authoritative Postgres validation and parent expansion. The Postgres fallback combines normalized semantic and full-text scores, preserving scope and citations. A cross-encoder reranker remains a measured future option.
 
 Postgres fallback flow:
 

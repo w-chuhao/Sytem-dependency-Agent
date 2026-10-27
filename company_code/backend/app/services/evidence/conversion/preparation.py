@@ -50,7 +50,7 @@ class DocumentPreparationService:
             "threads": getattr(settings, "docling_num_threads", 2), "device": "cpu",
             "ocr": True, "tables": True, "remoteServices": False}
         options_hash = hashlib.sha256(json.dumps(conversion_options, sort_keys=True).encode()).hexdigest()[:16]
-        fingerprint = f"docling-{options_hash}-normalizer-1-{settings.evidence_chunk_token_target}-{settings.evidence_chunk_token_overlap}"
+        fingerprint = f"docling-{options_hash}-normalizer-{DoclingNormalizer.VERSION}-{settings.evidence_chunk_token_target}-{settings.evidence_chunk_token_overlap}"
         document = self.artifacts.read(source, fingerprint)
         if document is None:
             path = Path(source["storage_path"])

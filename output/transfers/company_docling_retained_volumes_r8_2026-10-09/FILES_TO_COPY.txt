@@ -1,0 +1,6 @@
+compose.yaml
+scripts/company/docling_runtime/setup.py
+scripts/company/docling_runtime/database_clear.py
+infra/sql/Dockerfile
+infra/sql/postgres-entrypoint.sh
+infra/sql/.dockerignore

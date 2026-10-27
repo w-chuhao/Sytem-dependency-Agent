@@ -1,0 +1,11 @@
+Extract all files directly into /home/coder/projects/TRIAL_DIR.
+
+Run this ONE command:
+
+bash "$HOME/projects/TRIAL_DIR/start_trial.sh"
+
+Packages/caches go into /tmp automatically. No JSON renaming is needed.
+Expected: Torch CPU calculation and MD/HTML/DOCX conversion PASS.
+PDF/OCR NOT TESTED is expected without model files.
+If installation fails, send the last error lines with credentials removed.
+See README.md for resuming an install and optional PDF tests.

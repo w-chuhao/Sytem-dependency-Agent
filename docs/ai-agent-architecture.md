@@ -2,7 +2,7 @@
 
 This is a routing index for AI, tool-use, memory, and retrieval architecture. Read only the chapter that matches the task.
 
-For current request flow, start with [structure.md](../structure.md). For future platform context, use [docs/future-architecture.md](future-architecture.md). For Plan B RAG details, use [docs/rag-plan-b-without-opensearch.md](rag-plan-b-without-opensearch.md).
+For current request flow, start with [structure.md](../structure.md). For future platform context, use [docs/future-architecture.md](future-architecture.md). For the current OpenSearch evidence workflow, use [docs/app/opensearch-trial.md](app/opensearch-trial.md); for its Postgres fallback, use [docs/rag-plan-b-without-opensearch.md](rag-plan-b-without-opensearch.md).
 
 | Topic | Read |
 | --- | --- |

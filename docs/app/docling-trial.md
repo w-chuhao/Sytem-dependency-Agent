@@ -1,5 +1,10 @@
 # Docling trial on v6
 
+For the current candidate's grouping, heading filtering and preparation-version
+behavior, see [evidence content quality](evidence-content-quality.md).
+
+For the company Linux/Coder host runtime under `/tmp`, use [temporary Docling setup and recovery](../../handover/setup-instructions/04-temporary-docling.md). That runtime has its own authenticated manager, version and offline-model lifecycle; the container commands below describe the local stack.
+
 Docling is the default converter for newly uploaded PDF, DOCX, PPTX, Markdown,
 HTML, PNG, JPG, and JPEG documents. TXT keeps lightweight text normalization.
 Event/metric CSV and JSON retain their structured validation and ingestion.

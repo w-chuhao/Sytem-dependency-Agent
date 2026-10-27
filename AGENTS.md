@@ -20,6 +20,8 @@ agents do not spend tokens on long background docs unless a task needs them.
   repositories, Postgres repositories, Gemini model access,
   LangGraph/LangChain graph chat, long-term memory pipeline services, Telegram
   adapters, and tests under `backend/tests`.
+- Evidence search: OpenSearch is the primary uploaded-document retrieval path
+  when configured; Postgres remains authoritative and provides fallback search.
 - Graph storage: Neo4j using `System` nodes identified by `systemId` and
   directed `AFFECTS` relationships with properties such as `protocol` and
   `propagate`.
@@ -75,12 +77,12 @@ agents do not spend tokens on long background docs unless a task needs them.
 - Keep model-generated database queries out of the execution path. AI should
   choose from approved tools; backend code should own query construction and
   execution.
-- Future OpenSearch, log, metric, incident, ticket, runbook, and memory
-  retrieval should follow the same tool contract: the model selects approved
+- Current OpenSearch evidence search and future log, metric, incident, ticket,
+  runbook, and memory retrieval should follow the same tool contract: the model selects approved
   tools and structured parameters, while backend services build and execute the
   actual query.
-- Treat OpenSearch as the future large-scale operational evidence search layer
-  when infrastructure is available. Treat Docling as a future backend-owned
+- Treat OpenSearch as the current rebuildable search projection for uploaded
+  evidence and the future large-scale operational evidence layer. Treat Docling as a backend-owned
   document-conversion option for layout, table, and OCR-sensitive sources;
   retain lightweight native extraction as a tested fallback.
 - Keep Postgres authoritative for session state, shared durable long-term

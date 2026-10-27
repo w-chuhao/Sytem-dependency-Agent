@@ -1,0 +1,39 @@
+R29 verification — October 22, 2026
+
+Local source: 92 passed.
+  test_evidence_content_quality.py, test_docling_conversion.py,
+  test_evidence_document_rag.py, test_opensearch_evidence_trial.py,
+  test_evidence_chunk_hierarchy.py, test_evidence_service.py.
+
+Company snapshot source: 90 passed, 6 skipped.
+  Content quality, conversion, document retrieval, evidence service, and
+  company Python/HTTP converter contracts. Skips require an optional real
+  Docling runtime/dependencies, not available in this verification environment.
+
+Reconstructed company application with R22-R28 prerequisites and exact R29
+production files: 104 passed, 6 skipped. Includes OpenSearch/RRF hydration,
+Postgres scope/filter mapping, fallback, parent chunks, section confirmation,
+conversion artifact reuse, Python/HTTP converter selection, new version
+invalidation, structural filtering and grouped provenance. Old snapshot test
+fixtures were extended with the existing R22 parent repository contract.
+
+New regressions cover:
+- Heading prefixes masking a standalone report title.
+- Short ownership, status and restart facts remaining eligible.
+- One coherent resolution group retaining four fact origins.
+- Isolated dates/times and field labels joining adjacent prose.
+- PDF-page and slide boundaries remaining separate.
+- Word-aligned overlap and bounded, sentence-aware splitting.
+- Postgres and OpenSearch candidate filtering and fixed final limits.
+- Exact duplicate suppression within one source/location only.
+- Equal actions in different incidents retaining their citations.
+- Preparation fingerprint invalidation when normalizer version changes.
+
+Package hashes, syntax, company provider restrictions, narrow file scope and
+ZIP member contents are checked by preflight.py and the packaging verification.
+No tests, private cases, report/cache files, original documents, settings,
+credentials, dependencies or JSON members are packaged.
+
+No live company deployment, production model calls, OpenSearch server, database,
+Docling engine conversion or full 24-case benchmark was performed. These checks
+do not establish an improvement over 6/24 or resolve the separate AI judge error.

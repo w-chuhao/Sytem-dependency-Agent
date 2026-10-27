@@ -19,18 +19,16 @@ Roadmap items:
   Embedding generation is owned by backend services that call the chosen
   embedding model provider and write vectors to Postgres; `pgai` is not part of
   the project direction.
-- Add OpenSearch as the large-scale operational evidence search backend when
-  the product starts ingesting runbooks, incidents, tickets, logs, alert
-  records, and investigation documents that need hybrid keyword/vector search
-  and filtering.
+- Extend the current uploaded-document OpenSearch search layer to runbooks,
+  incidents, tickets, logs, alert records, and investigation artifacts when
+  those sources are ingested.
 - If OpenSearch is not available, use the Plan B retrieval path: store compact
   runbook, incident, investigation, Loki finding, and Prometheus finding
   summaries in Postgres; index them with Postgres full-text search and
   `pgvector`; keep raw logs in Loki and raw metrics in Prometheus.
-- Keep the existing Postgres plus `pgvector` long-term memory retrieval path as
-  the near-term memory implementation. OpenSearch should be added first for
-  operational evidence such as runbooks, incident notes, reports, alerts, logs,
-  and log summaries.
+- Keep the existing Postgres plus `pgvector` long-term memory retrieval path.
+  The current OpenSearch slice indexes uploaded evidence; other operational
+  evidence sources and any memory projection remain roadmap work.
 - If unified search across operational evidence and long-term memory becomes
   useful later, index selected long-term memories as a rebuildable
   `memory_chunks` search projection keyed back to Postgres memory IDs. Do not
@@ -52,7 +50,7 @@ Use OpenSearch for high-volume or text-heavy operational evidence such as
 runbook chunks, incident documents, tickets, log events or log summaries, and
 searchable investigation artifacts. OpenSearch may also hold a derived
 search/vector copy of selected long-term memory records later, but that
-projection should not be part of the first OpenSearch slice while the current
+projection is outside the current OpenSearch slice while the existing
 Postgres/pgvector memory retrieval works well. Neo4j remains the source of
 truth for dependency relationships.
 

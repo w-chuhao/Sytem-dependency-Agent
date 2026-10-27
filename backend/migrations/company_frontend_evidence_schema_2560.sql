@@ -73,9 +73,19 @@ CREATE TABLE IF NOT EXISTS evidence_ingestion_jobs (
     completed_at TIMESTAMPTZ
 );
 
+CREATE TABLE IF NOT EXISTS evidence_chunk_parents (
+    id UUID PRIMARY KEY,
+    source_id UUID NOT NULL REFERENCES evidence_sources(id) ON DELETE CASCADE,
+    parent_index INTEGER NOT NULL,
+    parent_text TEXT NOT NULL,
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    UNIQUE (source_id, parent_index)
+);
+
 CREATE TABLE IF NOT EXISTS evidence_chunks (
     id UUID PRIMARY KEY,
     source_id UUID NOT NULL REFERENCES evidence_sources(id) ON DELETE CASCADE,
+    parent_id UUID REFERENCES evidence_chunk_parents(id) ON DELETE SET NULL,
     chunk_index INTEGER NOT NULL,
     chunk_text TEXT NOT NULL,
     citation_label TEXT NOT NULL,
@@ -141,6 +151,7 @@ CREATE TABLE IF NOT EXISTS long_term_memory_evidence_links (
 CREATE INDEX IF NOT EXISTS idx_evidence_sources_scope_category ON evidence_sources(scope_id, category_id, status);
 CREATE INDEX IF NOT EXISTS idx_evidence_jobs_status ON evidence_ingestion_jobs(status, updated_at);
 CREATE INDEX IF NOT EXISTS idx_evidence_chunks_source ON evidence_chunks(source_id, chunk_index);
+CREATE INDEX IF NOT EXISTS idx_evidence_chunks_parent ON evidence_chunks(parent_id, chunk_index);
 CREATE INDEX IF NOT EXISTS idx_evidence_chunks_search ON evidence_chunks USING GIN(search_vector);
 CREATE INDEX IF NOT EXISTS idx_evidence_chunks_embedding ON evidence_chunks USING hnsw (embedding halfvec_cosine_ops);
 CREATE INDEX IF NOT EXISTS idx_evidence_events_source_time ON evidence_events(source_id, occurred_at DESC);

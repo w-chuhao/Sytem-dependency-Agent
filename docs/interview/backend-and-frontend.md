@@ -304,7 +304,7 @@ Postgres is a strong fit because those records need transactions, explicit lifec
 
 ## Search and observability responsibilities
 
-OpenSearch is the scalable search engine for rebuildable Gold evidence projections. It combines lexical/BM25 and vector candidates with exact operational terms, metadata filters, rank fusion, and bounded reranking. Postgres still owns source identity, access scope, lifecycle, ingestion jobs, and reviewed memories.
+OpenSearch is the scalable search engine for rebuildable Gold evidence projections. The current uploaded-evidence path combines BM25 and vector candidates with metadata filters and reciprocal rank fusion. Postgres still owns source identity, access scope, lifecycle, ingestion jobs, citation text, and reviewed memories. A cross-encoder reranker has not been added.
 
 Prometheus stores raw metrics and Loki stores raw logs. Backend tools query bounded time windows and return compact findings with the original query and source references. Kubernetes discovery supplies workload identity and ownership context; it does not turn a text mention into an authoritative dependency automatically.
 

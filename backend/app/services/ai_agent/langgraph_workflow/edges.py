@@ -7,6 +7,10 @@ from ..workflow_state import AgentState
 class LangGraphWorkflowEdgeMixin:
     """Transition helpers for the compiled LangGraph workflow."""
 
+    def _should_start_with_evidence(self, state: AgentState) -> str:
+        """Execute backend-required knowledge search before the agent's first choice."""
+        return "tools" if state.get("status") == "tool_call" else "ai_agent"
+
     # Decides the next LangGraph edge after the agent response.
     def _should_continue_after_ai_agent(self, state: AgentState) -> str:
         """Route an AI agent action to tools, reasoning, or a safe terminal state."""

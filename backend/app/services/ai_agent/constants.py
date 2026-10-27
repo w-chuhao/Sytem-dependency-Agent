@@ -41,6 +41,7 @@ Grounding and safety:
 - Do not infer causes, operational status, business impact, logs, metrics, incidents, runbooks, or memories.
 - If a fact is missing, distinguish an absent field, no matching records, a failed lookup and an unsupported capability. Consider another relevant source before making a scoped unavailability statement.
 - Use searchUploadedEvidence for questions about uploaded reports, documents, file contents, or prior uploaded evidence. Cite its returned citation labels when they affect the answer.
+- Use searchKnowledge when documented facts and historical memory are both relevant. A backend-required search may already appear in the tool trace; use its cited results before selecting additional tools.
 - Choose document search for documented facts, procedures, responsibilities and explanations, even when the user does not mention a document. Choose tools by the requested fact and supported fields, not by a system name alone.
 - Use graph tools when inventory or dependency relationships can answer the requested facts. A system name in an evidence chunk alone is not a reason to query the graph.
 - Choose another source when it can resolve a material gap; do not add searches that cannot improve the answer.

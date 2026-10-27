@@ -3,12 +3,19 @@
 This is the maintained source of truth for company-transfer revision families.
 It is not a replacement for archive READMEs or the live checkout.
 
-As of October 13, 2026, transfer storage is extracted-only at the user's
+October 20 runtime status: [the latest shared-search trace](current-session-2026-10-20.md)
+reports OpenSearch for both document and memory retrieval without fallback. This
+verifies that request's R23-style behavior, not exact application of every R24
+file or worker setting. Historical package checks below keep their original
+provenance; this context update creates no new revision or archive.
+
+As of October 13, 2026, historical transfer storage is extracted-only at the user's
 request. The historical `.zip` names in this ledger identify revisions;
 read the corresponding folder under `output/transfers/`. Consult
 `output/transfers/archive-extraction-audit-2026-10-05.json` for historical
 extractions and `output/transfers/zip-removal-audit-2026-10-13.json` for the
 21 later ZIPs removed after path-and-hash comparison with retained folders.
+New explicitly requested transfer ZIPs may accompany their loose folders.
 
 ## Revision rule
 
@@ -38,6 +45,22 @@ forward only when they are tightly coupled and necessary for the new change to
 work, and explain that inclusion in the README.
 
 ## Current revision families
+
+### CSV import preview pagination
+
+- `R1` (current independent frontend overlay, 2026-10-20):
+  `company_csv_import_preview_pagination_r1_2026-10-20.zip` and matching folder.
+  Three production files add five-row, issue-first pagination to the existing
+  editable CSV preview, retaining original row numbers, parent-owned edits and
+  CSV apply order. This is not cumulative and has no earlier family revisions
+  incorporated or required; the existing editable CSV flow is its prerequisite.
+  Historical evidence-import R1–R3 and graph-workspace R1–R2 are separate;
+  their panels/styles are not replaced. FILES_TO_COPY.txt, baseline/integrity
+  hashes, read-only preflight and file-first staging instructions are included.
+  Tests remain local and in company_code/, outside the ZIP. No backend,
+  settings, dependencies, JSON members, secrets or data are included.
+  Local build/typecheck and frontend tests passed. Company source matches the
+  tested local files; live deployment/browser verification remains unperformed.
 
 ### Session JSON serialization
 
@@ -429,6 +452,154 @@ the production rebuild/record clearing is still planned.
   Package transport uses staging outside the checkout and individual file
   comparison/copy. Live company deployment and quality remain unverified.
 
+- `R20` (OpenSearch search and parent/child passage transfer):
+  `company_evidence_opensearch_parent_chunks_r20_2026-10-14.zip` and matching
+  folder. Additive, non-cumulative overlay requiring evidence R5–R19,
+  AI-agent orchestration R6 and Docling R9/R10 or verified equivalents. Eleven
+  production files add parent passages and backfill, OpenSearch BM25
+  plus filtered vector candidate search with RRF, Postgres scope recheck and
+  fallback. Company provider-neutral config, multi-source memory behavior and
+  R6 operational queries are preserved. Includes one additive SQL migration,
+  read-only preflight, hash manifest and staged file-first deployment README;
+  no dependencies, server deployment, tests, private cases, secrets or data.
+  Local focused evidence tests passed; offline company overlay was exercised.
+  Live company deployment and OpenSearch quality remain unverified.
+
+- `R21` (OpenSearch server in the main Compose file; amended October 16 before deployment):
+  `company_evidence_opensearch_runtime_r21_2026-10-14.zip` and matching
+  folder. This amended ZIP supersedes the earlier R21 optional-overlay ZIP,
+  which the user says was not applied. Additive, non-cumulative deployment
+  transfer requiring R20 and its evidence/AI-agent/Docling baseline. The
+  implementation uses the stable index name `evidence-chunks-v1`. Two
+  production files supply the company's complete `compose.yaml` with the
+  pinned user-shown Nexus Docker-group OpenSearch server image `3.6.0`, a new
+  external index-data volume, loopback HTTPS/verified-CA settings for backend
+  and evidence-worker, and a private runtime-file exclusion. All six existing
+  services, Docling runtime variables, four data volumes and backend Dockerfile
+  are preserved. Preflight requires the live Compose baseline to match the
+  snapshot before whole-file copying; otherwise R21 changes must be merged.
+  README covers private password, capacity, CA extraction, backfill, comparison
+  and rollback. No image, dependencies, credentials, certificates, tests or
+  data are bundled; live Nexus pull and Coder startup are unverified.
+
+- `R22` (current single-ZIP cumulative OpenSearch implementation):
+  `company_evidence_opensearch_single_compose_r22_2026-10-16.zip` and matching
+  folder. Incorporates all eleven R20 production paths and the two R21
+  production paths, so R20/R21 do not need separate installation. Its main
+  Compose file removes R21's root-`.env` override of
+  `EVIDENCE_SEARCH_BACKEND`; retrieval selection now lives in private
+  `backend/.env`. The user confirmed AI-agent R6 is already applied. Evidence
+  R5–R19 and Docling R9/R10 (or equivalent behavior) remain prerequisites.
+  The additive SQL migration, backend/worker code, Nexus OpenSearch service,
+  external index volume, runtime CA mount, README, manifest, and read-only
+  preflight are included. No secrets, dependencies, image, tests or data are
+  bundled. The user reports that the OpenSearch image builds on the company
+  machine, and later logs show its node reaching green. The captured chat used
+  long-term memory without `searchUploadedEvidence`; effective backend
+  environment, CA trust, `evidence-chunks-v1` population,
+  backfill/reingestion, and retrieval quality remain unverified.
+
+- `R23` (additive shared knowledge search):
+  `company_shared_knowledge_search_r23_2026-10-19.zip` and matching folder.
+  Requires evidence R5–R19 and R22 (which incorporates R20/R21), AI-agent
+  R1–R6, and Docling R9/R10 or equivalent merged state. Nineteen production
+  Python paths add an active-memory OpenSearch projection, Postgres-checked
+  shared document/memory search and API, and a backend-required chat tool for
+  documented/historical questions. R23 is not cumulative, changes no schema or
+  volumes, and preserves the R22 company evidence baseline and R6 agent source.
+  Summary drafts remain unpersisted until explicit promotion. Offline syntax
+  checks passed; live deployment, index population, and pytest remain unverified.
+
+- `R24` (additive shared-search import and worker hotfix):
+  `company_shared_knowledge_search_hotfix_r24_2026-10-19.zip` and matching
+  folder. Requires R23 and its earlier prerequisites; it is not cumulative.
+  The two production paths make the evidence package export lazy to break the
+  memory-backfill import cycle and add OpenSearch settings plus the CA-file
+  mount to `memory-worker` in the R22-based Compose file. The user-provided
+  live traceback proves the import cycle; the R22 Compose baseline proves the
+  worker configuration gap. Compare and merge newer live Compose edits before
+  copying. No source data, tests, secrets, migrations, or volumes are included.
+  Offline syntax/integrity checks passed; live rollout remains unverified.
+
+- `R25` (document-retrieval answer-hit evaluator):
+  `company_evidence_rag_answer_hit_r25_2026-10-20.zip` and matching folder.
+  Narrow, non-cumulative overlay requiring R5–R19, R22 (incorporating R20/R21),
+  R23/R24 and their AI-agent/Docling prerequisites, or verified equivalent
+  merged state. Four changed evaluator modules plus one new evaluator adapter
+  add report v20, Answer Hit at supported 1/3/5/10 cutoffs, first complete-answer
+  prefix rank, answer reciprocal rank, ID hits and backend/fallback/latency
+  diagnostics. Maximum ten; default five. Keeps document-only search, existing
+  ranking/filters and stricter company validation, with no text-client or
+  ingestion-client construction. No app service, provider, configuration,
+  Compose, schema, data or index change. Tests stay in company_code outside the
+  ZIP. FILES_TO_COPY.txt, package/baseline hashes, stdlib preflight and staged
+  file-first instructions are included. 50 focused tests pass, two private/live
+  checks skip. Preparation does not establish live deployment or accuracy.
+
+- `R26` (compact early-stop retrieval report):
+  `company_evidence_rag_compact_report_r26_2026-10-21.zip` and matching folder.
+  Three-file additive, non-cumulative overlay requiring R25 and its earlier
+  prerequisites. Report v21 defaults to one top-ten search and compact results:
+  a hit reports its first complete-answer rank; a miss reports checked ranks
+  and missing phrases. Checks stop at the first complete phrase hit. No search
+  retries, backend ranking changes, or additional model calls. Verbose mode
+  retains full metrics/passages. A configured report path now suppresses console
+  report output while errors go to stderr. Local tests: 56 passed, two skipped;
+  company tests: 62 passed, two skipped. Tests stay outside the ZIP. Package
+  includes FILES_TO_COPY.txt, baseline/package hashes and stdlib preflight.
+  No live company deployment or accuracy result is established; R25 is retained.
+
+- `R27` (optional AI precision and compact quality scores):
+  `company_evidence_rag_ai_judge_r27_2026-10-22.zip` and matching loose folder.
+  Ten-file additive, non-cumulative overlay requiring R26/R25 and their earlier
+  evidence R5–R19, R22 (incorporating R20/R21), R23/R24, AI-agent R1–R6 and
+  Docling R9/R10 baseline, or verified equivalent merged state. Report v22 adds
+  coverage, answer MRR and separate human-reviewed/optional AI precision.
+  The opt-in judge uses the existing configured verifier, batches of five,
+  strict identity/quote validation and private cache/detail sidecars. Cases
+  remain unchanged. One bounded search and compact hit ranks are retained.
+  The company text-client file adds an evaluation JSON purpose and per-instance
+  quiet logging; provider routing/settings remain unchanged. No tests, private
+  data, dependencies, configuration, deployment files or JSON members packaged.
+  Includes FILES_TO_COPY.txt, baseline/integrity hashes, stdlib preflight and
+  staged compare/copy/rebuild instructions. Local: 101 passed; company: 107
+  passed; two private/live checks skip in each. Earlier archives are unchanged.
+  Live provider quality and company rollout remain unverified.
+
+- `R28` (compact label-only AI relevance judging):
+  `company_evidence_rag_compact_judge_r28_2026-10-22.zip` and matching folder.
+  Two-file additive, non-cumulative overlay requiring R27 and its entire
+  R26/R25, evidence R5–R19, R22 (incorporating R20/R21), R23/R24, AI-agent
+  R1–R6 and Docling R9/R10 baseline, or verified equivalent merged state.
+  Removes the evaluator's hardcoded output budget so the existing company
+  client applies the configured verifier limit. Keeps five-passage batches
+  and top-ten precision, with short batch IDs and labels only, no reasons or
+  quotes. New rubric keys retain but isolate old cached judgments. Known
+  truncation is recorded as output_truncated. Cases, human/deterministic
+  metrics and report v22 remain compatible. Only relevance contract/service
+  are deployed; no model/client/configuration/dependency change is packaged.
+  Includes FILES_TO_COPY.txt, baseline/integrity hashes, stdlib preflight,
+  staged compare/copy/rebuild instructions and a one-case smoke command.
+  110 local and 116 company tests pass; two private/live checks skip in each.
+  Tests and private data remain outside the ZIP. Earlier archives are unchanged.
+  User logs establish a prior R27 truncation; R28 live success is unverified.
+
+- `R29` (ingestion and retrieval content quality, 2026-10-22):
+  [loose transfer](../../output/transfers/company_evidence_content_quality_r29_2026-10-22/README.md)
+  and matching ZIP. Five production files add body-aware structural filtering,
+  query-sensitive date/time filtering, conservative duplicate suppression,
+  grouped Docling prose, recovery of conventional plain report headings,
+  complete element provenance, sentence-aware splitting and whole-word overlap.
+  Normalizer version 2 changes new preparation fingerprints. Company Python/HTTP
+  converter selection/options remain; packaged retrieval extends R23 rather
+  than the snapshot's older Postgres-only implementation. Additive and not
+  cumulative: requires evidence R5–R19, R22 (R20/R21), R23/R24, AI-agent R1–R6,
+  Docling R9/R10 or equivalent merged behavior. R25–R28 evaluator files are
+  preserved and not incorporated; use them for comparison. No schema/index,
+  dependency, model or automatic data mutation. Tests remain outside transfer;
+  see its VERIFICATION.txt for counts and skipped live checks. Existing-source
+  reuse and controlled reprocessing limits are explicit. Not deployed live.
+
 ### Qwen3 consolidated fresh-database schema
 
 - `R1` (current):
@@ -525,6 +696,24 @@ the production rebuild/record clearing is still planned.
   company Nexus Dockerfile, direct Cypher Shell wrapper, deployment preflight,
   and complete new-machine instructions. It contains no secrets, database
   contents, application code, migrations, or tests.
+
+### Company handover and environment examples
+
+- `R1` (new independent documentation/template family, 2026-10-20):
+  `company_handover_env_examples_r1_2026-10-20.zip` and matching loose folder.
+  Includes the complete current `handover/`, the existing company-specific
+  `AGENTS.md` at repository root, and placeholder-only root/backend/frontend/SQL
+  and generated-Docling-reference environment examples. No prior revisions in
+  this family are incorporated or required; this is not a cumulative application
+  release and contains no production application code or earlier runtime fixes.
+  The setup describes the R22/R23/R24 and Docling R9/R10 context; compatible live
+  source/private infrastructure remains required to run those features.
+  `COPY_TO_REPO/`, an exact `FILES_TO_COPY.txt`, SHA256 manifest, read-only preflight
+  and staged compare/copy instructions are included. Documentation and examples
+  are explicitly requested deployment paths. No private env files, certificates,
+  tests, JSON members, credentials, data or model weights are packaged. Applying
+  docs/examples alone needs no service rebuild/restart. Live deployment is not
+  performed by this handover packaging task.
 
 ## Historical material
 

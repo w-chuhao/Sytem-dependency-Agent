@@ -198,9 +198,10 @@ getFullGraph
 Future tools should prefer flexible typed query schemas over one-off tools for
 every question variant. For example, a future graph query tool may accept
 validated filters such as direction, max depth, protocols, tiers, owner domains,
-and whether only propagating edges should be followed. Future OpenSearch tools
-should similarly accept source types, time ranges, system IDs, severity/status,
-tags, and limits, while backend code owns the OpenSearch DSL.
+and whether only propagating edges should be followed. The current uploaded-
+evidence OpenSearch path accepts validated scope, system, source, metadata, and
+limit parameters behind `searchUploadedEvidence`. Future OpenSearch source
+families should likewise use typed filters while backend code owns the DSL.
 
 Memory tools:
 
@@ -216,6 +217,12 @@ memory coordinator validates proposals before any session state write.
 `proposeLongTermMemory` creates governed memory proposals that must pass backend
 validation and review/pipeline processing before becoming trusted recall
 context.
+
+Memory recall does not pass through OpenSearch. The agent may call
+`recallLongTermMemory`, `searchUploadedEvidence`, both, or neither according to
+the evidence plan. A completed chat response proves only that the chosen path
+completed; confirm OpenSearch use from the evidence tool trace and returned
+retrieval diagnostics.
 
 Graph chat remains read-only for Neo4j dependency data.
 

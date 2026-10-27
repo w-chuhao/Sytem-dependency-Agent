@@ -1,0 +1,28 @@
+# Optional local CPU server. Set DOCLING_IMAGE to an approved internal mirror.
+# Exclude this file when using an existing internal Docling endpoint.
+version: "3.9"
+services:
+  docling:
+    container_name: docling
+    image: "${DOCLING_IMAGE}"
+    network_mode: host
+    environment:
+      UVICORN_HOST: "127.0.0.1"
+      UVICORN_PORT: "5001"
+      DOCLING_SERVE_ENABLE_UI: "false"
+      DOCLING_SERVE_ENG_LOC_NUM_WORKERS: "1"
+      DOCLING_SERVE_MAX_NUM_PAGES: "200"
+      DOCLING_SERVE_MAX_FILE_SIZE: "10000000"
+      DOCLING_SERVE_MAX_DOCUMENT_TIMEOUT: "600"
+      DOCLING_SERVE_MAX_SYNC_WAIT: "600"
+      DOCLING_NUM_THREADS: "2"
+      HF_HUB_OFFLINE: "1"
+    # The approved mirror must retain the pinned CPU image's bundled models.
+    # Avoid mounting over them: that would duplicate weights into a volume.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 120s
+    restart: unless-stopped

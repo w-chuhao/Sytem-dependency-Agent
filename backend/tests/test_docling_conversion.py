@@ -102,7 +102,7 @@ def test_saved_conversion_enforces_scope_and_selected_sections(tmp_path):
 
 class Repository:
     def __init__(self):
-        self.sources, self.jobs, self.chunks, self.systems = {}, {}, [], {}
+        self.sources, self.jobs, self.chunks, self.parents, self.systems = {}, {}, [], [], {}
     def category(self, slug): return {"id": slug}
     def reusable_source(self, scope, checksum): return None
     def create_preparation(self, source, job_id):
@@ -130,6 +130,7 @@ class Repository:
         self.jobs[job_id] = job
         return job
     def insert_chunks(self, chunks): self.chunks.extend(chunks)
+    def insert_chunk_parents(self, parents): self.parents.extend(parents)
     fail_job = EvidenceRepository.fail_job
 
 
@@ -165,6 +166,9 @@ def test_preparation_is_reused_for_indexing_and_does_not_index_before_confirmati
     job = next(job for job in service.repository.jobs.values() if str(job["id"]) == confirmed["jobId"])
     result = service._process_job(job)
     assert result["status"] == "completed"
+    assert service.repository.parents
+    assert all(chunk.get("parent_id") in {parent["id"] for parent in service.repository.parents}
+               for chunk in service.repository.chunks if chunk["metadata"].get("chunkType") != "document_profile")
     assert source["status"] == "active"
     assert service.repository.chunks
     assert len(calls) == 1
@@ -172,6 +176,21 @@ def test_preparation_is_reused_for_indexing_and_does_not_index_before_confirmati
     service._generate_draft_stage = lambda *args: {"summary": "Saved evidence"}
     assert service.draft_memory(str(source["id"]), scope_id="team")["summary"] == "Saved evidence"
     assert len(calls) == 1
+
+
+def test_preparation_invalidates_cached_chunks_when_normalizer_version_changes(tmp_path, monkeypatch):
+    service = build_service(tmp_path)
+    calls = []
+    monkeypatch.setattr(DoclingClient, "convert", lambda *args: calls.append(True) or document())
+    queued = service.preview_upload(user_id="user", scope_id="team", category_slug="", filename="runbook.md", content_type="", content=b"runbook")
+    source = service.repository.sources[UUID(queued["sourceId"])]
+    job = service.repository.jobs[UUID(queued["jobId"])]
+    preparation = DocumentPreparationService(service)
+    preparation.process(job, source)
+    monkeypatch.setattr(DoclingNormalizer, "VERSION", DoclingNormalizer.VERSION + 1)
+    preparation.process(job, source)
+    assert len(calls) == 2
+    assert source["metadata"]["conversion"]["normalizerVersion"] == DoclingNormalizer.VERSION
 
 
 def test_docx_section_confirmation_preserves_selected_content_and_properties(tmp_path, monkeypatch):
@@ -199,6 +218,7 @@ def test_docx_section_confirmation_preserves_selected_content_and_properties(tmp
     ])
     child_job = service.repository.jobs[UUID(confirmed["children"][0]["jobId"])]
     assert service._process_job(child_job)["status"] == "completed"
+    assert all(parent["metadata"]["sectionId"] == "section-2" for parent in service.repository.parents)
     assert all("authorizes" not in chunk["chunk_text"] for chunk in service.repository.chunks)
     assert all(chunk["metadata"]["sectionId"] == "section-2" for chunk in service.repository.chunks)
 

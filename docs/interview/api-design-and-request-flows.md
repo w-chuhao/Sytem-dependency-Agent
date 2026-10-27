@@ -6,6 +6,7 @@ This is a teaching guide for explaining the system in an interview. It connects 
 
 ## Contents
 
+- [Browser routing, Nginx, API requests, and middleware](#browser-routing-nginx-api-requests-and-middleware)
 - [API design: stable contracts over clever endpoints](#api-design-stable-contracts-over-clever-endpoints)
 - [API design interview questions](#api-design-interview-questions)
 - [How the API calls Neo4j](#how-the-api-calls-neo4j)
@@ -19,6 +20,281 @@ This is a teaching guide for explaining the system in an interview. It connects 
 - [One scenario that uses all four paths](#one-scenario-that-uses-all-four-paths)
 - [Compatibility, versioning, and reliability](#compatibility-versioning-and-reliability)
 - [Continue reading](#continue-reading)
+
+## Browser routing, Nginx, API requests, and middleware
+
+### Where each part runs
+
+The current app uses `BrowserRouter`. React runs in the browser, Nginx serves
+the compiled frontend and proxies API requests, and Uvicorn runs FastAPI.
+
+```text
+Browser: http://localhost:8080
+  -> Docker host port 8080 -> frontend container, Nginx port 80
+       -> static HTML, JavaScript, CSS -> browser executes React
+       -> /api/... -> backend container, Uvicorn/FastAPI port 8000
+                       -> route -> service -> repository -> database
+```
+
+In [frontend/Dockerfile](../../frontend/Dockerfile), the Node build stage runs
+`npm ci` and `npm run build`. The runtime stage copies `dist` to
+`/usr/share/nginx/html` in an Nginx image. Node builds the application; it is
+not the deployed frontend server.
+[compose.yaml](../../compose.yaml) maps `8080:80` for the frontend and also
+publishes the backend on port `8000`. The browser normally uses Nginx on
+`8080`; containers can reach the backend using the Compose service name
+`backend`. The browser does not need to resolve that internal hostname.
+
+### BrowserRouter: choosing a screen without a document reload
+
+[App.tsx](../../frontend/src/App.tsx) defines these frontend routes:
+
+| Path | Rendered screen |
+| --- | --- |
+| `/graph` | `GraphWorkspace` |
+| `/import` | `ImportWorkspace` |
+| `/memory-review` | `MemoryReviewWorkspace` |
+| `/` or an unmatched path | Client-side navigation to `/graph` with history replacement |
+
+`BrowserRouter` uses the browser History API. When a user normally clicks a
+`NavLink` in [DashboardShell.tsx](../../frontend/src/components/DashboardShell.tsx),
+React Router updates the address bar and renders the matching component without
+requesting a new HTML document. Back and Forward navigation also work. Screens
+can still make API requests when loading; avoiding a document reload does not
+eliminate network activity.
+
+`<Navigate to="/graph" replace />` is client-side navigation after React loads,
+not an Nginx HTTP redirect. React decides which component to render; it does
+not configure a server endpoint for every screen.
+
+See the [BrowserRouter reference](https://reactrouter.com/api/declarative-routers/BrowserRouter).
+
+### Why refreshing /memory-review needs an Nginx fallback
+
+Opening a direct link or refreshing sends `GET /memory-review` to Nginx before
+React can choose a screen. There is no physical `memory-review` page in `dist`.
+Without server support, that request would normally return a file-not-found
+response even if navigation inside the already-loaded app worked.
+
+[frontend/nginx.conf](../../frontend/nginx.conf) supplies that support:
+
+```nginx
+root /usr/share/nginx/html;
+index index.html;
+
+location / {
+    try_files $uri $uri/ /index.html;
+}
+```
+
+For a normal page GET, Nginx checks for a file at the requested path, then a
+directory, and otherwise internally falls back to `/index.html`. Existing
+JavaScript and CSS files are served directly. For `/memory-review`, the browser
+receives the application HTML while its address remains `/memory-review`.
+After the JavaScript loads, BrowserRouter reads that path and renders memory
+review. This is client-side rendering, not server-side React rendering.
+
+See the [Nginx try_files reference](https://nginx.org/en/docs/http/ngx_http_core_module.html#try_files).
+
+### HashRouter compared with BrowserRouter
+
+| Question | BrowserRouter, used here | HashRouter, alternative |
+| --- | --- | --- |
+| Example URL | `http://localhost:8080/memory-review` | `http://localhost:8080/#/memory-review` |
+| Path sent to server on refresh | `/memory-review` | `/` |
+| Where React reads the screen route | URL path | URL fragment after `#` |
+| Server support for screen deep links | SPA fallback required | Fragment route does not require a fallback |
+
+Browsers do not send the URL fragment to the server. HashRouter is useful on
+static hosts where fallback rules cannot be configured. The current Nginx
+configuration already supports BrowserRouter's clean paths. Switching the
+frontend router would not change `/api/...` endpoint routing.
+
+See the [HashRouter reference](https://reactrouter.com/api/declarative-routers/HashRouter).
+
+### Screen URLs and API URLs have different responsibilities
+
+`/graph` selects the graph screen. `GET /api/graph/full` retrieves its data.
+The frontend API client explicitly makes the data request; BrowserRouter does
+not route `fetch()` calls.
+
+[graphOptions.ts](../../frontend/src/constants/graphOptions.ts) defines:
+
+```ts
+export const API_ROOT = import.meta.env.VITE_API_ROOT || "http://localhost:8000/api";
+export const API_BASE = import.meta.env.VITE_GRAPH_API_BASE || `${API_ROOT}/graph`;
+```
+
+The Docker build and Compose build arguments set `VITE_API_ROOT=/api`. With no
+graph-base override, `GraphApiClient.getFullGraph()` in
+[graphApi.ts](../../frontend/src/api/graphApi.ts) requests `/api/graph/full`.
+The leading slash makes this relative to the current origin, so from
+`http://localhost:8080/graph` the browser calls
+`http://localhost:8080/api/graph/full`.
+
+Vite embeds these values in JavaScript at build time. Changing only the runtime
+environment of the Nginx container does not update an existing frontend bundle.
+In local development, the default instead targets `http://localhost:8000/api`.
+The current [vite.config.ts](../../frontend/vite.config.ts) has no API proxy.
+
+### Nginx reverse proxy and the complete API round trip
+
+The current API location is:
+
+```nginx
+location /api/ {
+    proxy_pass http://backend:8000;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+For `/api/graph/full`, `/api/` is a more specific prefix match than `/`.
+Nginx forwards the HTTP request to `backend:8000` instead of serving React HTML.
+This is reverse proxying: the browser calls Nginx, which makes a separate
+upstream connection and relays the response. It is not an HTTP redirect telling
+the browser to visit the internal backend hostname.
+
+```text
+GraphApiClient.getFullGraph()
+-> fetchJson -> browser GET /api/graph/full
+-> Nginx /api/ proxy -> backend:8000/api/graph/full
+-> Uvicorn -> FastAPI middleware/routing
+-> graph_routes.get_full_graph -> injected GraphService
+-> DependencyGraphService -> Neo4jGraphRepository -> Neo4j
+-> Python dictionaries/lists -> FastAPI JSON response
+-> Nginx -> browser fetchJson -> frontend state and graph rendering
+```
+
+[graph_routes.py](../../backend/app/api/graph_routes.py) combines the router
+prefix `/api/graph` with the handler path `/full`. Routes handle HTTP contracts,
+services own domain behavior, and repositories own database access. For writes,
+the same proxy forwards the method and body: for example, a JSON
+`POST /api/graph/systems` is validated by FastAPI and the service before writing.
+Nginx does not perform that semantic validation or execute database queries.
+
+[fetchJson.ts](../../frontend/src/api/fetchJson.ts) parses successful JSON and
+throws errors for unsuccessful responses. It also rejects successful responses
+with a non-JSON content type, which helps reveal accidental HTML fallback for
+an API request.
+
+The absence of a URI suffix in `proxy_pass http://backend:8000;` preserves
+`/api/graph/full`. Changing it to `proxy_pass http://backend:8000/;` would replace
+the matched `/api/` prefix and send `/graph/full`, which does not match the
+current FastAPI graph route. Query parameters are also forwarded in this
+configuration.
+
+See the [Nginx proxy_pass reference](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_pass).
+
+### Forwarded headers and the health endpoint
+
+| Directive | Role |
+| --- | --- |
+| `proxy_http_version 1.1` | Selects HTTP/1.1 for the upstream connection |
+| `Host $host` | Passes the requested hostname |
+| `X-Real-IP $remote_addr` | Passes the peer IP Nginx sees |
+| `X-Forwarded-For $proxy_add_x_forwarded_for` | Appends that IP to the existing forwarding chain |
+| `X-Forwarded-Proto $scheme` | Passes the scheme Nginx sees |
+
+These headers carry request context. Backend use depends on proxy-header trust
+configuration; forwarding a header does not by itself make every supplied
+value trustworthy. This server block listens on HTTP port `80` and does not
+configure TLS termination.
+
+The separate exact-match location `location = /health` proxies to
+`http://backend:8000/health`. FastAPI returns `{"ok": true}`. This confirms the
+API process responds; the handler does not check database or model readiness.
+
+### Middleware: shared behavior around backend requests
+
+Middleware wraps application request handling. It can inspect a request, pass it
+on, answer early, or modify a response. Typical uses include request logging,
+timing, authentication, and CORS; these examples are not a claim that all are
+installed here.
+
+```text
+Request  -> middleware -> route/dependencies -> service
+Response <- middleware <- route/dependencies <- service
+```
+
+[backend/app/main.py](../../backend/app/main.py) explicitly installs
+`CORSMiddleware`. Nginx is a separate reverse proxy process in front of the
+application; FastAPI middleware runs inside the Python application. Middleware
+also differs from `Depends(get_graph_service)`, which supplies a dependency to
+a route, and from an exception handler, which converts an exception into a
+response. The current app has custom HTTPException and generic-exception
+handlers; request-validation errors follow their separate FastAPI handling.
+
+See the [FastAPI middleware guide](https://fastapi.tiangolo.com/tutorial/middleware/).
+
+### CORS: local development compared with the Nginx deployment
+
+An origin is the combination of scheme, hostname, and port.
+
+| Scenario | Page origin | Browser API destination | Cross-origin? |
+| --- | --- | --- | --- |
+| Typical Vite development | `http://localhost:5173` | `http://localhost:8000/api/...` | Yes, ports differ |
+| Compose through Nginx | `http://localhost:8080` | `http://localhost:8080/api/...` | No |
+
+CORS is a browser-enforced policy controlling script access to cross-origin
+responses. For requests requiring a preflight, such as a cross-origin JSON POST,
+the browser first sends an `OPTIONS` request containing the origin, requested
+method, and requested headers. CORSMiddleware can answer that preflight before
+the endpoint executes and add CORS headers to the actual response. Not every
+cross-origin request needs a preflight; browser rules determine that.
+
+Through Nginx, the internal hop to `backend:8000` does not change the origin
+the browser sees, so normal same-origin API calls do not need CORS permission.
+CORS is not authentication or authorization, and it does not prevent a
+non-browser client from calling the API.
+
+The current configuration is:
+
+```python
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+```
+
+This is a permissive configuration, not a complete setup for credentialed
+cross-origin login. That use case requires explicit trusted origins and
+appropriate method/header settings rather than relying on wildcards.
+
+See the [FastAPI CORS guide](https://fastapi.tiangolo.com/tutorial/cors/).
+
+### Troubleshooting by layer
+
+| Symptom | First thing to check |
+| --- | --- |
+| Screen works through navigation but refresh returns 404 | SPA fallback and deployed Nginx configuration |
+| API client receives HTML instead of JSON | API base URL and whether the request reached the `/api/` location |
+| Backend gets `/graph/full` instead of `/api/graph/full` | URI suffix/trailing slash in `proxy_pass` |
+| Nginx returns 502 | Backend availability, service hostname, network, and listening port |
+| Browser reports a CORS error in development | Actual frontend origin, backend CORS response, and preflight result |
+| API still uses the old host after an environment change | Frontend build-time Vite values; rebuild and redeploy the bundle |
+
+The frontend wildcard route sends unknown screen paths to `/graph` after React
+loads. Unknown `/api/...` paths stay in the backend proxy path and normally
+produce an API 404; they should not be converted to successful React pages.
+
+### Interview-ready explanation
+
+> We deploy a React single-page application behind Nginx. BrowserRouter selects
+> the screen using the URL and browser history. Nginx serves the built assets
+> and falls back to index.html for frontend routes, so direct visits and
+> refreshes work. Requests under /api are reverse-proxied to FastAPI with the
+> path preserved. FastAPI routes delegate to services and repositories, then
+> return structured JSON. Backend middleware applies shared behavior such as
+> CORS, which matters during local development when the frontend and backend
+> use different origins. In the container deployment, the relative /api URL
+> keeps browser requests on the same origin.
 
 ## API design: stable contracts over clever endpoints
 
@@ -1168,8 +1444,10 @@ request contains a structured query:
 
 The backend embeds the question, applies scope and metadata filters, retrieves
 exact-term, lexical, and vector candidates through the evidence-search adapter,
-and returns bounded results with citations. OpenSearch uses rank fusion and
-bounded reranking; the Postgres fallback uses normalized weighted scores.
+and returns bounded results with citations. OpenSearch currently uses
+reciprocal rank fusion followed by Postgres authorization/lifecycle validation;
+the Postgres fallback uses normalized weighted scores. Cross-encoder reranking
+remains a future evaluation item.
 
 **Actual status and search calls.** The frontend's `getEvidenceJob` calls
 `GET /api/evidence/jobs/{job_id}`. Although the excerpt's TypeScript parameter is

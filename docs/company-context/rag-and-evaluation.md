@@ -1,5 +1,179 @@
 # RAG improvements and evaluation
 
+## October 22 incident diagnosis and R29 content-quality candidate
+
+The user supplied a successful report-v22 R28 one-case smoke result: literal
+answer rank 2, coverage 1, answer MRR 0.5, AI precision 0.4, OpenSearch without
+fallback and no judge/cache errors. A subsequent full run exited 1 with the
+generic judge/cache failure; its detailed cause remains pending diagnostics.
+
+A supplied incident case used a handwritten evaluator query while the
+fresh-session app searched the original question through searchKnowledge.
+The app retrieved restoration/verification passages plus an active memory that
+the document-only evaluator omitted. The evaluator's compound reference sentence
+also differs from the source's separate Resolution facts. Its top ten contained
+heading/date fragments. The source has conflicting closure/stability durations;
+do not silently replace reviewed truth with an AI answer or verifier approval.
+The final app answer text was not included in the trace, so its correctness is
+not independently scored here. Names in supplied excerpts were anonymized.
+
+[R29](../../output/transfers/company_evidence_content_quality_r29_2026-10-22/README.md)
+addresses ingestion/retrieval noise first: known heading prefixes, standalone
+report titles, context-only fragments, conservative same-location duplicates,
+grouped prose and intact overlap. Preparation versioning preserves cached
+selection semantics; identical uploads still reuse old evidence. R29 changes
+no evaluator score, case file, chat routing, provider or stored document. Compare
+retrieval on the unchanged corpus before separately trialing newly prepared
+documents. Semantic fact coverage, app evaluation, reranking and controlled
+existing-source reprocessing remain separate next work. No live R29 deployment
+or improvement over the reported 6/24 hit baseline is claimed.
+
+For the consolidated session decisions, observed R27 failure, R28 verification,
+report-copy behavior and pending one-case company check, start with the
+[October 22 handover](current-session-2026-10-22.md). The compact five-passage,
+label-only approach below is the final choice; the discussed two-passage
+alternative was not implemented.
+
+## October 22 compact AI judging R28 prepared
+
+The user-provided R27 run selected `qwen3-5-122b` and recorded 30 failed model
+batches out of 46, zero cache errors and about eight minutes of judge time.
+A one-batch diagnostic confirmed `finish_reason=length` with the evaluator's
+explicit 4,096-token override; the user reports a configured verifier budget
+of 16,384. This establishes truncation for that diagnostic request, not every
+failed batch or a successful rollout of the fix.
+
+The additive [R28 transfer](../../output/transfers/company_evidence_rag_compact_judge_r28_2026-10-22/README.md)
+requires R27 and replaces only the relevance contract/service. It removes the
+output override and sends compact label-only output with short IDs in batches
+of five, still scoring all top ten. No generated reasons/quotes or quote checks.
+The new `passage-relevance-v2-labels` rubric preserves but does not reuse old
+cache entries; known truncation becomes `output_truncated`. Private case files,
+human precision and deterministic scores remain compatible. 110 local and 116
+company tests pass; two private/live checks skip in each. Use the packaged
+one-case smoke command before another full benchmark. Live model quality and
+company deployment remain unverified.
+
+## October 22 optional AI precision R27 prepared
+
+Report v22 adds compact macro coverage, answer MRR and separate human-reviewed
+and optional AI-estimated precision. One top-ten search and short hit ranks
+remain. AI precision judges all returned passages, even after a phrase hit,
+using the configured verifier in batches of five, with validated evidence
+quotes and private cached judgments. No case edits or new dependencies are
+required. Human labels and deterministic scores remain independent.
+
+The additive [R27 transfer](../../output/transfers/company_evidence_rag_ai_judge_r27_2026-10-22/README.md)
+requires R26/R25 and their documented prerequisites; ten production files,
+including a narrowly adjusted provider-neutral text client, are packaged.
+101 local and 107 company tests pass; two private/live checks skip in each.
+No live model judging, measured AI quality or company rollout is established.
+Earlier evaluator entries below describe historical preparations.
+
+## October 21 compact report R26 prepared
+
+Report v21 defaults to compact per-case results: hit rank, or checked ranks and
+missing phrases. One search returns at most ten passages; the evaluator stops
+reading passage text once all expected phrases have been found. It does not
+retry queries or change backend ranking. Default limit is now ten.
+EVIDENCE_RAG_EVALUATION_VERBOSE=1 retains full reviewed metrics and passage
+diagnostics. With a report path set, the CLI writes only the file while
+execution errors go to stderr. 62 company tests pass; two checks skip.
+The narrow [R26 transfer](../../output/transfers/company_evidence_rag_compact_report_r26_2026-10-21/README.md)
+requires R25 and preserves its company adapter/validation. Existing private
+cases remain supported. This is prepared source, not confirmed live deployment
+or measured semantic accuracy. Earlier R25/v20 entries below are historical.
+
+## October 20 document-only evaluator R25 prepared
+
+The company evaluator now implements report v20 with Answer Hit at available
+1/3/5/10 cutoffs, first complete-answer prefix rank, answer reciprocal rank,
+source/chunk/citation hits, reviewed precision/passage MRR and literal phrase
+coverage. Default five, maximum ten. Complete phrases match inside individual
+passages; distinct phrases may occur in different passages. Missing labels stay
+unscored; negatives are retrieval inspection only. Backend/fallback/latency
+and errors are separate from quality. The old R19 metric proposal below is now
+implemented in this prepared candidate, not confirmed deployed.
+
+The company factory constructs only provider-neutral embeddings and the existing
+EvidenceRetrievalService through an evaluator adapter. It does not construct
+text/ingestion clients, call shared knowledge search, expand parents, run
+LangGraph or generate answers. Existing cases and filters remain supported.
+50 focused tests pass, two private/live checks skip. R25 changes only five
+evaluator production paths; see the
+[file-first transfer guide](../../output/transfers/company_evidence_rag_answer_hit_r25_2026-10-20/README.md).
+The snapshot still predates live R22–R24 application source; those prerequisites
+must be retained. Live rollout and accuracy remain unverified.
+
+## October 20 shared retrieval verified for one request
+
+The latest live `searchKnowledge` trace returned cited document passages and an
+active memory, with `documentBackend: opensearch` and `memoryBackend: opensearch`.
+Document diagnostics show lexical/semantic candidates and RRF; no fallback was
+logged. This supersedes the earlier memory-only routing observation below.
+Postgres remains authoritative; direct `recallLongTermMemory` keeps its existing
+Postgres/pgvector path. See [the dated evidence](current-session-2026-10-20.md).
+
+The user reports completing backfill, but full corpus counts were not supplied.
+Search availability is demonstrated; retrieval quality still needs reviewed cases.
+The first document result was a heading, while the memory contained the detailed
+incident narrative. Check answer-bearing ranks, direct citation support and the
+final answer rather than treating verifier approval as factual validation.
+
+## October 19 shared-search projection repair
+
+R23 adds a separate active-memory OpenSearch projection to the document index,
+while Postgres remains authoritative. Later live logs show the CA-file mount
+being repaired, `evidence-chunks-v1` being created, and the R23 memory backfill
+failing on an import cycle. R24 is a prepared fix; live application and index
+population have not been verified. Use the
+[backfill runbook](../app/opensearch-trial.md#backfill-reingestion-and-postgres-repair)
+to repair missed projections from Postgres. Reingestion does not fix the import
+cycle, and clearing Postgres is not required for projection repair.
+
+## October 19 runtime-log interpretation
+
+The latest captured chat is not an uploaded-evidence retrieval test. Its tool
+trace called `resolveSystemReference` and `recallLongTermMemory`, then returned
+HTTP 200; `searchUploadedEvidence` was absent. That earlier memory-recall tool
+used Postgres/pgvector, so this request neither proves nor disproves OpenSearch
+evidence retrieval. The memory log's `fallback_used: false` is unrelated to the
+OpenSearch/Postgres evidence fallback.
+
+OpenSearch reached green and created a `top_queries-*` index, which establishes
+that the node was operating. It does not establish application indexing because
+the configured evidence index is `evidence-chunks-v1`. Successful ingestion and
+retrieval remain acceptance checks: inspect evidence-worker, verify the evidence
+index document count, call `/api/evidence/search` directly, and require returned
+diagnostics `searchBackend: opensearch` and `rankingMethod: rrf`. See the
+[October 19 handover](current-session-2026-10-19.md).
+
+## October 16 current OpenSearch RAG implementation
+
+Uploaded-document retrieval now uses OpenSearch as the primary search engine
+when configured. The backend issues BM25 and filtered Faiss HNSW vector
+candidate searches, combines the two rankings with reciprocal rank fusion, and
+then rechecks scope, lifecycle, filters, and citation text in Postgres. Postgres
+remains authoritative and provides the comparison/error-fallback path. Parent
+and child passages are stored in Postgres; `getEvidenceContext` expands a
+retrieved child with bounded parent context. Long-term memory remains on
+Postgres/pgvector, and no cross-encoder reranker is implemented yet.
+
+New ingestion writes authoritative Postgres records and projects active chunks
+to OpenSearch whenever an OpenSearch URL is configured. Existing chunks can be
+linked to parents and projected with the two backfill commands supplied by R22.
+If the operator clears the evidence tables and reingests everything instead,
+use a fresh OpenSearch index name because clearing Postgres does not delete
+stale index documents. Evaluate the current OpenSearch path with the same R19
+cases and reviewed answer-bearing ranks; also test live LangGraph tool choice,
+because the retrieval-only evaluator does not prove that chat calls
+`searchUploadedEvidence`.
+
+The user reports that the OpenSearch image builds, and later logs show its node
+reaching green. Evidence-index creation, projection/reingestion, and
+OpenSearch-backed query results remain unverified. See the
+[October 19 handover](current-session-2026-10-19.md) for the latest boundary.
+
 ## October 14 live evaluation and app diagnosis
 
 The user confirms a live `reportVersion: 19` evaluation, reports only two
@@ -10,8 +184,8 @@ called system resolution and long-term memory recall; the user reports no
 `searchUploadedEvidence` call and no browser answer. The request's final status
 and complete non-sensitive trace are still needed. The recommended next work is
 to compare one completed app evidence search with its R19 case, inspect 5-10
-cases at ranks 5 and 20, and manually label a small passage subset before
-considering OpenSearch. See the [dated handover](current-session-2026-10-14.md)
+  cases at ranks 5 and 20, and manually label a small passage subset as the
+  baseline for the current OpenSearch path. See the [dated handover](current-session-2026-10-14.md)
 for exact observations, code boundaries, and next checks.
 
 ## October 13 current evaluator — retrieval-only report v19

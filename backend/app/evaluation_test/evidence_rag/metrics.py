@@ -2,6 +2,9 @@
 
 from typing import Any
 
+from .diagnostics import phrase_coverage
+
+
 def validate_relevance_judgments(case: dict[str, Any]) -> None:
     """Missing labels are allowed; ambiguous or conflicting labels are not."""
     if "relevanceJudgments" not in case:
@@ -40,79 +43,92 @@ def passage_judgments(case: dict[str, Any], evidence: list[dict[str, Any]]) -> l
     return rows
 
 
-def _coverage(texts: list[str], spans: list[str]) -> dict[str, Any]:
-    # Match inside individual passages: concatenation can invent a phrase across
-    # unrelated chunk boundaries. Count a repeated reference phrase only once.
-    unique = {}
-    for span in spans:
-        normalized = " ".join(str(span).casefold().split())
-        if normalized:
-            unique.setdefault(normalized, str(span))
-    normalized_texts = [" ".join(text.casefold().split()) for text in texts]
-    matched, missing = [], []
-    for phrase, original in unique.items():
-        (matched if any(phrase in text for text in normalized_texts) else missing).append(original)
-    return {
-        "score": round(len(matched) / len(unique), 4) if unique else None,
-        "matchedAnswerSpans": matched,
-        "missingAnswerSpans": missing,
-        "matchedAnswerSpanCount": len(matched),
-        "expectedAnswerSpanCount": len(unique),
-        "method": "normalized_literal_phrase_match",
-    }
+METRIC_NAMES = (
+    "precisionAtK", "retrievedPhraseCoverageAtK", "answerHitAtK",
+    "answerReciprocalRankAtK", "sourceHitAtK", "chunkHitAtK",
+    "citationHitAtK", "passageReciprocalRankAtK",
+)
 
 
-def evaluate_metrics(
-    case: dict[str, Any], evidence: list[dict[str, Any]], generation: dict[str, str], k: int,
-) -> dict[str, Any]:
-    """Keep fixed-K precision separate from returned-set precision and coverage."""
+def reviewed_precision(case: dict[str, Any], evidence: list[dict[str, Any]], k: int) -> dict[str, Any]:
+    """Score reviewed IDs without reading passage text; missing labels stay unscored."""
     evidence = evidence[:k]
     labels = passage_judgments(case, evidence)
     is_answer = case.get("expectedOutcome") != "insufficient_evidence"
-    labelled = "relevanceJudgments" in case
     unjudged = sum(item["relevant"] is None for item in labels)
     relevant = sum(item["relevant"] is True and not item["duplicate"] for item in labels)
     status = (
         "not_applicable" if not is_answer else
-        "unlabelled" if not labelled else
+        "unlabelled" if "relevanceJudgments" not in case else
         "incomplete_labels" if unjudged else "scored"
     )
     scoreable = status == "scored"
-    spans = case.get("expectedAnswerSpans") or []
-    texts = [str(item.get("text") or "") for item in evidence]
-    generated = _coverage([generation.get("answer") or ""], spans)
-    if generation.get("status") != "ok":
-        generated["score"] = None
-    generated["generationStatus"] = generation.get("status")
-    first_relevant = next((i for i, row in enumerate(labels, 1) if row["relevant"] is True), None)
     return {
-        "precisionAtK": {
-            "k": k, "score": round(relevant / k, 4) if scoreable else None,
-            "status": status, "relevantChunks": relevant,
-            "returnedChunks": len(evidence), "unjudgedChunks": unjudged,
-            "duplicateChunks": sum(row["duplicate"] for row in labels),
-            "precisionAmongReturned": round(relevant / len(evidence), 4) if scoreable and evidence else None,
+        "k": k, "score": round(relevant / k, 4) if scoreable else None,
+        "status": status, "relevantChunks": relevant,
+        "returnedChunks": len(evidence), "unjudgedChunks": unjudged,
+        "duplicateChunks": sum(row["duplicate"] for row in labels),
+        "precisionAmongReturned": round(relevant / len(evidence), 4) if scoreable and evidence else None,
+    }
+
+
+def evaluate_metrics(case: dict[str, Any], evidence: list[dict[str, Any]], k: int) -> dict[str, Any]:
+    """Score a result prefix; missing reference labels are never implicit hits."""
+    evidence = evidence[:k]
+    labels = passage_judgments(case, evidence)
+    is_answer = case.get("expectedOutcome") != "insufficient_evidence"
+    precision = reviewed_precision(case, evidence, k)
+    status = precision["status"]
+    scoreable = status == "scored"
+    spans = (case.get("expectedAnswerSpans") or []) if is_answer else []
+    texts = [str(item.get("text") or "") for item in evidence]
+    coverage = phrase_coverage(texts, spans)
+    first_complete = next(
+        (rank for rank in range(1, len(texts) + 1)
+         if phrase_coverage(texts[:rank], spans)["score"] == 1), None
+    )
+    first_relevant = next((i for i, row in enumerate(labels, 1) if row["relevant"] is True), None)
+    sources = {str(item.get("sourceId") or "") for item in evidence}
+    chunks = {str(item.get("chunkId") or "") for item in evidence}
+    citations = {(str(item.get("sourceId") or ""), str(item.get("chunkId") or "")) for item in evidence}
+    expected_citations = {
+        (str(item["sourceId"]), str(item["chunkId"])) for item in case.get("expectedCitations") or []
+    }
+    return {
+        "precisionAtK": precision,
+        "retrievedPhraseCoverageAtK": {"k": k, **coverage},
+        "answerHitAtK": {"score": int(coverage["score"] == 1) if coverage["score"] is not None else None},
+        "firstCompleteAnswerRank": first_complete,
+        "answerReciprocalRankAtK": {
+            "score": round(1 / first_complete, 4) if first_complete else 0.0 if spans else None
         },
-        "retrievedPhraseCoverageAtK": {"k": k, **_coverage(texts, spans)},
-        "generationContextPhraseCoverage": _coverage(texts[:1], spans),
-        "generatedAnswerPhraseCoverage": generated,
-        "passageReciprocalRankAtK": round(1 / first_relevant, 4) if scoreable and first_relevant else 0.0 if scoreable else None,
+        "sourceHitAtK": _id_hit(case.get("expectedSourceIds") or [], sources, is_answer),
+        "chunkHitAtK": _id_hit(case.get("expectedChunkIds") or [], chunks, is_answer),
+        "citationHitAtK": _id_hit(expected_citations, citations, is_answer),
+        "passageReciprocalRankAtK": {
+            "score": round(1 / first_relevant, 4) if scoreable and first_relevant else 0.0 if scoreable else None,
+            "status": status,
+        },
+    }
+
+
+def _id_hit(expected, returned: set, applicable: bool) -> dict[str, Any]:
+    """ID metrics mean any reviewed expected item was returned, not corpus recall."""
+    return {
+        "score": int(bool(set(expected) & returned)) if expected and applicable else None,
+        "status": "not_applicable" if not applicable else "scored" if expected else "unlabelled",
     }
 
 
 def summarize_metrics(results: list[dict[str, Any]]) -> dict[str, Any]:
-    """Macro-average comparable cases and expose every metric's denominator."""
-    metrics = [result["metrics"] for result in results if "metrics" in result]
+    """Macro-average comparable cases and expose each metric's denominator."""
     by_k = {}
-    for k in sorted({metric["precisionAtK"]["k"] for metric in metrics}):
-        group = [metric for metric in metrics if metric["precisionAtK"]["k"] == k]
+    cutoffs = sorted({int(k) for result in results for k in result["metricsByK"]})
+    for k in cutoffs:
+        group = [result["metricsByK"][str(k)] for result in results if str(k) in result["metricsByK"]]
         summary = {"caseCount": len(group)}
-        for name in (
-            "precisionAtK", "retrievedPhraseCoverageAtK", "generationContextPhraseCoverage",
-            "generatedAnswerPhraseCoverage", "passageReciprocalRankAtK",
-        ):
-            values = [metric[name].get("score") if isinstance(metric[name], dict) else metric[name] for metric in group]
-            scored = [value for value in values if value is not None]
+        for name in METRIC_NAMES:
+            scored = [metric[name]["score"] for metric in group if metric[name]["score"] is not None]
             summary[name] = {
                 "score": round(sum(scored) / len(scored), 4) if scored else None,
                 "scoredCaseCount": len(scored), "unscoredCaseCount": len(group) - len(scored),

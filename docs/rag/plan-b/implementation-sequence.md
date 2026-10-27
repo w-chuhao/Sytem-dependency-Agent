@@ -2,9 +2,10 @@
 
 ## Current document-RAG progress
 
-As of 2026-10-05, uploaded evidence already has asynchronous ingestion,
-backend extraction/chunking/embedding, Postgres full-text plus pgvector
-retrieval, scoped citations, and the approved `searchUploadedEvidence` tool.
+Uploaded evidence has asynchronous ingestion, backend extraction and embedding,
+parent/child chunks, OpenSearch BM25 plus vector retrieval with backend RRF,
+Postgres validation/fallback, scoped citations, and the approved
+`searchUploadedEvidence` tool.
 The evidence-RAG baseline test harness is implemented, including Rank-1
 document-only answer evaluation and top-K source retrieval diagnostics.
 Document-type, lifecycle-status, and source-date filters exist against JSON
@@ -33,13 +34,12 @@ roadmap; it does not imply that telemetry tools or all named future tools exist.
    creating alert candidates.
 7. Add human review or confirmation before marking suspected causes as
    confirmed root causes or resolution notes.
-8. Add Postgres `rag_sources`, `rag_chunks`, and `ingestion_jobs` only when
-   real runbooks or incident reports need ingestion.
-9. Implement backend chunking and embedding services.
-10. Add hybrid Postgres retrieval: metadata filters, full-text search, and
-   vector similarity.
-11. Add LangGraph tools for `searchRagChunks` and `fetchRagSource`.
+8. Extend the current evidence source, chunk, parent, and ingestion-job model
+   only when additional operational source families need it.
+9. Preserve backend-owned chunking and embedding services.
+10. Preserve Postgres hybrid retrieval as fallback and comparison.
+11. Extend the existing typed evidence tools instead of exposing search DSL.
 12. Add tenant, workspace, or visibility filters before indexing shared
    operational documents for multiple users or teams.
-13. Add OpenSearch later only if scale, search quality, or company requirements
-   justify operating it.
+13. Extend the current OpenSearch index to incidents, tickets, alerts, or logs
+   only when evaluation and operating requirements justify each source family.

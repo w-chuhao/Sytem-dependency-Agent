@@ -1,5 +1,11 @@
 # Company RAG and chat diagnosis - October 14, 2026
 
+> Historical diagnosis. The later October 16 R22 implementation makes
+> OpenSearch the configured primary uploaded-evidence search path and adds
+> parent/child passages. Keep the observations below as the pre-OpenSearch
+> baseline; use [the October 16 handover](current-session-2026-10-16.md) for
+> current rollout state.
+
 ## Observed state
 
 - The user confirms a company evaluation report with `reportVersion: 19`.
@@ -87,8 +93,8 @@
    snapshot Compose bind-mounts this host case file read-only into the backend,
    so host edits need no image rebuild if the live mount matches the snapshot.
 
-Do not start an OpenSearch migration solely from `0.0417` literal phrase
-coverage. OpenSearch remains a future search option; choose it after locating
-where answer-bearing facts are lost and establishing reviewed baseline cases.
+At this checkpoint, the `0.0417` literal phrase coverage alone did not justify
+an OpenSearch migration. The later implementation decision supersedes that
+recommendation, but the need for reviewed baseline cases remains.
 No retrieval, routing, frontend, Docling, or deployment change was made during
 this diagnosis; this note is a handover of findings and open checks.

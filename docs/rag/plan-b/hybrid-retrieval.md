@@ -37,12 +37,12 @@ Retrieval should return citeable records:
 }
 ```
 
-Plan B should keep a single service boundary so the agent does not care whether
-the search backend is Postgres today or OpenSearch later:
+The implementation keeps a single service boundary so the agent does not care
+whether retrieval uses the current OpenSearch path or Postgres fallback:
 
 ```text
 LangGraph tool: searchOperationalEvidence(...)
   -> RetrievalService
-      -> Postgres hybrid search today
-      -> OpenSearch evidence search later
+      -> OpenSearch evidence candidates normally
+      -> Postgres hybrid search for fallback and comparison
 ```

@@ -1,16 +1,20 @@
-"""Command-line runner and report formatting for private evidence-RAG evaluation."""
+"""Run and report private document-retrieval benchmarks without generating answers."""
 
 from __future__ import annotations
 
 import json
+import math
 import os
+import sys
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
+from statistics import median
 from typing import Any
 
-from .cases import DocumentOnlyAnswerGenerator, evaluate_case, load_cases, summarize_retrieval_metrics
-from .diagnostics import answer_coverage
-from .metrics import summarize_metrics
+from .cases import evaluate_case, load_cases
+from .metrics import METRIC_NAMES, summarize_metrics
+from .scoring import summarize_answer_metrics
 
 
 DEFAULT_CASES_PATH = Path(__file__).with_name("evaluation_cases.json")
@@ -21,201 +25,194 @@ def run_evaluation(
     *,
     case_path: Path,
     scope_id: str | None = None,
-    retrieval_limit: int = 5,
+    retrieval_limit: int = 10,
+    retrieval_service: Any | None = None,
+    verbose: bool = False,
+    relevance_judge: Any | None = None,
 ) -> dict[str, Any]:
-    """Run the private benchmark and return a serializable comparison report."""
-    from ...services.evidence import EvidenceService
-
+    """Validate all cases before running one bounded evidence search per case."""
     payload = load_cases(case_path, require_filled=True)
+    retrieval_limit = max(1, min(10, int(retrieval_limit)))
     resolved_scope = str(scope_id or payload.get("scopeId") or DEFAULT_SCOPE_ID).strip()
-    service = EvidenceService()
-    answer_generator = DocumentOnlyAnswerGenerator()
-    evaluated = [
-        evaluate_case(
-            service,
-            case,
-            scope_id=resolved_scope,
-            answer_generator=answer_generator,
-            limit=max(1, min(20, int(retrieval_limit))),
-        )
+    if not resolved_scope:
+        raise ValueError("Evaluation scope must not be blank.")
+    if retrieval_service is None:
+        from ...services.evidence import EvidenceService
+        retrieval_service = EvidenceService()
+    results = [
+        evaluate_case(retrieval_service, case, scope_id=resolved_scope, limit=retrieval_limit, detailed=verbose, relevance_judge=relevance_judge)
         for case in payload["cases"]
     ]
     return {
-        "reportVersion": 18,
-        "generationContext": "rank1-only",
-        "retrievalLimit": max(1, min(20, int(retrieval_limit))),
+        "reportVersion": 22, "evaluationMode": "document-retrieval",
+        "reportDetail": "detailed" if verbose else "compact",
+        "matchMethod": "normalized_literal_phrase_match",
+        "retrievalLimit": retrieval_limit,
         "datasetName": payload.get("datasetName", ""),
         "datasetVersion": payload.get("datasetVersion", ""),
-        "scopeId": resolved_scope,
-        "generatedAt": datetime.now(timezone.utc).isoformat(),
-        "summary": summarize_results(evaluated),
-        "results": [compact_result(result) for result in evaluated],
-    }
-
-
-def summarize_results(results: list[dict[str, Any]]) -> dict[str, Any]:
-    """Produce stable answer and top-K retrieval metrics."""
-    answer_results = [result for result in results if result["expectedOutcome"] != "insufficient_evidence"]
-    negative_results = [result for result in results if result["expectedOutcome"] == "insufficient_evidence"]
-    total_spans = sum(int(result.get("expectedAnswerSpanCount", 0)) for result in answer_results)
-    return {
-        "totalCases": len(results),
-        "passedCases": sum(bool(result["passed"]) for result in results),
-        "failedCases": sum(not result["passed"] for result in results),
-        "passRate": _ratio(sum(bool(result["passed"]) for result in results), len(results)),
-        "answerCaseCount": len(answer_results),
-        "generationErrorCount": sum(result.get("generation", {}).get("status") == "failed" for result in results),
-        "qualityMetrics": summarize_metrics(results),
-        **summarize_retrieval_metrics(results),
-        "answerSpanCoverage": _ratio(
-            sum(int(result.get("matchedAnswerSpanCount", 0)) for result in answer_results),
-            total_spans,
-        ),
-        "insufficientEvidenceCaseCount": len(negative_results),
-        "insufficientEvidenceAccuracy": _ratio(
-            sum(bool(result["passed"]) for result in negative_results),
-            len(negative_results),
-        ),
+        "scopeId": resolved_scope, "generatedAt": datetime.now(timezone.utc).isoformat(),
+        "summary": summarize_results(results) if verbose else summarize_compact_results(results),
+        "results": results if verbose else [compact_result(result) for result in results],
+        **({"aiJudge": relevance_judge.metadata()} if relevance_judge is not None else {}),
     }
 
 
 def compact_result(result: dict[str, Any]) -> dict[str, Any]:
-    """Keep Rank 1 answer context and compact top-K ranking diagnostics."""
-    evidence = (result.get("retrievedEvidence") or [None])[0]
-    expected_answer = [
-        item.get("expectedSpan")
-        for item in result.get("answerSpanDiagnostics") or []
-        if item.get("expectedSpan")
-    ]
-    generation = result.get("generation") or {}
-    rank_one = evidence if isinstance(evidence, dict) else {}
-    top_k = [
-        _compact_ranked_result(item, expected_answer)
-        for item in result.get("retrievedEvidence") or []
-    ]
-    for item, judgment, original in zip(top_k, result.get("passageJudgments") or [], result.get("retrievedEvidence") or []):
-        item.update({
-            **judgment,
-            "usedForGeneration": item["rank"] == 1,
-            "filename": original.get("filename") or "",
-            "pageNumbers": original.get("pageNumbers") or [],
-            "tableNumbers": original.get("tableNumbers") or [],
-            "systemIds": original.get("systemIds") or [],
-            "phraseCoverageScore": (
-                round(item["matchedAnswerSpanCount"] / item["expectedAnswerSpanCount"], 4)
-                if item["expectedAnswerSpanCount"] else None
-            ),
-        })
-    compact = {
-        "caseId": result["caseId"],
-        "passed": bool(result["passed"]),
-        "question": result.get("question") or "",
-        "retrievalQuery": result.get("retrievalQuery") or result.get("question") or "",
-        "appliedFilters": result.get("appliedFilters") or {},
-        "expectedAnswer": expected_answer,
-        "expectedSourceRank": result.get("expectedSourceRank"),
-        "reciprocalRank": result.get("reciprocalRank"),
-        "returnedSourceId": rank_one.get("sourceId") or None,
-        "semanticScore": rank_one.get("semanticScore"),
-        "lexicalScore": rank_one.get("lexicalScore"),
-        "hybridScore": rank_one.get("hybridScore"),
-        "retrievedRank1": _compact_rank_one(evidence),
-        "retrievedTopK": top_k,
-        "firstFullAnswerRank": next(
-            (item["rank"] for item in top_k if item["answerCoverage"] == "full"), None
-        ),
-        "retrievalPassed": result.get("retrievalPassed"),
-        "generationPassed": result.get("generationPassed"),
-        "generatedAnswerCoverage": answer_coverage(generation.get("answer") or "", expected_answer),
-        "generatedAnswer": generation.get("answer") or "",
+    """Keep hits to their first answer rank, with useful details only for misses/errors."""
+    compact = {"caseId": result["caseId"]}
+    if result["status"] == "error":
+        return {**compact, "status": "error", "error": result["error"]}
+    if result["expectedOutcome"] == "insufficient_evidence":
+        return {**compact, "status": "inspection", "returnedCount": result["returnedCount"]}
+    rank = result["firstCompleteAnswerRank"]
+    if rank is not None:
+        return {**compact, "status": "hit", "hitRank": rank}
+    return {
+        **compact, "status": "miss", "checkedRanks": result["checkedRanks"],
+        "missingAnswerSpans": result["missingAnswerSpans"],
     }
-    if "metrics" in result:
-        compact.update({
-            "metrics": result["metrics"],
-            "retrievalLimit": result["retrievalLimit"],
-            "generationMode": result["generationMode"],
-            "configuredSystemIds": result.get("configuredSystemIds") or [],
-            "expectedOutcome": result.get("expectedOutcome"),
-            "sourceAssertionProvided": result.get("sourceAssertionProvided", False),
-        })
-    if result.get("reason"):
-        compact["reason"] = result["reason"]
-    if generation.get("status") == "failed":
-        compact["generationError"] = generation.get("error") or "Unknown model error."
-    return compact
+
+
+def summarize_compact_results(results: list[dict[str, Any]]) -> dict[str, Any]:
+    """Summarize answer quality and separate reviewed/AI passage precision."""
+    completed = [row for row in results if row["status"] == "completed"]
+    answers = [row for row in completed if row["expectedOutcome"] != "insufficient_evidence"]
+    hits = [row for row in answers if row["firstCompleteAnswerRank"] is not None]
+    limit = min((row["retrievalLimit"] for row in results), default=10)
+    cutoffs = sorted({k for k in (1, 3, 5, 10, limit) if k <= limit})
+    return {
+        "totalCases": len(results), "hitCases": len(hits),
+        "missCases": len(answers) - len(hits),
+        "inspectionCases": len(completed) - len(answers),
+        "executionErrorCount": len(results) - len(completed),
+        "hitRate": _ratio(len(hits), len(answers)),
+        **summarize_answer_metrics(results, limit),
+        "answerHitAtK": {
+            str(k): _ratio(sum(row["firstCompleteAnswerRank"] <= k for row in hits), len(answers))
+            for k in cutoffs
+        },
+        "backendCounts": dict(Counter(row["searchBackend"] or "unknown" for row in completed)),
+        "fallbackCases": sum(row["fallbackUsed"] is True for row in completed),
+    }
+
+
+def format_compact_report(report: dict[str, Any]) -> str:
+    summary = report["summary"]
+    lines = [
+        f"Document retrieval: {summary['hitCases']} hits, {summary['missCases']} misses, "
+        f"{summary['executionErrorCount']} errors"
+    ]
+    lines.append(
+        f"Hit rate={_format_metric(summary['hitRate'])}, coverage={_format_metric(summary['coverage'])}, "
+        f"answer MRR={_format_metric(summary['answerMrr'])}, "
+        f"reviewed precision={_format_metric(summary['reviewedPrecisionAtK']['score'])}"
+    )
+    if "aiPrecisionAtK" in summary:
+        metric = summary["aiPrecisionAtK"]
+        lines.append(f"AI-estimated precision={_format_metric(metric['score'])} "
+                     f"({metric['scoredCaseCount']} scored, {metric['unscoredCaseCount']} unscored)")
+    for result in report["results"]:
+        status = result["status"]
+        label = f"{status.upper()} {result['caseId']}"
+        if status == "hit":
+            lines.append(f"{label}: rank {result['hitRank']}")
+        elif status == "miss":
+            lines.append(f"{label}: no complete answer in {result['checkedRanks']} passages; "
+                         f"missing={result['missingAnswerSpans']}")
+        elif status == "error":
+            lines.append(f"{label}: {result['error']}")
+        else:
+            lines.append(f"{label}: {result['returnedCount']} passages returned; no abstention verdict")
+    return "\n".join(lines)
+
+
+def summarize_results(results: list[dict[str, Any]]) -> dict[str, Any]:
+    """Keep execution reliability and negative cases separate from retrieval quality."""
+    completed = [result for result in results if result["status"] == "completed"]
+    negatives = [result for result in completed if result["expectedOutcome"] == "insufficient_evidence"]
+    fallback = [result["fallbackUsed"] for result in completed if result["fallbackUsed"] is not None]
+    latency = sorted(result["searchLatencyMs"] for result in results)
+    return {
+        "totalCases": len(results), "completedCases": len(completed),
+        "executionErrorCount": len(results) - len(completed),
+        "answerCaseCount": sum(result["expectedOutcome"] != "insufficient_evidence" for result in completed),
+        "qualityMetrics": summarize_metrics(completed),
+        **summarize_answer_metrics(results, min((row["retrievalLimit"] for row in results), default=10)),
+        "emptyResultRate": _ratio(sum(result["returnedCount"] == 0 for result in completed), len(completed)),
+        "insufficientEvidence": {
+            "caseCount": len(negatives),
+            "emptyResultRate": _ratio(sum(result["returnedCount"] == 0 for result in negatives), len(negatives)),
+            "note": "Retrieval inspection only; this does not measure abstention or answer correctness.",
+        },
+        "backendCounts": dict(Counter(result["searchBackend"] or "unknown" for result in completed)),
+        "fallback": {
+            "rate": _ratio(sum(fallback), len(fallback)),
+            "scoredCaseCount": len(fallback), "unscoredCaseCount": len(completed) - len(fallback),
+        },
+        "searchLatencyMs": {
+            "sampleCount": len(latency),
+            "p50": round(median(latency), 3) if latency else None,
+            "p95": latency[math.ceil(0.95 * len(latency)) - 1] if latency else None,
+            "method": "p50_median_p95_nearest_rank",
+        },
+    }
 
 
 def format_console_report(report: dict[str, Any]) -> str:
-    """Render a readable benchmark summary and Rank-1 answer comparison."""
+    """Show all returned ranks once, including text, citations, and score diagnostics."""
+    if report.get("reportDetail") == "compact":
+        return format_compact_report(report)
     summary = report["summary"]
     lines = [
-        f"Evidence RAG benchmark: {summary['passedCases']}/{summary['totalCases']} passed "
-        f"({summary['passRate'] or 0:.1%})",
-        "Source retrieval (legacy recall fields are any-expected-source hit rates): "
-        f"Hit@1={_format_metric(summary.get('answerSourceRecallAt1'))}, "
-        f"Hit@3={_format_metric(summary.get('answerSourceRecallAt3'))}, "
-        f"Hit@5={_format_metric(summary.get('answerSourceRecallAt5'))}, "
-        f"source MRR={_format_metric(summary.get('meanReciprocalRank'))}",
+        f"Document retrieval benchmark: {summary['completedCases']}/{summary['totalCases']} completed; "
+        f"{summary['executionErrorCount']} execution errors",
+        "Answer coverage is literal phrase matching, not semantic correctness.",
+        f"Backends: {summary['backendCounts']}; fallback rate={_format_metric(summary['fallback']['rate'])}",
+        f"Search latency ms: p50={_format_metric(summary['searchLatencyMs']['p50'])}, "
+        f"p95={_format_metric(summary['searchLatencyMs']['p95'])}",
     ]
-    for k, group in (summary.get("qualityMetrics", {}).get("byK") or {}).items():
-        lines.append(f"Quality metrics @{k} (macro averages; coverage is literal phrase matching):")
-        for name, metric in group.items():
-            if isinstance(metric, dict):
-                lines.append(f"  {name}: {_format_metric(metric['score'])} ({metric['scoredCaseCount']} scored cases)")
+    for k, group in summary["qualityMetrics"]["byK"].items():
+        lines.append(f"Metrics @{k} (macro averages):")
+        for name in METRIC_NAMES:
+            metric = group[name]
+            lines.append(
+                f"  {name}: {_format_metric(metric['score'])} "
+                f"({metric['scoredCaseCount']} scored, {metric['unscoredCaseCount']} unscored)"
+            )
     for result in report["results"]:
-        status = "PASS" if result["passed"] else "FAIL"
-        expected = "; ".join(result["expectedAnswer"]) or "insufficient evidence"
-        lines.extend(["", f"{status} {result['caseId']}", f"  Question: {result['question']}", f"  Expected: {expected}"])
-        metrics = result.get("metrics") or {}
-        if metrics:
-            precision = metrics["precisionAtK"]
+        lines.extend(["", f"{result['status'].upper()} {result['caseId']}", f"  Question: {result['question']}"])
+        if result["status"] == "error":
+            lines.append(f"  Error: {result['error']}")
+            continue
+        lines.extend([
+            f"  Retrieval query: {result['retrievalQuery']}",
+            f"  Systems: {result['configuredSystemIds']}; filters: {result['appliedFilters']}",
+            f"  Expected phrases: {result['expectedAnswerSpans']}",
+            f"  Backend: {result['searchBackend'] or 'unknown'}; fallback: {result['fallbackUsed']}; "
+            f"search ms: {result['searchLatencyMs']}",
+            f"  First complete-answer prefix rank: {result['firstCompleteAnswerRank']}; "
+            f"first single full-answer passage: {result['firstFullAnswerRank']}",
+        ])
+        for k, metrics in result["metricsByK"].items():
             lines.append(
-                f"  Precision@{precision['k']}: {_format_metric(precision['score'])} "
-                f"({precision['relevantChunks']} relevant; {precision['returnedChunks']} returned; "
-                f"{precision['unjudgedChunks']} unjudged; {precision['status']})"
+                f"  @{k}: Answer Hit={_format_metric(metrics['answerHitAtK']['score'])}, "
+                f"phrase coverage={_format_metric(metrics['retrievedPhraseCoverageAtK']['score'])}, "
+                f"Precision={_format_metric(metrics['precisionAtK']['score'])} "
+                f"({metrics['precisionAtK']['status']})"
             )
-            lines.append(
-                f"  Phrase coverage: retrieved@{precision['k']}={_format_metric(metrics['retrievedPhraseCoverageAtK']['score'])}, "
-                f"Rank-1 context={_format_metric(metrics['generationContextPhraseCoverage']['score'])}, "
-                f"generated answer={_format_metric(metrics['generatedAnswerPhraseCoverage']['score'])}"
-            )
-        if result.get("retrievalQuery") != result.get("question"):
-            lines.append(f"  Retrieval query: {result['retrievalQuery']}")
-        if result.get("appliedFilters"):
-            lines.append(f"  Filters: {result['appliedFilters']}")
-        if result.get("expectedSourceRank") is not None:
-            lines.append(f"  Expected source rank: {result['expectedSourceRank']}")
-        _append_rank_one(lines, result.get("retrievedRank1"))
-        for item in result.get("retrievedTopK") or []:
-            lines.append(
+        for item in result["retrievedTopK"]:
+            lines.extend([
                 f"  Rank {item['rank']}: answer={item['answerCoverage']} "
                 f"({item['matchedAnswerSpanCount']}/{item['expectedAnswerSpanCount']} phrases), "
-                f"characters={item['textCharacterCount']}, source={item['sourceId']}, "
-                f"chunk={item['chunkId']}"
-            )
-            if item["matchedAnswerSpans"]:
-                lines.append(f"    Found: {'; '.join(item['matchedAnswerSpans'])}")
-            if item["missingAnswerSpans"]:
-                lines.append(f"    Missing: {'; '.join(item['missingAnswerSpans'])}")
-            if "relevant" in item:
-                relevance = "unlabelled" if item["relevant"] is None else str(item["relevant"]).lower()
-                lines.append(f"    Relevant: {relevance}; used for generation: {item['usedForGeneration']}; duplicate: {item['duplicate']}")
-                lines.append(
-                    f"    Scores: semantic={_format_metric(item['semanticScore'])}, "
-                    f"lexical={_format_metric(item['lexicalScore'])}, hybrid={_format_metric(item['hybridScore'])}"
-                )
-                lines.append(f"    Citation: {item['citation']}")
-                lines.append(f"    Text: {item['text']}")
-        coverage = result.get("generatedAnswerCoverage") or {}
-        lines.append(
-            f"  Checks: retrieval assertions={result.get('retrievalPassed')}, "
-            f"generated answer phrases={result.get('generationPassed')}"
-        )
-        if coverage.get("missingAnswerSpans"):
-            lines.append(f"  Missing from generated answer: {'; '.join(coverage['missingAnswerSpans'])}")
-        lines.append(f"  Generated: {result['generatedAnswer'] or '[no answer generated]'}")
-        if result.get("reason"):
-            lines.append(f"  Reason: {result['reason']}")
+                f"source={item.get('sourceId')}, chunk={item.get('chunkId')}",
+                f"    Relevant: {item['relevant']}; duplicate: {item['duplicate']}",
+                f"    Scores: semantic={_format_metric(item.get('semanticScore'))}, "
+                f"lexical={_format_metric(item.get('lexicalScore'))}, "
+                f"hybrid={_format_metric(item.get('hybridScore'))}",
+                f"    Citation: {item.get('citation') or ''}",
+                f"    Missing: {item['missingAnswerSpans']}",
+                f"    Text: {item.get('text') or ''}",
+            ])
     return "\n".join(lines)
 
 
@@ -228,70 +225,48 @@ def write_report(report: dict[str, Any], path: Path | None) -> Path | None:
 
 
 def main() -> int:
-    case_path = Path(os.getenv("EVIDENCE_RAG_EVALUATION_CASES") or DEFAULT_CASES_PATH)
-    scope_id = os.getenv("EVIDENCE_RAG_EVALUATION_SCOPE") or None
-    retrieval_limit = int(os.getenv("EVIDENCE_RAG_EVALUATION_LIMIT") or "5")
-    report = run_evaluation(case_path=case_path, scope_id=scope_id, retrieval_limit=retrieval_limit)
-    report_path_text = os.getenv("EVIDENCE_RAG_EVALUATION_REPORT", "").strip()
-    write_report(report, Path(report_path_text) if report_path_text else None)
-    print(format_console_report(report))
-    return 1 if report["summary"]["failedCases"] else 0
+    try:
+        case_path = Path(os.getenv("EVIDENCE_RAG_EVALUATION_CASES") or DEFAULT_CASES_PATH)
+        report_path_text = os.getenv("EVIDENCE_RAG_EVALUATION_REPORT", "").strip()
+        report_path = Path(report_path_text) if report_path_text else None
+        judge = None
+        if os.getenv("EVIDENCE_RAG_EVALUATION_AI_JUDGE", "").strip().lower() in {"1", "true", "yes"}:
+            from .relevance.runtime import create_relevance_judge
+            judge = create_relevance_judge(report_path, os.getenv("EVIDENCE_RAG_EVALUATION_JUDGE_MODEL"))
+        report = run_evaluation(
+            case_path=case_path,
+            scope_id=os.getenv("EVIDENCE_RAG_EVALUATION_SCOPE") or None,
+            retrieval_limit=int(os.getenv("EVIDENCE_RAG_EVALUATION_LIMIT") or "10"),
+            verbose=os.getenv("EVIDENCE_RAG_EVALUATION_VERBOSE", "").strip().lower() in {"1", "true", "yes"},
+            relevance_judge=judge,
+        )
+        details_error = False
+        if judge is not None:
+            from .relevance.runtime import save_judge_details
+            try:
+                details_path = save_judge_details(judge, report_path)
+                report["aiJudge"]["detailsFile"] = str(details_path)
+            except OSError:
+                details_error = True
+                report["aiJudge"]["detailsWriteError"] = True
+                print("ERROR: could not save private AI judge details.", file=sys.stderr)
+        write_report(report, report_path)
+        if not report_path:
+            print(format_console_report(report))
+        for result in report["results"]:
+            if result["status"] == "error":
+                print(f"ERROR {result['caseId']}: {result['error']}", file=sys.stderr)
+        judge_errors = judge is not None and (judge.error_count or judge.cache_errors)
+        if judge_errors:
+            print("ERROR: AI judging or cache persistence failed; inspect AI judge diagnostics.", file=sys.stderr)
+        return 1 if report["summary"]["executionErrorCount"] or judge_errors or details_error else 0
+    except Exception as error:
+        print(f"Evidence retrieval evaluation failed: {error}", file=sys.stderr)
+        return 1
 
 
-def _ratio(numerator: int, denominator: int) -> float | None:
+def _ratio(numerator: float, denominator: int) -> float | None:
     return round(numerator / denominator, 4) if denominator else None
-
-
-def _compact_rank_one(evidence: Any) -> dict[str, Any] | None:
-    if not isinstance(evidence, dict):
-        return None
-    return {
-        "sourceId": evidence.get("sourceId") or "",
-        "chunkId": evidence.get("chunkId") or "",
-        "filename": evidence.get("filename") or "",
-        "citation": evidence.get("citation") or "",
-        "section": evidence.get("section") or "",
-        "text": evidence.get("text") or "",
-        "scores": {
-            "semantic": evidence.get("semanticScore"),
-            "lexical": evidence.get("lexicalScore"),
-            "hybrid": evidence.get("hybridScore"),
-        },
-    }
-
-
-def _compact_ranked_result(evidence: dict[str, Any], expected_answer: list[Any]) -> dict[str, Any]:
-    return {
-        "rank": evidence.get("rank"),
-        "sourceId": evidence.get("sourceId") or "",
-        "chunkId": evidence.get("chunkId") or "",
-        "citation": evidence.get("citation") or "",
-        "semanticScore": evidence.get("semanticScore"),
-        "lexicalScore": evidence.get("lexicalScore"),
-        "hybridScore": evidence.get("hybridScore"),
-        "section": evidence.get("section") or "",
-        "text": evidence.get("text") or "",
-        **answer_coverage(evidence.get("text") or "", expected_answer),
-    }
-
-
-def _append_rank_one(lines: list[str], evidence: dict[str, Any] | None) -> None:
-    if evidence is None:
-        lines.append("  Returned source ID: none")
-        lines.append("  Scores: semantic=unavailable, lexical=unavailable, hybrid=unavailable")
-        lines.append("  Retrieved Rank 1: none")
-        return
-    source = evidence.get("citation") or evidence.get("filename") or evidence.get("sourceId") or "unknown source"
-    section = evidence.get("section") or ""
-    scores = evidence.get("scores") or {}
-    score_text = ", ".join(
-        f"{name}={value:.3f}" for name, value in scores.items() if isinstance(value, (float, int))
-    ) or "unavailable"
-    text = " ".join(str(evidence.get("text") or "").split()) or "[empty text]"
-    lines.append(f"  Returned source ID: {evidence.get('sourceId') or 'none'}")
-    lines.append(f"  Retrieved from: {source}{f' | {section}' if section else ''}")
-    lines.append(f"  Scores: {score_text}")
-    lines.append(f"  Retrieved Rank 1: {text}")
 
 
 def _format_metric(value: Any) -> str:

@@ -1,4 +1,113 @@
-# Company code reference — updated 2026-10-13
+# Company code reference — snapshot updated 2026-10-13
+
+October 22 R29 candidate: shared content-quality policy, document splitter,
+Docling normalizer and company preparation were updated and tested. The company
+preparation retains Docling R9's converter selection and option fingerprints.
+The snapshot's Postgres retrieval receives equivalent filtering/deduplication;
+the deployable [R29 transfer](../output/transfers/company_evidence_content_quality_r29_2026-10-22/README.md)
+instead contains the R23-based OpenSearch retrieval tested against a reconstructed
+R22–R28 company overlay. Do not deploy the older snapshot retrieval over live
+OpenSearch code. This remains a targeted candidate update, not a live snapshot
+refresh. Tests stay outside the transfer. Existing sources are not reprocessed.
+
+Session context: [October 22 handover](../docs/company-context/current-session-2026-10-22.md)
+records the user-supplied company truncation, final R28 token-saving choice,
+offline tests and outstanding live smoke check. The shared backend image must
+be rebuilt and backend/both workers recreated after merging the two R28 files.
+No company rebuild, cleanup or R28 live success has been confirmed.
+
+October 22 R28 follow-up: the evaluator now uses compact label-only judgments
+with short batch IDs, five passages per call, and no hardcoded output-token
+limit. The existing company text client inherits its configured verifier budget.
+The new `passage-relevance-v2-labels` rubric keeps old cache entries separate.
+Known truncation is recorded as `output_truncated`. Human/deterministic metrics
+and private cases are unchanged. 116 company tests pass; two private/live
+checks skip. Only two evaluator production files change; this is not a full
+snapshot refresh or live rollout. See the additive
+[R28 transfer](../output/transfers/company_evidence_rag_compact_judge_r28_2026-10-22/README.md)
+requiring R27 and its baseline.
+
+October 22 evaluator preparation: report v22 adds compact coverage, answer MRR
+and separate human-reviewed/optional AI-estimated precision. The opt-in judge
+uses the configured verifier through the existing provider-neutral client,
+with validated quotes, batches of five and private cache/detail sidecars.
+Cases remain compatible. 107 tests pass; two private/live checks skip.
+Only targeted evaluator code/tests/guide and text-client quiet/JSON-purpose
+support were updated. The [R27 transfer](../output/transfers/company_evidence_rag_ai_judge_r27_2026-10-22/README.md)
+requires R26/R25; no live deployment or measured AI quality is claimed.
+
+October 21 evaluator preparation: report v21 now defaults to compact output
+and a single top-ten search. It stops phrase checks at the first complete hit,
+reports the hit rank, and reports checked ranks/missing phrases for misses.
+Detailed metrics/passages remain available with EVIDENCE_RAG_EVALUATION_VERBOSE=1.
+Configured report-file output is silent except execution errors on stderr.
+62 focused company tests pass, two private/live checks skip. Only the targeted
+evaluator source/tests/guide were updated, not the live source snapshot or
+retrieval algorithm. The [R26 transfer](../output/transfers/company_evidence_rag_compact_report_r26_2026-10-21/README.md)
+requires R25; the R25 ZIP is unchanged. Live rollout remains unverified.
+
+October 20 evaluator preparation: the document-only evaluator now produces
+report v20 with Answer Hit at available 1/3/5/10 cutoffs, first complete-answer
+prefix rank, answer reciprocal rank, reviewed relevance metrics and operational
+diagnostics. Default five, maximum ten. Its company adapter preserves the R19
+retrieval-only factory and uses existing OpenSearch retrieval without text or
+ingestion clients. Stricter company case validation is retained. Only evaluator
+source/tests/guide were updated; this is not a live source refresh. 50 focused
+tests pass, two private/live checks skip. The narrow R25 transfer is
+[available here](../output/transfers/company_evidence_rag_answer_hit_r25_2026-10-20/README.md).
+Live deployment and live retrieval quality remain unverified. The v19 sections
+below describe historical prepared state.
+
+October 20 runtime update: user-supplied chat diagnostics now confirm one
+successful shared search through OpenSearch for both documents and active
+memories, with no fallback. This supersedes the earlier retrieval uncertainty
+below; it does not establish complete corpus counts or exact R24 file/worker
+deployment. See [the October 20 handover](../docs/company-context/current-session-2026-10-20.md).
+The source snapshot has not been refreshed from live.
+
+The local [AGENTS.md](AGENTS.md) was rewritten for installation as root guidance
+in the company checkout. The user requested local review before this session's
+packaging. This context refresh creates no ZIP or deployment; separately recorded
+handover artifacts keep their own provenance and review status.
+
+October 20 preparation: the CSV import preview now has five-row, issue-first
+pagination with retained row edits and original CSV row numbers/apply order.
+Only ImportPreview.tsx, its focused pagination helper and its dedicated stylesheet
+are production changes; focused tests are retained here but excluded from the
+independent R1 transfer. See
+[the transfer README](../output/transfers/company_csv_import_preview_pagination_r1_2026-10-20/README.md).
+The three production files match the locally verified implementation. This is a
+targeted preparation update, not a refresh from or deployment to the live company
+checkout. Existing evidence import and graph/chat changes remain separate.
+
+October 19 preparation: shared document-and-active-memory search R23 is
+available under `output/transfers/company_shared_knowledge_search_r23_2026-10-19`.
+An R24 hotfix for the live memory-backfill import cycle and the missing
+`memory-worker` OpenSearch settings is available under
+`output/transfers/company_shared_knowledge_search_hotfix_r24_2026-10-19`.
+It is an additive overlay on evidence R22 and AI-agent R6. This snapshot has
+not been refreshed from the live company checkout. Later user logs show R23
+paths running in backend and its memory backfill failing on an import cycle;
+they do not establish that the full R23 rollout, R24 hotfix, or either index
+backfill completed. Compare transfer files with the live checkout before
+applying them. See the [October 19 handover](../docs/company-context/current-session-2026-10-19.md)
+and [backfill runbook](../docs/app/opensearch-trial.md#backfill-reingestion-and-postgres-repair).
+
+October 19 handover: live logs show the OpenSearch node reaching green, but the
+captured chat used long-term memory and never called `searchUploadedEvidence`.
+No `evidence-chunks-v1` ingestion or retrieval is proven by those logs. The
+snapshot itself has not been refreshed. See
+[the current runtime handover](../docs/company-context/current-session-2026-10-19.md).
+
+October 16 handover: evidence R22 is the current cumulative OpenSearch transfer,
+and OpenSearch is now the selected primary uploaded-evidence search path. The
+user reports that the server image was eventually built after an initial
+disk-space failure. The last health request at that checkpoint could not
+connect; a later October 19 chat request returned HTTP 200. Effective `.env`
+replacement, CA mounting, evidence-index population, and live OpenSearch
+retrieval are still unverified. This source snapshot has not been
+refreshed from the live checkout. See
+[the dated rollout handover](../docs/company-context/current-session-2026-10-16.md).
 
 October 14 handover: the user reports a live R19 retrieval-only result and an
 unresolved blank app-chat response after a memory-first tool trace. See the

@@ -1,132 +1,97 @@
-# Project Guidance
+# Company Checkout Guidance
 
-This project is evolving from a system dependency viewer into an observability
-and dependency intelligence platform. Keep day-to-day guidance here concise so
-agents do not spend tokens on long background docs unless a task needs them.
+This file is intended for the root of the company Linux/Coder checkout. Keep it
+short enough to use on every task; read the relevant docs and source only when
+the task calls for them.
 
-## Read First
+## Establish the baseline
 
-- Treat the README and current source layout as the near-term source of truth.
-- For long-term product and platform direction, read
-  `docs/index.md` first, then the relevant `docs/architecture/` chapter when the task touches future architecture, observability, Kubernetes, incidents, logs, metrics, traces, or data model evolution.
-- For graph-chat, tool-use safety, agent workflow, or memory work, read `docs/ai-agent-architecture.md` first, then the relevant `docs/ai/` chapter.
+- Treat the live checkout, its current `README.md`, source, configuration, and
+  running services as the source of truth. Older snapshots, transfer packages,
+  and handover notes are references, not proof of what is deployed.
+- Before changing behavior, inspect the relevant files and `git status`. Preserve
+  unrelated local changes. Compare any incoming transfer file with its live
+  counterpart and merge conflicts deliberately.
+- For architecture direction, start at `docs/index.md` and the relevant
+  `docs/architecture/` chapter. For chat, tools, retrieval, and memory, start at
+  `docs/ai-agent-architecture.md` and the relevant `docs/ai/` chapter. Historical
+  company handovers, when present, live under `docs/company-context/`.
 
-## Current System
+## Current boundaries
 
-- Frontend: Vite, React, TypeScript, Cytoscape, graph highlighting, graph
-  inspection, AI chat, memory review, system creation, and CSV dependency
-  import UI.
-- Backend: FastAPI under `backend/app`, with API routes, service classes, Neo4j
-  repositories, Postgres repositories, provider-neutral AI client access,
-  LangGraph/LangChain graph chat, long-term memory pipeline services, Telegram
-  adapters, and tests under `backend/tests`.
-- Graph storage: Neo4j using `System` nodes identified by `systemId` and
-  directed `AFFECTS` relationships with properties such as `protocol` and
-  `propagate`.
+- The React/Vite frontend owns UI and graph interactions. Keep API calls in
+  `frontend/src/api`, graph actions in `frontend/src/graph`, reusable UI in
+  components, and data loading in hooks where practical.
+- The FastAPI backend owns API validation and orchestration. Keep routes thin,
+  behavior in focused `backend/app/services` packages, and Neo4j access in
+  repositories/query modules. Tests belong under `backend/tests`.
+- Neo4j owns the dependency graph: stable `systemId` identifiers and directed
+  `AFFECTS` edges. Preserve relationship semantics, `protocol`, `propagate`,
+  and IDs used by frontend selection and highlighting.
+- Postgres owns sessions, evidence records, long-term memory validity and
+  review state, jobs, and audit. OpenSearch holds rebuildable search indexes,
+  including `evidence-chunks-v1` and `memory-chunks-v1` where deployed. The
+  current index names and embedding dimensions are contracts; verify mappings
+  and data before changing either.
+- Docling converts supported uploaded documents into extractable content; it
+  does not own the records or search index. Keep the tested native extraction
+  fallback. Short-term session memory and Neo4j graph queries keep their own
+  paths.
 
-## Repo Map
+## AI and retrieval
 
-- Backend API routes: `backend/app/api`
-- Backend services and orchestration: `backend/app/services`
-- Backend tests: `backend/tests`
-- Frontend API clients: `frontend/src/api`
-- Frontend graph logic: `frontend/src/graph`
-- Frontend reusable UI: `frontend/src/components`
-- Frontend data hooks: `frontend/src/hooks`
-- Documentation router: `docs/index.md`
-- Long-term architecture router: `docs/future-architecture.md` and `docs/architecture/`
-- AI agent/tooling/memory router: `docs/ai-agent-architecture.md` and `docs/ai/`
+- Use the company's provider-neutral `AITextClient` and `AIEmbeddingClient`
+  interfaces, OpenAI-compatible client path, and `AI_*` settings. Preserve the
+  live model assignments, gateway, certificate trust, and embedding contract.
+  Do not introduce Gemini-specific clients, settings, or dependencies into the
+  company checkout.
+- LangGraph coordinates bounded read-only chat workflows; LangChain supplies
+  typed tools and integrations. Models select approved tools and structured
+  arguments. Backend code constructs database and search queries. Never execute
+  model-generated Cypher, SQL, or OpenSearch DSL.
+- Use shared `searchKnowledge` for documented or historical questions so both
+  document passages and active long-term memories are searched. Keep graph tools
+  for topology and current dependency questions. Keep
+  `POST /api/evidence/search` document-only; `POST /api/knowledge/search` returns
+  both kinds where deployed.
+- Resolve returned scope, status, expiry, and citations against Postgres before
+  trusting a search hit. A memory is historical context; cite a supporting
+  document passage when available. An AI summary draft is not searchable until
+  explicit promotion produces an active memory.
+- OpenSearch failures may fall back to Postgres; a successful empty search is
+  not a failure. Check retrieval diagnostics and the chat tool trace before
+  attributing a missing answer to ingestion, routing, or the model.
+- Keep chat read-only. A future write action needs a validated backend API,
+  authorization, audit, tests, and user confirmation in the product.
 
-## Code Boundaries
+## Changes and operations
 
-- Keep FastAPI routes thin. Routes should validate request shape, translate
-  expected domain errors into HTTP responses, and delegate behavior to services.
-- Keep backend orchestration in service classes. Services should validate
-  payload semantics, coordinate repositories/model clients/resolvers, and return
-  frontend-ready structured data.
-- Keep Neo4j access in repository classes and query modules. Do not scatter
-  Cypher across routes, frontend code, or AI prompts.
-- Keep frontend API calls inside `frontend/src/api`, graph transformation and
-  action logic inside `frontend/src/graph`, reusable UI inside components, and
-  data loading inside hooks where practical.
-- Preserve the existing CSV import flow: preview first, surface row-level
-  validation issues, and only write dependency rows during an explicit apply
-  action.
-- Preserve frontend graph behavior when adding features. API responses that
-  identify systems or relationships should include stable IDs for the UI to
-  select, inspect, fit, or highlight affected nodes and edges.
+- Keep changes incremental and readable. Preserve API contracts, stable IDs,
+  CSV preview-before-apply behavior, and frontend graph behavior.
+- Never copy `.env` files, credentials, private cases, CA keys/certificates, or
+  model weights into source control or transfer artifacts. Keep TLS verification
+  enabled and preserve company Nexus/provider settings.
+- Preserve named Postgres, Neo4j, upload, and OpenSearch volumes. Do not use
+  `compose down -v`, prune volumes, reset the container runtime, or clear tables
+  as a routine repair step.
+- OpenSearch backfill repairs or rebuilds projections from Postgres; it does not
+  re-extract documents, re-chunk text, re-embed data, or repair Postgres schema.
+  Use the current backfill runbook and verify index counts and search
+  diagnostics. Changes to source extraction, chunking, embedding model, or
+  vector dimensions need a separate migration/reprocessing plan.
+- For backend or worker source changes, rebuild the shared backend image and
+  recreate every service using it, including `backend`, `memory-worker`, and
+  `evidence-worker` when present. Check the live Compose file and actual service
+  names first. Do not assume a successful local build means the live service was
+  recreated.
 
-## AI And Graph Tooling
+## Verification
 
-- LangGraph is the primary orchestration layer for multi-step AI workflows.
-- LangChain is used inside workflows for typed tools, model wrappers, retrieval,
-  and integrations.
-- PydanticAI is not the default orchestration layer. It may be considered for
-  narrow structured-output or schema-validation helper nodes only when it
-  improves the LangGraph workflow without reducing tool safety, auditability, or
-  testability.
-- Keep graph chat read-only unless a future task explicitly introduces a
-  controlled write API with validation, authorization, tests, and frontend
-  confirmation.
-- Keep model-generated database queries out of the execution path. AI should
-  choose from approved tools; backend code should own query construction and
-  execution.
-- Future OpenSearch, log, metric, incident, ticket, runbook, and memory
-  retrieval should follow the same tool contract: the model selects approved
-  tools and structured parameters, while backend services build and execute the
-  actual query.
-- Keep Postgres authoritative for session state, shared durable long-term
-  memory records, review status, pipeline jobs, ownership, lifecycle, and
-  audit. OpenSearch may store raw logs if chosen as the log backend and may
-  store rebuildable search/vector projections of long-term memories, but it
-  should not own memory validity or lifecycle.
-- Use backend-owned embedding services with `pgvector` for memory embeddings.
-  Do not add `pgai` as a project dependency or database-side embedding path.
-- Keep Telegram and future chat-ops channels as thin adapters over backend
-  services. Channel code should not own graph traversal, memory rules, or AI
-  workflow logic.
-- For detailed AI architecture, tool safety, and memory rules, read `docs/ai-agent-architecture.md` and only the relevant `docs/ai/` chapter.
-
-## Engineering Preferences
-
-- Keep changes incremental and compatible with the existing app.
-- Prefer simple, readable code over clever, compact, or unnecessarily complex
-  code.
-- Use object-oriented design for backend, domain, and service code when it
-  improves extension or testability.
-- Do not force inheritance or complex patterns where a simple function,
-  component, or data structure is clearer.
-- Apply core software engineering practices: abstraction, encapsulation,
-  separation of concerns, single responsibility, explicit data contracts,
-  predictable error handling, focused tests, and minimal duplication.
-- Keep `backend/app/services` organized into domain folders when there are
-  multiple related service files. Avoid adding new loose service modules at the
-  services root unless the file is genuinely cross-cutting and a package would
-  make the code harder to understand.
-- Name modules, classes, functions, variables, and tests clearly enough that the
-  code explains the domain intent. Keep file and function names intuitive.
-- Add file-level comments or docstrings when a file's purpose is not obvious
-  from its name and location.
-- Add function or method comments when behavior has important domain rules,
-  non-obvious control flow, side effects, or integration constraints.
-- Keep comments useful and maintainable. Explain intent, constraints, and
-  reasoning; avoid restating obvious code line by line.
-- Do not replace working Neo4j, FastAPI, LangGraph, LangChain, provider-neutral
-  AI client integrations, or React
-  code just to match future architecture.
-- Keep secrets out of frontend code. Browser code must call backend APIs rather
-  than model providers or databases directly.
-
-## Testing And Verification
-
-- Backend changes: prefer focused pytest coverage under `backend/tests`.
-- Graph repository changes: test query result mapping and edge cases around
-  missing properties, `propagate`, protocol naming, and stable `systemId`
-  handling.
-- AI changes: test routing, tool selection, tool traces, unsupported/write
-  blocking behavior, verifier behavior, and frontend-facing response shape.
-- Frontend graph changes: verify highlighting, selected/inspected state,
-  chat-driven graph actions, loading/error states, and CSV import interactions.
-- Useful checks include `python -m pytest backend/tests`, `npm run build` from
-  `frontend`, `npm run typecheck` from `frontend`, and targeted tests for the
-  changed subsystem.
+- Run focused `pytest` coverage for changed backend behavior. For AI changes,
+  check tool selection, scope and citation handling, fallback diagnostics,
+  verifier behavior, and frontend-facing responses.
+- For frontend changes, run `npm run typecheck` and `npm run build` in
+  `frontend`, plus focused UI checks for affected graph and chat flows.
+- For retrieval or deployment changes, verify a direct OpenSearch search, index
+  counts, an API response reporting the expected backend, and an end-to-end chat
+  tool trace. Record what was tested locally and what remains unverified live.

@@ -1,0 +1,2 @@
+compose.yaml
+scripts/company/opensearch_runtime/.gitignore

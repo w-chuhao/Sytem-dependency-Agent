@@ -5,9 +5,12 @@ from pathlib import Path
 from typing import Any
 
 from ..document_processor import EvidenceDocumentProcessor
+from ..content_quality import EvidenceContentQuality
 
 
 class DoclingNormalizer:
+    VERSION = 2
+
     def __init__(self, processor: EvidenceDocumentProcessor):
         self.processor = processor
 
@@ -34,6 +37,48 @@ class DoclingNormalizer:
         headings: list[str] = []
         table_number = 0
         suffix = Path(filename).suffix.lower()
+        pending_parts: list[str] = []
+        pending_metadata: dict[str, Any] = {}
+        report_level: int | None = None
+
+        def emit(parts: list[str], metadata: dict[str, Any]):
+            body = "\n\n".join(parts)
+            if EvidenceContentQuality.is_structural_only(body) or EvidenceContentQuality.is_context_only(body):
+                return
+            prefix = EvidenceContentQuality.heading_prefix(metadata["headings"])
+            content = f"{prefix}\n{body}" if prefix else body
+            for chunk in self.processor._conservative_chunks(content, filename, {
+                **metadata, "headingPrefix": prefix, "chunkingVersion": self.VERSION,
+            }):
+                chunks.append(asdict(chunk))
+
+        def flush():
+            if pending_parts:
+                emit(pending_parts, pending_metadata)
+                pending_parts.clear()
+                pending_metadata.clear()
+
+        def append_prose(part: str, metadata: dict[str, Any]):
+            # Never borrow evidence from another section, PDF page, or slide.
+            boundary = ("sectionId", "pageNumbers", "slideNumbers")
+            if pending_parts and any(pending_metadata[key] != metadata[key] for key in boundary):
+                flush()
+            prefix = EvidenceContentQuality.heading_prefix(metadata["headings"])
+            budget = self.processor.token_target * 3 - len(prefix) - 1
+            combined = " ".join([*pending_parts, part])
+            # Keep isolated dates/field labels with the following fact even when
+            # that makes a long paragraph pass through the bounded splitter.
+            context_only = EvidenceContentQuality.is_context_only(" ".join(pending_parts))
+            if pending_parts and len(combined) > budget and not context_only:
+                flush()
+            if not pending_parts:
+                pending_metadata.update({**metadata, "provenance": list(metadata["provenance"])})
+            else:
+                for origin in metadata["provenance"]:
+                    if origin not in pending_metadata["provenance"]:
+                        pending_metadata["provenance"].append(origin)
+            pending_parts.append(part)
+
         for item in walk(document.get("body") or {}):
             label = item.get("label", "")
             text = str(item.get("text") or "").strip()
@@ -41,8 +86,20 @@ class DoclingNormalizer:
                 continue
             if not text and label != "table":
                 continue
-            if label in {"section_header", "title"} and text:
-                level = max(1, int(item.get("level") or 1))
+            inferred_heading = label == "text" and EvidenceContentQuality.is_section_title(text)
+            is_heading = label in {"section_header", "title"} or inferred_heading
+            if is_heading and text:
+                flush()
+                if inferred_heading:
+                    if text.casefold().strip() in {"past incident report", "incident report"}:
+                        level = len(headings) + 1
+                        report_level = level
+                    else:
+                        level = report_level + 1 if report_level else max(1, len(headings))
+                else:
+                    level = max(1, int(item.get("level") or 1))
+                    if report_level is not None and level <= report_level:
+                        report_level = None
                 headings = headings[:level - 1] + [text]
                 sections.append(self._section(len(sections) + 1, text, headings))
             if not sections:
@@ -67,14 +124,17 @@ class DoclingNormalizer:
                 continue
             section["metadata"]["provenance"].extend(metadata["provenance"])
             section["parts"].extend(parts)
-            if label in {"section_header", "title"}:
+            if is_heading:
                 continue
-            for part in parts:
-                # Chunk each table row with its headers; retain element-local provenance.
-                if headings:
-                    part = " > ".join(headings) + "\n" + part
-                for chunk in self.processor._conservative_chunks(part, filename, metadata):
-                    chunks.append(asdict(chunk))
+            if label == "table":
+                flush()
+                # Table rows remain independent facts with their column labels.
+                for part in parts:
+                    emit([part], metadata)
+            else:
+                for part in parts:
+                    append_prose(part, metadata)
+        flush()
         result_sections = []
         for section in sections:
             text = "\n\n".join(section.pop("parts"))
@@ -85,7 +145,8 @@ class DoclingNormalizer:
             raise ValueError("No usable document content was extracted. Check the scan quality or file contents.")
         profile = self.processor._profile_chunk(filename, self.processor._profile_from_text(filename, text))
         return {"text": text, "chunks": [asdict(profile), *chunks], "sections": result_sections,
-                "conversion": {"engine": "docling", "documentSchema": document.get("version", ""), **document.get("_conversion", {})}}
+                "conversion": {"engine": "docling", "documentSchema": document.get("version", ""),
+                               **document.get("_conversion", {}), "normalizerVersion": self.VERSION}}
 
     @staticmethod
     def _section(index: int, title: str, headings: list[str]) -> dict[str, Any]:

@@ -2,7 +2,8 @@
 
 from typing import Any
 
-from .diagnostics import unique_phrase_indices
+from .diagnostics import phrase_coverage
+
 
 def validate_relevance_judgments(case: dict[str, Any]) -> None:
     """Missing labels are allowed; ambiguous or conflicting labels are not."""
@@ -42,58 +43,95 @@ def passage_judgments(case: dict[str, Any], evidence: list[dict[str, Any]]) -> l
     return rows
 
 
-def evaluation_cutoffs(limit: int) -> list[int]:
-    """Include standard supported cutoffs and the configured retrieval limit."""
-    bounded = max(1, min(20, int(limit)))
-    return sorted({k for k in (1, 3, 5, bounded) if k <= bounded})
+METRIC_NAMES = (
+    "precisionAtK", "retrievedPhraseCoverageAtK", "answerHitAtK",
+    "answerReciprocalRankAtK", "sourceHitAtK", "chunkHitAtK",
+    "citationHitAtK", "passageReciprocalRankAtK",
+)
 
 
-def evaluate_metrics(
-    case: dict[str, Any], passages: list[dict[str, Any]], limit: int,
-) -> dict[str, Any]:
-    """Score retrieved prefixes using reviewed labels and literal phrase diagnostics."""
-    expected_sources = set(case["expectedSourceIds"])
-    phrase_count = len(unique_phrase_indices(case["expectedAnswerSpans"]))
+def reviewed_precision(case: dict[str, Any], evidence: list[dict[str, Any]], k: int) -> dict[str, Any]:
+    """Score reviewed IDs without reading passage text; missing labels stay unscored."""
+    evidence = evidence[:k]
+    labels = passage_judgments(case, evidence)
+    is_answer = case.get("expectedOutcome") != "insufficient_evidence"
+    unjudged = sum(item["relevant"] is None for item in labels)
+    relevant = sum(item["relevant"] is True and not item["duplicate"] for item in labels)
+    status = (
+        "not_applicable" if not is_answer else
+        "unlabelled" if "relevanceJudgments" not in case else
+        "incomplete_labels" if unjudged else "scored"
+    )
+    scoreable = status == "scored"
+    return {
+        "k": k, "score": round(relevant / k, 4) if scoreable else None,
+        "status": status, "relevantChunks": relevant,
+        "returnedChunks": len(evidence), "unjudgedChunks": unjudged,
+        "duplicateChunks": sum(row["duplicate"] for row in labels),
+        "precisionAmongReturned": round(relevant / len(evidence), 4) if scoreable and evidence else None,
+    }
+
+
+def evaluate_metrics(case: dict[str, Any], evidence: list[dict[str, Any]], k: int) -> dict[str, Any]:
+    """Score a result prefix; missing reference labels are never implicit hits."""
+    evidence = evidence[:k]
+    labels = passage_judgments(case, evidence)
+    is_answer = case.get("expectedOutcome") != "insufficient_evidence"
+    precision = reviewed_precision(case, evidence, k)
+    status = precision["status"]
+    scoreable = status == "scored"
+    spans = (case.get("expectedAnswerSpans") or []) if is_answer else []
+    texts = [str(item.get("text") or "") for item in evidence]
+    coverage = phrase_coverage(texts, spans)
+    first_complete = next(
+        (rank for rank in range(1, len(texts) + 1)
+         if phrase_coverage(texts[:rank], spans)["score"] == 1), None
+    )
+    first_relevant = next((i for i, row in enumerate(labels, 1) if row["relevant"] is True), None)
+    sources = {str(item.get("sourceId") or "") for item in evidence}
+    chunks = {str(item.get("chunkId") or "") for item in evidence}
+    citations = {(str(item.get("sourceId") or ""), str(item.get("chunkId") or "")) for item in evidence}
+    expected_citations = {
+        (str(item["sourceId"]), str(item["chunkId"])) for item in case.get("expectedCitations") or []
+    }
+    return {
+        "precisionAtK": precision,
+        "retrievedPhraseCoverageAtK": {"k": k, **coverage},
+        "answerHitAtK": {"score": int(coverage["score"] == 1) if coverage["score"] is not None else None},
+        "firstCompleteAnswerRank": first_complete,
+        "answerReciprocalRankAtK": {
+            "score": round(1 / first_complete, 4) if first_complete else 0.0 if spans else None
+        },
+        "sourceHitAtK": _id_hit(case.get("expectedSourceIds") or [], sources, is_answer),
+        "chunkHitAtK": _id_hit(case.get("expectedChunkIds") or [], chunks, is_answer),
+        "citationHitAtK": _id_hit(expected_citations, citations, is_answer),
+        "passageReciprocalRankAtK": {
+            "score": round(1 / first_relevant, 4) if scoreable and first_relevant else 0.0 if scoreable else None,
+            "status": status,
+        },
+    }
+
+
+def _id_hit(expected, returned: set, applicable: bool) -> dict[str, Any]:
+    """ID metrics mean any reviewed expected item was returned, not corpus recall."""
+    return {
+        "score": int(bool(set(expected) & returned)) if expected and applicable else None,
+        "status": "not_applicable" if not applicable else "scored" if expected else "unlabelled",
+    }
+
+
+def summarize_metrics(results: list[dict[str, Any]]) -> dict[str, Any]:
+    """Macro-average comparable cases and expose each metric's denominator."""
     by_k = {}
-    for k in evaluation_cutoffs(limit):
-        prefix = passages[:k]
-        status = (
-            "unlabelled" if "relevanceJudgments" not in case else
-            "incomplete_labels" if any(item["relevant"] is None for item in prefix) else "scored"
-        )
-        relevant = sum(item["relevant"] is True and not item["duplicate"] for item in prefix)
-        first_relevant = next((item["rank"] for item in prefix if item["relevant"] is True), None)
-        matched = {index for item in prefix for index in item["matchedPhraseIndices"]}
-        by_k[str(k)] = {
-            "sourceHit": float(any(item["sourceId"] in expected_sources for item in prefix))
-            if expected_sources else None,
-            "precision": round(relevant / k, 4) if status == "scored" else None,
-            "passageReciprocalRank": (
-                round(1 / first_relevant, 4) if first_relevant else 0.0
-            ) if status == "scored" else None,
-            "literalPhraseCoverage": round(len(matched) / phrase_count, 4) if phrase_count else None,
-            "relevanceStatus": status,
-        }
-    return {"byK": by_k}
-
-
-def summarize_metrics(results: list[dict[str, Any]], limit: int) -> dict[str, Any]:
-    """Macro-average answerable cases; preserve the denominator for every metric."""
-    answerable = [result for result in results if result["expectedOutcome"] != "insufficient_evidence"]
-    by_k = {}
-    for k in evaluation_cutoffs(limit):
-        group = [result["metrics"]["byK"][str(k)] for result in answerable]
-        summary = {}
-        for field, name in (
-            ("sourceHit", "sourceHit"), ("precision", "precision"),
-            ("passageReciprocalRank", "passageMRR"),
-            ("literalPhraseCoverage", "literalPhraseCoverage"),
-        ):
-            values = [metric[field] for metric in group if metric[field] is not None]
+    cutoffs = sorted({int(k) for result in results for k in result["metricsByK"]})
+    for k in cutoffs:
+        group = [result["metricsByK"][str(k)] for result in results if str(k) in result["metricsByK"]]
+        summary = {"caseCount": len(group)}
+        for name in METRIC_NAMES:
+            scored = [metric[name]["score"] for metric in group if metric[name]["score"] is not None]
             summary[name] = {
-                "score": round(sum(values) / len(values), 4) if values else None,
-                "scoredCaseCount": len(values),
-                "unscoredCaseCount": len(group) - len(values),
+                "score": round(sum(scored) / len(scored), 4) if scored else None,
+                "scoredCaseCount": len(scored), "unscoredCaseCount": len(group) - len(scored),
             }
         by_k[str(k)] = summary
     return {"aggregation": "macro_mean_per_case", "byK": by_k}

@@ -90,10 +90,13 @@ class AITextClient:
         model: str | None = None,
         max_retries: int = 2,
         retry_delay_seconds: float = 0.5,
+        *,
+        log_requests: bool = True,
     ):
         """Internal helper for initialize the instance."""
         self.settings = get_settings()
         self.model = model or self.settings.ai_model_name
+        self.log_requests = log_requests
         self.max_retries = max_retries
         self.retry_delay_seconds = retry_delay_seconds
         self._client = None
@@ -118,12 +121,16 @@ class AITextClient:
                     "evidence memory draft notes",
                     "evidence memory draft synthesis",
                     "graph answer verification",
+                    "evidence retrieval relevance evaluation",
                 } or purpose.startswith("graph answer reasoning pass ")
                 request = {"model": self.model, "contents": prompt}
                 config = self._text_generation_config(max_output_tokens, structured_call)
                 if config is not None:
+                    if purpose == "evidence retrieval relevance evaluation":
+                        config.temperature = 0
                     request["config"] = config
-                print(f"[AI] {purpose} using {self.model} with max_output_tokens={max_output_tokens} json_mode={structured_call}")
+                if self.log_requests:
+                    print(f"[AI] {purpose} using {self.model} with max_output_tokens={max_output_tokens} json_mode={structured_call}")
                 response = client.models.generate_content(**request)
                 content = str(getattr(response, "text", "") or "").strip()
                 if not content:

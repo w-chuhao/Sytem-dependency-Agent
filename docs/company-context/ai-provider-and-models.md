@@ -1,6 +1,30 @@
 # Company AI provider and model rules
 
-Latest runtime evidence is recorded in [the September 8 handover](current-session-2026-09-08.md).
+## October 22 evaluator and model-role clarification
+
+The company evaluator log confirms `qwen3-5-122b` was selected as the judge.
+The user reports `AI_VERIFIER_MAX_OUTPUT_TOKENS=16384`. R27 overrode this with
+4,096 at the evaluator call site; one diagnostic request ended with
+`finish_reason=length`. R28 removes that override and uses the existing client's
+configured defaults. The local client retains its own provider defaults; the
+company setting is not copied into local configuration. R28 live success remains
+unverified; see [October 22 handover](current-session-2026-10-22.md).
+
+| Component | Default role/configuration |
+| --- | --- |
+| `AIAgentClient` | `AI_AGENT` selects approved tools/arguments and drafts from evidence; Kimi is the example assignment, not a hardcoded live guarantee. |
+| `AITextClient` | Generic text-model communication, JSON mode, budgets, logging and retries; normally `AI_MODEL_NAME`, or an explicitly supplied model. |
+| `GraphExplanationService` | Builds graph/tool-result explanation prompts and uses `AITextClient()` with `AI_MODEL_NAME`; deterministic fallback on failure. It does not choose the next tool. |
+| Offline relevance judge | Explicitly selects `AI_VERIFIER_MODEL`, unless the evaluator-only model override is set; separate from graph explanation and live answer verification. |
+
+Model roles do not imply identical prompt sizes or output needs. On reasoning
+models, hidden reasoning may count toward an output budget depending on the
+gateway; no usage breakdown was captured in this diagnostic. Keep assignments,
+endpoint/TLS and private settings unchanged when applying evaluator fixes.
+
+## Earlier provider baseline
+
+Earlier runtime evidence is recorded in [the September 8 handover](current-session-2026-09-08.md).
 Live text roles were `deepseek-v4-flash` and verifier `qwen3-5-122b`. The
 user-supplied live OpenAI-compatible client requests JSON mode for graph intent,
 investigation steps, evidence memory-draft stages, and the R5 evidence document

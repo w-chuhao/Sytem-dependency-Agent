@@ -135,10 +135,11 @@ class AIAgentClient(_AIClientBase):
 class AITextClient(_AIClientBase):
     """Text-generation client for main-agent and verifier models."""
 
-    def __init__(self, model: str | None = None, max_retries: int = 2, retry_delay_seconds: float = 0.5, max_output_tokens: int | None = None):
+    def __init__(self, model: str | None = None, max_retries: int = 2, retry_delay_seconds: float = 0.5, max_output_tokens: int | None = None, *, log_requests: bool = True):
         settings = get_settings()
         selected_model = model or settings.ai_model_name
         super().__init__(selected_model, max_retries, retry_delay_seconds)
+        self.log_requests = log_requests
         self.max_output_tokens = max_output_tokens if max_output_tokens is not None else (settings.ai_verifier_max_output_tokens if selected_model == settings.ai_verifier_model else settings.ai_model_max_output_tokens)
 
     def generate_text(
@@ -158,6 +159,7 @@ class AITextClient(_AIClientBase):
             "evidence memory draft notes",
             "evidence memory draft synthesis",
             "graph answer verification",
+            "evidence retrieval relevance evaluation",
             }
         )
         messages: list[dict[str, str]] = [{"role": "user", "content": prompt}]
@@ -168,14 +170,16 @@ class AITextClient(_AIClientBase):
         for attempt in range(self.max_retries + 1):
             try:
                 output_limit = max_output_tokens if max_output_tokens is not None else self.max_output_tokens
-                print(f"[AI] {purpose} using {self.model} with max_output_tokens={output_limit} json_mode={structured_call}")
+                if self.log_requests:
+                    print(f"[AI] {purpose} using {self.model} with max_output_tokens={output_limit} json_mode={structured_call}")
                 response = client.chat.completions.create(model=self.model, messages=messages, temperature=0, max_tokens=output_limit, **request_options)
                 if not response.choices:
                     raise RuntimeError("The AI provider returned no response choices.")
                 choice = response.choices[0]
                 content = str(choice.message.content or "").strip()
                 finish_reason = choice.finish_reason
-                print(f"[AI] response metadata: purpose={purpose} finish_reason={finish_reason} content_chars={len(content)} json_mode={structured_call}")
+                if self.log_requests:
+                    print(f"[AI] response metadata: purpose={purpose} finish_reason={finish_reason} content_chars={len(content)} json_mode={structured_call}")
                 if finish_reason == "length":
                     raise RuntimeError("The AI response reached the output-token limit and may be incomplete. finish_reason=length.")
                 if not content:
@@ -183,7 +187,8 @@ class AITextClient(_AIClientBase):
                 return content
             except Exception as error:
                 status = self._get_error_status(error)
-                print(f"[AI] request failed: purpose={purpose} attempt={attempt + 1} error_type={type(error).__name__} http_status={status} json_mode={structured_call}")
+                if self.log_requests:
+                    print(f"[AI] request failed: purpose={purpose} attempt={attempt + 1} error_type={type(error).__name__} http_status={status} json_mode={structured_call}")
                 if status not in RETRYABLE_STATUS_CODES or attempt >= self.max_retries:
                     raise self._normalize_error(error) from error
                 time.sleep(self.retry_delay_seconds * (2 ** attempt))

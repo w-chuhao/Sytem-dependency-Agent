@@ -1,0 +1,23 @@
+Simple launcher for the extracted temporary Docling/Torch kit
+
+Put start_trial.sh in the same folder as prepare.py and the other test files:
+  /home/coder/projects/TRIAL_DIR
+
+Run just this command:
+
+  bash "$HOME/projects/TRIAL_DIR/start_trial.sh"
+
+It copies the required scripts into a fresh /tmp directory, checks Python/space
+and the company Nexus settings, installs packages in a separate temporary venv,
+then tests Torch CPU calculations and Docling Markdown/HTML/DOCX conversion.
+The documented company Nexus URL is used if PIP_INDEX_URL is not already set.
+Existing Nexus and CA settings are preserved. No manifest renaming is needed.
+
+Installation can be large and slow if Nexus supplies GPU-enabled Torch. If a
+dependency, certificate, quota or index check fails, the launcher stops. Send the
+last error lines with credentials removed. A passing basic run does not test PDF
+or scanned OCR because those need separate model files.
+
+The launcher leaves the app, Podman storage and database volumes untouched.
+It does not download model weights. No cleanup or system installation is performed.
+The earlier ZIP remains unchanged; this launcher is an additional helper.

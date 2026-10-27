@@ -1,6 +1,8 @@
 # Plan B RAG Architecture Without OpenSearch
 
-This is a routing index for the fallback Postgres/pgvector, Loki, and Prometheus RAG design when OpenSearch is unavailable or not worth operating yet. Read only the chapter that matches the task.
+This is a routing index for the fallback Postgres/pgvector, Loki, and Prometheus
+RAG design when the current OpenSearch evidence service is unavailable or a
+future source should remain outside it. Read only the chapter that matches the task.
 
 Do not store raw logs or raw metric samples in Postgres. Loki remains the raw log store, Prometheus remains the raw metric store, and Postgres stores compact summaries, metadata, embeddings, and evidence references.
 
@@ -16,5 +18,5 @@ Do not store raw logs or raw metric samples in Postgres. Loki remains the raw lo
 | Hybrid Retrieval | [docs/rag/plan-b/hybrid-retrieval.md](rag/plan-b/hybrid-retrieval.md) |
 | Agent Tool Boundary | [docs/rag/plan-b/agent-tool-boundary.md](rag/plan-b/agent-tool-boundary.md) |
 | Evaluation | [docs/rag/plan-b/evaluation.md](rag/plan-b/evaluation.md) |
-| Migration To OpenSearch | [docs/rag/plan-b/migration-to-opensearch.md](rag/plan-b/migration-to-opensearch.md) |
+| Current OpenSearch migration and future expansion | [docs/rag/plan-b/migration-to-opensearch.md](rag/plan-b/migration-to-opensearch.md) |
 | Implementation Sequence | [docs/rag/plan-b/implementation-sequence.md](rag/plan-b/implementation-sequence.md) |

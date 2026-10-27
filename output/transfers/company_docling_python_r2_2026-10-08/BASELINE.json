@@ -1,0 +1,11 @@
+{
+  "backend/app/core/config.py": "dd6bf8cc8346df57cce72fd193618da69c446cb2c9d96f2af397da849267c7ac",
+  "backend/app/services/evidence/conversion/preparation.py": "e614409d2bd3f87ac1fdc7e09d183f866e271876f4787c55ffb05dabdad6015d",
+  "compose.docling.yaml": "9d5a37590b234d5b4ba0ea0d2b6feb5effcfc91649f53dc9630958bee5cb9616",
+  "backend/app/services/evidence/conversion/local.py": null,
+  "backend/app/services/evidence/conversion/local_runner.py": null,
+  "backend/app/services/evidence/conversion/runtime_check.py": null,
+  "backend/Dockerfile.evidence-worker": null,
+  "backend/requirements-docling.txt": null,
+  "backend/docling_install.py": null
+}

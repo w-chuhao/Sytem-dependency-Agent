@@ -2,7 +2,11 @@
 
 This is a routing index for the long-term platform roadmap. Read only the chapter that matches the task; do not load every chapter by default.
 
-Current implementation details live in [structure.md](../structure.md). AI and memory details are routed through [docs/ai-agent-architecture.md](ai-agent-architecture.md). Plan B RAG details are routed through [docs/rag-plan-b-without-opensearch.md](rag-plan-b-without-opensearch.md).
+Current implementation details live in [structure.md](../structure.md). AI and
+memory details are routed through [docs/ai-agent-architecture.md](ai-agent-architecture.md).
+OpenSearch uploaded-evidence search is current; its broader operational-data
+use remains roadmap work. Postgres fallback details are routed through
+[docs/rag-plan-b-without-opensearch.md](rag-plan-b-without-opensearch.md).
 
 Preserve the distinction between current implementation and roadmap features when editing these chapters.
 
