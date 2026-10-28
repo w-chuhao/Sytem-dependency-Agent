@@ -6,16 +6,15 @@ from typing import Any
 
 from ..core.neo4j import get_session
 from ..utils.plain_value import to_plain_value
+from .graph_reachability import DependencyReachability
 from .graph_queries import (
     APPLY_SIMPLIFIED_SCHEMA_QUERY,
     CREATE_NORMALIZED_NAME_CONSTRAINT_QUERY,
-    GET_AFFECTED_QUERY,
     GET_DOWNSTREAM_QUERY,
     GET_EDGES_BY_PROTOCOL_QUERY,
     GET_FULL_EDGES_QUERY,
     GET_FULL_NODES_QUERY,
     GET_PROTOCOLS_QUERY,
-    GET_ROOT_CAUSES_QUERY,
     GET_SYSTEM_BY_ID_QUERY,
     GET_SYSTEM_CANDIDATES_QUERY,
     GET_SYSTEMS_BY_IDS_QUERY,
@@ -404,19 +403,12 @@ class Neo4jGraphRepository:
     def list_affected_systems(self, system_id: str) -> list[str]:
         """Return systems affected by propagation from the requested failed system."""
 
-        return self._run_scalar_list(GET_AFFECTED_QUERY, "systemId", {"id": system_id})
+        return DependencyReachability(self._session_factory).affected_systems(system_id)
 
     def list_root_causes(self, system_id: str) -> list[dict[str, Any]]:
         """Return possible upstream root causes for the requested failed system."""
 
-        records = self._run_records(GET_ROOT_CAUSES_QUERY, {"id": system_id})
-        return [
-            {
-                "systemId": _record_value(record, "systemId"),
-                "minHops": to_plain_value(_record_value(record, "minHops")),
-            }
-            for record in records
-        ]
+        return DependencyReachability(self._session_factory).root_causes(system_id)
 
     def get_full_graph(self) -> dict[str, list[dict[str, Any]]]:
         """Return the complete graph projection used by the frontend visualization."""

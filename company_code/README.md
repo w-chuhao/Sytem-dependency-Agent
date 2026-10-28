@@ -1,5 +1,17 @@
 # Company code reference — snapshot updated 2026-10-13
 
+October 28 graph reachability R1 candidate: affected/root-cause queries now use
+one bounded edge snapshot plus cycle-safe breadth-first traversal, preserving
+propagation rules and minimum positive hop counts. A 15-second Neo4j query
+timeout and explicit edge budget prevent unbounded path work. The
+[narrow three-file transfer](../output/transfers/company_graph_reachability_r1_2026-10-28/README.md)
+has 25 passing offline tests. Live output confirmed a traversal lasting over
+three hours on 70 systems/95 edges; deployment and live fix verification are
+still pending. Cycles/path multiplicity are plausible but unconfirmed; the
+[October 28 incident handover](../docs/company-context/current-session-2026-10-28.md)
+records the transaction and direct-endpoint evidence. This targeted candidate
+is not a full live source refresh.
+
 October 28 R11 candidate: operator migration scripts are grouped under
 `backend/migrations/`, and the retained-store setup imports its ordered SQL
 plan there. The [narrow R11 transfer](../output/transfers/company_docling_operator_migrations_r11_2026-10-28/README.md)

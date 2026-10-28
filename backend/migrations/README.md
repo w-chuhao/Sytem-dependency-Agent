@@ -1,8 +1,8 @@
 # Local schema and data migrations
 
 Run from the repository root against the explicitly selected local database.
-The [initial setup](../../handover/commands/initial-setup/README.md) and
-[future changes](../../handover/commands/future-changes/README.md) guides give
+The [initial setup](../../handover/initial-setup.md) and
+[future changes](../../handover/future-changes.md) guides give
 the commands and prerequisites.
 
 | Area | Files | Use |

@@ -2,7 +2,7 @@
 
 [Back to handbook](../README.md)
 
-The [future changes and recovery guide](../commands/future-changes/README.md)
+The [future changes and recovery guide](../future-changes.md)
 groups code rebuilds, RAG updates, Docling recovery, backfills and clearing.
 
 For first setup, use the [ordered setup guide](../setup-instructions/README.md). Detailed temporary converter installation, models and recovery are in [Docling setup](../setup-instructions/04-temporary-docling.md); [maintenance](../setup-instructions/07-recovery-and-maintenance.md) covers change-specific restart decisions.
@@ -203,6 +203,6 @@ For document search, require `searchBackend=opensearch` and `rankingMethod=rrf` 
 
 ## 8. Stop, rollback, and storage
 
-Routine stop/start should retain all named volumes. Do not use `down -v`, volume prune, `podman system reset`, or broad image cleanup. Low disk can prevent builds even while services run; distinguish temporary pip/npm caches, runtime scratch, application images and durable data. Scope any cleanup to reviewed project resources.
+Routine stop/start should retain all named volumes. Do not use `down -v`, volume prune or `podman system reset`. Low disk can prevent builds even while services run; distinguish temporary pip/npm caches, runtime scratch, application images and durable data. The [dedicated-store full reset](../future-changes.md#1-code-changes-with-limited-disk) is an explicit low-space exception; it removes every Podman container and image in that store. For a shared store, scope cleanup to reviewed project resources.
 
 For code rollback, restore the backed-up reviewed files, rebuild the relevant image, recreate consumers and rerun functional checks. Database migrations and data loss need their own restore/compatibility plan; reverting Python does not undo SQL. Historical Docling R6 volume-deleting reset is superseded. `--clear-databases` is explicit record destruction and is not part of normal handover acceptance.

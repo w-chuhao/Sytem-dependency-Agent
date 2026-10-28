@@ -1,5 +1,12 @@
 # Company Coder context
 
+Latest graph-chat incident: [October 28 Neo4j traversal handover](current-session-2026-10-28.md)
+records the user-supplied `listAffectedSystems` hang, a second transaction
+running for over three hours, and a timed-out direct graph endpoint. The
+[graph reachability R1 transfer](../../output/transfers/company_graph_reachability_r1_2026-10-28/README.md)
+is prepared and tested offline; live deployment and response timing remain
+unverified. Compare its three production files with the live checkout first.
+
 Latest prepared operator layout: [Docling R11](../../output/transfers/company_docling_operator_migrations_r11_2026-10-28/README.md)
 groups migration helpers and documents conditional old-path cleanup. It
 requires R9/R10; no live rollout or cleanup is claimed.
@@ -111,6 +118,10 @@ The agent must compare the relevant files and dates rather than assuming either 
 4. [Verbatim raw handover notes](raw/): exact Markdown copies of every `.txt` context file under `output/other_machine_context_2026-08-21`. They preserve details that a summary might omit.
 
 ## Read by task
+
+- Slow graph chat at `listAffectedSystems`, long-running Neo4j transactions,
+  or the graph reachability R1 transfer: [October 28 traversal handover](current-session-2026-10-28.md)
+  and its [package README](../../output/transfers/company_graph_reachability_r1_2026-10-28/README.md).
 
 - Current report-v22/R28 evaluator, AI precision, null-score interpretation,
   the historical owner-question failure and separate live app-answer investigation:

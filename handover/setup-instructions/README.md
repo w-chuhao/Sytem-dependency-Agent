@@ -8,8 +8,8 @@ and [evaluation evidence](../../docs/company-context/current-session-2026-10-22.
 
 This folder takes an incoming developer from obtaining the checkout and CA trust to running containers, restoring temporary Docling, and testing the application. It contains documentation and examples; none of the deployment commands below were executed against the company machine during preparation.
 
-Use the separate [initial setup commands](../commands/initial-setup/README.md)
-and [future changes and recovery commands](../commands/future-changes/README.md)
+Use the separate [initial setup commands](../initial-setup.md)
+and [future changes and recovery commands](../future-changes.md)
 for routine builds, conditional migrations, backfills, refresh and clearing.
 
 ## Choose the right setup

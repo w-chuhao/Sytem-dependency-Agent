@@ -181,8 +181,8 @@ npm run dev
 
 ## Database migrations
 
-Use the separate [initial setup commands](handover/commands/initial-setup/README.md)
-and [future changes and recovery commands](handover/commands/future-changes/README.md)
+Use the separate [initial setup commands](handover/initial-setup.md)
+and [future changes and recovery commands](handover/future-changes.md)
 for company schema, builds, backfills and data clearing.
 
 Back up and inspect a non-empty database before applying schemas. The current

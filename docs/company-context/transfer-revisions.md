@@ -46,6 +46,22 @@ work, and explain that inclusion in the README.
 
 ## Current revision families
 
+### Graph dependency reachability
+
+- `R1` (2026-10-28):
+  [company_graph_reachability_r1_2026-10-28](../../output/transfers/company_graph_reachability_r1_2026-10-28/README.md)
+  is a new independent, narrow three-file overlay with no earlier family
+  revisions incorporated or required. It replaces affected/root-cause path
+  enumeration with one edge snapshot and cycle-safe breadth-first traversal,
+  preserving direct-edge propagation exceptions, case-insensitive roots,
+  positive-length cycles and minimum hop counts. Adds a 15-second server query
+  timeout, operation logs and a 100,000-edge fail-closed budget. Existing company
+  Neo4j repository/driver baseline is required; other company revisions remain
+  in place. Includes FILES_TO_COPY.txt, source baselines, integrity checks and
+  read-only preflight; tests stay outside the ZIP. 25 offline tests pass,
+  including 1,600 comparisons with old path semantics and a dense 70-node graph.
+  Live Cypher validation, deployment and response timing remain unverified.
+
 ### CSV import preview pagination
 
 - `R1` (current independent frontend overlay, 2026-10-20):

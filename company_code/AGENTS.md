@@ -1,8 +1,15 @@
 # Company Checkout Guidance
 
-This file is intended for the root of the company Linux/Coder checkout. Keep it
-short enough to use on every task; read the relevant docs and source only when
-the task calls for them.
+This file can be copied to the root of the company Linux/Coder checkout. In
+this parent repository, `company_code/` is a reference snapshot with selected
+updates, not a verified copy of the live checkout. Start with `README.md` in
+this folder to understand its date and known gaps. The parent repository's
+`handover/README.md` explains the product and operator tasks; its
+`output/transfers/README.md` indexes later candidate changes. If this file is
+in the live company checkout, use that checkout and running services as the
+current authority. Read only the relevant docs and source for each task.
+Inside this parent repository, follow the smaller guides under `backend/`,
+`frontend/`, `scripts/company/` or `docs/` for a focused file map.
 
 ## Establish the baseline
 

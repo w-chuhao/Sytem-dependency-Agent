@@ -45,8 +45,8 @@ For installation and testing, start with [step-by-step setup instructions](setup
 | Chapter | What it gives the new owner |
 | --- | --- |
 | [Setup instructions](setup-instructions/README.md) | Ordered installation, startup, testing, recovery, and setup history |
-| [Initial setup commands](commands/initial-setup/README.md) | Retained or empty test stores, schema order, Docling and first search population |
-| [Future changes and recovery](commands/future-changes/README.md) | Low-disk rebuild, RAG changes, search repair, workspace refresh and clearing |
+| [Initial setup commands](initial-setup.md) | Retained or empty test stores, schema order, Docling and first search population |
+| [Future changes and recovery](future-changes.md) | Low-disk rebuild, RAG changes, search repair, workspace refresh and clearing |
 | [Company environment examples](environment-examples/README.md) | Repository-shaped templates, private destinations, and generated Docling settings |
 | [Product and implementation status](architecture/product-and-status.md) | Features, user journeys, completed work, and deployment uncertainty |
 | [System architecture](architecture/system-design.md) | Components, storage ownership, request flows, and trust boundaries |

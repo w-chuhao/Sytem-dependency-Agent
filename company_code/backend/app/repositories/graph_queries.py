@@ -138,22 +138,6 @@ GET_DOWNSTREAM_QUERY = """
   RETURN p
 """
 
-GET_AFFECTED_QUERY = """
-  MATCH (failed:System)-[r:AFFECTS*1..]->(affected:System)
-  WHERE toLower(failed.systemId) = toLower($id)
-    AND (size(r) = 1 OR all(rel IN r WHERE coalesce(rel.propagate, true) = true))
-  RETURN DISTINCT affected.systemId AS systemId
-  ORDER BY systemId
-"""
-
-GET_ROOT_CAUSES_QUERY = """
-  MATCH p = (candidate:System)-[rels:AFFECTS*1..]->(failed:System)
-  WHERE toLower(failed.systemId) = toLower($id)
-    AND (size(rels) = 1 OR all(rel IN rels WHERE coalesce(rel.propagate, true) = true))
-  RETURN candidate.systemId AS systemId, min(length(p)) AS minHops
-  ORDER BY minHops, systemId
-"""
-
 GET_FULL_NODES_QUERY = """
   MATCH (s:System)
   RETURN DISTINCT s.systemId AS id, properties(s) AS properties

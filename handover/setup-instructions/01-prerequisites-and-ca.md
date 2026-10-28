@@ -51,6 +51,16 @@ The company baseline uses Python 3.13 and Podman Compose 1.0.6 behind `docker co
 
 The converter installer requires at least **12 GiB reported free on its temporary filesystem** for the tested Torch distribution; real workspace quota can be lower. Persistent Podman storage separately needs room for databases, images, builds and OpenSearch. Historical home storage was only 9.8 GiB total. A large-looking `/tmp` does not create persistent build capacity.
 
+The 9 October 2026 check recorded `/home/coder` at 9.8 GB total and 433 MB
+free, with Podman's graphroot at
+`/home/coder/.local/share/containers/cs-innovation-storage` on that filesystem.
+These are historical observations, not current capacity. If the live
+`podman info --format '{{.Store.GraphRoot}}'` and `df -h /home/coder` confirm the
+same constraint, ask NGINE to increase the **persistent `/home/coder`
+filesystem or workspace quota**, allowing for retained named volumes, required
+images and build headroom. Send NGINE the current graphroot, `df -h` and
+`podman system df` output. See the [operator request and full reset](../future-changes.md#persistent-disk-space-request-to-ngine).
+
 Podman graphroot must be persistent and outside `/tmp`. If it points under `/tmp`, involve the workspace owner to migrate/configure storage with a backup plan. Do not edit graphroot blindly: selecting another directory can make existing volumes appear missing without moving them.
 
 Check host ports 5434 (Postgres), 7687 (Neo4j Bolt), 8000 (backend), 8080 (frontend), 5001 (Docling), and 9200 (OpenSearch). Do not kill an unfamiliar process to make a port available.

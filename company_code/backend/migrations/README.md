@@ -12,4 +12,5 @@ The two `company_*_schema_2560.sql` files are fresh-database inputs.
 The parent-passage SQL belongs to the later R20/R22 overlay and is absent from
 this snapshot. Graph normalization, Qwen3 re-embedding and Postgres clearing
 are separate explicit data operations in this folder; none runs automatically
-on a routine code rebuild. See the [operator guides](../../../handover/commands/README.md).
+on a routine code rebuild. See the [initial setup](../../../handover/initial-setup.md)
+and [future changes](../../../handover/future-changes.md) guides.

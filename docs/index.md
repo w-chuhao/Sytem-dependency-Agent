@@ -22,6 +22,7 @@ Start here when a task needs project documentation. Open the smallest matching r
 | Neo4j graph schema | [docs/graph-schema.md](graph-schema.md) |
 | Postgres fallback when OpenSearch is unavailable | [docs/rag-plan-b-without-opensearch.md](rag-plan-b-without-opensearch.md) |
 | Company/Linux Coder context and source snapshot | [docs/company-context/README.md](company-context/README.md) |
+| October 28 company Neo4j graph-chat hang and prepared R1 fix | [Graph traversal handover](company-context/current-session-2026-10-28.md) |
 | Latest company refresh/status and documentation checkpoint | [October 27 handover](company-context/current-session-2026-10-27.md) |
 | October 22 evaluator truncation, R28 smoke and image lifecycle | [Evaluator handover](company-context/current-session-2026-10-22.md) |
 | User-facing chatbot behavior | [docs/chatbot.md](chatbot.md) |

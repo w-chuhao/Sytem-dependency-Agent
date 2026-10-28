@@ -1,5 +1,26 @@
 # Current company code reference
 
+## October 28 graph reachability candidate and live boundary
+
+User-supplied company Neo4j output shows `listAffectedSystems` running the
+old unbounded `AFFECTS*1..` path query for 20 minutes, and a separate instance
+still running after 3 hours 39 minutes. The direct `/api/graph/affected/aps`
+endpoint timed out after 20 seconds. The graph has 70 systems, 95 `AFFECTS`
+edges and six direct outgoing edges from `aps`. This establishes the slow
+query, not a proven cycle or infinite loop. See the [October 28 incident
+handover](current-session-2026-10-28.md).
+
+The targeted local `company_code/` candidate changes
+`backend/app/repositories/graph_queries.py`,
+`backend/app/repositories/neo4j_graph_repository.py` and adds
+`backend/app/repositories/graph_reachability.py`. The [independent R1
+transfer](../../output/transfers/company_graph_reachability_r1_2026-10-28/README.md)
+contains those three production paths. It uses a bounded edge read and
+breadth-first traversal, retains propagation and minimum-hop rules, and adds
+a 15-second server query timeout plus a 100,000-edge fail-closed limit. 25
+offline tests passed. The snapshot was not refreshed from the live
+checkout; live installation, Cypher execution and response timing are pending.
+
 ## October 22 evaluator source and runtime boundary
 
 The targeted local/company evaluator reference now contains report v22 and the

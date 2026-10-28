@@ -1,7 +1,6 @@
 """Tests for the simplified Neo4j dependency graph repository."""
 
 from backend.app.repositories.graph_queries import (
-    GET_AFFECTED_QUERY,
     GET_DOWNSTREAM_QUERY,
     GET_FULL_EDGES_QUERY,
     GET_FULL_NODES_QUERY,
@@ -38,13 +37,19 @@ class FakeSession:
         return FakeResult(self.responder(query, self.params))
 
 
-def test_repository_runs_affected_query_with_system_id_param():
-    session = FakeSession(lambda _query, _params: [{"systemId": "target-system"}])
+def test_repository_runs_cycle_safe_affected_query_with_system_id_param():
+    from backend.app.repositories.graph_reachability import DEPENDENCY_EDGES_QUERY, MAX_SNAPSHOT_EDGES
+
+    session = FakeSession(lambda _query, _params: [{
+        "sourceKey": "1", "sourceIsSystem": True, "sourceSystemId": "source-system", "sourceIsRoot": True,
+        "targetKey": "2", "targetIsSystem": True, "targetSystemId": "target-system", "targetIsRoot": False,
+        "propagate": True,
+    }])
     repository = Neo4jGraphRepository(session_factory=lambda: session)
     assert repository.list_affected_systems("source-system") == ["target-system"]
-    assert session.query == GET_AFFECTED_QUERY
-    assert session.params == {"id": "source-system"}
-    assert "coalesce(rel.propagate, true) = true" in session.query
+    assert session.query.text == DEPENDENCY_EDGES_QUERY
+    assert session.query.timeout == 15.0
+    assert session.params == {"id": "source-system", "edgeLimit": MAX_SNAPSHOT_EDGES + 1}
 
 
 def test_repository_maps_canonical_downstream_projection():

@@ -7,6 +7,13 @@ agents do not spend tokens on long background docs unless a task needs them.
 ## Read First
 
 - Treat the README and current source layout as the near-term source of truth.
+- Use the nearest `AGENTS.md` as a folder map when entering `backend/`,
+  `frontend/`, `docs/`, `handover/`, `company_code/` or `output/transfers/`.
+  Follow only the branch related to the task.
+- For a colleague taking over the company deployment, start at
+  `handover/README.md`; use `handover/initial-setup.md` for first setup and
+  `handover/future-changes.md` for updates and recovery. The live company
+  checkout and running services must be checked before acting on these notes.
 - For long-term product and platform direction, read
   `docs/index.md` first, then the relevant `docs/architecture/` chapter when the task touches future architecture, observability, Kubernetes, incidents, logs, metrics, traces, or data model evolution.
 - For graph-chat, tool-use safety, agent workflow, or memory work, read `docs/ai-agent-architecture.md` first, then the relevant `docs/ai/` chapter.

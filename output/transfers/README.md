@@ -1,5 +1,17 @@
 # Company transfers — current selection and historical folders
 
+## October 28 graph traversal hang fix — independent R1
+
+[Loose transfer](company_graph_reachability_r1_2026-10-28/README.md) and
+[ZIP](company_graph_reachability_r1_2026-10-28.zip) contain three production files
+for affected/root-cause reachability, replacing unbounded path enumeration with
+one edge read and breadth-first traversal. Direct propagation exceptions and
+minimum hop counts are preserved; adds a 15-second query timeout and explicit
+100,000-edge safety budget. No earlier family revisions required or incorporated;
+requires the existing company Neo4j repository and driver. Stage outside the
+checkout, run preflight, compare and copy only FILES_TO_COPY.txt paths. Tests
+stay outside the ZIP. 25 offline tests pass; no live deployment is claimed.
+
 ZIP retention update — October 28, 2026: the R30 and R11 ZIPs are retained.
 The 13 older ZIPs were removed after byte-for-byte verification against their
 preserved extracted folders. Historical ZIP names below identify revisions;
@@ -15,6 +27,9 @@ comparison; the setup SQL plan now lives beside the migration files. The
 README provides staged file-first copy and exact old-path checks. It does not
 deploy R30, change schema/data, or remove folders/volumes. Prepared locally;
 live company rollout remains unverified.
+The current command guides are [initial setup](../../handover/initial-setup.md)
+and [future changes](../../handover/future-changes.md); the archived R11 README
+names their earlier locations under `handover/commands/`.
 
 ## October 27 stored-document RAG refresh R30
 
