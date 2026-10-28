@@ -15,12 +15,15 @@ Start here when a task needs project documentation. Open the smallest matching r
 | Document-retrieval benchmark, optional AI precision and report settings | [Evaluator guide](../backend/app/evaluation_test/evidence_rag/README.md) |
 | Future platform roadmap | [docs/future-architecture.md](future-architecture.md) |
 | Interview preparation and reliability follow-ups | [docs/interview/README.md](interview/README.md) |
+| How the document RAG evaluator works, scoring examples and judge cache | [Interview evaluator guide](interview/rag-evaluator.md) |
+| Company stored-document refresh without another upload | [R30 operations](../handover/company/operations.md#stored-document-refresh-r30) |
 | Deployment rollout plan | [docs/deployment-plan.md](deployment-plan.md) |
 | Database and storage responsibilities | [docs/database.md](database.md) |
 | Neo4j graph schema | [docs/graph-schema.md](graph-schema.md) |
 | Postgres fallback when OpenSearch is unavailable | [docs/rag-plan-b-without-opensearch.md](rag-plan-b-without-opensearch.md) |
 | Company/Linux Coder context and source snapshot | [docs/company-context/README.md](company-context/README.md) |
-| October 22 evaluator truncation, R28 handoff and image lifecycle | [Latest company handover](company-context/current-session-2026-10-22.md) |
+| Latest company refresh/status and documentation checkpoint | [October 27 handover](company-context/current-session-2026-10-27.md) |
+| October 22 evaluator truncation, R28 smoke and image lifecycle | [Evaluator handover](company-context/current-session-2026-10-22.md) |
 | User-facing chatbot behavior | [docs/chatbot.md](chatbot.md) |
 
 ## Editing Rules

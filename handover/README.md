@@ -1,6 +1,7 @@
 # System Dependency Platform: company handover
 
-Prepared: **20 October 2026**. Latest supplied company runtime evidence: **19 October 2026**.
+Updated: **27 October 2026**. Latest supplied evaluator evidence: **22 October 2026**;
+shared document/memory OpenSearch search observed **20 October 2026**.
 
 This handbook is for the person taking ownership of the application in the company Linux/Coder environment. It explains the product, infrastructure, implemented behavior, source code, operational constraints, unfinished work, and intended direction. It is documentation in the current repository; it is not a deployment bundle, database backup, or new transfer revision.
 
@@ -31,7 +32,11 @@ flowchart LR
     EW --- Files
 ```
 
-This diagram describes the implemented application and prepared company overlays. It does **not** assert that every component or search projection has passed company acceptance. In particular, the October 19 logs show OpenSearch operating and the evidence index being created; they do not establish populated indexes or successful application retrieval.
+This diagram describes implemented code and prepared company overlays. October
+20 evidence shows one successful shared search using OpenSearch for documents
+and active memory without fallback. Corpus completeness, exact live revision
+composition and broader quality still need acceptance. R29 quality changes and
+R30 refresh are prepared candidates; their company deployment is unconfirmed.
 
 ## Read in this order
 
@@ -40,6 +45,8 @@ For installation and testing, start with [step-by-step setup instructions](setup
 | Chapter | What it gives the new owner |
 | --- | --- |
 | [Setup instructions](setup-instructions/README.md) | Ordered installation, startup, testing, recovery, and setup history |
+| [Initial setup commands](commands/initial-setup/README.md) | Retained or empty test stores, schema order, Docling and first search population |
+| [Future changes and recovery](commands/future-changes/README.md) | Low-disk rebuild, RAG changes, search repair, workspace refresh and clearing |
 | [Company environment examples](environment-examples/README.md) | Repository-shaped templates, private destinations, and generated Docling settings |
 | [Product and implementation status](architecture/product-and-status.md) | Features, user journeys, completed work, and deployment uncertainty |
 | [System architecture](architecture/system-design.md) | Components, storage ownership, request flows, and trust boundaries |
@@ -53,7 +60,7 @@ For installation and testing, start with [step-by-step setup instructions](setup
 | [Company environment](company/environment.md) | Coder, Podman, Nexus, TLS, configuration, ports, and data volumes |
 | [Company operations](company/operations.md) | Safe update, restart, projection repair, and troubleshooting procedures |
 | [Company source and revisions](company/source-and-revisions.md) | Snapshot provenance, R-series dependencies, and latest live evidence |
-| [Verification and evaluation](quality/verification-and-evaluation.md) | Development checks, retrieval metrics, and live acceptance |
+| [Verification and evaluation](quality/verification-and-evaluation.md) | Report-v22 retrieval metrics, optional AI precision, failures and live acceptance |
 | [Future plan](roadmap/future-platform.md) | Ordered roadmap, design choices, non-goals, and acceptance criteria |
 | [Glossary and source map](reference/glossary-and-source-map.md) | Terminology and links into maintained documentation |
 
@@ -70,10 +77,31 @@ Transfers under `output/transfers/` bridge some of those gaps. A prepared ZIP is
 ## Immediate priorities for the incoming owner
 
 - Establish the actual company checkout, source revision, image versions, and named-volume mounts.
-- Compare the prepared R24 hotfix with live files; confirm whether it has been applied.
+- Establish the exact R22-R30 merged state; a successful search trace does not prove every transfer was applied.
 - Verify both search projections, direct search diagnostics, citations, and worker configuration.
 - Reproduce a document question through browser chat and check the actual tool trace.
-- Establish an approved backup/restore procedure and collect a small reviewed retrieval baseline.
+- Keep the R28/report-v22 evaluator baseline, investigate the separate full-run judge/cache error, and retain a small human-reviewed passage set.
+- Compare R29 filtering on unchanged data, then trial R30 refresh on one stored source and review affected chunk/citation labels.
+- Establish an approved backup/restore procedure; refresh and projection repair do not require clearing application data.
+
+## Latest changes for the incoming owner
+
+- **R25-R28:** document-only report v22, default/maximum ten passages, literal
+  answer coverage/rank and separate human/optional AI precision. R28 judges in
+  batches of five with compact labels and inherits the verifier output budget.
+  One smoke succeeded; a later full run failed in judging/cache handling.
+- **R29:** grouped document prose, recovered headings, sentence/word splitting,
+  body-aware noise filtering and conservative same-location duplicate removal.
+- **R30:** opt-in stored-document refresh with version tracking, cached work,
+  transactional source replacement and retryable search reconciliation. Routine
+  runs do not restart containers; installing new code still needs rebuilding
+  and recreating the API and both workers. Citation/section ambiguity can block
+  a source for review. See [company operations](company/operations.md#stored-document-refresh-r30).
+- **Other retained changes:** CSV preview pagination is a separate frontend
+  transfer; session UUID/date serialization and company field/provider contracts
+  remain independent prerequisites. Preview/apply and memory review boundaries stay.
+- **Transfer storage:** only the latest R30 ZIP remains. Older extracted transfer
+  folders were retained after content/hash verification; use the [transfer index](../output/transfers/README.md).
 
 
 For ongoing engineering, [AGENTS.md](../AGENTS.md), [the project README](../README.md), [documentation index](../docs/index.md), and current source remain the maintained references. This handbook provides an onboarding path through them.

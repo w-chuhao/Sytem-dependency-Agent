@@ -59,6 +59,13 @@ Newly eligible memory must be projected by the appropriate consumer. R24 adds mi
 
 ## What to retain after an incident
 
+R30 document refresh preserves memory records and does not rebuild their search
+index or regenerate drafts. When changed chunks have persisted memory links,
+promotion references or stored job proposals, refresh stops that source for
+citation review. It must not replace chunk IDs behind existing historical claims
+without an explicit reviewed reference migration. Exact unchanged chunk identities
+can remain. Use separate memory backfill for missed `memory-chunks-v1` projection.
+
 A useful `failure_pattern` includes stable system IDs, symptoms, bounded signals/time windows, dependency context, suspected versus confirmed cause, resolution when known, and original evidence references. Keep log lines in the selected log backend and metric samples in Prometheus when those integrations arrive. Memory should contain compact reviewed lessons and pointers.
 
 Future learning means improved retrieval and reviewed thresholds/patterns first. It does not mean online model fine-tuning from every chat or telemetry record. Proposed post-incident curation and specialist workflows are described in the [future plan](../roadmap/future-platform.md).

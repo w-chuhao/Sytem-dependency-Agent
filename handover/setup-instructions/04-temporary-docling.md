@@ -134,6 +134,13 @@ Do not delete `.runtime-records` to silence a checksum/version error. Resolve wh
 
 ## 8. Pending uploads after recovery
 
+Restoring Docling is different from refreshing stored document chunks. Original
+uploads and `.conversion.json` review artifacts are persistent; losing `/tmp`
+does not erase them or the Postgres/OpenSearch records. R30 may need the restored
+converter for a first stored-source refresh, then can reuse its private raw
+conversion cache for later chunk-only changes. Its normal command runs do not
+restart containers or reinstall Docling. See [refresh operations](../company/operations.md#stored-document-refresh-r30).
+
 Inspect the evidence job's stage/attempt state. The pipeline has bounded retries and abandoned-job recovery; a converter outage can leave work queued or terminally failed. Restore readiness first, then use the application's supported retry/reupload behavior. Identical content can reuse an existing source; verify the returned job/source state rather than assuming every reupload creates a clean document. Do not clear Postgres, remove uploads or rerun database setup to repair the converter.
 
 Source basis: [manager](../../company_code/scripts/company/docling_runtime/manager.py), [installer](../../company_code/scripts/company/docling_runtime/install.py), [smoke](../../company_code/scripts/company/docling_runtime/smoke.py), and [temporary-runtime plan](../../docs/company-context/docling-temporary-runtime-plan-2026-10-09.md).

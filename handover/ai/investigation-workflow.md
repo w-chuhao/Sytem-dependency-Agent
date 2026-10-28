@@ -60,6 +60,12 @@ Do not infer which store ran from the question wording. Inspect the trace: `reca
 
 ## Output and audit
 
+The report-v22 offline relevance judge is a separate evaluation workflow even
+when configured with `AI_VERIFIER_MODEL`. It labels returned document passages;
+it does not verify the live answer, run tools or replay LangGraph. R29 improves
+the evidence reaching tools and R30 refreshes stored documents through an
+operator CLI; neither changes chat's read-only boundary. See [evaluation](../quality/verification-and-evaluation.md).
+
 The response includes narrative `answer`, structured `data`, `aiExplanation`, references, memory references, tool trace, suggestions and verification metadata. The UI needs stable IDs for selection and highlight. Keep prose separate from authoritative structured results.
 
 Tool traces should preserve tool name, summarized arguments, status, duration, selection reason and result/error summary. Model diagnostics can record role/model, attempt, finish reason, output size and error class/status without full prompts, answers or secrets. A `finish_reason=stop` response can still be invalid JSON or schema-invalid.

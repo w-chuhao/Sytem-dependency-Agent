@@ -31,6 +31,24 @@ This is an onboarding history assembled from maintained records, not a claim tha
 
 ## What not to revive from old instructions
 
+Later checkpoints now included in the maintained handover:
+
+- **October 20:** one shared search returned document and active-memory hits
+  through OpenSearch without fallback; full-corpus/source audit remained open.
+- **October 20:** independent frontend CSV preview pagination preserves all-row
+  explicit apply and original row identities.
+- **October 22:** R25-R28 evaluator reached report v22 with literal answer-hit,
+  coverage/MRR, separate reviewed/AI precision and five-passage compact labels.
+  One R28 smoke succeeded; a later full-run judge/cache failure is unresolved.
+- **October 22:** R29 prepared grouped prose and cleaner retrieval; deploying it
+  does not rewrite existing chunks.
+- **October 27:** R30 prepared versioned stored-document refresh and projection
+  repair. Routine runs do not restart containers; installation still requires
+  building/recreating backend and both workers. Citation/section guards remain.
+- **October 27:** thirteen older ZIPs were removed after preserving and verifying
+  their extracted contents; the latest R30 ZIP remains. Historical package
+  filenames still identify revisions and are not a promise every ZIP exists.
+
 - Do not select the old MXBai/1024 schema for a current Qwen3/2560 deployment.
 - Do not treat old PG16/image references as compatible with the confirmed PostgreSQL 18 cluster.
 - Do not use a temporary Podman graphroot as durable application storage.

@@ -16,7 +16,18 @@ Finish the R24 comparison/merge decision, verify shared-image consumers and CA m
 
 ## Phase 1: make retrieval quality measurable
 
-Keep R19 as a retrieval-only baseline. Label a representative passage subset, inspect top-5/top-20 answer coverage, and separate source hit from answer-bearing passage retrieval. Add the planned answer hit/first-complete-answer-rank/answer reciprocal rank diagnostics with explicit denominators. Evaluate both search engines on the same corpus.
+Use the existing R25-R28 report-v22 document-retrieval evaluator. Answer Hit,
+complete-answer prefix rank, answer MRR and separate reviewed/optional AI precision
+are implemented, not future metric work. Label a representative subset, inspect
+top-ten passages and explicit denominators, and compare search backends on the
+same corpus. Semantic fact coverage, true corpus recall, claim/citation entailment
+and full chat-answer evaluation remain separate follow-ups.
+
+Compare R29 filtering on unchanged data, then trial R30 refresh on selected
+stored sources to isolate new chunking. R30's safe refresh exists as a candidate;
+remaining work includes live acceptance, reviewed citation remapping for blocked
+sources, vector-schema migrations and broader processing-stage versioning. Avoid
+replacing this with routine database clearing or manual uploads.
 
 Complete document-aware ingestion incrementally. Parent/child passages and bounded context already exist. FAQ pairs, incident-field representations, chapter summaries and derived system-profile/maintenance facts are separate future enrichments. They must retain original source/chunk references and review; enrichment must not silently rewrite the system catalogue.
 

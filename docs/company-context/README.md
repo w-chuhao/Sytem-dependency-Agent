@@ -1,5 +1,12 @@
 # Company Coder context
 
+Latest operator tooling: [R30 stored-document refresh](../../output/transfers/company_evidence_rag_refresh_r30_2026-10-27/README.md)
+and the [October 27 handover](current-session-2026-10-27.md). This additive command
+requires R29 and its company baseline. It previews and explicitly refreshes
+stored documents, with version tracking, retry checkpoints and citation guards.
+Installation requires a code rebuild; routine runs do not restart containers.
+No company deployment, clearing or refresh was performed here.
+
 Latest prepared ingestion/retrieval work:
 [R29 content-quality transfer](../../output/transfers/company_evidence_content_quality_r29_2026-10-22/README.md).
 The October 22 handover now records the supplied successful R28 smoke result,

@@ -26,10 +26,12 @@ This is useful for dependency reviews, change planning, incident investigation p
 | Sessions | Postgres session history, state, and replay | Independent session JSON R1 fixes nested UUID/date serialization; verify inclusion |
 | Evidence upload | Category selection, preview/confirm, asynchronous preparation/indexing, job status | Evidence worker and shared upload mount must both be configured |
 | Conversion | Docling adapter, extraction normalization, native fallback paths | Company temporary host runtime differs from local Docling container; PDF/OCR remains unverified in recorded company checks |
-| Document RAG | Filtered BM25/vector retrieval, RRF, Postgres recheck, cited child chunks, parent context | R22 packages company implementation; live index population/search remains unverified |
-| Shared knowledge search | Documents plus active long-term memories through `/api/knowledge/search` and `searchKnowledge` | R23 prepared and some R23 paths observed live; R24 repairs an observed import cycle and worker settings gap |
+| Document RAG | Filtered BM25/vector retrieval, RRF, Postgres recheck, cited child chunks, parent context | One October 20 OpenSearch-backed shared search returned document passages; full-corpus acceptance is pending |
+| Shared knowledge search | Documents plus active long-term memories through `/api/knowledge/search` and `searchKnowledge` | October 20 trace reports both backends as OpenSearch with no fallback; exact R24 merged state remains unaudited |
 | Memory | Session state, governed durable memory, review, jobs, pgvector recall | Historical context only; `default-team` is a visibility scope, not enterprise authentication |
-| Evaluation | Retrieval-only report v19 with ranked passages and optional relevance judgments | A live v19 run was reported; quality needs labels and a reproducible baseline |
+| Evaluation | R25-R28/report v22; one top-ten document search, literal coverage/rank, separate human/AI precision | One October 22 judged smoke succeeded; later full-run judge/cache failure remains unresolved |
+| Content quality | R29 grouped prose, recovered headings, sentence/word splitting, result-noise filtering and duplicate suppression | Offline-tested candidate; no live deployment or measured quality gain established |
+| Stored-document refresh | Company R30 versioned/cached processing, transactional source replacement and retryable document projection | Offline-tested candidate; requires R29 baseline, guards reviewed sections/citations and does not restart containers |
 | Chat channel | Telegram adapter over backend services | Code exists; no company operational acceptance is established here |
 | Live observability | Typed queries over uploaded events/metrics and ingestion metadata | These are not Prometheus, Loki, traces, or Kubernetes integrations |
 
@@ -57,8 +59,12 @@ The current project is not yet a full monitoring product. It has no established 
 
 ## Latest unresolved company findings
 
-October 19 evidence establishes a running green OpenSearch node, repair of a CA path that was a directory, creation of `evidence-chunks-v1`, and a memory-backfill import failure. R24 is prepared; deployment and successful backfill are unconfirmed. The captured successful chat used system resolution and memory recall, so it cannot serve as an OpenSearch search acceptance test.
+October 20 evidence supersedes the October 19 search uncertainty: one completed
+`searchKnowledge` returned documents and an active memory through OpenSearch
+without fallback. It does not audit corpus counts, effective settings or exact
+R24 rollout. October 22 adds one successful R28 judge smoke, followed by a separate
+full-run judge/cache failure. R29/R30 company rollout remains unconfirmed.
 
 The October 14 blank browser answer remains a separate reproduction task. A later successful request does not prove that earlier symptom is resolved in every route. Capture response shape, trace, container version, and browser error state together.
 
-Sources: [current application flow](../../docs/app/current-flow.md), [October 19 evidence](../../docs/company-context/current-session-2026-10-19.md), [company snapshot](../../company_code/README.md).
+Sources: [current application flow](../../docs/app/current-flow.md), [October 20 search](../../docs/company-context/current-session-2026-10-20.md), [October 22 evaluation](../../docs/company-context/current-session-2026-10-22.md), [October 27 refresh](../../docs/company-context/current-session-2026-10-27.md), [company snapshot](../../company_code/README.md).

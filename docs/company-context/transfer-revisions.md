@@ -600,6 +600,22 @@ the production rebuild/record clearing is still planned.
   see its VERIFICATION.txt for counts and skipped live checks. Existing-source
   reuse and controlled reprocessing limits are explicit. Not deployed live.
 
+- `R30` (stored-document RAG refresh command, 2026-10-27):
+  [loose transfer](../../output/transfers/company_evidence_rag_refresh_r30_2026-10-27/README.md)
+  and matching ZIP. Eight new production modules add `python -m app.rag_refresh`
+  with read-only default/dry-run, explicit apply, scoped source selection and
+  document projection-only repair. Additive, not cumulative: requires R29 plus
+  evidence R5–R19, R22 (R20/R21), R23/R24, AI-agent R1–R6 and Docling R9/R10,
+  or equivalent merged code. R25–R28 evaluator remains separate. No earlier
+  production files are recopied. Source metadata checkpoints, private raw/vector
+  caches, transactional chunk replacement and strict pending-projection retries
+  avoid database clearing and manual uploads. Source IDs/associations and exact
+  unchanged chunk citations remain; ambiguous selected sections and referenced
+  changed chunks are blocked. No vector schema migration, automatic citation
+  remap, memory-index reset or container restart is performed by the command.
+  Source installation needs the shared backend rebuild/recreation. Tests remain
+  outside the package; no live company database, converter or search test was run.
+
 ### Qwen3 consolidated fresh-database schema
 
 - `R1` (current):

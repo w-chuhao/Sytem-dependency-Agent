@@ -17,6 +17,12 @@ setup = module('company_setup', 'setup.py')
 clear = module('company_clear', 'database_clear.py')
 sys.path.remove(str(RUNTIME))
 
+
+def test_schema_groups_keep_setup_order_and_frontend_out_of_sql():
+    from company_setup_migrations import SCHEMA_GROUPS
+    assert tuple(SCHEMA_GROUPS) == ('backend', 'evidence', 'docling')
+    assert setup.SCHEMAS == tuple(name for group in SCHEMA_GROUPS.values() for name in group)
+
 @pytest.fixture
 def machine(tmp_path, monkeypatch):
     records = tmp_path / 'scripts/company/docling_runtime/.runtime-records'

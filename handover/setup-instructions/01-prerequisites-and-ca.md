@@ -26,6 +26,12 @@ Compare the live files against the [revision ledger](../../docs/company-context/
 
 Use a staging directory outside the live checkout when inspecting an existing transfer. Run its read-only preflight, compare the listed production files, and merge newer live changes before copying. Do not unzip an overlay over the live repository. This task does not create a new code transfer or establish that every prior overlay is installed.
 
+For the current evaluator use R25-R28; quality processing is R29 and the
+stored-document refresh command is additive R30. These follow the earlier
+application baseline, not a replacement checkout. Older ZIPs were removed only
+after their extracted contents were verified; use the retained transfer folders
+and the latest R30 ZIP listed in the [transfer index](../../output/transfers/README.md).
+
 ## 3. Verify tools, ports and capacity
 
 ```sh

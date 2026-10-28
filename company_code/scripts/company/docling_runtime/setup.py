@@ -12,14 +12,15 @@ import time
 from common import REPO, atomic_text, read_json
 from deploy import APP_NAMES, STORES, exists, inspect_mounts, output, run
 
+# The operator-facing SQL plan lives with the schema files, not the converter.
+sys.path.insert(0, str(REPO / 'backend/migrations'))
+from company_setup_migrations import SCHEMAS, apply_schemas
+
 COMPOSE = ['docker', 'compose', '-f', 'compose.yaml']
-NAMES = (*APP_NAMES, 'postgres', 'neo4j')
 VOLUMES = ('cs-innovation_htx-postgres-data', 'cs-innovation_htx-neo4j-data',
            'cs-innovation_htx-neo4j-logs', 'cs-innovation_evidence_uploads')
 TAGS = ('localhost/system-dependency-backend:local', 'localhost/system-dependency-frontend:local',
         'localhost/system-dependency-postgres:local', 'localhost/system-dependency-neo4j-direct:5.26.12')
-SCHEMAS = ('company_backend_memory_schema_2560.sql', 'company_frontend_evidence_schema_2560.sql',
-           '20261008_docling_preparation.sql')
 
 
 def preflight():
@@ -110,10 +111,7 @@ def main():
         run(COMPOSE + ['run', '--rm', '--no-deps', 'backend', 'python', '-c', source])
         state['phase'] = 'cleared'
         atomic_text(progress, json.dumps(state))
-    for name in SCHEMAS:
-        with (REPO / 'backend/migrations' / name).open('rb') as stream:
-            run(['podman', 'exec', '-i', 'postgres', 'psql', '-p', '5434', '-U', 'postgres', '-d', 'postgres',
-                 '-v', 'ON_ERROR_STOP=1'], stdin=stream)
+    apply_schemas(REPO, run)
     run(COMPOSE + ['up', '-d', '--no-deps', 'backend'])
     wait_ready(['podman', 'exec', 'backend', 'python', '-c',
                 "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"], 'Backend')

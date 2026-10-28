@@ -59,6 +59,14 @@ Chat routing selects an investigation path. Approved tools gather documents, act
 
 ## Reliability implications
 
+R29/R30 introduce another lifecycle boundary: deployed processing code and stored
+document generations are different versions. R30 updates source chunks in one
+Postgres transaction, then reconciles the search projection from a pending
+checkpoint. There is no transaction across Postgres/OpenSearch; retries must
+repair the projection without repeating already completed processing. Old review
+artifacts remain intact and referenced changed chunks can require manual review.
+See [refresh operations](../company/operations.md#stored-document-refresh-r30).
+
 The API's `/health` reports that its process can answer. It does not probe all databases, workers, model routes, Docling, or search indexes. Similarly, container `Up`, a green cluster, HTTP 200 chat, and a zero-exit evaluator are each partial evidence. Acceptance needs functional checks across the component boundary being handed over.
 
 The present company environment has constrained storage and one-node search. High availability, automated backups, restore drills, production identity, stronger readiness, complete latency/cost telemetry, and formal operating SLOs need explicit ownership. Record these as work items rather than inferring them from a containerized deployment.

@@ -54,6 +54,12 @@ Do not put all content into a single text field or expose internal verifier meta
 
 CSV preview must surface row-level problems and ambiguity before apply. An explicit apply is the write boundary. On success, refresh graph data so imported nodes and relationships are visible.
 
+The independent October 20 CSV preview-pagination transfer bounds displayed rows
+and changes page navigation without changing backend preview/apply semantics.
+Verify the current `ImportPreview`/pagination helper/styles as a set; its transfer
+revision is unrelated to evidence R30. R30 refresh is a CLI operation, not an
+additional upload button or an implicit browser-side write.
+
 Evidence import has a separate lifecycle: preview and selection, explicit confirmation, asynchronous job status, optional summary draft, and explicit promotion. A generated summary is not automatically reusable memory. In the company multi-source flow, reviewers may select several detected child sources and exclude unrelated ones; selected source references and system associations must survive promotion.
 
 ## Configuration and company differences

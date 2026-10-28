@@ -32,6 +32,7 @@ Use live `/docs` or the actual route models for exact fields. Useful contracts i
 - `services/ai_agent/`: workflow state, LangGraph nodes/edges, approved tools, execution guards and run context.
 - `services/ai_model/`: text/agent/embedding clients. Company implementation is OpenAI-compatible and provider-neutral.
 - `services/evidence/`: conversion, preparation, document processing, retrieval, context expansion, indexing and backfills in current local/overlay source.
+- Company R30 `services/evidence/refresh/` and `app/rag_refresh.py`: opt-in stored-source refresh CLI; `repositories/evidence_refresh_repository.py` owns source locks, reference checks, transactional replacement and metadata checkpoints. These are company candidate files, not a new public write API.
 - `services/knowledge/`: shared search across original evidence and active memory, with authoritative rechecks.
 - `services/memory/`: session coordination, durable memory, review, retrieval, ingestion and projection.
 - `services/telegram/`: channel client, adapter and polling support.
@@ -59,6 +60,17 @@ Memory jobs process accepted proposals and durable memory pipeline work. Evidenc
 Current search overlays also require the appropriate OpenSearch environment and CA mounts in all consumers that project records. R24 specifically fills a missing memory-worker mount/settings gap. Inspect effective non-secret settings and actual mounts, not only the checked-in Compose text.
 
 ## How to extend the application
+
+For ingestion changes, distinguish code deployment from stored-document refresh.
+R29 changes the normalizer/chunker and retrieval policy; old chunks do not change
+by rebuilding. R30 fingerprints the relevant source/options, reuses saved originals
+and caches, and reconciles the source projection. New external processing stages
+or schema changes need an explicit refresh/version/migration design rather than
+assuming every possible pipeline change is automatically detected.
+
+The document evaluator is report v22 (R25-R28), separate from live chat or memory
+search. See [evaluation](../quality/verification-and-evaluation.md) for query/label,
+judge-cache, exit-code and report-artifact contracts.
 
 For a new read capability: define a typed contract; validate semantics in a domain service; add repository-owned parameterized access; map results into stable IDs/references; add an approved typed tool if AI needs the capability; then integrate UI behavior and focused tests. Capability discovery should derive from the same field/operator catalogue used by validation.
 

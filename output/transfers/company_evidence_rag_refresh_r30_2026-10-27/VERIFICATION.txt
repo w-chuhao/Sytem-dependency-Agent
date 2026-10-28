@@ -1,0 +1,42 @@
+R30 verification — October 27, 2026
+
+Reconstructed company application: company_code backend/app plus exact
+R22, R23, R24, R25, R26, R27, R28, R29 and the new R30 production modules.
+The company backend/docling_install.py helper was also retained in the test
+checkout. An initial rehearsal omitted that helper and failed two installer
+tests; restoring it resolved the fixture problem without production changes.
+
+Final focused suite: 132 passed, 6 skipped.
+  test_rag_refresh.py (28 passed)
+  test_evidence_content_quality.py
+  test_docling_conversion.py
+  test_docling_python.py
+  test_evidence_document_rag.py
+  test_evidence_service.py
+  test_opensearch_evidence_trial.py
+  test_evidence_chunk_hierarchy.py
+
+Refresh coverage includes default dry-run without mutation/model calls;
+no-op repeats; interrupted per-chunk embedding cache reuse; atomic-swap
+failure behavior; committed Postgres/pending OpenSearch retry; missing-index
+repair; projection-only operation without stored original files; retained IDs
+and citation labels for unchanged text/location; embedding-only changes;
+scope selection; checksum/path validation; raw Docling cache reuse across
+chunking versions; changed element/selection-boundary rejection; durable and
+pending citation guards; scoped cleanup after indexing; dimension rejection;
+and parameterized repository statements restricted to one source.
+
+The six skips require optional real Docling runtime/dependencies.
+Database/OpenSearch boundaries use doubles; this is not a live SQL transaction,
+TLS, model, Docling, or OpenSearch integration test. Local Docker daemon was
+unavailable, so no ephemeral server integration test could be run. No company
+connection, source refresh, database clearing, deployment, or quality benchmark
+was executed. Run the packaged company one-source preview/apply procedure and
+existing evaluator before asserting runtime success or RAG quality improvement.
+
+Standard-library package preflight verifies exact eight-file production scope,
+integrity hashes, Python syntax, company provider restrictions and transport
+exclusions. Reconstructed-target preflight verifies the required R29/R22/R24
+source contracts. The ZIP is checked for byte equality with the loose folder
+and contains no tests, JSON members, private documents, data, credentials,
+model configuration or historical unchanged production files.

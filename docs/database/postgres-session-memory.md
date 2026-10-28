@@ -14,7 +14,7 @@ Apply them in that order. The first file creates session and long-term-memory
 tables; the second adds the evidence and ingestion schema used by the full app.
 
 To keep the schema but clear all memory data, run
-`backend/scripts/clear_postgres_tables.sql`.
+`backend/migrations/clear_postgres_tables.sql`.
 
 SQL-side table inventory:
 

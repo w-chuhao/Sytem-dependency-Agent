@@ -4,6 +4,32 @@
 
 This guide consolidates the original agent study material and the newer interview explanations. The detailed model/database call trace is in the [Graph Chat API scenario](api-design-and-request-flows.md#path-2-graph-chat-session-and-memory-api); this guide explains the concepts, choices, authority boundaries, and workflow.
 
+## Implementation checkpoint: 27 October 2026
+
+The current workflow has one bounded tool agent with separate writing and
+verification roles. `AI_AGENT` chooses tools, `AI_MODEL_NAME` writes without
+tools, and `AI_VERIFIER_MODEL` verifies. The named model is configuration: Kimi
+is a historical/example tool-agent assignment, not an architectural dependency.
+Company models use provider-neutral OpenAI-compatible clients; local provider
+code must not be copied into the company checkout.
+
+Documented/historical knowledge questions use the shared `searchKnowledge`
+contract over documents and eligible active memories. Direct
+`searchUploadedEvidence` remains document-only; `recallLongTermMemory` retains
+its governed Postgres/pgvector path. `getEvidenceContext` can expand a retrieved
+child from Postgres. The LangGraph/backend guards own required evidence tools,
+scope, argument validation and budgets, so tool choice is not unrestricted.
+
+OpenSearch returns candidates, Postgres validates current evidence/citations,
+and the model reasons over those results. R29 changes passage quality and R30
+adds an operator-only stored-document refresh; neither grants chat write
+authority. The offline [RAG evaluator](rag-evaluator.md) tests document retrieval,
+not this agent loop or its final answer. Its optional AI judge is separate from
+the live answer verifier even when both use the verifier model role.
+
+Supervisor/specialist subgraphs and live telemetry/discovery remain future work.
+The detailed extended scenarios below should be explained with that distinction.
+
 ## Repository code walkthrough: tools, state, and graph edges
 
 These examples come from the current local repository. They illustrate the implementation behind the concepts; the broader completed-architecture interview scenario continues below. Each block retains the original code, with surrounding setup omitted where indicated.
@@ -172,6 +198,8 @@ The tool node looks up the requested name in the registered `tool_map`, extracts
 
 ## Contents
 
+- [Implementation checkpoint: 27 October 2026](#implementation-checkpoint-27-october-2026)
+
 - [Repository code walkthrough: tools, state, and graph edges](#repository-code-walkthrough-tools-state-and-graph-edges)
 - [Interview lens: explain the design before the implementation](#interview-lens-explain-the-design-before-the-implementation)
 - [What “agentic workflow” means here](#what-agentic-workflow-means-here)
@@ -242,15 +270,15 @@ prepare request
 -> final answer with evidence and limitations
 ```
 
-### The Kimi routing agent: how the loop is coordinated
+### The AI_AGENT routing agent: how the loop is coordinated
 
-It is useful to describe Kimi as the
+It is useful to describe AI_AGENT as the
 **routing and evidence-planning agent**, not as an unrestricted fourth agent
 with its own database access. The graph, RAG, and memory capabilities are
-approved tool families inside one LangGraph workflow; Kimi decides which of
+approved tool families inside one LangGraph workflow; AI_AGENT decides which of
 those tools should be requested next.
 
-Kimi receives the user question together with the current workflow state: the
+AI_AGENT receives the user question together with the current workflow state: the
 available tool schemas, evidence already collected, tool trace, session
 context, unresolved gaps, and any additional-evidence request from the
 verifier. It must return one structured action rather than arbitrary control
@@ -272,13 +300,13 @@ The complete routed flow is:
 ```text
 user question
 -> LangGraph prepares state and applies any deterministic evidence-first rule
--> Kimi routing agent reads the question, available tools, and current evidence
--> Kimi requests the smallest useful next tool
+-> AI_AGENT routing agent reads the question, available tools, and current evidence
+-> AI_AGENT requests the smallest useful next tool
 -> backend guard validates the tool name and structured arguments
 -> backend service executes the database or retrieval operation
 -> structured observation and tool trace are added to state
--> LangGraph routes back to Kimi
--> Kimi sees what has already been tried and chooses:
+-> LangGraph routes back to AI_AGENT
+-> AI_AGENT sees what has already been tried and chooses:
    - another approved tool for a remaining evidence gap;
    - an evidence-grounded answer draft;
    - clarification or a safe unsupported result
@@ -288,12 +316,12 @@ user question
 -> reasoning model turns the completed evidence brief into operator-facing text
 -> verifier compares the claims with authoritative tool results
 -> if approved or safely revised: normalize evidence and finalize
--> if specific evidence is missing: route the request back to Kimi for one
+-> if specific evidence is missing: route the request back to AI_AGENT for one
    bounded repair loop, then reason and verify again
 -> if the tool or review budget is exhausted: return a safe fallback
 ```
 
-Kimi improves the agent loop in several ways:
+AI_AGENT improves the agent loop in several ways:
 
 1. **Adaptive routing:** a graph-only question does not have to follow the same
    fixed sequence as a runbook, memory, or combined incident question.
@@ -302,18 +330,18 @@ Kimi improves the agent loop in several ways:
    alone.
 3. **Less unnecessary fan-out:** the router can choose the smallest tool that
    closes the next evidence gap instead of querying every source.
-4. **Separation of responsibilities:** Kimi concentrates on tool selection and
+4. **Separation of responsibilities:** AI_AGENT concentrates on tool selection and
    evidence coverage; the reasoning model concentrates on clear writing; the
    verifier concentrates on grounding.
-5. **Targeted repair:** when verification finds one unsupported claim, Kimi
+5. **Targeted repair:** when verification finds one unsupported claim, AI_AGENT
    receives that precise evidence request instead of restarting the entire
    investigation.
-6. **Bounded safety and auditability:** Kimi may propose actions, but backend
+6. **Bounded safety and auditability:** AI_AGENT may propose actions, but backend
    code validates and executes them. Step limits, review limits, tool traces,
    and safe terminal states keep the loop controlled.
 
 For interview accuracy, do not describe this as four independent autonomous
-agents. The graph-chat workflow has three text-model roles: the Kimi
+agents. The graph-chat workflow has three text-model roles: the AI_AGENT
 routing/evidence-planning role, the answer-writing reasoning role, and the
 verifier role. Embeddings and graph, RAG, or memory tools are supporting
 capabilities, not additional decision-making agents.
@@ -404,31 +432,31 @@ The tools complement one another.
 | Evidence-RAG tools | Relevant runbook sections, uploaded reports, incident evidence, deployment notes, and bounded operational summaries | Adds the explanation that topology alone cannot provide: procedures, symptoms, known changes, and cited source material | Evidence supports document and historical claims; it does not prove live health by itself |
 | Long-term-memory tools | Reviewed failure patterns, prior resolutions, and reusable investigation summaries | Lets the agent recognize useful historical context without forcing the user to rediscover past lessons | Memory is advisory historical knowledge, never proof of current state |
 | Session-context tools | Recent question context, selected systems, user preferences, and prior tool results | Makes follow-up questions coherent without repeatedly asking the user to restate the investigation | Session context is convenience state, not operational evidence |
-| Observability tools | Bounded log, metric, alert, incident, and deployment evidence | Adds direct evidence about what is happening now through Prometheus, Loki, and related systems | Current telemetry is authoritative for the observed time window, with source status and limits shown |
+| Observability tools (roadmap) | Bounded log, metric, alert, incident, and deployment evidence | Adds direct evidence about what is happening now through Prometheus, Loki, and related systems | Current telemetry is authoritative for the observed time window, with source status and limits shown |
 
 Think of the agent as an investigator assembling an evidence packet. The graph gives it a map. RAG gives it the documents. Long-term memory gives it past lessons. Live telemetry gives it present symptoms. The reasoning model then turns that packet into an explanation, while the verifier makes sure the final answer did not confuse one type of evidence with another.
 
-### How the Kimi routing agent chooses the right tool
+### How the AI_AGENT routing agent chooses the right tool
 
-Kimi should request the smallest number of tools needed to answer the question safely. It does not search every database for every prompt, and the list below is a routing policy rather than a fixed pipeline. After every structured observation, LangGraph returns the updated state to Kimi so it can reassess the remaining evidence gap.
+AI_AGENT should request the smallest number of tools needed to answer the question safely. It does not search every database for every prompt, and the list below is a routing policy rather than a fixed pipeline. After every structured observation, LangGraph returns the updated state to AI_AGENT so it can reassess the remaining evidence gap.
 
 ```text
 Question about current impact?
--> Kimi checks whether the system is resolved
+-> AI_AGENT checks whether the system is resolved
 -> request system resolution if needed
 -> request graph traversal
 
 Question about what a runbook or uploaded report says?
--> Kimi requests evidence-RAG search
+-> backend-required shared searchKnowledge gathers document and active-memory evidence
 -> return a citation
 
 Question about a similar earlier incident or previous fix?
--> Kimi requests reviewed long-term-memory recall
+-> AI_AGENT uses shared searchKnowledge or direct governed recall where appropriate
 -> label it as historical context
 
 Question that combines these ideas?
--> Kimi chooses the next tool from the most important remaining gap
--> observe the result and route back to Kimi
+-> AI_AGENT chooses the next tool from the most important remaining gap
+-> observe the result and route back to AI_AGENT
 -> repeat only while another evidence type is necessary
 -> keep their roles separate in the final answer
 ```
@@ -436,20 +464,20 @@ Question that combines these ideas?
 For example, consider: “Payment API has timeouts. What may be affected, and have we seen this before?”
 
 ```text
-1. Kimi inspects the question and state.
+1. AI_AGENT inspects the question and state.
    Decision: Payment API must be resolved before impact can be checked.
 
 2. System-resolution tool executes through the backend.
    Observation: returns the stable system ID for Payment API.
 
-3. LangGraph routes the updated state back to Kimi.
+3. LangGraph routes the updated state back to AI_AGENT.
    Decision: request downstream graph traversal for the resolved system.
 
 4. Graph tool executes through the backend.
    Observation: identifies the services that may be affected according to the
    current dependency topology.
 
-5. LangGraph routes back to Kimi.
+5. LangGraph routes back to AI_AGENT.
    Decision: the user also asked about previous occurrences, so request a
    focused evidence-RAG search next rather than stopping.
 
@@ -457,7 +485,7 @@ For example, consider: “Payment API has timeouts. What may be affected, and ha
    timeouts.
    Observation: returns cited procedures, deployment notes, or incident facts.
 
-7. LangGraph routes back to Kimi.
+7. LangGraph routes back to AI_AGENT.
    Decision: current topology and cited evidence are present, but the requested
    historical comparison still needs reviewed memory.
 
@@ -465,7 +493,7 @@ For example, consider: “Payment API has timeouts. What may be affected, and ha
    system or symptom.
    Observation: returns a reviewed historical lesson, such as a prior resolution.
 
-9. LangGraph routes the combined observations back to Kimi.
+9. LangGraph routes the combined observations back to AI_AGENT.
    Decision: the important evidence requirements are covered, so produce a
    structured evidence-grounded draft and route to the reasoning model.
 
@@ -478,7 +506,7 @@ For example, consider: “Payment API has timeouts. What may be affected, and ha
 11. Verifier checks that historical memory was not presented as the current root
     cause and that graph claims match the traversal result.
     - If grounded, approve or safely revise and finalize.
-    - If one fact is missing, send a precise evidence request back to Kimi for a
+    - If one fact is missing, send a precise evidence request back to AI_AGENT for a
       bounded repair loop.
     - If the limits are reached, return a transparent partial answer or fallback.
 ```
@@ -507,7 +535,7 @@ This is why graph tools are not just a feature next to RAG. They are the structu
 
 ## Why use separate routing-agent, reasoning, and verifier roles
 
-The workflow separates three cognitive jobs so that one model is not asked to plan, investigate, write, and judge its own answer all at once. The work begins as an **agent-and-tool loop**. Kimi, configured through `AI_AGENT`, repeatedly examines the current evidence, routes to the next approved tool when needed, and updates the evidence brief. The reasoning model is called once the routing agent judges that it has a ready answer; it is called again only if a verifier-requested evidence pass changes the brief.
+The workflow separates three cognitive jobs so that one model is not asked to plan, investigate, write, and judge its own answer all at once. The work begins as an **agent-and-tool loop**. AI_AGENT, configured through `AI_AGENT`, repeatedly examines the current evidence, routes to the next approved tool when needed, and updates the evidence brief. The reasoning model is called once the routing agent judges that it has a ready answer; it is called again only if a verifier-requested evidence pass changes the brief.
 
 The complete interaction is therefore a short feedback loop, not three unrelated steps:
 
@@ -528,9 +556,9 @@ user question
 
 The handoffs are intentional. The agent passes **evidence, not an answer** to the reasoning model. The reasoning model passes a **draft plus claim-to-evidence links** to the verifier. The verifier does not freely redo the investigation; it either accepts the draft or identifies a narrow, actionable gap for one bounded additional pass.
 
-### The Kimi agent model: router and evidence planner
+### The AI_AGENT agent model: router and evidence planner
 
-The Kimi agent decides which approved tool to use next. Its job is routing and coverage: make sure the workflow has the facts needed to answer. It begins with the question and the current workflow state, then asks: *What important evidence is still missing, and which permitted tool can close that gap most directly?*
+The AI_AGENT agent decides which approved tool to use next. Its job is routing and coverage: make sure the workflow has the facts needed to answer. It begins with the question and the current workflow state, then asks: *What important evidence is still missing, and which permitted tool can close that gap most directly?*
 
 For example, it may resolve a system first, traverse its dependencies next, and only then search the evidence corpus using that graph scope. It produces a structured evidence brief containing tool results, citations, source status, and unresolved questions. It should not be responsible for beautiful prose or unconstrained execution.
 
@@ -575,13 +603,13 @@ LangGraph plus typed tools sits between those extremes. The model can adapt its 
 
 > A single model answer is unreliable when the question requires several observations. The ReAct pattern lets the agent decide what it needs, call a narrow tool, observe structured evidence, and decide whether another step is necessary. The product records actions and limits the loop, so it stays auditable and bounded.
 
-### What does the Kimi routing agent do?
+### What does the AI_AGENT routing agent do?
 
-> Kimi is the separately configured `AI_AGENT` model that coordinates the evidence-gathering loop. It reads the question, approved tool schemas, evidence already collected, tool trace, and any gap reported by the verifier. It then returns a structured decision: request one approved tool, declare the evidence brief ready, ask for clarification, or stop safely. After each tool result, LangGraph routes back to Kimi so the next action reflects the new observation. This makes the loop adaptive and avoids blindly calling every data source. Kimi proposes the route, but backend guards validate the arguments and backend services execute the real queries. The reasoning model writes the answer and the verifier checks it, so routing, communication, and quality control remain separate.
+> AI_AGENT is the separately configured `AI_AGENT` model that coordinates the evidence-gathering loop. It reads the question, approved tool schemas, evidence already collected, tool trace, and any gap reported by the verifier. It then returns a structured decision: request one approved tool, declare the evidence brief ready, ask for clarification, or stop safely. After each tool result, LangGraph routes back to AI_AGENT so the next action reflects the new observation. This makes the loop adaptive and avoids blindly calling every data source. AI_AGENT proposes the route, but backend guards validate the arguments and backend services execute the real queries. The reasoning model writes the answer and the verifier checks it, so routing, communication, and quality control remain separate.
 
 ### Why separate the agent, reasoning model, and verifier?
 
-> Each role has a different job. The Kimi routing agent plans evidence gathering, the reasoning model communicates clearly from a bounded evidence brief, and the verifier checks whether the answer overclaims. Separation reduces role confusion and prevents the answer-writing model from gaining tool authority.
+> Each role has a different job. The AI_AGENT routing agent plans evidence gathering, the reasoning model communicates clearly from a bounded evidence brief, and the verifier checks whether the answer overclaims. Separation reduces role confusion and prevents the answer-writing model from gaining tool authority.
 
 ### How does an agent decide between graph, RAG, and memory tools?
 

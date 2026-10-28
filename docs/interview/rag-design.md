@@ -4,12 +4,100 @@
 
 This guide consolidates the original in-depth RAG material with the newer implementation examples. It keeps the conceptual explanations, sample records, detailed design choices, and end-to-end operational pipeline. The complete pipeline combines Docling conversion and native-parser fallbacks, Silver/Gold lineage, OpenSearch hybrid retrieval, Postgres/pgvector memory and fallback retrieval, and live observability evidence. For HTTP handlers and subsequent database/model calls, see the [evidence API scenarios](api-design-and-request-flows.md#path-4-evidence-upload-ingestion-and-retrieval-api).
 
+## Implementation checkpoint: 27 October 2026
+
+The current retrieval path is **OpenSearch-first when configured**, with BM25
+and filtered Faiss HNSW vectors combined by backend RRF. Postgres rechecks
+visibility, lifecycle, filters and citation text, and supplies the error-fallback
+or explicitly selected comparison path. A successful empty OpenSearch search
+does not trigger another engine. There is no configured cross-encoder or
+dedicated normalized exact-identifier channel; those are later design options.
+
+`/api/evidence/search` is document-only. Shared `/api/knowledge/search` and
+`searchKnowledge` add an independent active-memory projection. Direct
+`recallLongTermMemory` still uses governed Postgres/pgvector recall. Child
+passages are searchable/citeable; `getEvidenceContext` separately expands
+bounded Postgres parent/neighbor context. Parents are not separate search hits.
+
+The implementation has three distinct retained forms: original uploads,
+normalized `.conversion.json` review artifacts, and authoritative Postgres
+chunks/vectors with an OpenSearch projection. Older conversion artifacts are
+not raw Docling documents. Bronze/Silver/Gold is a useful lifecycle model;
+general extraction-run records, universal enriched representations, exact-term
+indexes and live telemetry below remain extended architecture examples.
+
+Company Docling runs under `/tmp` on Coder with persistent runtime records;
+local Compose uses a converter service. Company MD/HTML/DOCX conversion was
+demonstrated, while general PDF/OCR acceptance still needs approved models and
+format-specific checks. Neither path trains Docling on uploaded documents.
+Native extraction is a tested explicit engine alternative, not a silent fallback
+after a failed Docling conversion.
+
+The current [evaluator](rag-evaluator.md) is retrieval-only report v22, default
+and maximum K=10, with literal coverage/answer rank and separate human/optional
+AI precision. It does not generate an answer, search memory or expand parents.
+Company R29/R30 are offline-tested candidates; deployment and quality gains are
+not established. One October 20 shared search and October 22 judged smoke run
+are observed successes, not complete-corpus acceptance.
+
+## R29 quality and R30 stored-document refresh
+
+R29 improves two stages independently:
+
+| Stage | R29 behavior | Existing documents |
+| --- | --- | --- |
+| Preparation/chunking | Group neighboring prose within section/page/slide boundaries; recover conventional headings; retain contributing references; keep labelled table rows; prefer sentence splits and whole-word overlap | Requires processing stored originals with the new pipeline |
+| Retrieval | Filter heading/title/context-only fragments after recognized prefixes; retain short facts and explicit date/time answers; collapse exact same-location duplicates before final limit | Works on existing chunks after deploying the code |
+
+Search text uses at most a local heading while full heading paths remain in
+metadata. Grouping is bounded and conservative, not guaranteed semantic
+coherence. Filtering uses the existing bounded candidate pool; it cannot repair
+bad old embeddings or guarantee K valid passages. No schema/index mapping,
+model-provider or reranker change is required for R29.
+
+R30 adds the company operator entrypoint `python -m app.rag_refresh`. After its
+one-time installation and backend/worker rebuild, routine commands are:
+
+```bash
+docker compose exec -T backend python -m app.rag_refresh --dry-run
+docker compose exec -T backend python -m app.rag_refresh --apply
+```
+
+`--source-id` and `--scope-id` narrow selection. `--reindex --apply` only
+reconciles the document search projection from existing Postgres chunks/vectors.
+The command does not operate on the memory index or restart containers.
+
+Refresh fingerprints extraction code/options, chunking code/budgets and embedding
+model/endpoint/dimensions. The first run establishes a baseline per active
+document; later identical completed sources skip. Chunk changes reuse R30's raw
+conversion cache when present; a first run may reconvert the saved original
+because the earlier review artifact lacks raw Docling structure. Embedding-only
+changes reuse chunk text. Cached successful vectors allow interrupted runs to
+resume without repeating completed model calls.
+
+Source IDs and confirmed associations remain. Exact unchanged text/location
+retains chunk IDs and citation labels; changed chunks get new IDs. Ambiguous
+reviewed sections and changed chunks with durable memory/promotion references
+stop for review. Original review artifacts remain intact; this command does
+not regenerate existing memory drafts. Private old-chunk snapshots are for
+inspection, not an automatic database-restore mechanism.
+
+Postgres replacement is transactional per source. Search reconciliation follows
+a committed pending-projection checkpoint; errors remain retryable by rerunning
+the same command. This is not atomic across Postgres and OpenSearch. Changed
+vector dimensions still require a separate compatible schema/index migration.
+An endpoint/model alias changed behind the same name cannot be detected from
+configuration alone. See [R30 installation and limits](../../output/transfers/company_evidence_rag_refresh_r30_2026-10-27/README.md).
+
+Re-uploading identical bytes while the source exists reuses the old source.
+Projection/parent backfill does not re-chunk it. Routine refresh therefore uses
+stored-source processing instead of clearing databases or repeatedly uploading.
+
 ## Repository code walkthrough: preparing and retrieving evidence
 
 These examples show Docling preparation, authoritative Postgres evidence storage,
-and the Postgres fallback path. OpenSearch and parent/child retrieval are now
-implemented elsewhere in the current code, although the older snippets below do
-not demonstrate them. Code excerpts omit surrounding setup where indicated. For
+the configured OpenSearch path, and an explicitly labelled Postgres fallback.
+Code excerpts omit surrounding setup where indicated. For
 deployment and conversion limits, see the [Docling trial guide](../app/docling-trial.md).
 
 ### 0. Prepare PDF and DOCX uploads with Docling and the application normalizer
@@ -134,19 +222,20 @@ the saved conversion.
 
 The responsibility split is: **Docling extracts document content and structure;
 the custom normalizer prepares application evidence; the backend owns review,
-classification, embedding, storage, and retrieval.** This is the current local
-implementation, separate from the broader OpenSearch and parent-child retrieval
-design later in this guide. Native conversion is an explicit configuration
+classification, embedding, storage, and retrieval.** Current OpenSearch and
+parent/child behavior follows the implementation checkpoint above; later
+observability/enrichment sections describe extended design. Native conversion is an explicit configuration
 alternative, not a silent fallback after a failed Docling conversion.
 
 ### 1. Split extracted text into bounded, overlapping chunks
 
-Source: [backend/app/services/evidence/document_processor.py](../../backend/app/services/evidence/document_processor.py). Excerpt from the surrounding class or function.
+Source: [document_processor.py](../../backend/app/services/evidence/document_processor.py).
+This is the current R29 splitter; the earlier word-boundary-only excerpt is superseded.
 
 ```python
 def _conservative_chunks(self, text: str, filename: str, metadata: dict[str, Any]) -> list[EvidenceChunk]:
     """Bound chunks conservatively without a local tokenizer or model download."""
-    if self._is_structural_only(text):
+    if EvidenceContentQuality.is_structural_only(text, metadata):
         return []
     normalized = " ".join(str(text or "").split())
     if not normalized:
@@ -158,9 +247,16 @@ def _conservative_chunks(self, text: str, filename: str, metadata: dict[str, Any
     while start < len(normalized):
         end = min(len(normalized), start + target_chars)
         if end < len(normalized):
-            boundary = normalized.rfind(" ", start, end)
-            if boundary > start:
-                end = boundary
+            # Prefer a complete sentence when it occupies at least half of
+            # the available budget. Oversized sentences still split on words.
+            sentences = list(re.finditer(r"[.!?][\"')\]]*\s+", normalized[start:end + 1]))
+            boundary = start + sentences[-1].end() if sentences else 0
+            if boundary - start >= target_chars // 2:
+                end = min(boundary, end)
+            else:
+                boundary = normalized.rfind(" ", start, end + 1)
+                if boundary > start:
+                    end = boundary
         text_chunk = normalized[start:end].strip()
         if text_chunk:
             chunks.append(EvidenceChunk(text_chunk, self._approximate_token_count(text_chunk), {
@@ -169,13 +265,29 @@ def _conservative_chunks(self, text: str, filename: str, metadata: dict[str, Any
             }))
         if end >= len(normalized):
             break
-        start = max(start + 1, end - overlap_chars)
+        next_start = max(start + 1, end - overlap_chars)
+        # An overlap is context, not permission to start in the middle of a
+        # word (for example "rvice was restored"). Retain the whole word.
+        if next_start < end and next_start > 0 and not normalized[next_start - 1].isspace():
+            word_start = normalized.rfind(" ", start, next_start) + 1
+            if word_start > start:
+                next_start = word_start
+            else:
+                word_end = normalized.find(" ", next_start, end + 1)
+                next_start = word_end + 1 if word_end >= 0 else end
+        start = next_start
     return chunks
 ```
 
-A **chunk** is a small unit of evidence that can be embedded, searched, and cited. This implementation removes empty or structural-only content, normalizes whitespace, bounds chunk size, and moves a split back to a word boundary. `end - overlap_chars` carries some text into the next chunk so a fact near the split has a better chance of retaining its context. `max(start + 1, ...)` guarantees forward progress.
-
-The processor defaults to a target of 150 approximate tokens and overlap of 20. Multiplying by three is a conservative character estimate, not an exact tokenizer count. Metadata travels with each `EvidenceChunk`, preserving filename and available page, heading, table, and extraction provenance. This example is overlapping chunking rather than a parent-child retrieval implementation.
+The target is 150 approximate tokens with 20 overlap by default. Character
+budgets use a factor of three rather than a model tokenizer. The splitter
+prefers a sentence ending when it uses at least half the available budget,
+otherwise splits on a word boundary; overlap is aligned to whole words.
+Overlong sentences/tokens still need bounded splitting. The Docling normalizer
+first groups neighboring prose within known section/page/slide boundaries,
+then feeds this splitter. It retains every contributing element reference and
+keeps labelled table rows separate. Parent/child construction is a later step,
+not a synonym for overlapping chunks.
 
 ### 2. Embed chunks and preserve their source and citation
 
@@ -202,6 +314,17 @@ This excerpt sits inside the ingestion job's loop over extracted chunks. An **em
 After inserting chunks, the service marks the job completed and the source active. Retrieval restricts candidates to active sources. Keeping source identity and citation data beside the vector lets the eventual answer point back to inspectable evidence.
 
 ### 3. Retrieve semantic and lexical candidates within a bounded scope
+
+**Configured primary path:** `EvidenceRetrievalService._search_opensearch()`
+asks `OpenSearchEvidenceIndex.search_candidates()` for BM25/vector candidates,
+hydrates their IDs through `repository.active_chunks_by_ids(...)`, then applies
+RRF-order mapping and content-quality filters. The candidate pool is bounded
+with `max(20, limit * 4)`. See [retrieval.py](../../backend/app/services/evidence/retrieval.py)
+and [opensearch_trial.py](../../backend/app/services/evidence/opensearch_trial.py).
+
+**Postgres fallback/comparison path:** the SQL and weighted-ranking excerpt
+below applies when Postgres is explicitly selected or OpenSearch requests fail.
+It is not the BM25/RRF implementation.
 
 Source: [backend/app/services/evidence/retrieval.py](../../backend/app/services/evidence/retrieval.py). Excerpt from the surrounding class or function.
 
@@ -246,6 +369,10 @@ Results contain text, `chunkId`, `sourceId`, citation, filename, page/section me
 **How to explain it in an interview:** "I preserve extracted text and provenance, split it into bounded overlapping chunks, embed it, and store both vectors and citations. At question time I combine scoped semantic and full-text retrieval, filter weak matches, and give the agent evidence it can cite and verify."
 
 ## Contents
+
+- [Implementation checkpoint: 27 October 2026](#implementation-checkpoint-27-october-2026)
+- [R29 quality and R30 stored-document refresh](#r29-quality-and-r30-stored-document-refresh)
+- [RAG evaluator](rag-evaluator.md)
 
 - [Repository code walkthrough: preparing and retrieving evidence](#repository-code-walkthrough-preparing-and-retrieving-evidence)
 - [RAG explained from first principles](#rag-explained-from-first-principles)
@@ -1127,6 +1254,11 @@ Docling remains replaceable and evidence-tested. It can improve extraction, but 
 
 ### Enrichment strategy: create retrieval-ready Gold knowledge
 
+This section describes the extended enrichment design. The implemented path
+stores source/profile metadata, sections, chunks, embeddings, parents and
+search projections; it does not yet implement every extraction-run, exact-term,
+FAQ/incident-field or semantic enrichment record illustrated below.
+
 Enrichment begins only after extraction has produced traceable Silver evidence. It answers a different question: **what additional representations will help the system find and use this evidence safely?** Enrichment must not overwrite the extracted source or turn a model inference into an uncited fact.
 
 #### Silver to Gold example
@@ -1456,6 +1588,11 @@ GIN, HNSW and BM25 are therefore not competing choices. GIN accelerates token or
 
 ### Hybrid retrieval strategy
 
+The actual OpenSearch path has two candidate channels, BM25 and vectors, with
+RRF and authoritative Postgres checks. Dedicated exact-term retrieval, generic
+authority/version/freshness boosts and cross-encoder reranking in the complete
+design below are extensions. The Postgres SQL excerpt is fallback-specific.
+
 The hybrid retrieval service supports OpenSearch evidence search and the Postgres retrieval fallback behind one typed contract. The current OpenSearch path combines BM25 lexical and vector candidates with reciprocal rank fusion, then applies authoritative Postgres validation and parent expansion. The Postgres fallback combines normalized semantic and full-text scores, preserving scope and citations. A cross-encoder reranker remains a measured future option.
 
 Postgres fallback flow:
@@ -1591,6 +1728,11 @@ source evidence
 Long-term memory should keep its source references, scope, lifecycle status, confidence, and expiration or review rules. The goal is to build institutional learning without allowing raw model summaries to rewrite operational truth.
 
 ## The complete operational RAG pipeline
+
+This section is an extended design walkthrough. The implemented document and
+memory paths are identified above. General live telemetry, extraction-run
+schemas, exact-term channels, broad freshness/version rules, semantic enrichment
+and cross-encoder reranking are design extensions, not a company rollout claim.
 
 This section explains the full, production-ready RAG design as one connected system. It combines document and observability evidence, governed ingestion, hybrid retrieval, evaluation, and the architectural lessons adapted from the IPOS Final Sharing into a single workflow for dependency investigations.
 
@@ -1898,7 +2040,7 @@ The IPOS Final Sharing shaped the way this pipeline is explained: staged ingesti
 
 ### How do you know whether RAG is improving?
 
-> I evaluate retrieval and answer quality separately. Retrieval metrics include answer coverage, precision/noise, Recall@K, and ranking quality. Answer metrics include citation usefulness, abstention correctness, unsupported-claim rate, acceptance rate, and manual-correction rate. I change one variable at a time and keep only improvements that hold on reviewed cases within the latency and cost budget.
+> I evaluate retrieval and answer quality separately. The current document evaluator measures literal Answer Hit, phrase coverage, answer MRR, source/chunk/citation hits, and separate reviewed/optional AI precision. It does not measure true corpus recall or generated-answer quality. Citation entailment, abstention, unsupported-claim rate and application-level answer evaluation are separate follow-up work. I change one variable at a time and keep only improvements that hold on reviewed cases within the latency and cost budget.
 
 ### What are Bronze, Silver, and Gold?
 
@@ -1910,4 +2052,4 @@ The IPOS Final Sharing shaped the way this pipeline is explained: staged ingesti
 
 ## Continue reading
 
-See [agent design](agent-design.md) for the bounded evidence-gathering loop and the routing, reasoning, and verifier roles. See [reliability and day-2 operations](reliability-and-day-2-operations.md) for job recovery, retries, degradation, observability, and safe releases.
+See [RAG evaluator](rag-evaluator.md) for the implemented scoring and reporting contract. See [agent design](agent-design.md) for the bounded evidence-gathering loop and the routing, reasoning, and verifier roles. See [reliability and day-2 operations](reliability-and-day-2-operations.md) for job recovery, retries, degradation, observability, and safe releases.

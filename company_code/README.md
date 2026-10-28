@@ -1,5 +1,14 @@
 # Company code reference — snapshot updated 2026-10-13
 
+October 27 R30 candidate: eight new operator-refresh modules are available in
+the [R30 transfer](../output/transfers/company_evidence_rag_refresh_r30_2026-10-27/README.md).
+They require the R29/R22–R24 company application baseline; this older snapshot
+is not itself a runnable replacement for that merged baseline. The command
+refreshes stored active documents without another upload, tracks processing
+versions, retries pending search projection and offers projection-only repair.
+It blocks ambiguous reviewed sections and changed chunks with durable memory
+references. Tests stay outside the transfer; no live data or deployment changed.
+
 October 22 R29 candidate: shared content-quality policy, document splitter,
 Docling normalizer and company preparation were updated and tested. The company
 preparation retains Docling R9's converter selection and option fingerprints.

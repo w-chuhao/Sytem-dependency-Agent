@@ -1,9 +1,29 @@
 # Company transfers — current selection and historical folders
 
+ZIP retention update — October 27, 2026: only the latest R30 ZIP is retained.
+The 13 older ZIPs were removed after byte-for-byte verification against their
+preserved extracted folders. Historical ZIP names below identify revisions;
+use the corresponding folders. See [cleanup verification](ZIP_CLEANUP_2026-10-27.txt).
+
+## October 27 stored-document RAG refresh R30
+
+[Loose transfer](company_evidence_rag_refresh_r30_2026-10-27/README.md) and
+[ZIP](company_evidence_rag_refresh_r30_2026-10-27.zip) contain eight new production
+modules, file-first installation commands, preflight and integrity hashes.
+Additive and non-cumulative over R29 and its R22–R24/company Docling baseline;
+retain the R25–R28 evaluator. `python -m app.rag_refresh --dry-run` plans changes;
+`--apply` refreshes active stored documents and reconciles their document index;
+`--reindex` repairs projection only. Version checkpoints and private caches make
+retries resumable. Reviewed sections and memory citations are guarded; incompatible
+changes stop that source. No tests, private data, settings, schema changes or
+container-management commands are deployed. Installing code requires a one-time
+shared-image rebuild; routine refresh does not restart containers. Offline-tested
+candidate, not a live rollout or measured quality improvement.
+
 ## October 22 ingestion and retrieval content quality R29
 
 [Loose transfer](company_evidence_content_quality_r29_2026-10-22/README.md) and
-[ZIP](company_evidence_content_quality_r29_2026-10-22.zip) contain five production
+[Extracted files](company_evidence_content_quality_r29_2026-10-22/README.md) contain five production
 files plus staged file-first instructions, preflight and integrity/baseline
 hashes. Adds filtering of known heading/date/label fragments, conservative
 deduplication, grouped Docling prose with source provenance, local heading
@@ -17,7 +37,7 @@ See the package verification record. Company deployment/quality remain unverifie
 
 ## October 22 compact AI judge R28
 
-[ZIP](company_evidence_rag_compact_judge_r28_2026-10-22.zip) and
+[Extracted files](company_evidence_rag_compact_judge_r28_2026-10-22/README.md) and
 [loose transfer](company_evidence_rag_compact_judge_r28_2026-10-22/README.md)
 carry a narrow, additive two-file evaluator overlay requiring R27 and its
 baseline. Removes the 4,096-token override; the company client inherits the
@@ -32,7 +52,7 @@ Live deployment/model success are unverified; prior ZIPs remain unchanged.
 
 ## October 22 optional AI evaluator precision R27
 
-[ZIP](company_evidence_rag_ai_judge_r27_2026-10-22.zip) and
+[Extracted files](company_evidence_rag_ai_judge_r27_2026-10-22/README.md) and
 [loose transfer](company_evidence_rag_ai_judge_r27_2026-10-22/README.md) contain
 ten production files as an additive, non-cumulative overlay over R26/R25 and
 their documented baseline. Report v22 adds coverage, answer MRR and separate
@@ -86,7 +106,7 @@ names below identify revisions; newer explicitly requested ZIPs are listed below
 ## October 20 CSV import preview pagination - independent R1
 
 [Loose folder](company_csv_import_preview_pagination_r1_2026-10-20/) and
-[ZIP](company_csv_import_preview_pagination_r1_2026-10-20.zip) carry three frontend
+[Extracted files](company_csv_import_preview_pagination_r1_2026-10-20/README.md) carry three frontend
 production files for five-row pages, issue-first ordering, preserved edits and
 original CSV row IDs/order. This narrow overlay has no earlier family revisions
 and requires the existing editable CSV import flow. Evidence-import and graph/chat
@@ -99,7 +119,7 @@ Deploy the listed individual files after comparison, then rebuild only frontend.
 ## October 20 handover and environment examples - independent R1
 
 [Loose folder](company_handover_env_examples_r1_2026-10-20/) and
-[ZIP](company_handover_env_examples_r1_2026-10-20.zip) contain the complete handover,
+[Extracted files](company_handover_env_examples_r1_2026-10-20/README.md) contain the complete handover,
 company-ready root `AGENTS.md`, and company environment examples at their correct
 repository-relative locations under `COPY_TO_REPO/`. This independent R1 has no
 earlier family revisions and does not incorporate/deploy any production-code
@@ -111,7 +131,7 @@ settings; generated Docling config is manager-owned. Docs/examples need no rebui
 ## October 16 single-ZIP OpenSearch implementation - evidence R22
 
 [Loose folder](company_evidence_opensearch_single_compose_r22_2026-10-16/) and
-[ZIP](company_evidence_opensearch_single_compose_r22_2026-10-16.zip) carry all
+[Extracted files](company_evidence_opensearch_single_compose_r22_2026-10-16/README.md) carry all
 13 production paths from evidence R20 and R21 in one cumulative transfer.
 Use this package instead of applying those two ZIPs separately. R22's Compose
 file lets private `backend/.env` select `EVIDENCE_SEARCH_BACKEND`; R21 had
@@ -129,7 +149,7 @@ OpenSearch-backed retrieval remain unverified.
 ## October 14 OpenSearch and parent/child passages - evidence R20
 
 [Loose folder](company_evidence_opensearch_parent_chunks_r20_2026-10-14/) and
-[ZIP](company_evidence_opensearch_parent_chunks_r20_2026-10-14.zip) contain 11
+[Extracted files](company_evidence_opensearch_parent_chunks_r20_2026-10-14/README.md) contain 11
 production paths, an additive SQL migration, file-first deployment instructions,
 read-only preflight, and SHA256 manifest. This non-cumulative overlay requires
 evidence R5–R19, AI-agent orchestration R6, and Docling R9/R10 or verified
@@ -142,7 +162,7 @@ OpenSearch with the R19 retrieval benchmark. Live company behavior is unverified
 ## October 16 amended main-Compose OpenSearch integration - evidence R21
 
 [Loose folder](company_evidence_opensearch_runtime_r21_2026-10-14/) and
-[ZIP](company_evidence_opensearch_runtime_r21_2026-10-14.zip) contain two
+[Extracted files](company_evidence_opensearch_runtime_r21_2026-10-14/README.md) contain two
 production paths: the full company `compose.yaml` with OpenSearch integrated
 and a private-runtime `.gitignore`. This amended R21 replaces the previous
 optional-overlay version before company deployment; it requires R20. The
@@ -156,7 +176,7 @@ unverified.
 ## October 13 flexible agent data capabilities - R6
 
 [Loose folder](company_ai_agent_tool_orchestration_r6_2026-10-13/) and
-[ZIP](company_ai_agent_tool_orchestration_r6_2026-10-13.zip) contain 24 production
+[Extracted files](company_ai_agent_tool_orchestration_r6_2026-10-13/README.md) contain 24 production
 files for model-selected data tools, structured queries/aggregates, capability
 discovery, cited passage expansion and completeness verification. Non-cumulative;
 requires AI-agent R1-R5 and the current evidence/Docling baseline described in its

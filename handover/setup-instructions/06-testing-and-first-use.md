@@ -135,14 +135,30 @@ The personal local environment instructions in chapter 08 explain the virtualenv
 
 ## 8. Retrieval-only benchmark and handover record
 
-Use the [v19 evaluator instructions](../quality/verification-and-evaluation.md) with approved populated private cases. An example from the company backend directory is:
+Use the [report-v22 evaluator instructions](../quality/verification-and-evaluation.md)
+with matching R25-R28 source and approved populated private cases. For a company
+container with normal configured settings:
 
 ```sh
-EVIDENCE_RAG_EVALUATION_CASES=app/evaluation_test/evidence_rag/evaluation_cases.json \
-EVIDENCE_RAG_EVALUATION_REPORT=/tmp/evidence-retrieval-v19.json \
-python3 -m app.evaluation_test.evidence_rag.runner
+docker compose exec -T \
+  -e EVIDENCE_RAG_EVALUATION_LIMIT=10 \
+  -e EVIDENCE_RAG_EVALUATION_VERBOSE=1 \
+  -e EVIDENCE_RAG_EVALUATION_REPORT=/app/data/evidence_uploads/evaluation-reports/first-use-v22.json \
+  backend python -m app.evaluation_test.evidence_rag.runner
 ```
 
-This needs the matching backend Python dependencies/environment; it makes embedding/database calls. It does not generate answers or test browser routing. Exit zero means execution completed, not retrieval quality passed. Null passage metrics mean missing/incomplete judgments, not automatically zero relevance.
+This makes real embedding/database/search calls. Add
+`-e EVIDENCE_RAG_EVALUATION_AI_JUDGE=1` before `backend` only when optional
+AI precision is desired; smoke-test the R28 judge before a full run. The default
+and maximum limit are ten. It does not generate answers or test browser routing.
+Exit zero means completed execution, not quality passed; missing labels and
+uncertain judgments can leave metrics null. Judge/cache failures can save partial
+results while exiting nonzero. Inspect report `generatedAt` and separate error counts.
+
+For R29/R30 acceptance, retain a pre-change report, compare retrieval-only R29
+filtering first, then dry-run/apply one source with R30 and inspect its chunks,
+citations and pending-projection status. Rerun the benchmark under a new report
+name, reviewing changed chunk-ID labels. The refresh command does not restart
+containers; installing its source still requires the shared-image rebuild.
 
 Record source commit/local changes, image identities, data/index/model versions, commands/results, known gaps and owners in the approved company handover record. A complete setup claim requires functional evidence, not just `podman ps` output.

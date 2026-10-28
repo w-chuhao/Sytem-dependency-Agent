@@ -181,6 +181,10 @@ npm run dev
 
 ## Database migrations
 
+Use the separate [initial setup commands](handover/commands/initial-setup/README.md)
+and [future changes and recovery commands](handover/commands/future-changes/README.md)
+for company schema, builds, backfills and data clearing.
+
 Back up and inspect a non-empty database before applying schemas. The current
 fresh-database schemas use 2560-dimensional Qwen3 embeddings stored as
 `halfvec(2560)`.
@@ -204,15 +208,15 @@ extensions, and seeded categories. It is destructive and is not a normal setup
 step:
 
 ```powershell
-psql "$env:POSTGRES_DSN" -f backend/scripts/clear_postgres_tables.sql
+psql "$env:POSTGRES_DSN" -f backend/migrations/clear_postgres_tables.sql
 ```
 
 If the Neo4j graph needs its simplified schema normalized, audit first and add
 `--apply` only after the audit reports that it is safe:
 
 ```powershell
-python backend/scripts/migrate_simplified_graph_schema.py
-python backend/scripts/migrate_simplified_graph_schema.py --apply
+python backend/migrations/migrate_simplified_graph_schema.py
+python backend/migrations/migrate_simplified_graph_schema.py --apply
 ```
 
 ## Verification

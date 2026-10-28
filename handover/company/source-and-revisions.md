@@ -17,9 +17,13 @@ Prepared transfers can be historical, cumulative within one family, or narrow ad
 | Evidence R5-R18 | Earlier routing/classification, retrieval and evolving evaluator baseline | Preserve required behavior; use ledger for exact dependency chain |
 | Evidence R19 | Five evaluator modules; retrieval-only report v19 | User reported a live v19 run; no proof of overall RAG quality |
 | Evidence R20/R21 | Parent/child/application search and main-Compose server implementation | Incorporated into R22; no need to apply separately when using R22 |
-| Evidence R22 | Cumulative for R20/R21 only; 13 production paths, main Compose and parent migration | Image built, node green and evidence index creation observed later; search acceptance pending |
-| Evidence R23 | Additive shared knowledge search and active-memory projection, 19 Python paths | Some R23 runtime paths observed; full deployment/backfill unconfirmed |
+| Evidence R22 | Cumulative for R20/R21 only; 13 production paths, main Compose and parent migration | October 20 trace later demonstrated shared OpenSearch search; full corpus/rollout audit still pending |
+| Evidence R23 | Additive shared knowledge search and active-memory projection, 19 Python paths | One October 20 request returned documents and an active memory through OpenSearch without fallback |
 | Evidence R24 | Additive lazy-import and memory-worker OpenSearch hotfix, two paths | Prepared; live merge/rebuild/acceptance unconfirmed |
+| Evidence R25-R28 | Retrieval-only report v22; compact scores, optional cached AI precision, compact label judge | October 22 one-case success; separate later full-run judge/cache failure unresolved |
+| Evidence R29 | Five quality-policy/chunking/retrieval files, normalizer version 2 | Offline-tested candidate, not confirmed deployed |
+| Evidence R30 | Eight new modules for stored-source refresh and document projection repair | Offline-tested candidate; retains R29 baseline, has citation/section guards, no schema migration |
+| CSV preview pagination R1 | Independent three-file frontend display change, five editable rows per page, issue-first navigation | Prepared candidate; full-row explicit apply remains unchanged |
 | AI-agent R1-R5 | Role separation, detailed presentation, routing and compatibility foundations | Required before R6 or verified equivalent |
 | AI-agent R6 | Capability discovery, operational queries, context expansion, completeness | User confirmed applied in R22 preparation; verify actual live files |
 | Docling R9 | Cumulative applicable R1-R8 conversion/application/runtime compilation | Overlay onto an existing company app, not a complete repository |
@@ -34,7 +38,17 @@ The maintained [transfer ledger](../../docs/company-context/transfer-revisions.m
 
 For prepared shared search, the documented basis is evidence R5-R19, R22 (incorporating R20/R21), AI-agent R1-R6, Docling R9/R10, then R23 and R24, or verified equivalent merged source. R23/R24 are not cumulative. R22 is not cumulative for every earlier evidence, agent, conversion or database change.
 
-The directly inspected transfer material for this handbook includes the READMEs and relevant archive member paths in R22, R23 and R24, and the R23/R24 loose-folder code/contracts alongside current local and snapshot source. No new production overlay, revision or archive was created for this documentation task.
+This documentation refresh compared the maintained snapshot, current local
+source and extracted R22-R30 contracts, including the evaluator and R30 refresh
+implementation. R29/R30 are additive on the application baseline; retain
+R25-R28 separately for evaluation. This documentation task creates no new
+production revision or deployment bundle.
+
+Only the latest R30 ZIP is retained after the authorized October 27 cleanup.
+All 13 removed older ZIPs were verified against retained extracted contents;
+line endings were reconciled before hash checks. Historical `.zip` names in
+the ledger remain provenance identifiers. Use the corresponding loose folders
+and [cleanup record](../../output/transfers/ZIP_CLEANUP_2026-10-27.txt).
 
 ## What October 19 actually established
 
@@ -44,7 +58,15 @@ The directly inspected transfer material for this handbook includes the READMEs 
 4. Later logs showed creation of `evidence-chunks-v1`; no population count or successful application retrieval was supplied.
 5. R23 memory backfill failed during imports, before reading Postgres. R24 was prepared to fix the cycle and missing worker configuration.
 
-These observations do not prove completed R24 deployment, either index backfill, or successful document/mixed search. Record new live evidence as a dated update when the incoming owner completes those checks.
+At that October 19 checkpoint, those observations did not prove completed R24
+deployment or accepted document/mixed search. Later evidence is separate:
+
+- **October 20:** one successful shared document/active-memory OpenSearch request,
+  without fallback; corpus counts and exact source/settings remain unaudited.
+- **October 22:** R28 one-case report-v22 smoke with literal hit rank 2, coverage
+  1, answer MRR 0.5, AI precision 0.4; later full-run judge/cache failure unresolved.
+- **October 27:** R30 implemented/packaged and offline-tested; no live refresh,
+  clearing, code deployment or quality improvement was established.
 
 ## Future transfer discipline
 

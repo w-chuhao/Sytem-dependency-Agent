@@ -6,7 +6,52 @@ This chapter explains reliability in general and then applies it to the System
 Dependency Platform. It explains the platform's contract, release, runtime,
 data, observability, and recovery controls as one complete operating system.
 
+## Implementation checkpoint: 27 October 2026
+
+The implemented stores are Neo4j, authoritative Postgres and rebuildable
+OpenSearch document/active-memory projections. The API and both workers share
+one backend image. Company Docling is a temporary host runtime; persistent
+uploads, conversion artifacts and database state survive converter loss.
+Native conversion is an explicit alternative, not a silent downgrade after
+failed OCR. `/health` is process liveness, not complete dependency readiness.
+
+The later chapters retain a production reliability design exercise. Versioned
+API adapters, runtime feature switching, immutable release automation, canaries,
+full readiness/SLO instrumentation and live telemetry/discovery are not all
+implemented controls. Explain them as improvements you would introduce.
+
+### Deployment, refresh, reindex and recovery are different operations
+
+| Operation | What it changes | Container action |
+| --- | --- | --- |
+| Deploy new backend/RAG Python | Installed code shared by API and workers | Build backend and recreate all consumers |
+| R30 stored-document refresh | Versioned chunks/vectors and document search projection | Run installed command; no restart |
+| Projection-only repair | OpenSearch copy of intact Postgres chunks/vectors | Backfill or R30 `--reindex`; no restart |
+| Restore missing temporary converter | Docling software/models under `/tmp` | Restore converter; recreate consumers only if loaded runtime settings changed |
+| Change app environment | Settings loaded by selected processes | Recreate affected consumers; image build usually unnecessary |
+
+R29's filtering works on existing chunks after code deployment. Its improved
+chunking requires processing existing sources, which R30 automates from stored
+files. A first refresh may call Docling on those originals; it is still real
+processing. Routine refresh does not require clearing Postgres, OpenSearch or
+Neo4j, and it does not reinstall either converter or search software.
+
+R30 prepares replacements, commits a source-level Postgres checkpoint, then
+reconciles source-scoped search entries. Projection failure remains pending and
+the same command resumes it. This is not an atomic transaction across stores;
+chat search can temporarily see incomplete results. Private caches and old-chunk
+snapshots help recovery but are not a tested database restore. Referenced changed
+chunks and ambiguous section selections stop for review; vector-dimension changes
+need a separate compatible schema/index migration.
+
+Report-v22 [evaluation](rag-evaluator.md) separates quality scores from execution
+errors. A green OpenSearch node, HTTP 200 or zero-exit benchmark is only partial
+evidence. The October 20 successful shared search and October 22 one-case judge
+smoke do not establish full-corpus quality or completed R29/R30 deployment.
+
 ## Contents
+
+- [Implementation checkpoint: 27 October 2026](#implementation-checkpoint-27-october-2026)
 
 - [1. What Reliability Means](#1-what-reliability-means)
 - [2. The Main Reliability Layers](#2-the-main-reliability-layers)
