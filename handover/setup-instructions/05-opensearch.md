@@ -101,6 +101,19 @@ Parent backfill preserves existing child IDs and embeddings. Search backfills pr
 
 Memory backfill reconciles inactive/expired entries. Evidence backfill upserts active children but does not remove every stale indexed document. Clearing Postgres does not clear search. Use a fresh compatible index for a deliberate fresh corpus or a reviewed stale-index cleanup; do not delete an index as a generic repair.
 
+If installed, R30 `python -m app.rag_refresh --reindex --apply` reconciles the
+document projection for selected active sources from existing Postgres data,
+including removal of obsolete entries for those sources. Automatic `--apply`
+also refreshes changed processing stages; ordinary backfill does not. It does
+not operate on the memory index. See [R30 commands](../company/operations.md#stored-document-refresh-r30).
+
+R29 requires no OpenSearch upgrade or mapping change. Its filtering works on
+existing indexed chunks after code deployment; new chunking requires stored-source
+processing. Normal document ingestion calls `ensure_index()` and creates a missing
+configured document index with the required mapping. Projection errors are caught
+separately, so successful Postgres ingestion alone does not prove search writes.
+Memory-index creation occurs separately when eligible memories are projected.
+
 ## 6. Check counts and actual search
 
 Allow an index refresh before comparing active Postgres counts with search counts:

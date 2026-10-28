@@ -2,6 +2,9 @@
 
 [Back to handbook](../README.md)
 
+The [future changes and recovery guide](../commands/future-changes/README.md)
+groups code rebuilds, RAG updates, Docling recovery, backfills and clearing.
+
 For first setup, use the [ordered setup guide](../setup-instructions/README.md). Detailed temporary converter installation, models and recovery are in [Docling setup](../setup-instructions/04-temporary-docling.md); [maintenance](../setup-instructions/07-recovery-and-maintenance.md) covers change-specific restart decisions.
 
 These procedures are for a verified company checkout with its private configuration and retained volumes. They are instructions for the incoming operator, not actions executed during preparation of this handbook. Do not run historical reset scripts as a routine startup step.
@@ -102,6 +105,70 @@ curl --fail --cacert "$CA" --user admin https://localhost:9200/memory-chunks-v1/
 ```
 
 Use actual configured index names/account. Equal counts are not sufficient acceptance: test scoped retrieval and inspect citations. Request errors can silently reach the documented Postgres fallback, so require diagnostics for the intended backend.
+
+## Stored-document refresh (R30)
+
+Requires installed R29 plus the additive R30 modules and the earlier company
+application baseline. Install from staging using the exact paths in the
+[R30 manifest/instructions](../../output/transfers/company_evidence_rag_refresh_r30_2026-10-27/README.md).
+Installing new Python needs the shared-image build/recreation in section 2;
+the routine commands below do not restart any container.
+
+After current imports/promotions finish, preview the default team's active documents:
+
+```sh
+docker compose exec -T backend python -m app.rag_refresh --dry-run
+```
+
+Trial one source printed by the preview, then apply to other eligible sources:
+
+```sh
+docker compose exec -T backend python -m app.rag_refresh --source-id SOURCE_UUID --apply
+docker compose exec -T backend python -m app.rag_refresh --apply
+```
+
+Add `--scope-id YOUR_SCOPE` where needed. `--source-id` accepts an active document
+child, not a mixed-document parent. Dry-run performs no conversion/model calls
+or writes; final chunk/selection/reference blockers may appear only during apply.
+Avoid starting uploads/promotions while applying. Read-only chat may continue,
+with a possible temporary retrieval gap during source projection replacement.
+
+For document-index repair only, using the existing Postgres text/vectors:
+
+```sh
+docker compose exec -T backend python -m app.rag_refresh --reindex --dry-run
+docker compose exec -T backend python -m app.rag_refresh --reindex --apply
+```
+
+This recreates a missing configured document index and reconciles stale entries
+for selected active sources; it does not repair the memory index. Use the existing
+memory backfill above for that separate projection.
+
+The first automatic run establishes version tracking. Later completed unchanged
+sources skip; extraction/chunking/embedding changes select the necessary processing.
+The first run can reconvert stored originals because old `.conversion.json`
+artifacts contain normalized output, not raw Docling structure. Successful raw
+conversion and per-text vectors are cached privately under `.rag-refresh/` in
+the upload volume. Keep the converter/provider available; no reinstall is implied.
+
+Source IDs and confirmed associations remain. Exact unchanged text/location keeps
+chunk IDs and citation labels. Changed chunks with memory/promotion/job references,
+ambiguous selected sections, missing originals or incompatible vector dimensions
+fail safely rather than erasing references or inventing a migration. Original
+review artifacts/drafts remain unchanged; review chunk-based evaluator labels.
+
+Postgres replacement/checkpoint commits before search reconciliation. A search
+failure reports a saved pending checkpoint; rerun the same command to retry it
+without repeating completed preparation/embeddings. Successful sources stay
+committed when another fails. Exit 1 is not a rollback of earlier sources.
+Private before-change snapshots aid inspection but do not implement automatic
+restore. R30 does not migrate vector dimensions or recover source records that
+were already cleared from Postgres.
+
+Run the [v22 evaluator](../quality/verification-and-evaluation.md) before and after
+one-source trials, keeping corpus/query/K/model/rubric fixed where comparable.
+Check direct search/citations and backend diagnostics as well as quality scores.
+R30 has offline verification; company runtime acceptance remains pending.
 
 ## 6. Direct functional search
 

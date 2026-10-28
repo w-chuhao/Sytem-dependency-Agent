@@ -12,6 +12,33 @@ The product starts as a dependency-graph application and grows into an evidence-
 - Does this resemble a previous incident, and what was learned then?
 - Which claim is supported by graph facts, current evidence, or historical memory?
 
+## Implementation checkpoint: 27 October 2026
+
+The implemented product has graph exploration, preview/apply CSV import,
+bounded LangGraph chat, document preparation/review, cited evidence search and
+governed memory. OpenSearch is the configured primary document search engine
+and supports a separate active-memory projection through shared search;
+Postgres remains authoritative and supplies fallback/direct memory recall.
+The local provider path and company OpenAI-compatible clients differ.
+
+Company Docling runs on the Coder host under `/tmp`; local development uses a
+separate converter container. Original uploads and normalized `.conversion.json`
+artifacts live in persistent shared storage. The API, evidence-worker and
+memory-worker share the backend image, but conversion and indexing are separate
+jobs with explicit confirmation between them.
+
+R29 improves grouped prose, sentence/overlap boundaries, heading/noise filtering
+and duplicate suppression. R30 is a prepared company command that refreshes
+stored documents selectively and repairs their search projection. Code deployment
+still needs the image rebuild/recreation; routine refresh does not restart
+containers or require manual re-upload. See [RAG design](rag-design.md#r29-quality-and-r30-stored-document-refresh)
+and the [evaluator guide](rag-evaluator.md).
+
+The company October 20 trace demonstrated one successful document-plus-memory
+OpenSearch search. R29/R30 deployment is unconfirmed. Prometheus/Loki/Kubernetes,
+trained failure prediction and supervisor/specialist agents remain extended
+design examples rather than current integrations.
+
 ## Repository code walkthrough: frontend requests and backend boundaries
 
 These excerpts illustrate the current local application. They make the broader interview design below concrete without implying that every integration in the completed-architecture scenario is implemented. Read this path as: **React hook -> API client -> FastAPI route -> service -> repository**.
@@ -98,6 +125,8 @@ For a selected system `PAYMENT_API`, the hook asks its loader for affected syste
 
 ## Contents
 
+- [Implementation checkpoint: 27 October 2026](#implementation-checkpoint-27-october-2026)
+
 - [Repository code walkthrough: frontend requests and backend boundaries](#repository-code-walkthrough-frontend-requests-and-backend-boundaries)
 - [The product idea and mental model](#the-product-idea-and-mental-model)
   - [The problem](#the-problem)
@@ -111,7 +140,7 @@ For a selected system `PAYMENT_API`, the hook asks its loader for affected syste
   - [Interviewer: “Why is this a modular monolith rather than microservices?”](#interviewer-why-is-this-a-modular-monolith-rather-than-microservices)
   - [Interviewer: “What are the most important non-functional requirements?”](#interviewer-what-are-the-most-important-non-functional-requirements)
   - [Interviewer: “What trade-offs did you accept?”](#interviewer-what-trade-offs-did-you-accept)
-- [Why two databases](#why-two-databases)
+- [Why two authoritative databases and a search projection](#why-two-authoritative-databases-and-a-search-projection)
   - [Neo4j: dependency truth](#neo4j-dependency-truth)
   - [Postgres: application state, evidence, and memory](#postgres-application-state-evidence-and-memory)
 - [Search and observability responsibilities](#search-and-observability-responsibilities)
@@ -157,7 +186,7 @@ That separation is the difference between a useful operational assistant and a c
 
 ### The product in one minute
 
-> I built a dependency-intelligence platform for investigating service problems. The user sees a live dependency graph, can import and inspect systems, and can ask a governed AI assistant questions about impact, root-cause candidates, uploaded evidence, and previously reviewed incident knowledge. Neo4j owns dependency facts, Postgres owns sessions, evidence, memory, and audit state, and LangGraph coordinates a bounded tool-using workflow. The evidence layer is a full operational RAG pipeline with staged ingestion, Docling document conversion, source-aware parent-child chunking, OpenSearch hybrid retrieval, evaluation, and Prometheus/Loki/Kubernetes observability integrations.
+> I built a dependency-intelligence platform for investigating service problems. The user sees a live dependency graph, can import and inspect systems, and can ask a governed AI assistant questions about impact, root-cause candidates, uploaded evidence, and previously reviewed incident knowledge. Neo4j owns dependency facts, Postgres owns sessions, evidence, memory, and audit state, and LangGraph coordinates a bounded tool-using workflow. The implemented evidence layer combines asynchronous Docling preparation, parent/child chunks, OpenSearch hybrid retrieval and document-retrieval evaluation. Live Prometheus/Loki/Kubernetes integration is the next platform direction, not a completed integration.
 
 ### Information versus authority
 
@@ -276,9 +305,9 @@ The asynchronous memory/evidence worker is the first natural independent workloa
 - Two databases match the data shapes well, but require clear ownership rules and operational knowledge for both.
 - A verifier adds latency and model cost, but is valuable for operational claims where fluent unsupported text is dangerous.
 - OpenSearch provides scalable hybrid evidence retrieval, while Postgres retains authoritative source, lifecycle, memory, and audit records. Rebuildable search projections add synchronization and operational work, so Postgres full-text/pgvector retrieval remains a fallback.
-- Docling handles OCR, layout, tables, and document hierarchy, while native PDF/DOCX parsers provide a lightweight fallback. Rich conversion improves evidence coverage but adds model-artifact, CPU/GPU, timeout, and deployment requirements.
+- Docling handles supported OCR/layout/table conversion, while native PDF/DOCX parsers remain an explicitly selected lightweight alternative, not an automatic downgrade after failed OCR. Rich conversion improves evidence coverage but adds model-artifact, CPU/GPU, timeout, and deployment requirements.
 
-## Why two databases
+## Why two authoritative databases and a search projection
 
 The project deliberately uses different stores for different data shapes.
 
@@ -306,7 +335,7 @@ Postgres is a strong fit because those records need transactions, explicit lifec
 
 OpenSearch is the scalable search engine for rebuildable Gold evidence projections. The current uploaded-evidence path combines BM25 and vector candidates with metadata filters and reciprocal rank fusion. Postgres still owns source identity, access scope, lifecycle, ingestion jobs, citation text, and reviewed memories. A cross-encoder reranker has not been added.
 
-Prometheus stores raw metrics and Loki stores raw logs. Backend tools query bounded time windows and return compact findings with the original query and source references. Kubernetes discovery supplies workload identity and ownership context; it does not turn a text mention into an authoritative dependency automatically.
+In the extended observability design, Prometheus owns raw metrics and the selected log backend (Loki or OpenSearch) owns raw logs. Backend tools will query bounded windows; Kubernetes discovery will supply workload identity. These integrations remain roadmap work. Uploaded event/metric queries do not implement them, and a text mention must not automatically become a graph dependency.
 
 The frontend displays the graph, document citations, telemetry findings, job progress, and reviewed memory together. It accesses all of them through backend APIs, never through browser-held database or provider credentials.
 
@@ -386,7 +415,7 @@ The review step matters. An uploaded report can be incomplete, outdated, or wron
 
 ### Final project narrative
 
-> My project is an evidence-based dependency investigation platform. It starts with a graph model of services because topology is the foundation for impact analysis. I use a React graph workspace for operators and a FastAPI backend to keep UI, services, and data access separate. Neo4j owns dependency truth, while Postgres owns session state, evidence, memory, and audit lifecycle. A LangGraph workflow turns a user question into a bounded investigation: resolve entities, call approved graph or evidence tools, synthesize an answer, and verify that the answer is supported. The RAG pipeline uses Docling/OCR and native-parser fallbacks, traceable Silver elements, parent-child Gold chunks, backend-owned embeddings, OpenSearch hybrid evidence retrieval, Postgres/pgvector memory retrieval, citations, evaluation, and reviewed memory promotion. Prometheus metrics, Loki logs, and Kubernetes discovery provide bounded live observability evidence. The consistent principle is that models can plan, summarize, and rank, but deterministic backend services own identity, query execution, lifecycle, and trust.
+> My project is an evidence-based dependency investigation platform. It starts with a graph model of services because topology is the foundation for impact analysis. I use a React graph workspace for operators and a FastAPI backend to keep UI, services, and data access separate. Neo4j owns dependency truth, while Postgres owns session state, evidence, memory, and audit lifecycle. A LangGraph workflow turns a user question into a bounded investigation: resolve entities, call approved graph or evidence tools, synthesize an answer, and verify that the answer is supported. The RAG pipeline uses Docling/OCR and native-parser fallbacks, traceable Silver elements, parent-child Gold chunks, backend-owned embeddings, OpenSearch hybrid evidence retrieval, Postgres/pgvector memory retrieval, citations, evaluation, and reviewed memory promotion. Prometheus metrics, a selected log backend and Kubernetes discovery are planned sources for bounded live observability evidence. The consistent principle is that models can plan, summarize, and rank, but deterministic backend services own identity, query execution, lifecycle, and trust.
 
 ### How to use this guide in an interview
 
@@ -395,13 +424,13 @@ Do not recite the entire architecture. Use progressive depth:
 1. **Start with the problem and outcome (20–30 seconds).** Explain that fragmented dependency and operational knowledge makes incident investigation slow and that the platform combines graph facts, cited evidence, and reviewed historical learning.
 2. **Give the architecture and ownership split (about 60 seconds).** React/Cytoscape, FastAPI, Neo4j, Postgres/pgvector, and LangGraph—with one sentence about what each owns.
 3. **Trace one request.** The affected-systems endpoint is the cleanest API example. Walk from TypeScript client to route, service, repository, parameterized Cypher, stable IDs, and UI highlighting.
-4. **Explain one difficult design decision.** Good choices are two databases, typed tools instead of generated queries, verifier latency versus grounding, or Postgres hybrid retrieval before OpenSearch.
+4. **Explain one difficult design decision.** Good choices are two authoritative stores plus a rebuildable search projection, typed tools instead of generated queries, verifier latency versus grounding, or Postgres fallback behind OpenSearch.
 5. **Explain how the complete architecture works together.** Trace Docling/OCR into Silver elements, parent-child Gold chunks into hybrid retrieval, and graph-scoped Prometheus/Loki/Kubernetes evidence into the LangGraph tool loop. Explain why Postgres remains authoritative and OpenSearch is rebuildable.
 6. **Finish with evidence.** Mention focused tests for routes, graph mapping, chat routing, tool traces, retrieval, memory, and ingestion rather than saying only that the design is scalable or safe.
 
 A concise resume bullet can be expanded like this:
 
-> Built a React/FastAPI dependency-intelligence platform using Neo4j graph traversal, Postgres/pgvector hybrid RAG, and a bounded LangGraph agent workflow with typed tools, citations, durable memory, and answer verification.
+> Built a React/FastAPI dependency-intelligence platform using Neo4j graph traversal, authoritative Postgres/pgvector evidence and memory with OpenSearch hybrid search, and a bounded LangGraph agent workflow with typed tools, citations, durable memory, and answer verification.
 
 If asked “what did you personally design?”, explain the boundaries, trade-offs, tests, and failure behavior you can defend. Use one complete investigation to show how graph topology, document lineage, search, live telemetry, and governed memory cooperate rather than simply listing technologies.
 

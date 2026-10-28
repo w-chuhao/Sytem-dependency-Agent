@@ -71,7 +71,7 @@ Source name/type are required. A blank target represents a node-only row. Existi
 Schema normalization has an audit-only default:
 
 ```sh
-python backend/scripts/migrate_simplified_graph_schema.py
+python backend/migrations/migrate_simplified_graph_schema.py
 ```
 
 It reports collisions, invalid types and missing names. The separate `--apply` mode writes changes and requires a clean audit plus an appropriate backup/change decision. On the company machine first establish that the script and intended schema match the live branch.

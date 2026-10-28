@@ -5,7 +5,7 @@
 -- removed by this script. Delete that storage separately only when intended.
 --
 -- Run with:
---   psql "$POSTGRES_DSN" -f backend/scripts/clear_postgres_tables.sql
+--   psql "$POSTGRES_DSN" -f backend/migrations/clear_postgres_tables.sql
 
 TRUNCATE TABLE
     public.long_term_memory_evidence_links,

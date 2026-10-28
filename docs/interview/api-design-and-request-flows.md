@@ -4,7 +4,35 @@
 
 This is a teaching guide for explaining the system in an interview. It connects the resume-level story to the real implementation: system design, API design, Neo4j and Postgres access, agent orchestration, and the RAG lifecycle. Code excerpts are shortened only for readability and name the repository file they come from.
 
+## Implementation checkpoint: 27 October 2026
+
+The current public families include graph, import, AI/session/memory, evidence
+and shared `/api/knowledge/search`. The four walkthroughs group user journeys;
+they are not a complete enumeration of routers. `/api/v1` adapters and runtime
+gateway switching in the reliability scenarios are proposed controls, not the
+registered API contract shown by this source.
+
+For Docling documents, upload queues preparation before the review response is
+ready. The evidence worker converts and saves the normalized artifact; explicit
+confirmation queues indexing that reuses it. The memory worker runs with
+`--memory-only` in the company setup. Both workers and API share an image.
+New ingestion also builds parents and projects children to OpenSearch; projection
+failure can leave successful Postgres ingestion needing repair.
+
+Document search uses BM25 plus filtered vectors and backend RRF, followed by
+Postgres validation and R29 content filters where deployed. It has no configured
+cross-encoder or dedicated exact-identifier retrieval channel. Shared search
+adds active memory; parent expansion is an explicit separate operation.
+
+The company R30 maintenance entrypoint is `python -m app.rag_refresh`, not a
+public HTTP or chat write API. See [refresh behavior](rag-design.md#r29-quality-and-r30-stored-document-refresh)
+and [the separate document evaluator](rag-evaluator.md). Company R29/R30 rollout
+remains unconfirmed; the code excerpts below distinguish local SDK calls from
+the company's OpenAI-compatible provider boundary.
+
 ## Contents
+
+- [Implementation checkpoint: 27 October 2026](#implementation-checkpoint-27-october-2026)
 
 - [Browser routing, Nginx, API requests, and middleware](#browser-routing-nginx-api-requests-and-middleware)
 - [API design: stable contracts over clever endpoints](#api-design-stable-contracts-over-clever-endpoints)
@@ -966,7 +994,13 @@ citations. The repository excerpts show the Postgres fallback; the OpenSearch
 adapter returns the same cited-result shape. The agent sees
 the structured tool result and can request another tool or prepare an answer.
 
-The model boundary is in `services/ai_model/ai_clients.py`:
+The following model excerpt illustrates the local SDK boundary in
+`services/ai_model/ai_clients.py`; it is not the company text-client implementation.
+Company `AIAgentClient`, `AITextClient` and `AIEmbeddingClient` use the approved
+OpenAI-compatible gateway with `client.chat.completions.create(...)` for text
+and `client.embeddings.create(...)` for vectors. Preserve live role assignments.
+
+The local model boundary is:
 
 ```python
 # AIAgentClient.generate_text: OpenAI-compatible routing API.
@@ -1292,6 +1326,8 @@ candidates = self._system_candidates(extracted["text"])
 source = self.repository.create_source({...})  # full source fields omitted
 ```
 
+That excerpt is the synchronous native-conversion branch. With the Docling engine, supported new documents instead call `DocumentPreparationService.enqueue(...)`, return `preparing` with source/job IDs, and let the evidence worker convert and normalize before the review preview becomes available. Checksum reuse occurs before either branch. The saved artifact is reused after explicit confirmation.
+
 This preview crosses several boundaries:
 
 - `_resolve_category` can call `self.text_client.generate_text(...)` for
@@ -1338,12 +1374,12 @@ Confirmation advances the source from preview into the ingestion workflow:
 confirmed source
 -> persist selected system/section associations
 -> queue ingestion job
--> worker reads the shared uploaded file
--> extract PDF or DOCX content
--> create citeable chunks
+-> evidence worker reuses the saved normalized conversion (or explicit native path)
+-> create citeable child chunks and bounded parent passages
 -> generate embeddings
 -> write chunks and indexes to Postgres
--> mark source active or failed
+-> publish source/job completion in Postgres
+-> project active children into OpenSearch; failed projections require repair
 ```
 
 This is an update to the source lifecycle and a create operation for the job,
@@ -1373,18 +1409,25 @@ return self._row(
 ```
 
 The response returns before full embedding/indexing. In a separate process,
-`MemoryWorkerService.run_once` calls
-`self.evidence_service.process_next_jobs(...)`. That service claims queued jobs
+`app.evidence_worker` calls the evidence service
+`process_next_jobs(...)`. The company memory-worker runs with `--memory-only`;
+older combined-worker examples are not the current service assignment. That service claims queued jobs
 and calls `_process_job(job)`:
 
 ```python
-content = Path(source["storage_path"]).read_bytes()
-extracted = self._extract(category, suffix, content, filename, selected_sections)
+if (source.get("metadata") or {}).get("conversionReady"):
+    extracted = ConversionArtifacts().extract(source)
+else:
+    content = Path(source["storage_path"]).read_bytes()
+    extracted = self._extract(category, suffix, content, filename, selected_sections)
 # The following lines execute once per extracted chunk:
 embedding = self.embedding_client.embed_text(text, "evidence chunk embedding")
 # Chunk records also retain citations, metadata, and embedding model identity.
+parents = EvidenceChunkHierarchy().build(UUID(str(source["id"])), chunks)
+self.repository.insert_chunk_parents(parents)
 self.repository.insert_chunks(chunks)
-self.repository.set_source_status(source["id"], "active")
+self.repository.finish_indexing(source["id"], job["id"], len(extracted["rows"]), len(chunks))
+try_index_completed_source(self.repository, self.settings, source["id"])
 ```
 
 `category`, `suffix`, `filename`, and `selected_sections` above abbreviate
@@ -1392,7 +1435,11 @@ values taken from the source record in the real method. The native-parser branch
 `EvidenceDocumentProcessor` for supported PDFs/DOCX files. The complete pipeline
 also uses backend-owned Docling conversion for OCR, layout, and structured
 Silver extraction, then builds parent-child Gold chunks and search projections. The external
-embedding call in `AIEmbeddingClient.embed_text` is:
+embedding call shown next is the local SDK example; the company equivalent is
+`client.embeddings.create(model=self.model, input=normalized)`, validated against
+`AI_EMBEDDING_DIMENSIONS` (the documented target is 2560).
+
+The local `AIEmbeddingClient.embed_text` excerpt is:
 
 ```python
 response = client.models.embed_content(**kwargs)
@@ -1444,7 +1491,7 @@ request contains a structured query:
 
 The backend embeds the question, applies scope and metadata filters, retrieves
 exact-term, lexical, and vector candidates through the evidence-search adapter,
-and returns bounded results with citations. OpenSearch currently uses
+and returns bounded results with citations. The dedicated exact-term channel is a design extension; the current OpenSearch implementation uses
 reciprocal rank fusion followed by Postgres authorization/lifecycle validation;
 the Postgres fallback uses normalized weighted scores. Cross-encoder reranking
 remains a future evaluation item.
@@ -1483,8 +1530,9 @@ vector candidates use `embedding <=> %(embedding)s::halfvec`, lexical
 candidates use `websearch_to_tsquery` and `ts_rank_cd`, and their IDs are
 combined. The Postgres fallback retriever maps ranked rows into cited results returned as
 `{"results": ...}`. OpenSearch retrieval uses the same frontend contract while
-combining exact-term, BM25, and vector candidates with rank fusion, bounded
-reranking, and context expansion. This search calls the embedding model; it does not need a
+combining BM25 and filtered vector candidates with RRF, Postgres rechecks and
+content filtering. Parent/neighbor expansion is a separate `getEvidenceContext`
+operation; no cross-encoder reranker is installed. This search calls the embedding model; it does not need a
 text-generation model to return ranked passages.
 
 ### Evidence promotion scenario

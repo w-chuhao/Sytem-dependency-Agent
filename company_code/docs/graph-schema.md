@@ -44,7 +44,7 @@ Payment Database,Internal,Payment Application,,true
 
 ## Migration
 
-Run `python backend/scripts/migrate_simplified_graph_schema.py` for a dry-run
+Run `python backend/migrations/migrate_simplified_graph_schema.py` for a dry-run
 audit. It reports missing names, invalid types, and normalized-name collisions.
 The `--apply` form runs only after a clean audit, backfills canonical properties,
 removes deprecated properties, and adds the normalized-name uniqueness constraint.

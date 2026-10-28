@@ -11,8 +11,9 @@ Keep three stages separate when diagnosing quality: extraction determines what t
 ## Ingestion and review
 
 ```text
-Upload -> preview / preparation -> explicit review and confirmation
- -> evidence-worker conversion / normalization
+Upload -> evidence-worker conversion / normalization -> saved review preview
+ -> explicit systems/section review and confirmation
+ -> evidence-worker reuses the saved conversion artifact
  -> section-aware child chunks and bounded parents
  -> backend embeddings
  -> authoritative Postgres records
@@ -25,11 +26,42 @@ A useful lifecycle model is Bronze (original upload), Silver (normalized text/el
 
 ## Docling and native extraction
 
-The local app uses a backend-owned conversion interface with Docling support for PDF, DOCX, PPTX, Markdown, uploaded HTML and PNG/JPEG documents, including layout/OCR-sensitive cases. Lightweight native extraction remains a fallback and baseline where supported. Both paths must produce normalized application data so source review, chunking and citation logic do not depend on one converter.
+The local app uses a backend-owned conversion interface with Docling support for
+PDF, DOCX, PPTX, Markdown, uploaded HTML and PNG/JPEG documents, including
+layout/OCR-sensitive cases. Native extraction remains a tested explicit engine
+alternative for supported files. A failed Docling/OCR request is not silently
+downgraded to incomplete native text. Both paths produce normalized application data.
 
 Company Docling runs as a temporary host process, not the local Compose service. Earlier company MD/HTML/DOCX conversion was demonstrated. Reliable company PDF/OCR depends on the approved runtime and model assets and is not established by those trials. Check per-format capability and preparation output; do not advertise OCR merely because Docling imports successfully.
 
 Dependencies, caches, models and scratch can be lost with `/tmp`; original evidence and Postgres records must not depend on temporary runtime storage. The company script restores the converter without resetting application databases.
+
+Original files and `.conversion.json` artifacts remain in the shared upload
+volume; Postgres holds source/jobs/chunks/vectors and OpenSearch holds derived
+search records. The converter's temporary software/model cache is separate.
+Database-clearing scripts do not uninstall Docling or clear OpenSearch.
+
+## R29 content quality and R30 refresh
+
+R29 normalizer version 2 groups neighboring prose within known section/page/slide
+boundaries, recovers conventional headings, retains all contributing element
+references and keeps table rows labelled. Splitting prefers sentence endings
+and whole-word overlap. Search text uses a local heading; full paths remain in
+metadata. Retrieval filters structural/context-only fragments and removes exact
+same-location duplicate bodies. Explicit date/time questions can retain bare
+dates/times; short labelled facts remain eligible.
+
+The retrieval policy works on existing chunks after deployment. Improved chunking
+requires processing existing documents. R30 automates that from saved originals
+or its raw-conversion cache; repeated identical uploads reuse the old source and
+ordinary projection backfill cannot change chunks. R30 is a separate opt-in
+company candidate, not automatic work triggered by installing R29.
+
+See [refresh commands and safeguards](../company/operations.md#stored-document-refresh-r30).
+It preserves source identity/associations, retains exact unchanged chunk citations,
+blocks unsafe reference/section changes and checkpoints failed search projection.
+Older review artifacts remain intact; the first refresh may run Docling again on
+the saved original. No routine database clearing or converter/search upgrade is needed.
 
 ## Child search and parent context
 
@@ -66,7 +98,12 @@ R23 adds `memory-chunks-v1` separately from `evidence-chunks-v1`. Shared search 
 
 ## Company rollout and repair
 
-R22 includes parent/child and OpenSearch application code plus the main-Compose server changes. R23 adds shared search; R24 repairs the observed import cycle and memory-worker environment/mount gap. The snapshot predates these overlays. October 19 logs establish CA-path repair and evidence index creation, not populated indexes or accepted retrieval.
+R22 includes parent/child/OpenSearch code and main-Compose server changes. R23
+adds shared search; R24 fixes the import cycle and memory-worker settings/mounts.
+The snapshot predates their full merged state. October 20 evidence demonstrates
+one document-plus-memory OpenSearch search without fallback, superseding the
+October 19 search uncertainty. Whole-corpus counts and exact live source/settings
+remain unaudited. R29/R30 rollout and quality improvement are unconfirmed.
 
 Choose the repair by what is missing:
 
@@ -76,7 +113,7 @@ Choose the repair by what is missing:
 | CA path is a directory or TLS fails | Correct regular-file mount/trust; retain TLS verification |
 | Authoritative chunks exist but search index is absent/incomplete | Projection backfill |
 | Old children lack parent links | Parent migration/backfill |
-| Extracted text/chunks/embeddings are wrong | Reviewed reingestion/re-embedding |
+| Extracted text/chunks/embeddings need a compatible pipeline update | Trial installed R30 refresh on one source; review blockers/changed citation labels |
 | Authoritative records are gone | Approved restore or original-source ingestion; search index is not a full backup |
 
 Use the exact commands in [company operations](../company/operations.md) and the maintained [backfill runbook](../../docs/app/opensearch-trial.md). Evidence backfill upserts active records but does not delete all stale index entries; memory backfill also reconciles inactive/expired entries. Clearing Postgres does not clear either index. A deliberate fresh dataset needs a fresh compatible index or an explicitly reviewed cleanup procedure.

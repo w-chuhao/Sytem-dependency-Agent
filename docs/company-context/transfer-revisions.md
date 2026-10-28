@@ -116,7 +116,21 @@ work, and explain that inclusion in the README.
 
 ### Docling primary document conversion
 
-- `R10` (current additive correction):
+- `R11` (operator migration layout, 2026-10-28):
+  [loose transfer](../../output/transfers/company_docling_operator_migrations_r11_2026-10-28/README.md)
+  and matching ZIP. Narrow, additive, non-cumulative over R9 (which incorporates
+  R1–R8) and R10. Five production paths move the three manually invoked
+  Postgres/Neo4j/embedding maintenance files into `backend/migrations/`, add
+  the ordered company setup SQL helper there, and update the existing setup
+  entrypoint to import it. Existing SQL names and setup behavior stay intact;
+  frontend has no SQL migration. The package README names exactly three old
+  `backend/scripts/` files for conditional removal only after live comparison
+  and merge; no folder, volume or historical transfer is removed. No backend
+  app, Compose, schema, model, private data or dependency changes. Tests remain
+  in `company_code/` outside the ZIP. Local syntax/import, scope, hashes and
+  source-move checks pass; company deployment and live tests remain unverified.
+
+- `R10` (prior additive correction; required by R11):
   `company_docling_postgres18_r10_2026-10-12.zip` and matching folder.
   Requires R9 (which incorporates R1鈥揜8). Two production files only:
   SQL Dockerfile and entrypoint. User-confirmed retained data is PostgreSQL 18
@@ -141,7 +155,8 @@ work, and explain that inclusion in the README.
   checks and frontend typecheck/build verified; R8 test results carry forward.
   Correct checkout and company rollout remain unconfirmed. R1鈥揜8 preserved.
 
-Current selection: R9 full baseline plus the additive R10 SQL correction above.
+Current selection: R9 full baseline, the additive R10 SQL correction, then
+optional R11 operator-script layout after comparing the live checkout.
 The following describes the October 9 compilation: R9 was explicitly requested after
 files were copied into the wrong folder. It contains all applicable R1鈥揜8 files
 in their latest form; no prior Docling ZIP must be copied first. R8 reset behavior
@@ -599,6 +614,22 @@ the production rebuild/record clearing is still planned.
   dependency, model or automatic data mutation. Tests remain outside transfer;
   see its VERIFICATION.txt for counts and skipped live checks. Existing-source
   reuse and controlled reprocessing limits are explicit. Not deployed live.
+
+- `R30` (stored-document RAG refresh command, 2026-10-27):
+  [loose transfer](../../output/transfers/company_evidence_rag_refresh_r30_2026-10-27/README.md)
+  and matching ZIP. Eight new production modules add `python -m app.rag_refresh`
+  with read-only default/dry-run, explicit apply, scoped source selection and
+  document projection-only repair. Additive, not cumulative: requires R29 plus
+  evidence R5–R19, R22 (R20/R21), R23/R24, AI-agent R1–R6 and Docling R9/R10,
+  or equivalent merged code. R25–R28 evaluator remains separate. No earlier
+  production files are recopied. Source metadata checkpoints, private raw/vector
+  caches, transactional chunk replacement and strict pending-projection retries
+  avoid database clearing and manual uploads. Source IDs/associations and exact
+  unchanged chunk citations remain; ambiguous selected sections and referenced
+  changed chunks are blocked. No vector schema migration, automatic citation
+  remap, memory-index reset or container restart is performed by the command.
+  Source installation needs the shared backend rebuild/recreation. Tests remain
+  outside the package; no live company database, converter or search test was run.
 
 ### Qwen3 consolidated fresh-database schema
 

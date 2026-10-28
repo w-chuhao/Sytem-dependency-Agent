@@ -1,0 +1,74 @@
+Transfer ZIP cleanup — October 27, 2026
+
+User authorized removal of older ZIPs while retaining the latest R30 ZIP.
+All archive members were compared with extracted files by path and SHA-256.
+Only CRLF/LF differences were found; loose copies were restored to archived bytes.
+No source-content differences, missing files, or extracted-folder deletions occurred.
+Historical ZIP filenames in revision notes remain provenance identifiers.
+
+Retained: company_evidence_rag_refresh_r30_2026-10-27.zip
+
+company_ai_agent_tool_orchestration_r6_2026-10-13.zip
+archive SHA-256: bd428a6a4fc9bf15ddf1868afa33ce5bf0ba87b3cd27bb64b08cced69c05c69c
+preserved folder: company_ai_agent_tool_orchestration_r6_2026-10-13
+verified files: 28
+
+company_csv_import_preview_pagination_r1_2026-10-20.zip
+archive SHA-256: 6e597e7b35ff67f22ec3adca24e7bed3afbaa0a60cda7fd9b89862c89da6bcd2
+preserved folder: company_csv_import_preview_pagination_r1_2026-10-20
+verified files: 8
+
+company_evidence_content_quality_r29_2026-10-22.zip
+archive SHA-256: 2bc39e22c6117ac819509c309bd6180b36c2d3231c01e0f0aa7bc67f60e6216b
+preserved folder: company_evidence_content_quality_r29_2026-10-22
+verified files: 11
+
+company_evidence_opensearch_parent_chunks_r20_2026-10-14.zip
+archive SHA-256: c6fdc66c637a0f0d714dff22f3d6cc88e6041eecdf4a4dff98fc337a4a814c2f
+preserved folder: company_evidence_opensearch_parent_chunks_r20_2026-10-14
+verified files: 15
+
+company_evidence_opensearch_runtime_r21_2026-10-14.zip
+archive SHA-256: c30bd3f32f3f1983d290a51e0924d92a6d4046a644c78bc2c5d07f05b0f6adb2
+preserved folder: company_evidence_opensearch_runtime_r21_2026-10-14
+verified files: 6
+
+company_evidence_opensearch_single_compose_r22_2026-10-16.zip
+archive SHA-256: 77f371e7e4ef14e044c1081605abe6df6e30235df77c3fe6598e75c4cba64f79
+preserved folder: company_evidence_opensearch_single_compose_r22_2026-10-16
+verified files: 17
+
+company_evidence_rag_ai_judge_r27_2026-10-22.zip
+archive SHA-256: 86917e424635e76ae5f355ad8912d1f6fadb8f48e2b8684dbac79ab7d8383601
+preserved folder: company_evidence_rag_ai_judge_r27_2026-10-22
+verified files: 15
+
+company_evidence_rag_answer_hit_r25_2026-10-20.zip
+archive SHA-256: 262b951c329c3f72616353d1bacb79964b8762f72853732685883beaafa5c9d3
+preserved folder: company_evidence_rag_answer_hit_r25_2026-10-20
+verified files: 10
+
+company_evidence_rag_compact_judge_r28_2026-10-22.zip
+archive SHA-256: a5cbecac238378d9bb19c80cc2f56f53eb085f169d51a15dd4207954cfb76143
+preserved folder: company_evidence_rag_compact_judge_r28_2026-10-22
+verified files: 7
+
+company_evidence_rag_compact_report_r26_2026-10-21.zip
+archive SHA-256: 58c504f7ff89327f12856f6123ad49bc6af85c4be9a90b5b183bbd2fefbafa7d
+preserved folder: company_evidence_rag_compact_report_r26_2026-10-21
+verified files: 8
+
+company_handover_env_examples_r1_2026-10-20.zip
+archive SHA-256: 75a786e1b973aacc9eb79e718b5673afe9675ec3974a314af06f47e3c924148d
+preserved folder: company_handover_env_examples_r1_2026-10-20
+verified files: 43
+
+company_shared_knowledge_search_hotfix_r24_2026-10-19.zip
+archive SHA-256: a143dc33e12509b2fc69c356d45885b3b9418d08bfc3460aa902874e860df797
+preserved folder: company_shared_knowledge_search_hotfix_r24_2026-10-19
+verified files: 6
+
+company_shared_knowledge_search_r23_2026-10-19.zip
+archive SHA-256: f4493d789e7d57b2385723dd126695a2ad865b98b73f955e012d270066e0299e
+preserved folder: company_shared_knowledge_search_r23_2026-10-19
+verified files: 23

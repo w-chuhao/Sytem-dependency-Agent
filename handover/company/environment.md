@@ -61,6 +61,11 @@ Company AI access uses provider-neutral OpenAI-compatible clients and `AI_*` set
 
 ## Temporary Docling runtime
 
+The persistent upload volume also holds normalized `.conversion.json` artifacts
+and, after an R30 refresh, private `.rag-refresh/` raw/vector caches and old-chunk
+snapshots. These are application data, not the temporary converter installation.
+Losing `/tmp` does not clear Postgres, either search index or those retained files.
+
 The company uses `scripts/company/docling-runtime.sh` to prepare/start its host process. Dependencies, caches, models and scratch live under `/tmp`; small runtime records remain persistent. Loss of `/tmp` requires converter restoration, not database clearing. Approved offline dependencies/model assets and available storage remain prerequisites. The current company design uses one main `compose.yaml`; the earlier separate Docling Compose overlay is retired.
 
 Further detail: [Coder operations reference](../../docs/company-context/coder-environment.md), [temporary-runtime plan](../../docs/company-context/docling-temporary-runtime-plan-2026-10-09.md), [PostgreSQL correction](../../docs/company-context/current-session-2026-10-12.md).

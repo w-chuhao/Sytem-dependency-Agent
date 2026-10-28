@@ -1,5 +1,27 @@
 # RAG improvements and evaluation
 
+## October 27 stored-document refresh and documentation checkpoint
+
+R30 now provides the previously separate controlled reprocessing candidate:
+`python -m app.rag_refresh` with default/dry-run, explicit apply, scoped source
+selection and document projection-only repair. It requires R29 and the earlier
+company application baseline. It reuses stored originals/caches, fingerprints
+processing versions, preserves source identity/associations and checkpoints
+pending search reconciliation. Referenced changed chunks and ambiguous selected
+sections stop for review. No routine clearing, manual upload, converter reinstall
+or container restart runs; installing new code still needs image rebuild/recreation.
+Vector migrations, automatic citation remapping and deleted-source recovery remain
+outside this revision. See [R30 operations](../../handover/company/operations.md#stored-document-refresh-r30)
+and the [October 27 checkpoint](current-session-2026-10-27.md).
+
+The current evaluator remains R25-R28/report v22; R29/R30 do not redefine its
+scores. Its default/maximum K is ten. The [new interview walkthrough](../interview/rag-evaluator.md)
+and [updated handover](../../handover/quality/verification-and-evaluation.md)
+explain deterministic phrase/rank checks, human/AI precision, caches and failure
+semantics. R30's 132-pass/six-skip offline suite does not establish live integration
+or benchmark improvement. One October 22 R28 smoke succeeded; the separate full-run
+judge/cache error remains unresolved. Earlier sections below retain dated history.
+
 ## October 22 incident diagnosis and R29 content-quality candidate
 
 The user supplied a successful report-v22 R28 one-case smoke result: literal

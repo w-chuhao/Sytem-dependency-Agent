@@ -39,6 +39,8 @@ Keep volumes and runtime records. A stop/start is different from a source update
 | Docling token/runtime env recreated | Recreate app consumers that loaded the old file |
 | SQL schema | Backup and reviewed migration; recreation alone does not apply SQL |
 | Missed OpenSearch projection | Backfill after fixing root cause; no database reset |
+| Compatible chunk/extraction/embedding changes after code deployment | Installed R30 preview/apply on stored sources; no routine restart, clearing or re-upload |
+| Pending R30 search projection | Rerun the same refresh command; successful Postgres work remains saved |
 
 For source updates, compare/merge the reviewed files and preserve company Dockerfiles, private configuration and all named volumes. Build with the approved CA/Nexus environment, then recreate consumers one at a time:
 
@@ -75,6 +77,12 @@ For env-only changes use the recreation commands without a build. If Podman Comp
 | Chat 200 but empty UI | Correlate payload, browser errors, trace and source/image identity |
 
 ## Storage pressure
+
+R30 refresh uses persistent `.rag-refresh/` caches and private old-chunk snapshots
+under the upload volume. Include them in capacity/retention planning; they are
+separate from disposable Docling `/tmp` software and from OpenSearch server data.
+Do not delete them as part of recovering the temporary converter. See
+[refresh commands and failure handling](../company/operations.md#stored-document-refresh-r30).
 
 Check `df -h`, `podman system df`, the known converter temporary root, and approved pip/npm cache locations. Persistent image storage and temporary conversion storage are separate budgets. A converter `rebuild` renames the old runtime and can increase usage; it is not a cleanup command.
 

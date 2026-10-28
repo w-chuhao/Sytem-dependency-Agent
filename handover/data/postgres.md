@@ -54,6 +54,14 @@ Only eligible active, unexpired memory should be recalled. Evidence must be acti
 
 ## Backup and recovery boundaries
 
+R30 refresh stores version/checkpoint state in `evidence_sources.metadata` and
+transactionally replaces the selected source's chunks/parents after preparation
+and embedding work is ready. It introduces no schema migration and preserves
+source identity and system associations. Changed chunks with durable citations
+are blocked for review. Search reconciliation follows the Postgres commit and
+can remain pending; rerun the refresh command rather than clearing tables.
+See [company operations](../company/operations.md#stored-document-refresh-r30).
+
 An effective backup plan must cover Postgres, Neo4j, original uploads, required configuration references, and restoration compatibility. OpenSearch indexes are rebuildable, but their rebuild depends on intact authoritative chunks and embeddings. Uploaded files without Postgres source rows do not recreate sessions, memory review history, citations or original source relationships.
 
 Before an existing-database change, identify the target, take an approved backup, verify restore instructions, and inspect the migration. Routine code deployment and projection repair do not require deleting application rows. Table-clearing scripts and company `--clear-databases` are destructive, explicitly authorized workflows, not recovery defaults.
