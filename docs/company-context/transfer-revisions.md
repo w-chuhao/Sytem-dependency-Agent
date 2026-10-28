@@ -116,7 +116,21 @@ work, and explain that inclusion in the README.
 
 ### Docling primary document conversion
 
-- `R10` (current additive correction):
+- `R11` (operator migration layout, 2026-10-28):
+  [loose transfer](../../output/transfers/company_docling_operator_migrations_r11_2026-10-28/README.md)
+  and matching ZIP. Narrow, additive, non-cumulative over R9 (which incorporates
+  R1–R8) and R10. Five production paths move the three manually invoked
+  Postgres/Neo4j/embedding maintenance files into `backend/migrations/`, add
+  the ordered company setup SQL helper there, and update the existing setup
+  entrypoint to import it. Existing SQL names and setup behavior stay intact;
+  frontend has no SQL migration. The package README names exactly three old
+  `backend/scripts/` files for conditional removal only after live comparison
+  and merge; no folder, volume or historical transfer is removed. No backend
+  app, Compose, schema, model, private data or dependency changes. Tests remain
+  in `company_code/` outside the ZIP. Local syntax/import, scope, hashes and
+  source-move checks pass; company deployment and live tests remain unverified.
+
+- `R10` (prior additive correction; required by R11):
   `company_docling_postgres18_r10_2026-10-12.zip` and matching folder.
   Requires R9 (which incorporates R1鈥揜8). Two production files only:
   SQL Dockerfile and entrypoint. User-confirmed retained data is PostgreSQL 18
@@ -141,7 +155,8 @@ work, and explain that inclusion in the README.
   checks and frontend typecheck/build verified; R8 test results carry forward.
   Correct checkout and company rollout remain unconfirmed. R1鈥揜8 preserved.
 
-Current selection: R9 full baseline plus the additive R10 SQL correction above.
+Current selection: R9 full baseline, the additive R10 SQL correction, then
+optional R11 operator-script layout after comparing the live checkout.
 The following describes the October 9 compilation: R9 was explicitly requested after
 files were copied into the wrong folder. It contains all applicable R1鈥揜8 files
 in their latest form; no prior Docling ZIP must be copied first. R8 reset behavior

@@ -1,9 +1,20 @@
 # Company transfers — current selection and historical folders
 
-ZIP retention update — October 27, 2026: only the latest R30 ZIP is retained.
+ZIP retention update — October 28, 2026: the R30 and R11 ZIPs are retained.
 The 13 older ZIPs were removed after byte-for-byte verification against their
 preserved extracted folders. Historical ZIP names below identify revisions;
 use the corresponding folders. See [cleanup verification](ZIP_CLEANUP_2026-10-27.txt).
+
+## October 28 company migration-command layout Docling R11
+
+[Loose transfer](company_docling_operator_migrations_r11_2026-10-28/README.md)
+and matching [ZIP](company_docling_operator_migrations_r11_2026-10-28.zip)
+carry five narrow production paths over Docling R9/R10. The three old
+`backend/scripts/` locations are conditional cleanup candidates after live
+comparison; the setup SQL plan now lives beside the migration files. The
+README provides staged file-first copy and exact old-path checks. It does not
+deploy R30, change schema/data, or remove folders/volumes. Prepared locally;
+live company rollout remains unverified.
 
 ## October 27 stored-document RAG refresh R30
 
