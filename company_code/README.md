@@ -1,5 +1,14 @@
 # Company code reference — snapshot updated 2026-10-13
 
+October 29 V3 candidate: source-backed document subtype/field review, FAQ and
+procedure representations, and R30 review invalidation are prepared in the
+[R31 transfer](../output/transfers/company_evidence_document_review_r31_2026-10-29/README.md).
+The transfer service/repository use the reconstructed newer R23 baseline;
+this older snapshot retains its existing service/repository baseline with
+focused V3 edits. Deploy the compared R31 paths rather than replacing live
+OpenSearch source with the older snapshot. Local regressions and reconstructed
+company tests pass; company installation/model acceptance remain pending.
+
 October 28 graph reachability R1 candidate: affected/root-cause queries now use
 one bounded edge snapshot plus cycle-safe breadth-first traversal, preserving
 propagation rules and minimum positive hop counts. A 15-second Neo4j query

@@ -1,5 +1,15 @@
 # Company transfers — current selection and historical folders
 
+## October 29 document-aware ingestion and review — R31
+
+[Loose transfer](company_evidence_document_review_r31_2026-10-29/README.md) and
+[ZIP](company_evidence_document_review_r31_2026-10-29.zip) add document subtype
+review, source-backed proposal approval, FAQ/procedure representations and R30
+review invalidation. Nine production files; additive over the R22–R24/R29/R30
+company baseline with prior evidence/AI/Docling prerequisites listed inside.
+The service/repository retain the newer company OpenSearch and parent paths.
+Tests remain outside the transfer. Company rollout remains unverified.
+
 ## October 28 graph traversal hang fix — independent R1
 
 [Loose transfer](company_graph_reachability_r1_2026-10-28/README.md) and

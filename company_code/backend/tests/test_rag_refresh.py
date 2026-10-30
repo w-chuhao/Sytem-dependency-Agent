@@ -450,3 +450,15 @@ def test_projection_wrong_dimensions_rejected_before_write(tmp_path):
     with pytest.raises(ValueError, match="dimensions"):
         projection.inspect(make_source(tmp_path))
     assert all(call[0] == "GET" for call in projection.index.calls)
+
+
+def test_saved_document_review_invalidates_refresh_and_then_stabilizes():
+    from app.services.evidence.document_review import review_digest
+    source = {"metadata": {"documentReviews": {"document": {"status": "reviewed", "items": []}},
+                           "ragRefresh": {"versions": VERSIONS}}}
+    assert policy.action_for(source, VERSIONS) == "rechunk"
+    assert policy.action_for(source, VERSIONS, reindex=True) == "reindex"
+    source["metadata"]["ragRefresh"]["documentReviewDigest"] = review_digest(source)
+    assert policy.action_for(source, VERSIONS) == "unchanged"
+    source["metadata"]["documentReviews"]["document"]["documentSubtype"] = "faq"
+    assert policy.action_for(source, VERSIONS) == "rechunk"

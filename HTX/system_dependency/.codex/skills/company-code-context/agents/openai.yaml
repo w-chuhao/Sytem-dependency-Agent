@@ -1,4 +1,0 @@
-interface:
-  display_name: Company Code Context
-  short_description: Safely reconcile company code snapshots, transfers, and Coder context.
-  default_prompt: Refer to company code and prepare the requested company-targeted change safely.

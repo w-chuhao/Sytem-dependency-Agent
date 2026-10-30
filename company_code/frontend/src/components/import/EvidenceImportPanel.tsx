@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { DocumentReview } from "./DocumentReview.js";
 import { EvidenceSectionReview } from "./EvidenceSectionReview.js";
 import type { EvidenceSection } from "./evidenceReviewModel.js";
 import { canConfirmSections } from "./evidenceReviewModel.js";
@@ -26,6 +27,8 @@ export function EvidenceImportPanel({
   summaryError,
   preview,
 }) {
+  const [existingReviewId, setExistingReviewId] = useState("");
+  const [openReviewId, setOpenReviewId] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [systemIds, setSystemIds] = useState<string[]>([]);
   const [sections, setSections] = useState<EvidenceSection[]>([]);
@@ -112,6 +115,11 @@ export function EvidenceImportPanel({
       </label>
       <button type="button" className="secondary-button" disabled={!file || loading || preparing || !acceptedExtensions.length} onClick={() => file && onPreview(file)}>{preparing ? "Preparing preview…" : actionLabel("preview", "Preview evidence", "Preparing preview…")}</button>
     </div>
+    <details><summary>Review an existing document</summary>
+      <label className="field"><span>Source ID</span><input value={existingReviewId} onChange={event => setExistingReviewId(event.target.value)} /></label>
+      <button type="button" className="secondary-button" onClick={() => setOpenReviewId(existingReviewId.trim())}>Open document review</button>
+      {openReviewId ? <DocumentReview key={openReviewId} sourceId={openReviewId} active /> : null}
+    </details>
     {!preview && ingestionStatus ? <div className="form-status" role="status">{ingestionStatus}</div> : null}
     {!preview && ingestionError ? <div className="error" role="alert">{ingestionError}</div> : null}
     {preview ? <div className="import-preview">
@@ -121,6 +129,12 @@ export function EvidenceImportPanel({
       </div>
       <div className="evidence-ingestion-review">
         {sectionReview}
+        {["draft", "active"].includes(preview.status) && !["event", "metric"].includes(preview.category) ? (
+          preview.mixed ? sections.filter(section => section.included).map(section => <details key={section.sectionId}>
+            <summary>Document review: {section.title || section.sectionId}</summary>
+            <DocumentReview sourceId={preview.sourceId} sectionId={section.sectionId} active={preview.status === "active"} />
+          </details>) : <DocumentReview sourceId={preview.sourceId} active={preview.status === "active"} />
+        ) : null}
         <div className="evidence-ingestion-actions">
           {preview.mixed ? <p>{sections.filter(section => section.included).length} sections selected. Review suggested matches before confirming.</p> : null}
           <button type="button" className="primary-button evidence-confirm-button"

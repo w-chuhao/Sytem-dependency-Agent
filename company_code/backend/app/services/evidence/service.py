@@ -16,6 +16,7 @@ from ..ai_model import AIEmbeddingClient, AITextClient
 from ..memory.ingestion.pipeline import IngestionPipelineService
 from .document_processor import EvidenceChunk, EvidenceDocumentProcessor
 from .retrieval import EvidenceRetrievalService
+from .document_review import typed_chunks
 from .conversion.formats import DOCUMENT_CATEGORIES, DOCUMENT_EXTENSIONS, supported_extensions
 from .conversion.artifacts import ConversionArtifacts
 from .conversion.preparation import DocumentPreparationService
@@ -266,7 +267,7 @@ class EvidenceService:
                 self.repository.insert_events(self._event_rows(source["id"], extracted["rows"]))
             elif category == "metric":
                 self.repository.insert_metrics(self._metric_rows(source["id"], extracted["rows"]))
-            chunk_records = extracted["chunks"]
+            chunk_records = typed_chunks(extracted["chunks"], source)
             stage = "embedding"
             self.repository.update_job(job["id"], stage)
             chunks = []
@@ -283,7 +284,7 @@ class EvidenceService:
                     text = str(record)
                     token_count = len(text.split())
                     metadata = {"filename": source["original_filename"], "pageNumbers": [], "headings": [], "provenance": []}
-                embedding = self.embedding_client.embed_text(text, "evidence chunk embedding")
+                embedding = self.embedding_client.embed_text(metadata.get("embeddingText", text), "evidence chunk embedding")
                 expected_dimensions = int(getattr(self.settings, "ai_embedding_dimensions", 768))
                 if len(embedding) != expected_dimensions:
                     raise RuntimeError(f"Evidence embedding must contain {expected_dimensions} dimensions; received {len(embedding)}.")
@@ -588,13 +589,16 @@ class EvidenceService:
             selected_ids = [item["sectionId"] for item in selected]
             system_ids = list(dict.fromkeys(system_id for item in selected for system_id in item["systemIds"]))
             candidates = set().union(*(set(proposals[item["sectionId"]].get("candidateSystemIds") or []) for item in selected))
+            child_checksum = hashlib.sha256(f"{source['checksum']}:{category}:{','.join(selected_ids)}".encode()).hexdigest()
+            child_reviews = {key: {**review, "sourceChecksum": child_checksum} for key, review in
+                             (metadata.get("documentReviews") or {}).items() if key in selected_ids}
             child = self.repository.create_source({
                 "id": child_id, "user_id": source["user_id"], "scope_id": scope_id, "category_id": category_row["id"],
                 "title": f"{source['title']} — {category.replace('_', ' ')}", "original_filename": source["original_filename"],
                 "content_type": source["content_type"], "storage_path": source["storage_path"],
                 "checksum": hashlib.sha256(f"{source['checksum']}:{category}:{','.join(selected_ids)}".encode()).hexdigest(),
                 "parent_source_id": source["id"],
-                "metadata": {"categorySlug": category, "parentSourceId": str(source["id"]), "selectedSectionIds": selected_ids, "sections": [proposals[item] for item in selected_ids], "candidateSystemIds": list(candidates),
+                "metadata": {"documentReviews": child_reviews, "categorySlug": category, "parentSourceId": str(source["id"]), "selectedSectionIds": selected_ids, "sections": [proposals[item] for item in selected_ids], "candidateSystemIds": list(candidates),
                     "conversionReady": bool(metadata.get("conversionReady")), "conversionChecksum": source["checksum"], "conversion": metadata.get("conversion", {})},
             })
             self.repository.replace_systems(child_id, [{"systemId": item, "origin": "inferred_confirmed" if item in candidates else "user_confirmed"} for item in system_ids])

@@ -13,6 +13,15 @@ class EvidenceRepository:
     def __init__(self, connection_factory: Callable[[], Any] = postgres_connection):
         self.connection_factory = connection_factory
 
+    def save_document_review(self, source_id, scope_id, key, review):
+        """Atomically save a scoped review while preserving unrelated metadata."""
+        row = self._row("""UPDATE evidence_sources SET metadata = jsonb_set(metadata, '{documentReviews}',
+            COALESCE(metadata->'documentReviews', '{}'::jsonb) || jsonb_build_object(%s::text, %s::jsonb)), updated_at = now()
+            WHERE id = %s AND scope_id = %s AND status IN ('draft', 'active') RETURNING id""",
+            (key, self._json(review), source_id, scope_id))
+        if not row:
+            raise ValueError("Document changed status while saving. Reload its review.")
+
     def list_categories(self) -> list[dict[str, Any]]:
         return self._rows("SELECT id, slug, display_name, parent_id FROM evidence_categories WHERE is_active = TRUE ORDER BY slug")
 

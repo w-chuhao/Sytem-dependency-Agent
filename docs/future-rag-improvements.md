@@ -210,6 +210,14 @@ and are explicitly deferred. Steps 3-4 below describe that deferred work.
 
 ### V3 — document-aware ingestion and parent context
 
+October 29 implementation: subtype review, source-backed model proposals,
+explicit approval, FAQ/procedure representations and reviewed summary navigation
+are implemented locally and prepared as company R31. Existing sources use review
+then source-specific R30 refresh. Original chunks remain available; summary
+proposal coverage is bounded and shown in the UI. Company deployment, live
+model checks and broad evaluator comparisons remain pending. See
+[document review](app/document-review.md) for behavior and limits.
+
 Goal: index the useful unit of each document rather than treating every source
 as uniform text.
 

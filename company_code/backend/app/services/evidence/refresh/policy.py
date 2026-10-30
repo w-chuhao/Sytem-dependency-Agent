@@ -29,7 +29,7 @@ def versions(settings):
     })
     chunking = digest({
         "code": code_digest(evidence / "document_processor.py", evidence / "content_quality.py",
-                            conversion / "normalizer.py", evidence / "chunk_hierarchy.py", Path(__file__)),
+                            conversion / "normalizer.py", evidence / "chunk_hierarchy.py", evidence / "document_review.py", Path(__file__)),
         "preparation": code_digest(Path(__file__).with_name("preparation.py")),
         "target": settings.evidence_chunk_token_target,
         "overlap": settings.evidence_chunk_token_overlap,
@@ -41,8 +41,11 @@ def versions(settings):
 
 def action_for(source, current, *, reindex=False):
     previous = (source.get("metadata") or {}).get("ragRefresh") or {}
+    from ..document_review import review_digest
     if reindex:
         return "reindex"
+    if previous.get("documentReviewDigest") != review_digest(source) and (source.get("metadata") or {}).get("documentReviews"):
+        return "rechunk"
     saved = previous.get("versions") or {}
     if any(saved.get(key) != current[key] for key in ("extraction", "chunking")):
         return "rechunk"
@@ -56,7 +59,7 @@ def chunk_identity(text, metadata):
     # heading names must still match before an old citation ID can be retained.
     location = {key: metadata.get(key) or [] for key in (
         "headings", "pageNumbers", "slideNumbers", "tableNumbers", "provenance")}
-    return digest({"text": text, "location": location, "kind": metadata.get("chunkType", "")})
+    return digest({"text": text, "location": location, "kind": metadata.get("chunkType", ""), "embeddingText": metadata.get("embeddingText", "")})
 
 
 def select_reviewed_chunks(document, source, old_document):

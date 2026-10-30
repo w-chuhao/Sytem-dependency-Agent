@@ -121,3 +121,37 @@ def promote_source(source_id: str, request: EvidencePromotionRequest, service: E
         return service.promote(source_id, user_id=request.userId, scope_id=request.scopeId, memory_type=request.memoryType, title=request.title, summary=request.summary, confidence=request.confidence, system_ids=request.systemIds, selected_references=request.selectedReferences)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+class DocumentReviewRequest(BaseModel):
+    scopeId: str = "default-team"
+    sectionId: str = ""
+    documentSubtype: str = "general_document"
+    review: dict[str, Any] = Field(default_factory=dict)
+
+
+@router.get("/sources/{source_id}/document-review")
+def document_review(source_id: str, scopeId: str = "default-team", sectionId: str = "", service: EvidenceService = Depends(get_evidence_service)):
+    from ..services.evidence.document_review import DocumentReviewService
+    try:
+        return DocumentReviewService(service).preview(source_id, scopeId, sectionId)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@router.post("/sources/{source_id}/document-review/proposals")
+def propose_document_review(source_id: str, request: DocumentReviewRequest, service: EvidenceService = Depends(get_evidence_service)):
+    from ..services.evidence.document_review import DocumentReviewService
+    try:
+        return DocumentReviewService(service).propose(source_id, request.scopeId, request.documentSubtype, request.sectionId)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@router.put("/sources/{source_id}/document-review")
+def save_document_review(source_id: str, request: DocumentReviewRequest, service: EvidenceService = Depends(get_evidence_service)):
+    from ..services.evidence.document_review import DocumentReviewService
+    try:
+        return DocumentReviewService(service).save(source_id, request.scopeId, request.review)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error

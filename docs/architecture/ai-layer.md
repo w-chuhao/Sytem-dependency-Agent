@@ -23,6 +23,38 @@ an orchestrator agent managing one autonomous agent per database. Neo4j, log
 stores, metrics stores, Postgres memory, runbooks, and incidents are data
 sources behind backend services and typed tools.
 
+## Production agent boundaries
+
+Treat an agent sandbox as layered limits around investigation, not as a single
+container. Apply these boundaries as live observability sources are connected:
+
+- **Tool policy:** The supervisor and each specialist receive only approved
+  tools for their task. Backend services validate identity, tenant/environment,
+  resolved system IDs, time windows, filters, and result limits before building
+  Cypher, PromQL, log, trace, or search queries. Retrieved logs, documents, and
+  tool output are untrusted evidence, not instructions that can grant new tools.
+- **Service access:** Keep credentials in backend connectors, outside model
+  context. Give each connector the smallest practical read scope and network
+  reachability. Kubernetes diagnosis uses a scoped read-only service account;
+  investigation workers do not inherit remediation credentials.
+- **Execution budgets:** Bound each tool's server query, client wait, rows or
+  samples returned, and concurrent calls, as well as the overall investigation
+  deadline, model calls, and review cycles. Propagate cancellation where the
+  source supports it. Report timeout or unavailable status explicitly instead
+  of presenting a partial lookup as complete. Agent step limits alone cannot
+  stop one slow database or telemetry query.
+- **Action boundary:** The agent may prepare a remediation proposal. A separate
+  backend policy checks the target, authorization, preconditions, and approved
+  action; a human approves before a deterministic executor runs it. Record the
+  action and verify its outcome.
+
+An isolated container or similar runtime is needed only if a future capability
+lets an agent execute generated code or diagnostic commands. Such a runtime
+would need restricted filesystem, network, credentials, resources, and lifetime;
+it would supplement the tool, service, and action boundaries above. The planned
+read-only graph, metric, log, trace, and Kubernetes lookup tools do not require
+general-purpose code execution.
+
 Future investigation flow:
 
 ```text

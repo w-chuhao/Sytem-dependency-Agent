@@ -46,6 +46,19 @@ work, and explain that inclusion in the README.
 
 ## Current revision families
 
+### Evidence R31 document review update
+
+- `R31` (2026-10-29):
+  [company_evidence_document_review_r31_2026-10-29](../../output/transfers/company_evidence_document_review_r31_2026-10-29/README.md)
+  is the next narrow evidence-family overlay after R30. It requires the existing
+  R5–R19, R22 (including R20/R21), R23/R24, R29/R30 company baseline, AI-agent
+  R1–R6 and Docling R9/R10 or equivalent merged source. R25–R28 evaluator files
+  stay separately installed. It adds reviewed document representations and
+  source-specific refresh invalidation in nine production paths, preserving
+  the newer R23 service/repository behavior. No schema, settings, provider,
+  dependency, or deployment change is performed. Tests stay outside the ZIP;
+  staged comparison and preflight are required before copying to a live checkout.
+
 ### Graph dependency reachability
 
 - `R1` (2026-10-28):

@@ -43,6 +43,12 @@ Prometheus owns raw time series. The selected log backend owns raw logs. Postgre
 
 Expose validated tools for bounded service/time-window queries, counts, trends and representative samples. Backend code constructs PromQL/log queries; the model selects typed parameters. Carry source status and freshness so unavailable telemetry does not become a claim of no errors.
 
+As each connector is introduced, give it narrowly scoped read credentials and
+network access. Bound server query time, client wait, returned data, and
+concurrency per source. Treat log and document text as evidence rather than
+agent instructions. The [production agent boundaries](../../docs/architecture/ai-layer.md#production-agent-boundaries)
+describe the full tool, service, execution, and action design.
+
 **Done when:** one known service can be investigated through current metrics/logs using stable IDs, bounded queries, authorization, provenance and explicit partial-source failures.
 
 ## Phase 3: deterministic Kubernetes discovery
@@ -87,6 +93,10 @@ Ingestion, discovery, detection, query construction and action execution remain 
 Extend the current Telegram adapter for controlled alerts, suggestions and queries. Add Microsoft Teams later as a separate thin company channel if needed. Backend policy decides recipients and permitted content; the model must not send arbitrary outbound messages.
 
 Start remediation with proposals containing target, rationale, evidence, risk, preconditions, verification and rollback. Any future write executor needs authorization, allowlists, human approval, audit, idempotency and outcome checks. Read-only chat must not silently gain execution rights.
+
+Only introduce an isolated command/code runtime if an approved future use case
+needs agent-generated diagnostics. Keep investigation credentials separate from
+the controlled write executor even when such a runtime exists.
 
 After reviewed incidents, curate compact summaries, resolution notes and `failure_pattern` memories in Postgres with evidence. OpenSearch may project eligible records. Improve thresholds/retrieval from confirmed outcomes first; consider trained prediction only after collecting labeled incident and normal windows, causes, resolutions and false positives.
 

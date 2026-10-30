@@ -9,6 +9,7 @@ Start here when a task needs project documentation. Open the smallest matching r
 | Current app request flow and source layout | [structure.md](../structure.md) |
 | OpenSearch evidence/memory workflow and backfills | [docs/app/opensearch-trial.md](app/opensearch-trial.md) |
 | Parent/child evidence chunks and migration | [docs/app/parent-child-chunks.md](app/parent-child-chunks.md) |
+| Document subtypes, reviewed fields/summaries and company R31 | [Document review](app/document-review.md) |
 | Heading noise, grouped document chunks and retrieval filtering | [Evidence content quality](app/evidence-content-quality.md) |
 | Backend/frontend implementation chapters | [docs/app/current-flow.md](app/current-flow.md) |
 | AI workflow, tools, and memory | [docs/ai-agent-architecture.md](ai-agent-architecture.md) |

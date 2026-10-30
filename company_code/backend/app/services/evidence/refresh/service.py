@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 
 from ....repositories.evidence_refresh_repository import EvidenceRefreshRepository
 from ..chunk_hierarchy import EvidenceChunkHierarchy
+from ..document_review import typed_chunks, review_digest
 from .policy import action_for, chunk_identity, digest, versions
 from .preparation import StoredDocumentPreparation, atomic_json
 from .projection import RefreshProjection
@@ -29,7 +30,7 @@ def citation(filename, index, metadata):
         details.append(" > ".join(map(str, metadata["headings"])))
     if len(details) == 1:
         details.append(f"item {index + 1}")
-    return " · ".join(details)
+    return " 路 ".join(details)
 
 
 class RagRefreshService:
@@ -68,7 +69,7 @@ class RagRefreshService:
     def _records(self, source, old_chunks, action):
         if action == "reembed":
             return [{"text": c["chunk_text"], "token_count": c["token_count"], "metadata": c["metadata"]} for c in old_chunks]
-        return self.preparation.prepare(source, self.versions)
+        return typed_chunks(self.preparation.prepare(source, self.versions), source)
 
     def _make_chunks(self, source, old_chunks, records):
         old_by_key = defaultdict(deque)
@@ -100,12 +101,12 @@ class RagRefreshService:
         for chunk in chunks:
             if chunk["embedding"] is not None:
                 continue
-            key = digest({"text": chunk["chunk_text"], "embedding": self.versions["embedding"]})
+            key = digest({"text": chunk["metadata"].get("embeddingText", chunk["chunk_text"]), "embedding": self.versions["embedding"]})
             path = directory / (key + ".json")
             if path.exists():
                 chunk["embedding"] = vector(json.loads(path.read_text(encoding="utf-8")), self.settings.ai_embedding_dimensions)
             else:
-                chunk["embedding"] = self._embed(chunk["chunk_text"])
+                chunk["embedding"] = self._embed(chunk["metadata"].get("embeddingText", chunk["chunk_text"]))
                 atomic_json(path, chunk["embedding"])
 
     def apply_source(self, source, *, reindex=False):
@@ -126,7 +127,7 @@ class RagRefreshService:
                 self._fill_embeddings(source, chunks)
                 self.repository.assert_replaceable(connection, source, removed)
                 parents = EvidenceChunkHierarchy().build(UUID(str(source["id"])), chunks)
-                state.update({"versions": self.versions, "chunkCount": len(chunks), "backupPath": backup,
+                state.update({"versions": self.versions, "documentReviewDigest": review_digest(source), "chunkCount": len(chunks), "backupPath": backup,
                               "changedChunkIds": [str(value) for value in removed], "projectionPending": True,
                               "updatedAt": datetime.now(timezone.utc).isoformat()})
                 self.repository.replace(connection, source, chunks, parents, state)
