@@ -27,6 +27,81 @@ Company `docker compose` delegates to Podman Compose 1.0.6; recreate app
 consumers individually for routine updates. The full reset below rebuilds and
 starts the whole stack.
 
+## R31 manual file copy update
+
+R31 is a nine-file application overlay requiring R30 and the company baseline
+listed in its transfer README. The user prefers manual extraction and copy/paste:
+
+1. Extract the R31 ZIP outside the checkout, for example under
+   `/home/coder/transfer-staging/company_evidence_document_review_r31_2026-10-29/`.
+2. Compare each path in `FILES_TO_COPY.txt` with the live file and back up the
+   original. Manually copy or merge only those nine paths into the repo,
+   preserving the `backend/` and `frontend/` folder structure and newer live edits.
+3. Leave README, preflight and metadata in staging. Preserve existing scripts,
+   private runtime records, configuration, certificates and named volumes.
+
+R31 adds no scripts, schema or dependency changes. Existing Compose loads
+`scripts/company/docling_runtime/.runtime-records/runtime.env` for backend and
+both workers. The host Docling scripts generate that file and manage conversion
+under `/tmp`. R30's `app.rag_refresh` is a backend module and must already exist.
+The separate handover R2 bundle supplies operator tooling, not the R31 app files.
+
+Before copying, run the staged preflight without `--installed`; investigate
+baseline mismatches and missing prerequisites. After manual copying, run:
+
+```sh
+cd /home/coder/projects/cs-innovation
+TRANSFER_DIR=/home/coder/transfer-staging/company_evidence_document_review_r31_2026-10-29
+python3 "$TRANSFER_DIR/preflight.py" --target "$PWD" --installed
+```
+
+Resolve reported differences before rebuilding. Manually merged files can
+legitimately differ from package hashes and need individual review. Verify the
+live service names and company provider-neutral source before building.
+If transferred wrappers or saved-lock checks fail, follow the
+[documented LF repair](setup-instructions/04-temporary-docling.md#transfer-line-endings-and-saved-dependency-lock)
+first; retain the saved dependency lock for the confirmed CRLF-only mismatch.
+
+```sh
+bash scripts/company/docling-runtime.sh start &&
+bash scripts/company/docling-runtime.sh status &&
+bash scripts/company/docling-runtime.sh smoke &&
+docker compose build --no-cache backend frontend &&
+docker compose up -d --force-recreate --no-deps backend &&
+docker compose up -d --force-recreate --no-deps memory-worker &&
+docker compose up -d --force-recreate --no-deps evidence-worker &&
+docker compose up -d --force-recreate --no-deps frontend
+```
+
+```sh
+docker compose ps
+curl --fail --show-error http://127.0.0.1:8000/health
+docker compose logs --tail=100 backend memory-worker evidence-worker frontend
+docker compose exec backend python -m app.rag_refresh --help
+```
+
+Hard-refresh frontend port 8080. For new uploads, inspect proposals, accept or
+reject them, save review, then confirm ingestion. For an existing active source,
+save review in the UI, then dry-run one source:
+
+```sh
+SOURCE_ID='REPLACE_WITH_SOURCE_UUID'
+docker compose exec backend python -m app.rag_refresh --source-id "$SOURCE_ID" --dry-run
+```
+
+Inspect the result before applying. Add the source's scope options shown by
+`--help` when outside the default scope. Then apply and check stability:
+
+```sh
+docker compose exec backend python -m app.rag_refresh --source-id "$SOURCE_ID" --apply
+docker compose exec backend python -m app.rag_refresh --source-id "$SOURCE_ID" --dry-run
+```
+
+Saving review alone does not replace existing indexed chunks. Start with selected
+documents; confirm conversion and citation guards before a whole-corpus refresh.
+These are deployment instructions, not evidence that R31 or Docling recovery
+succeeded live. See the [November 2 checkpoint](../docs/company-context/current-session-2026-11-02.md).
+
 ## 1. Code changes with limited disk
 
 For frontend-only changes, such as changing a graph button or page layout:
@@ -131,6 +206,18 @@ docker compose exec -T backend python -m app.rag_refresh --dry-run
 Choose an active document `sourceId` shown by the preview. Trial one document
 before refreshing all eligible documents:
 
+Dry run is optional: it inspects the plan without conversion or embedding calls.
+To match an ID to a filename, list all document sources with this read-only query
+(uses the documented company Postgres connection; adapt if yours differs):
+
+```sh
+docker compose exec -T postgres psql -p 5434 -U postgres -d postgres -c \
+  "SELECT id AS source_id, original_filename, status, scope_id FROM evidence_sources ORDER BY original_filename;"
+```
+
+Refresh selects active sources in the chosen scope. If there is only one active
+document, the unfiltered `--apply` command below is sufficient for that scope.
+
 ```sh
 docker compose exec -T backend python -m app.rag_refresh --source-id SOURCE_UUID --dry-run
 docker compose exec -T backend python -m app.rag_refresh --source-id SOURCE_UUID --apply
@@ -144,6 +231,14 @@ Unchanged documents are skipped on later runs. Review any blocked document
 individually, especially if its passages already have durable citations. If
 search indexing fails after a document is prepared, rerun the same command;
 completed preparation is retained.
+
+Read the per-source status and final totals. `failed: 0` in dry run means the
+preview succeeded, not that conversion ran. With apply, distinguish completed
+and skipped documents; zero failures alone does not prove new chunks were made.
+`failed: 3`, `apply: true`, exit code 1 means three refreshes failed. If conversion
+is unavailable or rejects a file, check host Docling `status` and `smoke` first;
+the message alone cannot distinguish a stopped service, authentication,
+connectivity or unsupported input. See [Docling troubleshooting](setup-instructions/04-temporary-docling.md#transfer-line-endings-and-saved-dependency-lock).
 
 If the host Docling converter's source changed but its dependency lock did not,
 restart and check the host process separately from the backend image:

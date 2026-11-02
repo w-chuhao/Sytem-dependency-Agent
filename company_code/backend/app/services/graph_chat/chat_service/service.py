@@ -12,6 +12,7 @@ from ...graph import (
     SystemReferenceResolver,
 )
 from ..intent_routing import GraphIntentClassifier, GraphToolRoutingPolicy
+from ..follow_up import ShortTermContextSelector
 from ...memory import GraphChatMemoryCoordinator, LongTermMemoryService, MemoryCurationService, PostgresSessionService
 from ..response_builders import GraphChatHistoryNormalizer, GraphChatResponseFactory
 from ..tool_explanations import GraphToolExplanationBuilder
@@ -46,10 +47,12 @@ class GraphChatService:
         long_term_memory_service: LongTermMemoryService | None = None,
         memory_coordinator: GraphChatMemoryCoordinator | None = None,
         memory_curation_service: MemoryCurationService | None = None,
+        context_selector: ShortTermContextSelector | None = None,
     ):
         """Initialize graph chat collaborators with safe defaults."""
         self.graph_service = graph_service or GraphService()
         self.model_client = model_client or AITextClient()
+        self.context_selector = context_selector or ShortTermContextSelector(self.model_client)
         self.verifier = verifier or GraphChatAnswerVerifier()
         self.prompt_builder = prompt_builder or GraphChatPromptBuilder()
         self.explanation_service = explanation_service or GraphExplanationService()
@@ -91,12 +94,21 @@ class GraphChatService:
         if disabled_write_request:
             return self._build_disabled_write_response(normalized_question, normalized_history, disabled_write_request)
 
-        memory_context = self.memory_coordinator.prepare(user_id, session_id, normalized_question)
+        context_decision = self.context_selector.select(
+            normalized_question, bool(str(session_id or "").strip() or normalized_history),
+        )
+        if context_decision["required"]:
+            memory_context = self.memory_coordinator.prepare(user_id, session_id, normalized_question)
+        else:
+            memory_context = self.memory_coordinator.open_session(user_id, session_id, normalized_question)
+            normalized_history = []
         if memory_context:
-            normalized_history = memory_context["history"]
+            # A newly created session has no stored turns; preserve browser context.
+            normalized_history = memory_context.get("history") or normalized_history
         session_state = memory_context.get("sessionState", {}) if memory_context else {}
 
         route_decision = self._classify_route(normalized_question, normalized_history, session_state)
+        route_decision["sessionContext"] = context_decision
         if route_decision["route"] == "memory_curation":
             if not memory_context:
                 return {
@@ -121,6 +133,8 @@ class GraphChatService:
                 response = self._build_ai_unavailable_response(route_decision)
                 return self.memory_coordinator.finalize(memory_context, normalized_question, response)
             response = self._build_non_graph_response(normalized_question, normalized_history, route_decision)
+            if route_decision["route"] == "generic_chat":
+                return self.memory_coordinator.finalize(memory_context, normalized_question, response)
             return response
 
         agent_result = self._run_graph_tool_agent(

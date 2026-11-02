@@ -67,7 +67,11 @@ class GraphChatMemoryCoordinator:
         )
         stored_history = self.session_service.load_recent_history(actual_session_id)
         memory_history = self.memory_builder.history_from_state(session_state)
-        history = self.history_normalizer.normalize([*stored_history, *memory_history])
+        # Bound notes and transcript independently so notes cannot evict real turns.
+        history = [
+            *self.history_normalizer.normalize(memory_history),
+            *self.history_normalizer.normalize(stored_history),
+        ]
         self._log_tool(
             "loadSessionContext",
             {

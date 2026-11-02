@@ -114,6 +114,10 @@ class PostgresSessionService:
         history = []
         for row in reversed(rows):
             payload = row.get("payload") if isinstance(row.get("payload"), dict) else {}
+            # Assistant events store their structured answer inside response.
+            response = payload.get("response")
+            if isinstance(response, dict):
+                payload = response
             role = row.get("role") or ("assistant" if row.get("event_type") == "assistant_message" else "user")
             history.append(
                 {

@@ -158,6 +158,43 @@ class StubAgentRunner:
         }
 
 
+def test_saved_generic_turn_is_available_to_next_memory_curation():
+    session_service = StubSessionService()
+    session_service.state["recentContext"] = [f"Selected system: SVC-{i}." for i in range(6)]
+    session_service.load_recent_history = lambda *_: [
+        {"role": event["role"], "message": event["content"]}
+        for event in session_service.events
+        if event["event_type"] in {"user_message", "assistant_message"}
+    ]
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        model_client=StubModelClient(),
+        session_service=session_service,
+    )
+    route = {"route": "generic_chat", "confidence": 1}
+    service._classify_route = lambda *_: route
+    incident = "AUTH-SVC recovered after restarting its database connection pool."
+    first = service.answer_graph_query(incident, user_id="local-user")
+
+    class CurationProbe:
+        def curate(self, question, history, resolver):
+            self.history = history
+            return {"status": "ok", "answer": "Prepared for validation."}
+
+    probe = CurationProbe()
+    service.memory_curation_service = probe
+    route = {"route": "memory_curation", "confidence": 1}
+    second = service.answer_graph_query(
+        "Save this resolution to long-term memory.",
+        user_id="local-user",
+        session_id=first["sessionId"],
+    )
+
+    assert second["sessionId"] == first["sessionId"]
+    assert any(turn["message"] == incident for turn in probe.history)
+    assert probe.history[-1]["role"] == "assistant"
+
+
 class ResolutionUpdateAgentRunner:
     """Test support class for resolution update agent runner cases."""
     def __init__(self):
@@ -1101,21 +1138,23 @@ def test_graph_chat_service_uses_llm_classifier_for_ambiguous_generic_prompt():
     assert result["data"] is None
     assert result["toolTrace"] == []
     assert result["routeDecision"]["route"] == "generic_chat"
-    assert "sessionId" not in result
-    assert "sessionState" not in result
+    assert result["sessionId"] == "11111111-1111-1111-1111-111111111111"
+    assert "sessionState" in result
     assert agent_runner.question is None
     assert [item[0] for item in model_client.prompts] == [
         "graph intent classification",
         "product fallback",
     ]
-    assert session_service.calls == [
+    assert session_service.calls[:5] == [
         "delete_expired_sessions",
         "get_or_create_session",
         "update_title_if_empty",
         "get_state",
         "load_recent_history",
     ]
-    assert session_service.events == []
+    assert [event["event_type"] for event in session_service.events] == [
+        "user_message", "state_update", "assistant_message",
+    ]
 
 
 def test_graph_chat_service_classifier_receives_session_state():

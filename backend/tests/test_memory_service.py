@@ -130,6 +130,27 @@ def test_session_service_delegates_to_repository_and_maps_history():
     assert repository.upserted == (UUID(session_id), state)
 
 
+def test_session_prompt_history_reads_nested_assistant_response():
+    repository = FakeSessionRepository()
+    response = {
+        "answer": "AUTH-SVC recovered after a restart.",
+        "intent": "graphToolAgent",
+        "params": {"systemId": "AUTH-SVC"},
+    }
+    repository.load_recent_message_events = lambda *_: [{
+        "event_type": "assistant_message",
+        "role": "assistant",
+        "content": response["answer"],
+        "payload": {"response": response},
+    }]
+
+    history = PostgresSessionService(repository).load_recent_history("11111111-1111-1111-1111-111111111111")
+
+    assert history[0]["answer"] == response["answer"]
+    assert history[0]["intent"] == response["intent"]
+    assert history[0]["params"] == response["params"]
+
+
 def test_session_service_loads_full_frontend_history():
     """Verify session service loads full frontend history."""
     repository = FakeSessionRepository()

@@ -46,6 +46,41 @@ work, and explain that inclusion in the README.
 
 ## Current revision families
 
+### Chat continuity
+
+- `R3` (2026-11-02):
+  [AI-selected short-term context](../../output/transfers/company_chat_continuity_r3_2026-11-02/README.md)
+  is a five-file backend overlay requiring R1 and AI-agent R1–R6. Supersedes
+  optional R2: replaces its regex fallback with a semantic model decision before
+  bounded same-session retrieval, then normal AI routing. Standalone turns skip
+  context exposure and preserve state during persistence. Retains R1's changed
+  service/coordinator behavior and R6 prompt baselines; R1 frontend/history files
+  remain prerequisites. 112 focused tests pass on the documented R5/R6 overlay.
+  Adds a model call when prior context is available; no live quality, deployment
+  or data recovery is claimed. Loose folder and verified ZIP are provided.
+- `R2` (2026-11-02):
+  [APS next-step follow-up](../../output/transfers/company_chat_continuity_r2_2026-11-02/README.md)
+  is a narrow four-file additive overlay requiring R1 and AI-agent R1–R6.
+  Addresses the supplied APS impact question followed by `what to do next`:
+  explicit contextual routing/agent prompts and a bounded fallback retain the
+  recent grounded investigation. Independent questions, missing context,
+  clarification and routing failures remain separate. Uses newer R6 prompt
+  baselines, retaining R1 service changes; no frontend or database change.
+  118 tests pass on the documented R5/R6 company overlay, including 24 new
+  follow-up cases. A verified ZIP accompanies the loose folder. No live rollout
+  or long-term-memory recovery is claimed.
+- `R1` (2026-11-02):
+  [company_chat_continuity_r1_2026-11-02](../../output/transfers/company_chat_continuity_r1_2026-11-02/README.md)
+  is a new independent, non-cumulative four-file overlay. Separately bounds
+  session notes/transcript, persists general-chat replies, reads nested assistant
+  history and restores the browser chat on remount. Requires the existing company
+  application and AI-agent R1–R6 or equivalent (including R5 routing policy).
+  Retains installed session JSON R1 and evidence/Docling/workspace overlays.
+  Includes file list, hashes and read-only preflight; tests remain outside the
+  loose transfer. 94 company tests pass with the documented R5 policy prerequisite;
+  frontend build/typecheck and 22 tests pass. Existing 12-hour session expiry is
+  unchanged. No live deployment, deleted-data recovery or recall repair is claimed.
+
 ### Evidence R31 document review update
 
 - `R31` (2026-10-29):
@@ -58,6 +93,10 @@ work, and explain that inclusion in the README.
   the newer R23 service/repository behavior. No schema, settings, provider,
   dependency, or deployment change is performed. Tests stay outside the ZIP;
   staged comparison and preflight are required before copying to a live checkout.
+  November 2 [manual-copy guidance](../../handover/future-changes.md#r31-manual-file-copy-update)
+  preserves existing Docling scripts/private configuration and R30 refresh modules.
+  R31 adds none of those scripts. Rebuild backend/frontend and recreate backend,
+  both workers and frontend. Successful installation remains unconfirmed.
 
 ### Graph dependency reachability
 
@@ -302,7 +341,26 @@ the production rebuild/record clearing is still planned.
 
 ### Graph chat workspace
 
-- `R2` (current): `company_graph_chat_workspace_r2_2026-10-07.zip`.
+- `R4` (2026-11-02, current):
+  [HTML saved-chat chooser](../../output/transfers/company_graph_chat_workspace_r4_2026-11-02/README.md)
+  supersedes optional workspace R3 after the supplied screenshot still showed
+  blank native options. Two frontend files replace the native select popup with
+  app-rendered title buttons, blank-title fallback, keyboard/focus handling and
+  scoped menu styling. Requires workspace R1/R2; chat-continuity is separate.
+  Build/typecheck and 25 frontend tests pass. A fixture-backed headless Chrome
+  check verified dark-theme text, keyboard/mouse session selection, Escape,
+  outside closing, busy states and a 380px viewport; screenshots were inspected.
+  No live company deployment or browser/OS diagnosis is claimed. Loose folder
+  and verified ZIP; copy both files and rebuild/recreate only frontend.
+- `R3` (2026-11-02, superseded by R4):
+  [saved-chat selector visibility](../../output/transfers/company_graph_chat_workspace_r3_2026-11-02/README.md)
+  is a one-stylesheet frontend overlay requiring workspace R1/R2. Explicit select
+  and option text/background colors plus light native color-scheme address
+  selectable but unreadable chat labels. Other R2 CSS is preserved. No backend,
+  memory or settings changes; chat-continuity R1–R3 is a separate family.
+  Frontend build/typecheck and 22 tests pass; company browser acceptance remains
+  pending. Verified loose transfer and ZIP; rebuild/recreate only frontend.
+- `R2`: `company_graph_chat_workspace_r2_2026-10-07.zip`.
   Narrow additive overlay requiring workspace R1 and its existing AI-agent
   R1鈥揜5, evidence-classification R5 and graph-highlighting R1 prerequisites.
   Two production files stack the full-width graph above a full-width bounded
@@ -760,6 +818,11 @@ the production rebuild/record clearing is still planned.
 ### Company handover and environment examples
 
 - `R2` (current cumulative handbook/operator bundle, 2026-11-02):
+  Known formatting defect: preserved CRLF in shell wrappers and Docling
+  requirements. Exact LF/CRLF requirements hashes reproduce the reported lock
+  mismatch; normalize formatting and retain the dependency lock. See
+  [November 2 evidence](current-session-2026-11-02.md). Original artifacts remain
+  unchanged; byte integrity did not verify Linux usability or live recovery.
   `company_handover_env_examples_r2_2026-11-02.zip` and matching loose folder.
   Supersedes/incorporates R1 documentation and templates; includes the current
   handover, scoped company agent guides, operator scripts and consolidated

@@ -365,3 +365,35 @@ def test_memory_coordinator_reports_rejected_long_term_memory_proposal():
         }
     ]
     assert session_service.events[-1]["payload"]["response"]["memoryWriteResults"] == result["memoryWriteResults"]
+
+
+def test_open_session_does_not_read_prior_context():
+    session_service = StubSessionService()
+    reads = []
+    session_service.get_state = lambda *_: reads.append("state") or session_service.state
+    session_service.load_recent_history = lambda *_: reads.append("history") or []
+    coordinator = GraphChatMemoryCoordinator(
+        session_service=session_service,
+        ingestion_pipeline_service=StubIngestionPipelineService(),
+    )
+    context = coordinator.open_session("local-user", "session-1", "A standalone question")
+    assert reads == []
+    assert "sessionState" not in context
+    assert "history" not in context
+
+    result = coordinator.finalize(context, "hello", {"intent": "genericChat", "answer": "Hello"})
+
+    assert reads == ["state"]  # Persistence merge only, after the answer.
+    assert result["sessionState"]["visitedSystemIds"] == ["OLD-SVC"]
+
+
+def test_memory_notes_do_not_evict_recent_conversation():
+    session_service = StubSessionService()
+    session_service.state["recentContext"] = [f"Selected system: SVC-{i}." for i in range(6)]
+    coordinator = GraphChatMemoryCoordinator(session_service=session_service)
+
+    context = coordinator.prepare("local-user", "", "Save the resolution we discussed")
+
+    assert len(context["history"]) == 7
+    assert context["history"][-1]["message"] == "previous question"
+    assert len([turn for turn in context["history"] if turn["intent"] == "sessionMemory"]) == 6

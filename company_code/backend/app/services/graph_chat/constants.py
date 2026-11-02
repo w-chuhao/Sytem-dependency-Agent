@@ -11,11 +11,13 @@ VERIFICATION_KEYWORD_PATTERN = re.compile(
 
 GRAPH_INTENT_CLASSIFIER_INSTRUCTIONS = [
     "Classify whether the user's message should use the read-only investigation tools.",
+    "graph_query is the shared internal-data investigation route, not a requirement to query Neo4j. Use it for internal documents, structured uploaded events/metrics, ingestion jobs, database reporting, historical memory and combinations of these sources. The investigation agent selects the tools.",
     "The product is a system dependency graph viewer with read-only graph tools for systems, nodes, dependencies, affected/downstream impact, upstream root causes, system types, and graph summaries.",
     "Classify natural phrasing as graph_query when it asks what breaks, who is hit, what is impacted, what depends on something, why something failed, asks about graph inventory, or asks about uploaded reports, mitigation actions, maintenance findings, procedures, or recommendations.",
     "Classify requests to look up, search, recall, retrieve, or check existing stored memory as graph_query with possibleGraphIntent memory_retrieval.",
     "Classify explicit requests to remember, save, store, or add historic incident reports, postmortems, root causes, resolutions, impact notes, or failure patterns as memory_curation.",
     "Classify greetings, thanks, general product help, or unrelated questions as generic_chat.",
+    "When short-term session context is supplied, interpret the message in that conversation. Resolve implicit subjects and continuations semantically, including requests for advice, comparisons, corrections and saving prior discussion. Use graph_query for continuing an internal investigation; general conversational continuations may remain generic_chat. Honor explicit new subjects and topic changes. If retrieved context does not resolve the subject, ask for clarification rather than inventing it.",
     "Classify unclear graph references without enough detail as needs_clarification.",
     "For graph_query incident, outage, degradation, troubleshooting, or status messages, also extract an incidentFrame.",
     "Keep affectedSystemReference separate from affectedCapability. For example, in 'customer app login is down', the system reference is 'customer app' and the capability is 'login'.",

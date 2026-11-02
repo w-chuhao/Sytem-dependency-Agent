@@ -1,5 +1,18 @@
 # Company code reference — snapshot updated 2026-10-13
 
+R31 installation preference recorded November 2: extract outside the checkout,
+then manually copy/merge only its nine listed paths. Follow the
+[operator runbook](../handover/future-changes.md#r31-manual-file-copy-update).
+Preserve existing scripts/private Docling runtime.env and R30 app.rag_refresh;
+R31 does not bundle them. This guidance does not refresh the older source snapshot
+or establish successful deployment.
+
+November 2 runtime context: user output confirms three failed document refreshes
+and a stopped host Docling converter. Exact hashes identify CRLF requirements
+as the saved-lock mismatch; Python 3.12.11, architecture and OS match. See the
+[incident and safe repair](../docs/company-context/current-session-2026-11-02.md).
+Successful recovery is not yet confirmed; this does not refresh the snapshot.
+
 October 29 V3 candidate: source-backed document subtype/field review, FAQ and
 procedure representations, and R30 review invalidation are prepared in the
 [R31 transfer](../output/transfers/company_evidence_document_review_r31_2026-10-29/README.md).
@@ -596,3 +609,44 @@ Twenty-one mocked setup/clearing/deployment tests passed. Compose retained-volum
 mapping, six Linux cluster detection cases, syntax and archive hashes are verified.
 No real company clearing/build/migration occurred. Historical R1–R7 artifacts
 are preserved; R6's old volume-delete reset workflow is superseded by R8.
+November 2 workspace R4 candidate supersedes the CSS-only R3 fix below after
+user screenshot evidence of blank native popup rows despite working selection.
+The [R4 transfer](../output/transfers/company_graph_chat_workspace_r4_2026-11-02/README.md)
+replaces that popup with HTML chat-title buttons and scoped styles. Two frontend
+files over workspace R1/R2; independent of chat-continuity changes. Build/typecheck,
+25 tests and fixture-backed Chrome keyboard/mouse/visibility checks pass. Desktop
+and narrow screenshots were inspected; the live company browser was not accessed.
+
+November 2 selector-visibility candidate: graph-workspace CSS explicitly sets
+saved-chat select/option colors and a light native color-scheme. The
+[workspace R3 transfer](../output/transfers/company_graph_chat_workspace_r3_2026-11-02/README.md)
+contains only that stylesheet over workspace R1/R2; it is independent of the
+chat-continuity revisions. Frontend build/typecheck and 22 tests pass. No live
+company browser verification or deployment was performed.
+
+November 2 R3 candidate supersedes the R2 fallback below: an AI context selector
+decides semantically before session-memory retrieval, followed by normal routing.
+No regex or phrase matcher remains in follow_up.py. Standalone turns keep prior
+state private from answering and merge it only while saving. The
+[R3 transfer](../output/transfers/company_chat_continuity_r3_2026-11-02/README.md)
+requires R1 plus AI-agent R1–R6; optional R2 is superseded. 112 focused tests pass
+with the documented R5/R6 routing prerequisites. No live deployment or model
+quality is claimed. This remains a selected source candidate, not a live refresh.
+
+November 2 R2 follow-up candidate: the supplied APS impact question followed by
+`what to do next` now has explicit contextual routing/agent instructions and a
+bounded investigation-continuation fallback. Prompt files retain the newer R6
+baseline. The [R2 loose transfer](../output/transfers/company_chat_continuity_r2_2026-11-02/README.md)
+requires R1 and AI-agent R1–R6. 118 tests pass in a temporary company overlay
+with the documented R5/R6 routing prerequisites; live deployment and model answer
+quality remain unverified. This does not establish lost long-term memory records.
+
+November 2 chat-continuity candidate: four targeted source files preserve recent
+transcript alongside session notes, save general-chat turns, load nested assistant
+metadata and restore the browser chat on remount. The
+[independent R1 loose transfer](../output/transfers/company_chat_continuity_r1_2026-11-02/README.md)
+requires the documented AI-agent R5 policy prerequisite, which this snapshot lacks.
+94 backend tests pass in a temporary overlay with that prerequisite; frontend
+build/typecheck and 22 tests pass. Tests stay outside the transfer. Existing
+12-hour inactive-session expiry remains. No live deployment, database recovery or
+search-index repair is claimed; this is not a refresh from the company checkout.

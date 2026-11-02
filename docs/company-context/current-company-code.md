@@ -1,5 +1,19 @@
 # Current company code reference
 
+R31's [manual-copy runbook](../../handover/future-changes.md#r31-manual-file-copy-update)
+preserves the newer transfer service/repository baseline, existing Docling scripts
+and private records. R30 refresh remains required for existing-source reviews.
+The snapshot remains older than the merged application baseline.
+
+## November 2 runtime evidence
+
+The [November 2 checkpoint](current-session-2026-11-02.md) records live user
+output from branch `rag-v3`: three failed document refreshes, host Docling
+stopped, and a confirmed CRLF requirements fingerprint mismatch. Python 3.12.11,
+architecture and OS match the saved record. Normalize formatting and retain the
+lock; successful recovery remains unverified. This is runtime evidence, not a
+new live-source snapshot or confirmed R31 rollout.
+
 ## October 28 graph reachability candidate and live boundary
 
 User-supplied company Neo4j output shows `listAffectedSystems` running the

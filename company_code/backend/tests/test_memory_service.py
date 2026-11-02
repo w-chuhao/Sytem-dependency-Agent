@@ -314,3 +314,24 @@ def test_postgres_session_repository_loads_display_history_oldest_first_sql():
     assert rows[0]["content"] == "question"
     assert "ORDER BY created_at ASC" in connection.executed[0][0]
     assert connection.executed[0][1] == (session_id, 50)
+
+
+def test_session_prompt_history_reads_nested_assistant_response():
+    repository = FakeSessionRepository()
+    response = {
+        "answer": "AUTH-SVC recovered after a restart.",
+        "intent": "graphToolAgent",
+        "params": {"systemId": "AUTH-SVC"},
+    }
+    repository.load_recent_message_events = lambda *_: [{
+        "event_type": "assistant_message",
+        "role": "assistant",
+        "content": response["answer"],
+        "payload": {"response": response},
+    }]
+
+    history = PostgresSessionService(repository).load_recent_history("11111111-1111-1111-1111-111111111111")
+
+    assert history[0]["answer"] == response["answer"]
+    assert history[0]["intent"] == response["intent"]
+    assert history[0]["params"] == response["params"]

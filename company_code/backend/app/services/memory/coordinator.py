@@ -37,8 +37,8 @@ class GraphChatMemoryCoordinator:
 
         return GraphChatHistoryNormalizer()
 
-    def prepare(self, user_id: str, session_id: str, question: str) -> dict[str, Any] | None:
-        """Create or resume a durable chat session and load event/state memory."""
+    def open_session(self, user_id: str, session_id: str, question: str) -> dict[str, Any] | None:
+        """Establish session ownership and attribution without loading prior context."""
         normalized_user_id = str(user_id or "").strip()
         if not normalized_user_id:
             self._log_tool("skipMemory", {"reason": "missing userId"})
@@ -57,6 +57,14 @@ class GraphChatMemoryCoordinator:
                 "userId": normalized_user_id,
             },
         )
+        return {"userId": normalized_user_id, "sessionId": actual_session_id}
+
+    def prepare(self, user_id: str, session_id: str, question: str) -> dict[str, Any] | None:
+        """Load bounded short-term memory after the model requests session context."""
+        context = self.open_session(user_id, session_id, question)
+        if not context:
+            return None
+        actual_session_id = context["sessionId"]
         session_state = self.session_service.get_state(actual_session_id)
         self._log_tool(
             "loadSessionState",
@@ -67,7 +75,11 @@ class GraphChatMemoryCoordinator:
         )
         stored_history = self.session_service.load_recent_history(actual_session_id)
         memory_history = self.memory_builder.history_from_state(session_state)
-        history = self.history_normalizer.normalize([*stored_history, *memory_history])
+        # Bound notes and transcript independently so notes cannot evict real turns.
+        history = [
+            *self.history_normalizer.normalize(memory_history),
+            *self.history_normalizer.normalize(stored_history),
+        ]
         self._log_tool(
             "loadSessionContext",
             {
@@ -78,7 +90,7 @@ class GraphChatMemoryCoordinator:
             },
         )
         return {
-            "userId": normalized_user_id,
+            "userId": context["userId"],
             "sessionId": actual_session_id,
             "history": history,
             "sessionState": session_state,
@@ -156,8 +168,13 @@ class GraphChatMemoryCoordinator:
                     "queuedCount": len(queued_long_term_memory_jobs),
                 },
             )
+        # Read unexposed state only for persistence merging, so a standalone
+        # answer cannot reset the session's existing working memory.
+        current_state = memory_context.get("sessionState")
+        if not isinstance(current_state, dict):
+            current_state = self.session_service.get_state(session_id)
         memory_update = self.memory_builder.build(
-            memory_context.get("sessionState") or {},
+            current_state,
             question,
             response,
             validated_proposals,

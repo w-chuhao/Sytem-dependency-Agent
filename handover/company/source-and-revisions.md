@@ -23,6 +23,7 @@ Prepared transfers can be historical, cumulative within one family, or narrow ad
 | Evidence R25-R28 | Retrieval-only report v22; compact scores, optional cached AI precision, compact label judge | October 22 one-case success; separate later full-run judge/cache failure unresolved |
 | Evidence R29 | Five quality-policy/chunking/retrieval files, normalizer version 2 | Offline-tested candidate, not confirmed deployed |
 | Evidence R30 | Eight new modules for stored-source refresh and document projection repair | Offline-tested candidate; retains R29 baseline, has citation/section guards, no schema migration |
+| Evidence R31 | Nine-file document review/API/UI and R30 invalidation overlay | Manual-copy guidance recorded November 2; successful live deployment and review/refresh acceptance unconfirmed |
 | CSV preview pagination R1 | Independent three-file frontend display change, five editable rows per page, issue-first navigation | Prepared candidate; full-row explicit apply remains unchanged |
 | AI-agent R1-R5 | Role separation, detailed presentation, routing and compatibility foundations | Required before R6 or verified equivalent |
 | AI-agent R6 | Capability discovery, operational queries, context expansion, completeness | User confirmed applied in R22 preparation; verify actual live files |
@@ -44,7 +45,8 @@ implementation. R29/R30 are additive on the application baseline; retain
 R25-R28 separately for evaluation. This documentation task creates no new
 production revision or deployment bundle.
 
-Only the latest R30 ZIP is retained after the authorized October 27 cleanup.
+At the October 27 cleanup checkpoint, R30 was the latest retained ZIP; later
+R31 and handover ZIPs are indexed separately in output/transfers/README.md.
 All 13 removed older ZIPs were verified against retained extracted contents;
 line endings were reconciled before hash checks. Historical `.zip` names in
 the ledger remain provenance identifiers. Use the corresponding loose folders

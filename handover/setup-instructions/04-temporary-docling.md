@@ -46,6 +46,11 @@ The installer needs at least 12 GiB reported temporary free space and compatible
 
 ## 2. Start and install
 
+Run these commands on the **Coder host**, outside the backend container. The
+wrapper invokes host `python3` and manages Docling's own temporary virtual
+environment; manual activation is normally unnecessary. RAG refresh runs inside
+the backend container and connects to this host service.
+
 ```sh
 bash scripts/company/docling-runtime.sh start
 ```
@@ -131,6 +136,71 @@ bash scripts/company/docling-runtime.sh rebuild
 It stops the owned service and **renames** its verified temporary root to a retained sibling before creating a new runtime. It does not reclaim the old directory's disk space. Allow capacity for both. It also does not bypass an incompatible persistent lock: a Python/architecture/requirements change may require a reviewed replacement of the saved records, while preserving the token/settings and a rollback copy.
 
 Do not delete `.runtime-records` to silence a checksum/version error. Resolve whether the incoming source, interpreter or package inventory changed. For ordinary outages, `start` or `stop`/`start` is sufficient.
+
+## Transfer line endings and saved dependency lock
+
+Example: after transferring files from Windows, Bash reports `set: pipefail`
+as an invalid option even when invoked explicitly with `bash`. A hidden CR at
+the line ending can become part of the option. Normalize the four wrappers:
+
+```sh
+sed -i 's/\r$//' scripts/company/compose.sh scripts/company/docling-deploy.sh \
+  scripts/company/docling-runtime.sh scripts/company/fresh-setup.sh
+```
+
+The separate saved-lock error compares exact requirements bytes, exact Python
+version, architecture and OS. Inspect these without modifying the runtime:
+
+```sh
+command -v python3
+python3 --version
+python3 - <<'PY'
+import hashlib
+import json
+import platform
+from pathlib import Path
+
+folder = Path('scripts/company/docling_runtime')
+saved = json.loads((folder / '.runtime-records/environment.json').read_text())
+raw = (folder / 'requirements.txt').read_bytes()
+current = dict(requirements=hashlib.sha256(raw).hexdigest(),
+               python=platform.python_version(), machine=platform.machine(),
+               system=platform.system())
+for key, value in current.items():
+    old = saved['specification'].get(key)
+    print(key, 'MATCH' if old == value else 'DIFFERENT', 'saved:', old, 'current:', value)
+print('LF requirements hash:', hashlib.sha256(raw.replace(b'\r\n', b'\n')).hexdigest())
+PY
+```
+
+In the confirmed November 2 incident, Python 3.12.11, x86_64 and Linux matched.
+Requirements SHA256 with LF was
+`ffb68a373c29fbd4f7513ab497d39b9750aa2b7bd0a6b35b81e6020be3e79fa7`;
+the same contents with CRLF gave
+`c46d5922273fcff5d05dbea1448f0f249abab19e7d7a47e3a018382ae3e9b7d8`.
+Those hashes identify this specific requirements version, not every future file.
+When LF-normalized contents match the saved hash, repair formatting and retry:
+
+```sh
+sed -i 's/\r$//' scripts/company/docling_runtime/requirements.txt
+sha256sum scripts/company/docling_runtime/requirements.txt
+bash scripts/company/docling-runtime.sh start
+bash scripts/company/docling-runtime.sh status
+bash scripts/company/docling-runtime.sh smoke
+```
+
+`sed -i` removes end-of-line CR characters in place; package declarations stay
+the same. `sha256sum` only reads the file. Keep the saved dependency records:
+no fingerprint edit, lock replacement or runtime rebuild is needed for this
+formatting-only repair. For a genuine interpreter or dependency change, compare
+the intended versions before considering a reviewed lock replacement. Smoke
+tests cover basic formats; verify the actual uploaded file separately.
+
+For future transfers, normalize shell scripts and fingerprinted requirements to
+LF before packaging and inspect archive bytes. Suggested Git rules are
+`*.sh text eol=lf` and
+`scripts/company/docling_runtime/requirements.txt text eol=lf`; review and commit
+renormalization separately. Rules alone do not change an already-created ZIP.
 
 ## 8. Pending uploads after recovery
 

@@ -108,7 +108,8 @@ class GraphChatService:
 
         memory_context = self.memory_coordinator.prepare(user_id, session_id, normalized_question)
         if memory_context:
-            normalized_history = memory_context["history"]
+            # A newly created session has no stored turns; preserve browser context.
+            normalized_history = memory_context["history"] or normalized_history
         session_state = memory_context.get("sessionState", {}) if memory_context else {}
 
         route_decision = self._classify_route(normalized_question, normalized_history, session_state)
@@ -133,6 +134,8 @@ class GraphChatService:
                 response = self._build_non_graph_response(normalized_question, normalized_history, route_decision)
                 return self.memory_coordinator.finalize(memory_context, normalized_question, response)
             response = self._build_non_graph_response(normalized_question, normalized_history, route_decision)
+            if route_decision["route"] == "generic_chat":
+                return self.memory_coordinator.finalize(memory_context, normalized_question, response)
             return response
 
         agent_result = self._run_graph_tool_agent(

@@ -11,3 +11,8 @@ Start at `../docling-runtime.sh` and the matching action in `manager.py`.
 Read `../../../../handover/setup-instructions/04-temporary-docling.md` for
 operator context. Preserve the private runtime-records directory generated at
 runtime and all named volumes.
+
+Saved-lock mismatch: compare Python, architecture, OS and exact requirements
+bytes first. November 2 hashes proved CRLF-only drift; normalize to LF and keep
+the lock. Do not regenerate records as a routine repair. See the handover's
+Docling troubleshooting section; host launch and backend refresh are separate.

@@ -1,5 +1,15 @@
 # Company Coder context
 
+R31 manual deployment: [operator steps](../../handover/future-changes.md#r31-manual-file-copy-update)
+and [November 2 checkpoint](current-session-2026-11-02.md). Extract outside the
+checkout, copy/merge only nine production paths and preserve existing Docling
+scripts/private configuration and R30 refresh modules. Live acceptance is pending.
+
+Latest runtime incident: [November 2 Docling and transfer recovery](current-session-2026-11-02.md).
+Three applied document refreshes failed at conversion. Host Python 3.12.11
+matches the saved runtime; exact hashes identify CRLF requirements as the lock
+mismatch. LF normalization preserves the existing lock. Recovery remains pending.
+
 Latest graph-chat incident: [October 28 Neo4j traversal handover](current-session-2026-10-28.md)
 records the user-supplied `listAffectedSystems` hang, a second transaction
 running for over three hours, and a timed-out direct graph endpoint. The

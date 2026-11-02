@@ -1,5 +1,19 @@
 # Coder environment and safe operations
 
+R31 [manual-copy commands](../../handover/future-changes.md#r31-manual-file-copy-update)
+use staging outside the checkout. R31 adds no scripts, but existing Compose loads
+scripts/company/docling_runtime/.runtime-records/runtime.env for backend and both
+workers. Preserve those records, the host converter tooling and the OpenSearch CA.
+
+## Host Docling: November 2 transfer formatting issue
+
+Host `python3` was 3.12.11 through pyenv and matched the saved runtime. The
+requirements mismatch was exactly CRLF versus LF, confirmed by both hashes;
+Python activation and lock regeneration are not the repair for this incident.
+Host wrappers run outside containers; backend refresh calls the host service.
+See [safe repair commands](../../handover/setup-instructions/04-temporary-docling.md#transfer-line-endings-and-saved-dependency-lock)
+and [observed evidence and pending checks](current-session-2026-11-02.md).
+
 ## Image rebuilds, container recreation and disk usage
 
 Source copied into the backend image requires a build followed by recreation;

@@ -19,6 +19,17 @@ except ModuleNotFoundError:
     sys.modules["backend.app"] = runtime_app
 
 from backend.app.services.graph_chat import GraphChatService, GraphIntentClassifier, GraphToolRoutingPolicy
+from backend.app.services.graph_chat.follow_up import ShortTermContextSelector
+
+
+@pytest.fixture(autouse=True)
+def isolate_session_context_selection(monkeypatch):
+    """These routing/tool tests isolate the separately tested context selector."""
+    monkeypatch.setattr(
+        ShortTermContextSelector, "select",
+        lambda self, question, available: {"required": True, "status": "stub"},
+    )
+
 from backend.app.services.graph import GraphChatAnswerVerifier
 from backend.app.services.graph.graph_chat_support import extract_json
 from backend.app.services.ai_model import AITextClient
@@ -847,18 +858,20 @@ def test_graph_chat_service_uses_ai_route_for_greeting():
     assert result["answer"] == "This is a general product answer."
     assert result["data"] is None
     assert result["toolTrace"] == []
-    assert "sessionId" not in result
-    assert "sessionState" not in result
+    assert result["sessionId"] == "11111111-1111-1111-1111-111111111111"
+    assert "sessionState" in result
     assert agent_runner.question is None
     assert [item[0] for item in model_client.prompts] == ["graph intent classification", "product fallback"]
-    assert session_service.calls == [
+    assert session_service.calls[:5] == [
         "delete_expired_sessions",
         "get_or_create_session",
         "update_title_if_empty",
         "get_state",
         "load_recent_history",
     ]
-    assert session_service.events == []
+    assert [event["event_type"] for event in session_service.events] == [
+        "user_message", "state_update", "assistant_message",
+    ]
 
 
 # Verifies that blocked write requests do not create sessions or persist transcript/state.
@@ -1120,21 +1133,23 @@ def test_graph_chat_service_uses_llm_classifier_for_ambiguous_generic_prompt():
     assert result["data"] is None
     assert result["toolTrace"] == []
     assert result["routeDecision"]["route"] == "generic_chat"
-    assert "sessionId" not in result
-    assert "sessionState" not in result
+    assert result["sessionId"] == "11111111-1111-1111-1111-111111111111"
+    assert "sessionState" in result
     assert agent_runner.question is None
     assert [item[0] for item in model_client.prompts] == [
         "graph intent classification",
         "product fallback",
     ]
-    assert session_service.calls == [
+    assert session_service.calls[:5] == [
         "delete_expired_sessions",
         "get_or_create_session",
         "update_title_if_empty",
         "get_state",
         "load_recent_history",
     ]
-    assert session_service.events == []
+    assert [event["event_type"] for event in session_service.events] == [
+        "user_message", "state_update", "assistant_message",
+    ]
 
 
 def test_graph_chat_service_classifier_receives_session_state():
@@ -2036,7 +2051,7 @@ def test_investigation_agent_prompt_uses_memory_tool_only_for_useful_memory():
     assert "backend validation may reject low-confidence proposals" in INVESTIGATION_AGENT_PROMPT
     assert "Do not store raw logs, raw metrics" in INVESTIGATION_AGENT_PROMPT
     assert "Memory-aware investigation flow:" in INVESTIGATION_AGENT_PROMPT
-    assert "After resolving mentioned systems, call recallLongTermMemory" in INVESTIGATION_AGENT_PROMPT
+    assert "use it when the user asks whether we have seen a similar issue before" in INVESTIGATION_AGENT_PROMPT
 
 
 # Verifies max-step protection returns unsupported with preserved tool trace.
@@ -2344,7 +2359,7 @@ def test_ai_router_sends_supplied_investigation_questions_to_agent():
 def test_investigation_prompt_allows_model_selected_evidence_search():
     """The prompt guides evidence use without a backend-forced first tool."""
     assert "Use searchUploadedEvidence for questions about uploaded reports" in INVESTIGATION_AGENT_PROMPT
-    assert "select searchUploadedEvidence when it is the smallest tool" in INVESTIGATION_AGENT_PROMPT
+    assert "Choose tools by the requested fact and supported fields" in INVESTIGATION_AGENT_PROMPT
     assert "required first tool" not in INVESTIGATION_AGENT_PROMPT
     assert "A system name in an evidence chunk alone is not a reason to query the graph" in INVESTIGATION_AGENT_PROMPT
 
@@ -2356,3 +2371,40 @@ def test_evidence_search_trace_uses_knowledge_base_source():
 
     metadata = type("Metadata", (), {"domain": "evidence", "mode": "read_only", "risk": "low"})()
     assert EvidenceTraceSource()._tool_trace_source("searchUploadedEvidence", metadata) == "evidence"
+
+
+def test_saved_generic_turn_is_available_to_next_memory_curation():
+    session_service = StubSessionService()
+    session_service.state["recentContext"] = [f"Selected system: SVC-{i}." for i in range(6)]
+    session_service.load_recent_history = lambda *_: [
+        {"role": event["role"], "message": event["content"]}
+        for event in session_service.events
+        if event["event_type"] in {"user_message", "assistant_message"}
+    ]
+    service = GraphChatService(
+        graph_service=StubGraphService(),
+        model_client=StubModelClient(),
+        session_service=session_service,
+    )
+    route = {"route": "generic_chat", "confidence": 1}
+    service._classify_route = lambda *_: route
+    incident = "AUTH-SVC recovered after restarting its database connection pool."
+    first = service.answer_graph_query(incident, user_id="local-user")
+
+    class CurationProbe:
+        def curate(self, question, history, resolver):
+            self.history = history
+            return {"status": "ok", "answer": "Prepared for validation."}
+
+    probe = CurationProbe()
+    service.memory_curation_service = probe
+    route = {"route": "memory_curation", "confidence": 1}
+    second = service.answer_graph_query(
+        "Save this resolution to long-term memory.",
+        user_id="local-user",
+        session_id=first["sessionId"],
+    )
+
+    assert second["sessionId"] == first["sessionId"]
+    assert any(turn["message"] == incident for turn in probe.history)
+    assert probe.history[-1]["role"] == "assistant"

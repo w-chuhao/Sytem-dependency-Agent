@@ -125,6 +125,18 @@ def test_memory_coordinator_prepares_session_context_without_raw_user_event():
     assert session_service.events == []
 
 
+def test_memory_notes_do_not_evict_recent_conversation():
+    session_service = StubSessionService()
+    session_service.state["recentContext"] = [f"Selected system: SVC-{i}." for i in range(6)]
+    coordinator = GraphChatMemoryCoordinator(session_service=session_service)
+
+    context = coordinator.prepare("local-user", "", "Save the resolution we discussed")
+
+    assert len(context["history"]) == 7
+    assert context["history"][-1]["message"] == "previous question"
+    assert len([turn for turn in context["history"] if turn["intent"] == "sessionMemory"]) == 6
+
+
 def test_memory_coordinator_finalizes_events_and_state_in_order():
     """Verify memory coordinator finalizes events and state in order."""
     session_service = StubSessionService()

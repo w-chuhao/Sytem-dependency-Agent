@@ -1,6 +1,6 @@
 # System Dependency Platform: company handover
 
-Updated: **27 October 2026**. Latest supplied evaluator evidence: **22 October 2026**;
+Updated: **2 November 2026**. Latest supplied evaluator evidence: **22 October 2026**;
 shared document/memory OpenSearch search observed **20 October 2026**.
 
 This handbook is for the person taking ownership of the application in the company Linux/Coder environment. It explains the product, infrastructure, implemented behavior, source code, operational constraints, unfinished work, and intended direction. It is documentation in the current repository; it is not a deployment bundle, database backup, or new transfer revision.
@@ -37,6 +37,10 @@ This diagram describes implemented code and prepared company overlays. October
 and active memory without fallback. Corpus completeness, exact live revision
 composition and broader quality still need acceptance. R29 quality changes and
 R30 refresh are prepared candidates; their company deployment is unconfirmed.
+R31 document review adds a nine-file overlay; use the
+[manual-copy update guide](future-changes.md#r31-manual-file-copy-update) and
+[November 2 recovery checkpoint](../docs/company-context/current-session-2026-11-02.md).
+Successful conversion recovery and R31 acceptance remain unconfirmed.
 
 ## Read in this order
 

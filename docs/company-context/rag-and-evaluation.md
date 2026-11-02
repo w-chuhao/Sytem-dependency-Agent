@@ -1,5 +1,22 @@
 # RAG improvements and evaluation
 
+R31's [manual-copy deployment guide](../../handover/future-changes.md#r31-manual-file-copy-update)
+covers saved-review invalidation through R30. Saving review alone leaves existing
+indexed chunks unchanged: dry-run/apply one source, then dry-run again for
+stability, retaining its scope options. New uploads use saved review during
+confirmed ingestion. R25-R28 evaluator behavior remains separate; successful
+deployment and retrieval-quality improvement remain unconfirmed.
+
+## November 2 refresh failure and command interpretation
+
+User output reports three sources and three conversion failures during apply;
+this is not a successful refresh or a retrieval-quality measurement. Host
+Docling startup was subsequently blocked by the confirmed CRLF requirements
+mismatch. See [incident evidence](current-session-2026-11-02.md) and the
+[refresh guide](../../handover/future-changes.md#document-processing-code-changed).
+Dry run is optional and read-only. Zero failures in a dry run does not establish
+successful conversion; for apply, inspect each source's completed/skipped status.
+
 ## October 27 stored-document refresh and documentation checkpoint
 
 R30 now provides the previously separate controlled reprocessing candidate:

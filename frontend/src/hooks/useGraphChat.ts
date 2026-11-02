@@ -25,6 +25,15 @@ function readOrCreateStoredId(key, prefix) {
   return next;
 }
 
+function readStoredHistory(): ChatHistoryItem[] {
+  try {
+    const history = JSON.parse(localStorage.getItem(HISTORY_STORAGE_KEY) || "[]");
+    return Array.isArray(history) ? history.slice(-HISTORY_STORAGE_LIMIT) : [];
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Owns graph-chat request state, compact history, and suggestion submission.
  */
@@ -35,14 +44,14 @@ export function useGraphChat({
 } = {}) {
   const [chatQuestion, setChatQuestion] = useState("");
   const [chatPendingQuestion, setChatPendingQuestion] = useState("");
-  const [chatHistory, setChatHistory] = useState<ChatHistoryItem[]>([]);
+  const [chatHistory, setChatHistory] = useState<ChatHistoryItem[]>(readStoredHistory);
   const [chatResult, setChatResult] = useState<GraphChatResult | null>(null);
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState("");
   const [chatSessions, setChatSessions] = useState<ChatSessionSummary[]>([]);
   const [chatSessionsLoading, setChatSessionsLoading] = useState(false);
   const [userId] = useState(() => readOrCreateStoredId(USER_ID_STORAGE_KEY, "local-user"));
-  const [sessionId, setSessionId] = useState("");
+  const [sessionId, setSessionId] = useState(() => localStorage.getItem(SESSION_ID_STORAGE_KEY) || "");
 
   const refreshChatSessions = useCallback(async () => {
     if (!userId) return;
@@ -64,11 +73,6 @@ export function useGraphChat({
   useEffect(() => {
     refreshChatSessions();
   }, [refreshChatSessions]);
-
-  useEffect(() => {
-    localStorage.removeItem(SESSION_ID_STORAGE_KEY);
-    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify([]));
-  }, []);
 
   const startNewChat = useCallback(() => {
     setSessionId("");

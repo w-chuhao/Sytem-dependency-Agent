@@ -2,6 +2,12 @@
 
 ## November 2 consolidated handover and operator scripts — handover R2
 
+**Known transport defect:** R2 preserves CRLF in Linux shell wrappers and
+Docling requirements. ZIP integrity passed, but Linux startup can fail and the
+requirements bytes can mismatch the retained lock. Follow the
+[documented LF repair](../../handover/setup-instructions/04-temporary-docling.md#transfer-line-endings-and-saved-dependency-lock).
+The original folder/ZIP are retained unchanged; post-repair live recovery is pending.
+
 [Loose transfer](company_handover_env_examples_r2_2026-11-02/README.md) and
 [ZIP](company_handover_env_examples_r2_2026-11-02.zip) contain the current handbook,
 company operator scripts, consolidated migrations and hierarchical agent guides.
@@ -19,6 +25,10 @@ review invalidation. Nine production files; additive over the R22–R24/R29/R30
 company baseline with prior evidence/AI/Docling prerequisites listed inside.
 The service/repository retain the newer company OpenSearch and parent paths.
 Tests remain outside the transfer. Company rollout remains unverified.
+November 2 [manual-copy guidance](../../handover/future-changes.md#r31-manual-file-copy-update)
+uses external extraction, then copy/merge of only FILES_TO_COPY.txt paths.
+Preserve existing scripts/private Docling configuration and R30 refresh modules.
+The original R31 folder and ZIP remain unchanged.
 
 ## October 28 graph traversal hang fix — independent R1
 
@@ -962,3 +972,57 @@ settings absent from that stale snapshot shape, including model base URL,
 request timeout, and main/verifier output-token limits. Reconcile
 `ai_clients.py` and `config.py` as a matched pair from the live company
 checkout, while preserving its `.env`, credentials, and TLS settings.
+# November 2 HTML saved-chat chooser — graph workspace R4
+
+[Loose transfer](company_graph_chat_workspace_r4_2026-11-02/README.md) and
+[ZIP](company_graph_chat_workspace_r4_2026-11-02.zip) replace the native saved-chat
+popup with app-rendered text buttons after the reported R3 color fix remained
+blank. Two frontend files; requires workspace R1/R2, superseding optional R3.
+Build/typecheck and 25 tests pass. Fixture-backed Chrome checks verified visible
+labels, keyboard/mouse IDs, focus/closing, disabled state and narrow layout;
+screenshots were inspected. Company deployment remains unverified. Copy both
+listed files and rebuild/recreate only frontend. Chat-continuity is separate.
+
+# November 2 saved-chat selector visibility — graph workspace R3
+
+[Loose transfer](company_graph_chat_workspace_r3_2026-11-02/README.md) and
+[ZIP](company_graph_chat_workspace_r3_2026-11-02.zip) carry one stylesheet setting
+explicit select/option colors and a light native color-scheme for readable saved
+chat labels. Requires graph-workspace R1/R2, preserving their layout. Independent
+of chat-continuity R1–R3; no memory/backend change. Build/typecheck and 22 frontend
+tests pass; company browser visual acceptance remains pending. Copy the single
+listed CSS file and rebuild/recreate only frontend.
+
+# November 2 AI-selected context — chat continuity R3
+
+[R3 loose transfer](company_chat_continuity_r3_2026-11-02/README.md) and
+[ZIP](company_chat_continuity_r3_2026-11-02.zip) replace R2's phrase matcher with
+an AI boolean decision before short-term-memory retrieval. Normal routing then
+uses the selected session context; independent questions skip context exposure.
+Requires R1 and AI-agent R1–R6; R2 is superseded and need not be installed.
+Five backend files, no frontend/database/provider-setting change. 112 tests pass
+on the documented company routing baseline; live selection quality and deployment
+remain unverified. Stage outside the checkout and copy only listed files.
+
+# November 2 APS next-step continuation — chat continuity R2
+
+[R2 loose transfer](company_chat_continuity_r2_2026-11-02/README.md) addresses
+`what will happen if aps is down` followed by `what to do next`. Four backend
+files update contextual prompts and recover a misrouted next-step question only
+with a recent investigation answer and grounded session IDs. Requires chat
+continuity R1 plus AI-agent R1–R6; preserves R6 prompt behavior and R1 service
+changes. 118 offline tests pass with the documented company routing prerequisites.
+[Verified R2 ZIP](company_chat_continuity_r2_2026-11-02.zip) accompanies the loose
+folder. No live deployment or long-term-memory data recovery is claimed.
+
+# November 2 company chat continuity — independent R1
+
+[Loose transfer](company_chat_continuity_r1_2026-11-02/README.md) contains four
+production files addressing session-history eviction, general-chat saving,
+assistant metadata loading and browser chat restoration. Requires the company
+AI-agent R1–R6 baseline, especially R5 routing policy; no earlier revision in
+this new family exists. File-first comparison/preflight instructions and hashes
+are included; tests and private data are excluded. 94 backend tests pass on the
+company snapshot plus its documented R5 prerequisite, and frontend build/typecheck
+and 22 tests pass. No ZIP or live rollout was performed. Existing inactive-session
+expiry and live long-term-memory data/search status remain separate concerns.
