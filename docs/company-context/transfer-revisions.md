@@ -759,6 +759,17 @@ the production rebuild/record clearing is still planned.
 
 ### Company handover and environment examples
 
+- `R2` (current cumulative handbook/operator bundle, 2026-11-02):
+  `company_handover_env_examples_r2_2026-11-02.zip` and matching loose folder.
+  Supersedes/incorporates R1 documentation and templates; includes the current
+  handover, scoped company agent guides, operator scripts and consolidated
+  migrations. Carries forward Docling R11 operator changes and requires R9/R10
+  compatible infrastructure; application R30/backfill code remains a separate
+  prerequisite. Exact 92-path inventory, SHA256 hashes and staged file comparison
+  and copying instructions included. README identifies six old paths to retire
+  only after live comparison/merge. No tests, secrets, JSON members or automatic
+  SQL/data operations. Local ZIP integrity verified; live installation unverified.
+
 - `R1` (new independent documentation/template family, 2026-10-20):
   `company_handover_env_examples_r1_2026-10-20.zip` and matching loose folder.
   Includes the complete current `handover/`, the existing company-specific

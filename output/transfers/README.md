@@ -1,5 +1,15 @@
 # Company transfers — current selection and historical folders
 
+## November 2 consolidated handover and operator scripts — handover R2
+
+[Loose transfer](company_handover_env_examples_r2_2026-11-02/README.md) and
+[ZIP](company_handover_env_examples_r2_2026-11-02.zip) contain the current handbook,
+company operator scripts, consolidated migrations and hierarchical agent guides.
+Cumulative within the handover R1 family; incorporates R11 operator layout and
+requires compatible Docling R9/R10 infrastructure. No application release or
+automatic migration. Includes exact file list, hashes, staged compare/copy steps
+and conditional retirement of six old paths. Live installation remains unverified.
+
 ## October 29 document-aware ingestion and review — R31
 
 [Loose transfer](company_evidence_document_review_r31_2026-10-29/README.md) and
