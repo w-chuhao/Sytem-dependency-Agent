@@ -1,0 +1,2207 @@
+{
+  "date": "2026-11-03",
+  "authority": "Existing user-designated company snapshot plus reviewed transfer overlays; no live checkout access or rollout verification.",
+  "packages_reviewed": [
+    {
+      "name": "system-dependency-multi-hub-graph-overview-2026-08-14",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_automatic_impact_evidence_retrieval_2026-08-26",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_blended_evidence_graph_upgrade_2026-08-26",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_evidence_ui_status_fix_2026-08-26",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_ai_document_first_safe_operational_read_2026-08-27",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_ai_document_first_safe_operational_read_2026-08-27__zip_original",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_advisory_recall_verifier_2026-08-31",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_advisory_recall_verifier_code_overlay_2026-08-31",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_historical_memory_verifier_code_overlay_2026-08-31",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "evidence_rag_evaluation_overlay_2026-08-31",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_evidence_rag_actual_cases_2026-09-01",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_evidence_rag_actual_cases_2026-09-01__zip_original",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_langgraph_workflow_edge_fix_2026-09-01",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_provider_neutral_ai_cleanup_2026-09-01",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_qwen3_embedding_4b_2560_2026-09-03",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_qwen3_embedding_4b_2560_2026-09-03__zip_original",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_ai_agent_safe_diagnostics_fix_2026-09-07",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_ai_led_graph_routing_2026-09-07",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_document_profile_evidence_v1_2026-09-07",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_evidence_mixed_source_reuse_promotion_fix_2026-09-07",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_evidence_section_review_resilience_2026-09-07",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_graph_json_parser_fix_2026-09-07",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_guided_evidence_investigation_2026-09-07",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_ai_agent_safe_diagnostics_fix_r2_2026-09-07",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_ai_agent_safe_diagnostics_fix_r3_2026-09-07",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_evidence_first_knowledge_lookup_2026-09-08",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/services/ai_agent/workflow_state.py",
+        "backend/app/services/graph_chat/intent_routing.py",
+        "backend/app/services/graph_chat/chat_service/service.py",
+        "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+        "backend/app/services/ai_agent/langgraph_workflow/workflow.py"
+      ]
+    },
+    {
+      "name": "company_evidence_first_knowledge_lookup_2026-09-08__zip_original",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_evidence_memory_subject_systems_r1_2026-09-08",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "frontend/src/api/evidenceApi.ts",
+        "frontend/src/hooks/useEvidenceImport.ts",
+        "frontend/src/styles/controls.css",
+        "frontend/src/components/import/EvidenceImportPanel.tsx",
+        "backend/app/api/evidence_routes.py",
+        "backend/app/repositories/evidence_repository.py",
+        "backend/app/services/evidence/service.py"
+      ]
+    },
+    {
+      "name": "company_evidence_separate_ingestion_summary_status_r1_2026-09-08",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "frontend/src/hooks/useEvidenceImport.ts",
+        "frontend/src/components/import/EvidenceImportPanel.tsx"
+      ]
+    },
+    {
+      "name": "company_evidence_first_knowledge_lookup_provider_neutral_r2_2026-09-08",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/services/ai_agent/workflow_state.py",
+        "backend/app/services/graph_chat/intent_routing.py",
+        "backend/app/services/graph_chat/chat_service/service.py",
+        "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+        "backend/app/services/ai_agent/langgraph_workflow/workflow.py"
+      ]
+    },
+    {
+      "name": "company_evidence_first_knowledge_lookup_rag_v1_provider_neutral_r3_2026-09-08",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/services/ai_agent/workflow_state.py",
+        "backend/app/services/evidence/document_processor.py",
+        "backend/app/services/evidence/retrieval.py",
+        "backend/app/services/graph_chat/intent_routing.py",
+        "backend/app/services/graph_chat/chat_service/service.py",
+        "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+        "backend/app/services/ai_agent/langgraph_workflow/workflow.py"
+      ]
+    },
+    {
+      "name": "company_evidence_first_knowledge_lookup_rag_v1_full_routing_provider_neutral_r4_2026-09-08",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/services/ai_agent/constants.py",
+        "backend/app/services/ai_agent/workflow_state.py",
+        "backend/app/services/evidence/document_processor.py",
+        "backend/app/services/evidence/retrieval.py",
+        "backend/app/services/graph_chat/constants.py",
+        "backend/app/services/graph_chat/intent_routing.py",
+        "backend/app/services/graph_chat/response_builders.py",
+        "backend/app/services/graph_chat/chat_service/direct_tools.py",
+        "backend/app/services/graph_chat/chat_service/routing.py",
+        "backend/app/services/graph_chat/chat_service/service.py",
+        "backend/app/services/ai_agent/langgraph_workflow/edges.py",
+        "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+        "backend/app/services/ai_agent/langgraph_workflow/workflow.py"
+      ]
+    },
+    {
+      "name": "company_evidence_first_knowledge_lookup_rag_v1_full_routing_evidence_classification_r5_2026-09-08",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "frontend/src/styles/controls.css",
+        "frontend/src/components/import/EvidenceImportPanel.tsx",
+        "backend/app/services/ai_agent/constants.py",
+        "backend/app/services/ai_agent/workflow_state.py",
+        "backend/app/services/ai_model/ai_clients.py",
+        "backend/app/services/evidence/document_processor.py",
+        "backend/app/services/evidence/retrieval.py",
+        "backend/app/services/evidence/service.py",
+        "backend/app/services/graph_chat/constants.py",
+        "backend/app/services/graph_chat/intent_routing.py",
+        "backend/app/services/graph_chat/response_builders.py",
+        "backend/app/services/graph_chat/chat_service/direct_tools.py",
+        "backend/app/services/graph_chat/chat_service/routing.py",
+        "backend/app/services/graph_chat/chat_service/service.py",
+        "backend/app/services/ai_agent/langgraph_workflow/edges.py",
+        "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+        "backend/app/services/ai_agent/langgraph_workflow/workflow.py"
+      ]
+    },
+    {
+      "name": "company_evidence_r5_frontend_status_placement_r2_2026-09-08",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "frontend/src/hooks/useEvidenceImport.ts",
+        "frontend/src/styles/controls.css",
+        "frontend/src/components/import/EvidenceImportPanel.tsx"
+      ]
+    },
+    {
+      "name": "company_evidence_memory_summary_system_ids_r2_2026-09-09",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "frontend/src/components/import/EvidenceImportPanel.tsx",
+        "backend/app/services/evidence/service.py"
+      ]
+    },
+    {
+      "name": "company_evidence_multi_source_memory_draft_r3_2026-09-09",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "frontend/src/api/evidenceApi.ts",
+        "frontend/src/hooks/useEvidenceImport.ts",
+        "frontend/src/components/import/EvidenceImportPanel.tsx",
+        "backend/app/api/evidence_routes.py",
+        "backend/app/services/evidence/service.py"
+      ]
+    },
+    {
+      "name": "company_evidence_multi_source_memory_types_r4_2026-09-09",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "frontend/src/components/import/EvidenceImportPanel.tsx"
+      ]
+    },
+    {
+      "name": "company_evidence_rag_evaluation_scope_default_system_report_r6_2026-09-09",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/evaluation_test/evidence_rag/cases.py",
+        "backend/app/evaluation_test/evidence_rag/evaluation_cases.sample.json",
+        "backend/app/evaluation_test/evidence_rag/README.md"
+      ]
+    },
+    {
+      "name": "company_evidence_rag_optional_source_assertion_r7_2026-09-10",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/evaluation_test/evidence_rag/cases.py",
+        "backend/app/evaluation_test/evidence_rag/README.md"
+      ]
+    },
+    {
+      "name": "company_evidence_rag_precision_p1_p3_r8_2026-09-10",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/services/evidence/document_processor.py",
+        "backend/app/services/evidence/retrieval.py",
+        "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+        "backend/app/evaluation_test/evidence_rag/cases.py"
+      ]
+    },
+    {
+      "name": "company_evidence_rag_evaluation_visibility_r9_2026-09-10",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/evaluation_test/evidence_rag/cases.py",
+        "backend/app/evaluation_test/evidence_rag/README.md"
+      ]
+    },
+    {
+      "name": "company_evidence_rag_top1_document_answer_r10_2026-09-10",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/evaluation_test/evidence_rag/cases.py",
+        "backend/app/evaluation_test/evidence_rag/README.md",
+        "backend/app/evaluation_test/evidence_rag/__init__.py"
+      ]
+    },
+    {
+      "name": "company_evidence_rag_evaluation_compatibility_r11_2026-09-10",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/evaluation_test/evidence_rag/cases.py"
+      ]
+    },
+    {
+      "name": "company_ai_agent_tool_orchestration_r1_2026-09-14",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/.env.example",
+        "backend/app/core/config.py",
+        "backend/app/services/ai_agent/constants.py",
+        "backend/app/services/ai_agent/workflow_state.py",
+        "backend/app/services/ai_model/ai_clients.py",
+        "backend/app/services/ai_model/__init__.py",
+        "backend/app/services/graph/graph_chat_support.py",
+        "backend/app/services/memory/tool_trace.py",
+        "backend/app/services/shared/constants.py",
+        "backend/app/services/graph_chat/chat_service/service.py",
+        "backend/app/services/graph_chat/chat_service/verification.py",
+        "backend/app/services/ai_agent/langgraph_workflow/edges.py",
+        "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+        "backend/app/services/ai_agent/langgraph_workflow/workflow.py"
+      ]
+    },
+    {
+      "name": "company_persistent_database_volumes_auth_r1_2026-09-14",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "compose.yaml",
+        "infra/neo4j/neo4j-direct-entrypoint.sh"
+      ]
+    },
+    {
+      "name": "company_qwen3_consolidated_schema_2560_r1_2026-09-14",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/migrations/company_backend_memory_schema_2560.sql",
+        "backend/migrations/company_frontend_evidence_schema_2560.sql"
+      ]
+    },
+    {
+      "name": "company_evidence_rag_compact_rank1_report_r12_2026-09-14",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/evaluation_test/evidence_rag/README.md"
+      ]
+    },
+    {
+      "name": "company_evidence_rag_live_cases_path_r13_2026-09-14",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/evaluation_test/evidence_rag/README.md"
+      ]
+    },
+    {
+      "name": "company_evidence_rag_explicit_rank1_diagnostics_r14_2026-09-14",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/evaluation_test/evidence_rag/README.md"
+      ]
+    },
+    {
+      "name": "company_ai_agent_tool_orchestration_r2_2026-09-15",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/services/ai_agent/constants.py",
+        "backend/app/services/ai_model/ai_clients.py",
+        "backend/app/services/graph/graph_chat_support.py",
+        "backend/app/services/shared/constants.py",
+        "backend/app/services/graph_chat/chat_service/routing.py",
+        "backend/app/services/graph_chat/chat_service/service.py",
+        "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+        "backend/app/services/ai_agent/langgraph_workflow/workflow.py"
+      ]
+    },
+    {
+      "name": "company_ai_agent_tool_orchestration_r3_2026-09-15",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/services/ai_agent/constants.py",
+        "backend/app/services/graph/graph_chat_support.py",
+        "backend/app/services/shared/constants.py",
+        "backend/app/services/ai_agent/langgraph_workflow/nodes.py"
+      ]
+    },
+    {
+      "name": "company_graph_failure_highlighting_r1_2026-09-28",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "frontend/src/graph/status.ts",
+        "frontend/src/graph/stylesheet.ts",
+        "frontend/src/styles/theme.css"
+      ]
+    },
+    {
+      "name": "company_persistent_database_volumes_auth_r2_2026-09-28",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "compose.yaml",
+        "PREPARE_FRESH_MACHINE.sh",
+        "infra/neo4j/bootstrap-fresh-volume.sh",
+        "infra/neo4j/cypher-shell-direct.sh",
+        "infra/neo4j/Dockerfile",
+        "infra/neo4j/neo4j-direct-entrypoint.sh"
+      ]
+    },
+    {
+      "name": "company_evidence_rag_topk_filters_r15_2026-09-29",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/api/evidence_routes.py",
+        "backend/app/evaluation_test/evidence_rag/__init__.py",
+        "backend/app/evaluation_test/evidence_rag/cases.py",
+        "backend/app/evaluation_test/evidence_rag/runner.py",
+        "backend/app/repositories/evidence_repository.py",
+        "backend/app/services/ai_agent/tools/evidence_search.py",
+        "backend/app/services/evidence/retrieval.py",
+        "backend/app/services/evidence/service.py"
+      ]
+    },
+    {
+      "name": "company_ai_agent_tool_orchestration_r4_2026-09-30",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/services/ai_agent/constants.py",
+        "backend/app/services/graph_chat/chat_service/service.py",
+        "backend/app/services/shared/constants.py"
+      ]
+    },
+    {
+      "name": "company_evidence_rag_evaluator_only_r16_2026-09-30",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/evaluation_test/evidence_rag/__init__.py",
+        "backend/app/evaluation_test/evidence_rag/cases.py",
+        "backend/app/evaluation_test/evidence_rag/runner.py"
+      ]
+    },
+    {
+      "name": "company_ai_agent_tool_orchestration_r5_2026-10-05",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/services/ai_agent/constants.py",
+        "backend/app/services/shared/constants.py",
+        "backend/app/services/graph_chat/chat_service/routing.py",
+        "backend/app/services/graph_chat/intent_routing.py",
+        "frontend/src/components/chat/ChatPanel.tsx",
+        "frontend/src/components/chat/ChatResultData.tsx",
+        "frontend/src/components/chat/ChatToolExplanation.tsx",
+        "frontend/src/styles/chat.css"
+      ]
+    },
+    {
+      "name": "company_evidence_rag_answer_coverage_r17_2026-10-05",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/evaluation_test/evidence_rag/runner.py",
+        "backend/app/evaluation_test/evidence_rag/diagnostics.py"
+      ]
+    },
+    {
+      "name": "company_graph_chat_workspace_r1_2026-10-06",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "frontend/src/components/DashboardShell.tsx",
+        "frontend/src/components/GraphPanel.tsx",
+        "frontend/src/components/GraphWorkspace.tsx",
+        "frontend/src/components/chat/ChatPanel.tsx",
+        "frontend/src/components/chat/ChatSessionSelect.tsx",
+        "frontend/src/components/graph/GraphChatDock.tsx",
+        "frontend/src/components/graph/ResizableGraphLayout.tsx",
+        "frontend/src/hooks/useGraphWorkspace.ts",
+        "frontend/src/styles/chat.css",
+        "frontend/src/styles/graph-workspace.css",
+        "frontend/src/styles/index.css",
+        "frontend/src/styles/layout.css"
+      ]
+    },
+    {
+      "name": "company_evidence_compact_review_ui_r3_2026-10-06",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "frontend/src/components/import/EvidenceImportPanel.tsx",
+        "frontend/src/components/import/EvidenceSectionReview.tsx",
+        "frontend/src/components/import/evidenceReviewModel.ts",
+        "frontend/src/styles/controls.css"
+      ]
+    },
+    {
+      "name": "company_graph_chat_workspace_r2_2026-10-07",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "frontend/src/components/GraphWorkspace.tsx",
+        "frontend/src/styles/graph-workspace.css"
+      ]
+    },
+    {
+      "name": "company_docling_primary_r1_2026-10-08",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/api/evidence_routes.py",
+        "backend/app/core/config.py",
+        "backend/app/evidence_worker.py",
+        "backend/app/repositories/evidence_repository.py",
+        "backend/app/services/ai_agent/tools/evidence_search.py",
+        "backend/app/services/evidence/conversion/__init__.py",
+        "backend/app/services/evidence/conversion/artifacts.py",
+        "backend/app/services/evidence/conversion/client.py",
+        "backend/app/services/evidence/conversion/formats.py",
+        "backend/app/services/evidence/conversion/normalizer.py",
+        "backend/app/services/evidence/conversion/preparation.py",
+        "backend/app/services/evidence/document_processor.py",
+        "backend/app/services/evidence/retrieval.py",
+        "backend/app/services/evidence/service.py",
+        "backend/app/services/memory/ingestion/worker.py",
+        "backend/migrations/20261008_docling_preparation.sql",
+        "compose.docling-local.yaml",
+        "compose.docling.yaml",
+        "frontend/src/api/evidenceApi.ts",
+        "frontend/src/components/import/EvidenceImportPanel.tsx",
+        "frontend/src/components/import/evidenceReviewModel.ts",
+        "frontend/src/hooks/useEvidenceImport.ts"
+      ]
+    },
+    {
+      "name": "company_docling_temp_smoke_r1_2026-10-08",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_docling_temp_smoke_r1_2026-10-08_txt",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_docling_python_r2_2026-10-08",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/core/config.py",
+        "backend/app/services/evidence/conversion/preparation.py",
+        "backend/app/services/evidence/conversion/local.py",
+        "backend/app/services/evidence/conversion/local_runner.py",
+        "backend/app/services/evidence/conversion/runtime_check.py",
+        "backend/Dockerfile.evidence-worker",
+        "backend/requirements-docling.txt",
+        "backend/docling_install.py",
+        "compose.docling.yaml"
+      ]
+    },
+    {
+      "name": "company_docling_temp_smoke_r2_2026-10-08_txt",
+      "selection": "baseline/history/diagnostic",
+      "applied_paths": []
+    },
+    {
+      "name": "company_docling_temporary_full_r3_2026-10-09",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/api/evidence_routes.py",
+        "backend/app/core/config.py",
+        "backend/app/evidence_worker.py",
+        "backend/app/repositories/evidence_repository.py",
+        "backend/app/services/ai_agent/tools/evidence_search.py",
+        "backend/app/services/evidence/conversion/__init__.py",
+        "backend/app/services/evidence/conversion/artifacts.py",
+        "backend/app/services/evidence/conversion/client.py",
+        "backend/app/services/evidence/conversion/formats.py",
+        "backend/app/services/evidence/conversion/local.py",
+        "backend/app/services/evidence/conversion/local_runner.py",
+        "backend/app/services/evidence/conversion/normalizer.py",
+        "backend/app/services/evidence/conversion/preparation.py",
+        "backend/app/services/evidence/document_processor.py",
+        "backend/app/services/evidence/retrieval.py",
+        "backend/app/services/evidence/service.py",
+        "backend/app/services/memory/ingestion/worker.py",
+        "backend/migrations/20261008_docling_preparation.sql",
+        "compose.docling.yaml",
+        "frontend/src/api/evidenceApi.ts",
+        "frontend/src/components/import/EvidenceImportPanel.tsx",
+        "frontend/src/components/import/evidenceReviewModel.ts",
+        "frontend/src/hooks/useEvidenceImport.ts",
+        "scripts/company/docling-deploy.sh",
+        "scripts/company/docling-runtime.sh",
+        "scripts/company/docling_runtime/.gitignore",
+        "scripts/company/docling_runtime/common.py",
+        "scripts/company/docling_runtime/deploy.py",
+        "scripts/company/docling_runtime/install.py",
+        "scripts/company/docling_runtime/manager.py",
+        "scripts/company/docling_runtime/probe.py",
+        "scripts/company/docling_runtime/requirements.txt",
+        "scripts/company/docling_runtime/service.py",
+        "scripts/company/docling_runtime/smoke.py"
+      ]
+    },
+    {
+      "name": "company_docling_temporary_full_r4_2026-10-09",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/api/evidence_routes.py",
+        "backend/app/core/config.py",
+        "backend/app/evidence_worker.py",
+        "backend/app/repositories/evidence_repository.py",
+        "backend/app/services/ai_agent/tools/evidence_search.py",
+        "backend/app/services/evidence/conversion/__init__.py",
+        "backend/app/services/evidence/conversion/artifacts.py",
+        "backend/app/services/evidence/conversion/client.py",
+        "backend/app/services/evidence/conversion/formats.py",
+        "backend/app/services/evidence/conversion/local.py",
+        "backend/app/services/evidence/conversion/local_runner.py",
+        "backend/app/services/evidence/conversion/normalizer.py",
+        "backend/app/services/evidence/conversion/preparation.py",
+        "backend/app/services/evidence/document_processor.py",
+        "backend/app/services/evidence/retrieval.py",
+        "backend/app/services/evidence/service.py",
+        "backend/app/services/memory/ingestion/worker.py",
+        "backend/migrations/20261008_docling_preparation.sql",
+        "compose.docling.yaml",
+        "frontend/src/api/aiApi.ts",
+        "frontend/src/api/evidenceApi.ts",
+        "frontend/src/components/import/EvidenceImportPanel.tsx",
+        "frontend/src/components/import/evidenceReviewModel.ts",
+        "frontend/src/hooks/useEvidenceImport.ts",
+        "scripts/company/docling-deploy.sh",
+        "scripts/company/docling-runtime.sh",
+        "scripts/company/docling_runtime/.gitignore",
+        "scripts/company/docling_runtime/common.py",
+        "scripts/company/docling_runtime/deploy.py",
+        "scripts/company/docling_runtime/install.py",
+        "scripts/company/docling_runtime/manager.py",
+        "scripts/company/docling_runtime/probe.py",
+        "scripts/company/docling_runtime/requirements.txt",
+        "scripts/company/docling_runtime/service.py",
+        "scripts/company/docling_runtime/smoke.py"
+      ]
+    },
+    {
+      "name": "company_docling_temporary_full_r5_2026-10-09",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/api/evidence_routes.py",
+        "backend/app/core/config.py",
+        "backend/app/evidence_worker.py",
+        "backend/app/repositories/evidence_repository.py",
+        "backend/app/services/ai_agent/tools/evidence_search.py",
+        "backend/app/services/evidence/conversion/__init__.py",
+        "backend/app/services/evidence/conversion/artifacts.py",
+        "backend/app/services/evidence/conversion/client.py",
+        "backend/app/services/evidence/conversion/formats.py",
+        "backend/app/services/evidence/conversion/local.py",
+        "backend/app/services/evidence/conversion/local_runner.py",
+        "backend/app/services/evidence/conversion/normalizer.py",
+        "backend/app/services/evidence/conversion/preparation.py",
+        "backend/app/services/evidence/document_processor.py",
+        "backend/app/services/evidence/retrieval.py",
+        "backend/app/services/evidence/service.py",
+        "backend/app/services/memory/ingestion/worker.py",
+        "backend/migrations/20261008_docling_preparation.sql",
+        "compose.docling.yaml",
+        "frontend/src/api/aiApi.ts",
+        "frontend/src/api/evidenceApi.ts",
+        "frontend/src/components/import/EvidenceImportPanel.tsx",
+        "frontend/src/components/import/evidenceReviewModel.ts",
+        "frontend/src/hooks/useEvidenceImport.ts",
+        "scripts/company/compose.sh",
+        "scripts/company/docling-deploy.sh",
+        "scripts/company/docling-runtime.sh",
+        "scripts/company/docling_runtime/.gitignore",
+        "scripts/company/docling_runtime/common.py",
+        "scripts/company/docling_runtime/deploy.py",
+        "scripts/company/docling_runtime/install.py",
+        "scripts/company/docling_runtime/manager.py",
+        "scripts/company/docling_runtime/probe.py",
+        "scripts/company/docling_runtime/requirements.txt",
+        "scripts/company/docling_runtime/service.py",
+        "scripts/company/docling_runtime/smoke.py"
+      ]
+    },
+    {
+      "name": "company_docling_temporary_full_r6_2026-10-09",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/api/evidence_routes.py",
+        "backend/app/core/config.py",
+        "backend/app/evidence_worker.py",
+        "backend/app/repositories/evidence_repository.py",
+        "backend/app/services/ai_agent/tools/evidence_search.py",
+        "backend/app/services/evidence/conversion/__init__.py",
+        "backend/app/services/evidence/conversion/artifacts.py",
+        "backend/app/services/evidence/conversion/client.py",
+        "backend/app/services/evidence/conversion/formats.py",
+        "backend/app/services/evidence/conversion/local.py",
+        "backend/app/services/evidence/conversion/local_runner.py",
+        "backend/app/services/evidence/conversion/normalizer.py",
+        "backend/app/services/evidence/conversion/preparation.py",
+        "backend/app/services/evidence/document_processor.py",
+        "backend/app/services/evidence/retrieval.py",
+        "backend/app/services/evidence/service.py",
+        "backend/app/services/memory/ingestion/worker.py",
+        "backend/migrations/20261008_docling_preparation.sql",
+        "backend/migrations/company_backend_memory_schema_2560.sql",
+        "backend/migrations/company_frontend_evidence_schema_2560.sql",
+        "compose.yaml",
+        "frontend/src/api/aiApi.ts",
+        "frontend/src/api/evidenceApi.ts",
+        "frontend/src/components/import/EvidenceImportPanel.tsx",
+        "frontend/src/components/import/evidenceReviewModel.ts",
+        "frontend/src/hooks/useEvidenceImport.ts",
+        "infra/neo4j/Dockerfile",
+        "infra/neo4j/bootstrap-fresh-volume.sh",
+        "infra/neo4j/cypher-shell-direct.sh",
+        "infra/neo4j/neo4j-direct-entrypoint.sh",
+        "scripts/company/compose.sh",
+        "scripts/company/docling-deploy.sh",
+        "scripts/company/docling-runtime.sh",
+        "scripts/company/docling_runtime/.gitignore",
+        "scripts/company/docling_runtime/common.py",
+        "scripts/company/docling_runtime/deploy.py",
+        "scripts/company/docling_runtime/install.py",
+        "scripts/company/docling_runtime/manager.py",
+        "scripts/company/docling_runtime/probe.py",
+        "scripts/company/docling_runtime/requirements.txt",
+        "scripts/company/docling_runtime/service.py",
+        "scripts/company/docling_runtime/setup.py",
+        "scripts/company/docling_runtime/smoke.py",
+        "scripts/company/fresh-setup.sh"
+      ]
+    },
+    {
+      "name": "company_docling_sql_recovery_r7_2026-10-09",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "infra/sql/Dockerfile",
+        "infra/sql/postgres.env.example",
+        "infra/sql/.dockerignore",
+        "infra/sql/.gitignore"
+      ]
+    },
+    {
+      "name": "company_docling_retained_volumes_r8_2026-10-09",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "compose.yaml",
+        "scripts/company/docling_runtime/setup.py",
+        "scripts/company/docling_runtime/database_clear.py",
+        "infra/sql/Dockerfile",
+        "infra/sql/postgres-entrypoint.sh",
+        "infra/sql/.dockerignore"
+      ]
+    },
+    {
+      "name": "company_docling_full_latest_r9_2026-10-09",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/api/evidence_routes.py",
+        "backend/app/core/config.py",
+        "backend/app/evidence_worker.py",
+        "backend/app/repositories/evidence_repository.py",
+        "backend/app/services/ai_agent/tools/evidence_search.py",
+        "backend/app/services/evidence/conversion/__init__.py",
+        "backend/app/services/evidence/conversion/artifacts.py",
+        "backend/app/services/evidence/conversion/client.py",
+        "backend/app/services/evidence/conversion/formats.py",
+        "backend/app/services/evidence/conversion/local.py",
+        "backend/app/services/evidence/conversion/local_runner.py",
+        "backend/app/services/evidence/conversion/normalizer.py",
+        "backend/app/services/evidence/conversion/preparation.py",
+        "backend/app/services/evidence/document_processor.py",
+        "backend/app/services/evidence/retrieval.py",
+        "backend/app/services/evidence/service.py",
+        "backend/app/services/memory/ingestion/worker.py",
+        "backend/migrations/20261008_docling_preparation.sql",
+        "backend/migrations/company_backend_memory_schema_2560.sql",
+        "backend/migrations/company_frontend_evidence_schema_2560.sql",
+        "compose.yaml",
+        "frontend/src/api/aiApi.ts",
+        "frontend/src/api/evidenceApi.ts",
+        "frontend/src/components/import/EvidenceImportPanel.tsx",
+        "frontend/src/components/import/evidenceReviewModel.ts",
+        "frontend/src/hooks/useEvidenceImport.ts",
+        "infra/neo4j/Dockerfile",
+        "infra/neo4j/bootstrap-fresh-volume.sh",
+        "infra/neo4j/cypher-shell-direct.sh",
+        "infra/neo4j/neo4j-direct-entrypoint.sh",
+        "infra/sql/.dockerignore",
+        "infra/sql/.gitignore",
+        "infra/sql/Dockerfile",
+        "infra/sql/postgres-entrypoint.sh",
+        "infra/sql/postgres.env.example",
+        "scripts/company/compose.sh",
+        "scripts/company/docling-deploy.sh",
+        "scripts/company/docling-runtime.sh",
+        "scripts/company/docling_runtime/.gitignore",
+        "scripts/company/docling_runtime/common.py",
+        "scripts/company/docling_runtime/database_clear.py",
+        "scripts/company/docling_runtime/deploy.py",
+        "scripts/company/docling_runtime/install.py",
+        "scripts/company/docling_runtime/manager.py",
+        "scripts/company/docling_runtime/probe.py",
+        "scripts/company/docling_runtime/requirements.txt",
+        "scripts/company/docling_runtime/service.py",
+        "scripts/company/docling_runtime/setup.py",
+        "scripts/company/docling_runtime/smoke.py",
+        "scripts/company/fresh-setup.sh"
+      ]
+    },
+    {
+      "name": "company_session_json_serialization_r1_2026-10-12",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/repositories/postgres_session_repository.py"
+      ]
+    },
+    {
+      "name": "company_docling_postgres18_r10_2026-10-12",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "infra/sql/Dockerfile",
+        "infra/sql/postgres-entrypoint.sh"
+      ]
+    },
+    {
+      "name": "company_evidence_rag_precision_coverage_r18_2026-10-12",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/evaluation_test/evidence_rag/cases.py",
+        "backend/app/evaluation_test/evidence_rag/metrics.py",
+        "backend/app/evaluation_test/evidence_rag/runner.py"
+      ]
+    },
+    {
+      "name": "company_ai_agent_tool_orchestration_r6_2026-10-13",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/repositories/evidence_repository.py",
+        "backend/app/repositories/operational_data_repository.py",
+        "backend/app/services/ai_agent/constants.py",
+        "backend/app/services/ai_agent/langgraph_workflow/edges.py",
+        "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+        "backend/app/services/ai_agent/langgraph_workflow/workflow.py",
+        "backend/app/services/ai_agent/run_context.py",
+        "backend/app/services/ai_agent/tool_execution_guard.py",
+        "backend/app/services/ai_agent/tools/dependency_graph.py",
+        "backend/app/services/ai_agent/tools/evidence_search.py",
+        "backend/app/services/ai_agent/tools/long_term_memory.py",
+        "backend/app/services/ai_agent/tools/operational_data.py",
+        "backend/app/services/ai_agent/tools/operational_data_schemas.py",
+        "backend/app/services/ai_agent/tools/tool_metadata.py",
+        "backend/app/services/evidence/context.py",
+        "backend/app/services/graph/graph_chat_support.py",
+        "backend/app/services/graph_chat/chat_service/routing.py",
+        "backend/app/services/graph_chat/constants.py",
+        "backend/app/services/memory/tool_trace.py",
+        "backend/app/services/operational_data/__init__.py",
+        "backend/app/services/operational_data/catalog.py",
+        "backend/app/services/operational_data/schemas.py",
+        "backend/app/services/operational_data/service.py",
+        "backend/app/services/shared/constants.py"
+      ]
+    },
+    {
+      "name": "company_evidence_rag_retrieval_only_r19_2026-10-13",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/evaluation_test/evidence_rag/__init__.py",
+        "backend/app/evaluation_test/evidence_rag/cases.py",
+        "backend/app/evaluation_test/evidence_rag/diagnostics.py",
+        "backend/app/evaluation_test/evidence_rag/metrics.py",
+        "backend/app/evaluation_test/evidence_rag/runner.py"
+      ]
+    },
+    {
+      "name": "company_evidence_opensearch_parent_chunks_r20_2026-10-14",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/core/config.py",
+        "backend/app/repositories/evidence_repository.py",
+        "backend/app/services/ai_agent/tools/evidence_search.py",
+        "backend/app/services/evidence/chunk_hierarchy.py",
+        "backend/app/services/evidence/context.py",
+        "backend/app/services/evidence/opensearch_backfill.py",
+        "backend/app/services/evidence/opensearch_trial.py",
+        "backend/app/services/evidence/parent_backfill.py",
+        "backend/app/services/evidence/retrieval.py",
+        "backend/app/services/evidence/service.py",
+        "backend/migrations/20261014_evidence_chunk_parents.sql"
+      ]
+    },
+    {
+      "name": "company_evidence_opensearch_runtime_r21_2026-10-14",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "compose.yaml",
+        "scripts/company/opensearch_runtime/.gitignore"
+      ]
+    },
+    {
+      "name": "company_evidence_opensearch_single_compose_r22_2026-10-16",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/core/config.py",
+        "backend/app/repositories/evidence_repository.py",
+        "backend/app/services/ai_agent/tools/evidence_search.py",
+        "backend/app/services/evidence/chunk_hierarchy.py",
+        "backend/app/services/evidence/context.py",
+        "backend/app/services/evidence/opensearch_backfill.py",
+        "backend/app/services/evidence/opensearch_trial.py",
+        "backend/app/services/evidence/parent_backfill.py",
+        "backend/app/services/evidence/retrieval.py",
+        "backend/app/services/evidence/service.py",
+        "backend/migrations/20261014_evidence_chunk_parents.sql",
+        "compose.yaml",
+        "scripts/company/opensearch_runtime/.gitignore"
+      ]
+    },
+    {
+      "name": "company_shared_knowledge_search_r23_2026-10-19",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/api/knowledge_routes.py",
+        "backend/app/core/config.py",
+        "backend/app/main.py",
+        "backend/app/repositories/evidence_repository.py",
+        "backend/app/repositories/long_term_memory_repository.py",
+        "backend/app/services/ai_agent/constants.py",
+        "backend/app/services/ai_agent/knowledge_intent.py",
+        "backend/app/services/ai_agent/langgraph_workflow/edges.py",
+        "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+        "backend/app/services/ai_agent/langgraph_workflow/workflow.py",
+        "backend/app/services/ai_agent/tools/knowledge_search.py",
+        "backend/app/services/ai_agent/tools/tool_metadata.py",
+        "backend/app/services/evidence/retrieval.py",
+        "backend/app/services/evidence/service.py",
+        "backend/app/services/knowledge/__init__.py",
+        "backend/app/services/knowledge/service.py",
+        "backend/app/services/memory/long_term/opensearch_backfill.py",
+        "backend/app/services/memory/long_term/search_projection.py",
+        "backend/app/services/memory/long_term/service.py"
+      ]
+    },
+    {
+      "name": "company_shared_knowledge_search_hotfix_r24_2026-10-19",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/services/evidence/__init__.py",
+        "compose.yaml"
+      ]
+    },
+    {
+      "name": "company_csv_import_preview_pagination_r1_2026-10-20",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "frontend/src/components/import/ImportPreview.tsx",
+        "frontend/src/components/import/importPreviewPagination.ts",
+        "frontend/src/styles/import-preview.css"
+      ]
+    },
+    {
+      "name": "company_handover_env_examples_r1_2026-10-20",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        ".env.example",
+        "AGENTS.md",
+        "backend/.env.example",
+        "frontend/.env.example",
+        "handover/README.md",
+        "handover/ai/investigation-workflow.md",
+        "handover/ai/memory-and-review.md",
+        "handover/architecture/product-and-status.md",
+        "handover/architecture/system-design.md",
+        "handover/company/environment.md",
+        "handover/company/operations.md",
+        "handover/company/source-and-revisions.md",
+        "handover/data/neo4j.md",
+        "handover/data/postgres.md",
+        "handover/data/rag-and-opensearch.md",
+        "handover/development/backend.md",
+        "handover/development/frontend.md",
+        "handover/environment-examples/.env.example",
+        "handover/environment-examples/README.md",
+        "handover/environment-examples/backend/.env.example",
+        "handover/environment-examples/frontend/.env.example",
+        "handover/environment-examples/infra/sql/postgres.env.example",
+        "handover/environment-examples/scripts/company/docling_runtime/runtime.env.example",
+        "handover/quality/verification-and-evaluation.md",
+        "handover/reference/glossary-and-source-map.md",
+        "handover/roadmap/future-platform.md",
+        "handover/setup-instructions/01-prerequisites-and-ca.md",
+        "handover/setup-instructions/02-configuration.md",
+        "handover/setup-instructions/03-company-containers-and-databases.md",
+        "handover/setup-instructions/04-temporary-docling.md",
+        "handover/setup-instructions/05-opensearch.md",
+        "handover/setup-instructions/06-testing-and-first-use.md",
+        "handover/setup-instructions/07-recovery-and-maintenance.md",
+        "handover/setup-instructions/08-local-development.md",
+        "handover/setup-instructions/09-setup-history.md",
+        "handover/setup-instructions/README.md",
+        "infra/sql/postgres.env.example",
+        "scripts/company/docling_runtime/runtime.env.example"
+      ]
+    },
+    {
+      "name": "company_evidence_rag_answer_hit_r25_2026-10-20",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/evaluation_test/evidence_rag/cases.py",
+        "backend/app/evaluation_test/evidence_rag/diagnostics.py",
+        "backend/app/evaluation_test/evidence_rag/metrics.py",
+        "backend/app/evaluation_test/evidence_rag/retrieval.py",
+        "backend/app/evaluation_test/evidence_rag/runner.py"
+      ]
+    },
+    {
+      "name": "company_evidence_rag_compact_report_r26_2026-10-21",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/evaluation_test/evidence_rag/cases.py",
+        "backend/app/evaluation_test/evidence_rag/diagnostics.py",
+        "backend/app/evaluation_test/evidence_rag/runner.py"
+      ]
+    },
+    {
+      "name": "company_evidence_rag_ai_judge_r27_2026-10-22",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/evaluation_test/evidence_rag/cases.py",
+        "backend/app/evaluation_test/evidence_rag/metrics.py",
+        "backend/app/evaluation_test/evidence_rag/runner.py",
+        "backend/app/evaluation_test/evidence_rag/scoring.py",
+        "backend/app/evaluation_test/evidence_rag/relevance/__init__.py",
+        "backend/app/evaluation_test/evidence_rag/relevance/cache.py",
+        "backend/app/evaluation_test/evidence_rag/relevance/contract.py",
+        "backend/app/evaluation_test/evidence_rag/relevance/runtime.py",
+        "backend/app/evaluation_test/evidence_rag/relevance/service.py",
+        "backend/app/services/ai_model/ai_clients.py"
+      ]
+    },
+    {
+      "name": "company_evidence_rag_compact_judge_r28_2026-10-22",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/evaluation_test/evidence_rag/relevance/contract.py",
+        "backend/app/evaluation_test/evidence_rag/relevance/service.py"
+      ]
+    },
+    {
+      "name": "company_evidence_content_quality_r29_2026-10-22",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/services/evidence/content_quality.py",
+        "backend/app/services/evidence/document_processor.py",
+        "backend/app/services/evidence/retrieval.py",
+        "backend/app/services/evidence/conversion/normalizer.py",
+        "backend/app/services/evidence/conversion/preparation.py"
+      ]
+    },
+    {
+      "name": "company_evidence_rag_refresh_r30_2026-10-27",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/rag_refresh.py",
+        "backend/app/repositories/evidence_refresh_repository.py",
+        "backend/app/services/evidence/refresh/__init__.py",
+        "backend/app/services/evidence/refresh/cli.py",
+        "backend/app/services/evidence/refresh/policy.py",
+        "backend/app/services/evidence/refresh/preparation.py",
+        "backend/app/services/evidence/refresh/projection.py",
+        "backend/app/services/evidence/refresh/service.py"
+      ]
+    },
+    {
+      "name": "company_graph_reachability_r1_2026-10-28",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/repositories/graph_reachability.py",
+        "backend/app/repositories/neo4j_graph_repository.py",
+        "backend/app/repositories/graph_queries.py"
+      ]
+    },
+    {
+      "name": "company_docling_operator_migrations_r11_2026-10-28",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/migrations/clear_postgres_tables.sql",
+        "backend/migrations/company_setup_migrations.py",
+        "backend/migrations/migrate_simplified_graph_schema.py",
+        "backend/migrations/reembed_qwen3_embedding_4b.py",
+        "scripts/company/docling_runtime/setup.py"
+      ]
+    },
+    {
+      "name": "company_evidence_document_review_r31_2026-10-29",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/api/evidence_routes.py",
+        "backend/app/repositories/evidence_repository.py",
+        "backend/app/services/evidence/service.py",
+        "backend/app/services/evidence/document_review.py",
+        "backend/app/services/evidence/refresh/policy.py",
+        "backend/app/services/evidence/refresh/service.py",
+        "frontend/src/api/evidenceApi.ts",
+        "frontend/src/components/import/EvidenceImportPanel.tsx",
+        "frontend/src/components/import/DocumentReview.tsx"
+      ]
+    },
+    {
+      "name": "company_chat_continuity_r1_2026-11-02",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/services/memory/coordinator.py",
+        "backend/app/services/memory/short_term/session_memory.py",
+        "backend/app/services/graph_chat/chat_service/service.py",
+        "frontend/src/hooks/useGraphChat.ts"
+      ]
+    },
+    {
+      "name": "company_chat_continuity_r2_2026-11-02",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/services/graph_chat/chat_service/service.py",
+        "backend/app/services/graph_chat/follow_up.py",
+        "backend/app/services/graph_chat/constants.py",
+        "backend/app/services/ai_agent/constants.py"
+      ]
+    },
+    {
+      "name": "company_handover_env_examples_r2_2026-11-02",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        ".env.example",
+        "AGENTS.md",
+        "backend/.env.example",
+        "backend/AGENTS.md",
+        "backend/app/AGENTS.md",
+        "backend/app/api/AGENTS.md",
+        "backend/app/repositories/AGENTS.md",
+        "backend/app/services/AGENTS.md",
+        "backend/app/services/ai_agent/AGENTS.md",
+        "backend/app/services/evidence/AGENTS.md",
+        "backend/app/services/memory/AGENTS.md",
+        "backend/migrations/20261008_docling_preparation.sql",
+        "backend/migrations/20261014_evidence_chunk_parents.sql",
+        "backend/migrations/AGENTS.md",
+        "backend/migrations/clear_postgres_tables.sql",
+        "backend/migrations/company_backend_memory_schema_2560.sql",
+        "backend/migrations/company_frontend_evidence_schema_2560.sql",
+        "backend/migrations/company_setup_migrations.py",
+        "backend/migrations/migrate_simplified_graph_schema.py",
+        "backend/migrations/README.md",
+        "backend/migrations/reembed_qwen3_embedding_4b.py",
+        "docs/AGENTS.md",
+        "docs/ai/AGENTS.md",
+        "docs/app/AGENTS.md",
+        "docs/architecture/AGENTS.md",
+        "docs/company-context/AGENTS.md",
+        "docs/database/AGENTS.md",
+        "frontend/.env.example",
+        "frontend/AGENTS.md",
+        "frontend/src/AGENTS.md",
+        "frontend/src/api/AGENTS.md",
+        "frontend/src/components/AGENTS.md",
+        "frontend/src/graph/AGENTS.md",
+        "frontend/src/hooks/AGENTS.md",
+        "handover/AGENTS.md",
+        "handover/ai/investigation-workflow.md",
+        "handover/ai/memory-and-review.md",
+        "handover/architecture/product-and-status.md",
+        "handover/architecture/system-design.md",
+        "handover/company/AGENTS.md",
+        "handover/company/environment.md",
+        "handover/company/operations.md",
+        "handover/company/source-and-revisions.md",
+        "handover/data/AGENTS.md",
+        "handover/data/neo4j.md",
+        "handover/data/postgres.md",
+        "handover/data/rag-and-opensearch.md",
+        "handover/development/AGENTS.md",
+        "handover/development/backend.md",
+        "handover/development/frontend.md",
+        "handover/environment-examples/.env.example",
+        "handover/environment-examples/backend/.env.example",
+        "handover/environment-examples/frontend/.env.example",
+        "handover/environment-examples/infra/sql/postgres.env.example",
+        "handover/environment-examples/README.md",
+        "handover/environment-examples/scripts/company/docling_runtime/runtime.env.example",
+        "handover/future-changes.md",
+        "handover/initial-setup.md",
+        "handover/quality/verification-and-evaluation.md",
+        "handover/README.md",
+        "handover/reference/glossary-and-source-map.md",
+        "handover/roadmap/future-platform.md",
+        "handover/setup-instructions/01-prerequisites-and-ca.md",
+        "handover/setup-instructions/02-configuration.md",
+        "handover/setup-instructions/03-company-containers-and-databases.md",
+        "handover/setup-instructions/04-temporary-docling.md",
+        "handover/setup-instructions/05-opensearch.md",
+        "handover/setup-instructions/06-testing-and-first-use.md",
+        "handover/setup-instructions/07-recovery-and-maintenance.md",
+        "handover/setup-instructions/08-local-development.md",
+        "handover/setup-instructions/09-setup-history.md",
+        "handover/setup-instructions/AGENTS.md",
+        "handover/setup-instructions/README.md",
+        "infra/sql/postgres.env.example",
+        "scripts/company/AGENTS.md",
+        "scripts/company/compose.sh",
+        "scripts/company/docling_runtime/AGENTS.md",
+        "scripts/company/docling_runtime/common.py",
+        "scripts/company/docling_runtime/database_clear.py",
+        "scripts/company/docling_runtime/deploy.py",
+        "scripts/company/docling_runtime/install.py",
+        "scripts/company/docling_runtime/manager.py",
+        "scripts/company/docling_runtime/probe.py",
+        "scripts/company/docling_runtime/requirements.txt",
+        "scripts/company/docling_runtime/runtime.env.example",
+        "scripts/company/docling_runtime/service.py",
+        "scripts/company/docling_runtime/setup.py",
+        "scripts/company/docling_runtime/smoke.py",
+        "scripts/company/docling-deploy.sh",
+        "scripts/company/docling-runtime.sh",
+        "scripts/company/fresh-setup.sh"
+      ]
+    },
+    {
+      "name": "company_chat_continuity_r3_2026-11-02",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/services/graph_chat/chat_service/service.py",
+        "backend/app/services/graph_chat/follow_up.py",
+        "backend/app/services/memory/coordinator.py",
+        "backend/app/services/graph_chat/constants.py",
+        "backend/app/services/ai_agent/constants.py"
+      ]
+    },
+    {
+      "name": "company_graph_chat_workspace_r3_2026-11-02",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "frontend/src/styles/graph-workspace.css"
+      ]
+    },
+    {
+      "name": "company_graph_chat_workspace_r4_2026-11-02",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "frontend/src/components/chat/ChatSessionSelect.tsx",
+        "frontend/src/styles/graph-workspace.css"
+      ]
+    },
+    {
+      "name": "company_evidence_v4_retrieval_r32_2026-11-03",
+      "selection": "reviewed overlay",
+      "applied_paths": [
+        "backend/app/core/config.py",
+        "backend/app/services/evidence/retrieval.py",
+        "backend/app/services/evidence/retrieval_intent.py",
+        "backend/app/services/evidence/reranking.py"
+      ]
+    }
+  ],
+  "changes": [
+    {
+      "path": ".env.example",
+      "before_sha256": null,
+      "after_sha256": "f430f63734cda31b9f8a111c9219feef0a812a3287829213c7b14cc7b3de8e90",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "AGENTS.md",
+      "before_sha256": "ba86559df9067e113848e1b636316ab1520f4b9c9137312deaa5fffb2e0cfdae",
+      "after_sha256": "975c707df075dc85566c823556a6918c1c1dfc12a56c3b534c812e82e5e8084e",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "compose.yaml",
+      "before_sha256": "5365e4a4d94f9d30794e165eafbb9b56b053005a1aab003e088911ddfb0040ee",
+      "after_sha256": "d86190f8b0d773c7234d3ccdd81cce1766ff81b8e43138ad61f931126cb2ee54",
+      "origin": "company_shared_knowledge_search_hotfix_r24_2026-10-19"
+    },
+    {
+      "path": "PREPARE_FRESH_MACHINE.sh",
+      "before_sha256": "a2dae051728d0257e5c299281ef432d543b07716c8cd5ad2af9cf9365a0d3217",
+      "after_sha256": "8cbd28fcf87862a2ce7f271e4f88f069ef277e926e128c8a67376e1ac26147ef",
+      "origin": "company_persistent_database_volumes_auth_r2_2026-09-28"
+    },
+    {
+      "path": "backend/.env.example",
+      "before_sha256": "311774e4639037a573123d0ffb05ba9e9685097930adb5e648668d77ef5be9d3",
+      "after_sha256": "d41b27fa7174c7a9b8b480dabdac66795a3acc3c48c2e09d3d5e2e03a933384b",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "backend/AGENTS.md",
+      "before_sha256": "7530a8c7c75422e863abc2b586bee747be9cb325a1dd470df60182cbb8196161",
+      "after_sha256": "3496922123f7b4652201ef8fc42dc75282bfc14dfe18d349b8ef0401fc48388f",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "docs/AGENTS.md",
+      "before_sha256": "57baad174832ea5c2f78fab1e55debcb1106e1325ed4f275b6b0fd70560f00d2",
+      "after_sha256": "83e8970f4af5161ba54ceb8f6e2fb498a973838b7f924ff7254250a348aa1893",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "frontend/.env.example",
+      "before_sha256": null,
+      "after_sha256": "04eff0bbfc846d86d15b863ce8710c8b4baa83e1d1a6392bad8488087234ebdd",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "frontend/AGENTS.md",
+      "before_sha256": "ad62f0e7efb192dcd3743a51065e69d99f70ca978c709126878f3cfeb04ca945",
+      "after_sha256": "4606173d7d4438ec9edd86250ff1ddb33056ff4553881f63ef7ab0377ee77e33",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/AGENTS.md",
+      "before_sha256": null,
+      "after_sha256": "c448ba4eff5f2c35a2a3bdbeec5d5b988097a30f6d0c39eff622bf2fe756973f",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/future-changes.md",
+      "before_sha256": null,
+      "after_sha256": "6453d153969d0a205e3e795f5db29bd095faa61b6af82318671ad504316943e1",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/initial-setup.md",
+      "before_sha256": null,
+      "after_sha256": "63ad509c6c498a937a8d91ff2724f41615fa9629edd7ae73c3b2ea98314e6264",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/README.md",
+      "before_sha256": null,
+      "after_sha256": "83cfa64f1d6a8c4b84ba9b1a4678e66110e7e94d34b69d5c72916774ea655ffb",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "scripts/company/AGENTS.md",
+      "before_sha256": "c7c1c4786a4e6dc673909885daba838d63d12dbbd62a6535415692a3eb119583",
+      "after_sha256": "8c626f5a0f6f7abb7decc1637febb5d0c308fff09e7cd404d0824f0555e3db16",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "scripts/company/compose.sh",
+      "before_sha256": "cbfb79fe8a493b5f6650643523366f7c9492d519ab59de0e1e1c03fc309ad272",
+      "after_sha256": "efccc50f39bb39b905d61c169c41b1084707bd193d2e62ab4d700f9f56a47552",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "scripts/company/docling-deploy.sh",
+      "before_sha256": "6eecc8e2b28d8be9d823d17f7288ebc3989b1d75fdc2192d57ea7af251cc9832",
+      "after_sha256": "76cb592f6c823dfdcc5a985ec3de3687d21af0ae9319a6b236493fd84c73ffb9",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "scripts/company/docling-runtime.sh",
+      "before_sha256": "289b4325bcd27dbb1ddd17c2968d1428a1e27822dca15f0d94a1038092be1cc1",
+      "after_sha256": "65e41626da9cfcbd06a8ea987c44b12924a3d99a2b80a45ce8fce9b085205de3",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "scripts/company/fresh-setup.sh",
+      "before_sha256": "37393964f3893f4a1c355afc20001e4b5cec9dae0c0473b46e9a2bcddb2df58a",
+      "after_sha256": "1b9ee56602fcc89b8c1871cd853e1bc52a0e33f338a31781eb5df93401ca0de4",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "scripts/company/docling_runtime/AGENTS.md",
+      "before_sha256": "a9e8eacf8f6ed9033a834d377144f62d35454dabbce8c3ed164e8151a5c763cc",
+      "after_sha256": "e3205434220bfd48bc36f5895569f3cd39259dea74d9fb1ba1c5fb9bc21f4de8",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "scripts/company/docling_runtime/requirements.txt",
+      "before_sha256": "c46d5922273fcff5d05dbea1448f0f249abab19e7d7a47e3a018382ae3e9b7d8",
+      "after_sha256": "ffb68a373c29fbd4f7513ab497d39b9750aa2b7bd0a6b35b81e6020be3e79fa7",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "scripts/company/docling_runtime/runtime.env.example",
+      "before_sha256": null,
+      "after_sha256": "aebb11539081bd1821b07f9e11f0f6422f0a27a80b8a35b55bf94fd6e30eef61",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "scripts/company/opensearch_runtime/.gitignore",
+      "before_sha256": null,
+      "after_sha256": "ad7827b26d0f78f4b2ad88e189fdd11712e7d390b02b40be5c2cdffdde8b8797",
+      "origin": "company_evidence_opensearch_single_compose_r22_2026-10-16"
+    },
+    {
+      "path": "infra/neo4j/bootstrap-fresh-volume.sh",
+      "before_sha256": "e6a7d0aca9449f7a931fcf1343a911f5d361b6a75d9baefb331b4dc2e9e0bcf9",
+      "after_sha256": "44de69ae2bea59281022ef7ddb0680fd7d4948203e2939d55ee07175721404b9",
+      "origin": "company_docling_full_latest_r9_2026-10-09"
+    },
+    {
+      "path": "infra/neo4j/cypher-shell-direct.sh",
+      "before_sha256": "13b85ba450847ae2d1cedde6649701d7e77c8ac89e676d836d8291ebefd6f8ec",
+      "after_sha256": "cd6db707cb2012023eedf66b929259318dc941434d5dd9ba7219c68f86b9eb0c",
+      "origin": "company_docling_full_latest_r9_2026-10-09"
+    },
+    {
+      "path": "infra/neo4j/neo4j-direct-entrypoint.sh",
+      "before_sha256": "481c46a7307d9606d99eb7018b211d09099fab760ca8b1112ca9e6c3d835404d",
+      "after_sha256": "b0c83f46c4a44c8c0f59b8778a81360a7d73ce62a84a18427b3390ff444dce73",
+      "origin": "company_docling_full_latest_r9_2026-10-09"
+    },
+    {
+      "path": "infra/sql/postgres-entrypoint.sh",
+      "before_sha256": "fa9baaaa2aecafae9ccc4c1935488003ec2a133a90a8c161eb6fe2e4bf5da51c",
+      "after_sha256": "1046308a11f4ab2404c61af8a32e21c99982469b27f48e2d6f74e851d42c1bf2",
+      "origin": "company_docling_postgres18_r10_2026-10-12"
+    },
+    {
+      "path": "infra/sql/postgres.env.example",
+      "before_sha256": "4601016f6e4f21c64aa84d09245d616c9f477f3cd023c2af2e3bfadee71fd2a5",
+      "after_sha256": "99fa150d94a7bbc07148d77b17aed60a4eea83066dddd4bae98708344b3525f2",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/ai/investigation-workflow.md",
+      "before_sha256": null,
+      "after_sha256": "c418b025ebb1d00db353a919fbaa64f283bd221dcba390c231ba8158ba9d328c",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/ai/memory-and-review.md",
+      "before_sha256": null,
+      "after_sha256": "5692fc9e85f2b1ca67c126b0d8ce348e620ca3cd60406fce90dc5859bd3e7946",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/architecture/product-and-status.md",
+      "before_sha256": null,
+      "after_sha256": "e05b25856b8349c7c5a3aae05bb046ad01b037dacdeae559d3ee77e421c6c06a",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/architecture/system-design.md",
+      "before_sha256": null,
+      "after_sha256": "edbf636fd6f372ea213f7bf29c79ac58c9f9ecbdfd84cad8ffcf04d30535e517",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/company/AGENTS.md",
+      "before_sha256": null,
+      "after_sha256": "0e69724f45f3fa38d18dbceca1dc33bec78b4c05173a5842bfd7a435bb065766",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/company/environment.md",
+      "before_sha256": null,
+      "after_sha256": "b772937f222609080b03eb3a3a2d199b1706a2cb562926073403c06307c16cb6",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/company/operations.md",
+      "before_sha256": null,
+      "after_sha256": "cf667314a69c41424639fbcabd86e252dac19e08d966f7220e3e38cb20ff693a",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/company/source-and-revisions.md",
+      "before_sha256": null,
+      "after_sha256": "3f4a3bb20b55bd93a98c66d6d3a6bdfd21395d60e8800623dca14a239fa1966b",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/data/AGENTS.md",
+      "before_sha256": null,
+      "after_sha256": "9ef627933cbe7fc5301d72bb607729c78d9b1d8b9e3e79f48ffa82c3e57d5c1b",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/data/neo4j.md",
+      "before_sha256": null,
+      "after_sha256": "dd0ca9228ffc936bc0356e967bdb112ce834f31cffcee2595abba48eebaae900",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/data/postgres.md",
+      "before_sha256": null,
+      "after_sha256": "74bf5645f8f3f4ff2ebb05976990ed49e84f20237072032eca7f2687c0c2511e",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/data/rag-and-opensearch.md",
+      "before_sha256": null,
+      "after_sha256": "f1299fc94fc06e384a13f1a0867ab65932d86f1c5b42a5ec32c2f18a459edcaf",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/development/AGENTS.md",
+      "before_sha256": null,
+      "after_sha256": "076536346402c53ff263084f91bec3dd1146bcd3b2a85d97fcc6f30ae1fcc281",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/development/backend.md",
+      "before_sha256": null,
+      "after_sha256": "2332500435d41366cb2b4eb55efbe7b12b59e00dadae5efaad941d0609d59658",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/development/frontend.md",
+      "before_sha256": null,
+      "after_sha256": "151fb749a9512ed166b62cd0167f9c280a1959724d60f36c359e040f93587eb8",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/environment-examples/.env.example",
+      "before_sha256": null,
+      "after_sha256": "ac3cd5eb3e066161a92018396cf53ca2604e706dde0cb98dc051a58520844849",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/environment-examples/README.md",
+      "before_sha256": null,
+      "after_sha256": "b1c3f06fb539c5c3e300c6682eeb63e81527fa71deb063de2854f6c8690f8dc7",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/quality/verification-and-evaluation.md",
+      "before_sha256": null,
+      "after_sha256": "fdb128d3eefb55e131bf3f86ee760930379677333a2249fb36ae89d9affc738c",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/reference/glossary-and-source-map.md",
+      "before_sha256": null,
+      "after_sha256": "dcd706265be0427e1c6fd864c595c5108c63e82439858e146f08d3c3d2391434",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/roadmap/future-platform.md",
+      "before_sha256": null,
+      "after_sha256": "2da8b7bdce1bbe02ae8ca3c98658a7f45b4ae458d41f608471106ed651599f87",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/setup-instructions/01-prerequisites-and-ca.md",
+      "before_sha256": null,
+      "after_sha256": "e7753f287966222b3c4a398b7de29023fb1acb681a1833db587dd325703e4983",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/setup-instructions/02-configuration.md",
+      "before_sha256": null,
+      "after_sha256": "707a60edfeaa4e1a194f6749fcc0c05807a354a93b7ac70d2c97f3ec6cfb2f8c",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/setup-instructions/03-company-containers-and-databases.md",
+      "before_sha256": null,
+      "after_sha256": "642dde236256f60e30ff16bedeb4c48527af32c217a7ee85d56794d30919d1a5",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/setup-instructions/04-temporary-docling.md",
+      "before_sha256": null,
+      "after_sha256": "88191935737b2f69d8ce182fd45826f18cebd5ce9e00e74316d6c6dc59fc464f",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/setup-instructions/05-opensearch.md",
+      "before_sha256": null,
+      "after_sha256": "d31514f48f0cba65c126cb70e3a87cee091e322e069c224a82b23108f2971c5a",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/setup-instructions/06-testing-and-first-use.md",
+      "before_sha256": null,
+      "after_sha256": "faa1776cab5fb1bae3cd062461c72ceafb84d2a8c2bf0e6b9105aea14b3106c2",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/setup-instructions/07-recovery-and-maintenance.md",
+      "before_sha256": null,
+      "after_sha256": "a840aaf52087513e567287bdfa717981694989f47956bdcb46cf80de57ad19ea",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/setup-instructions/08-local-development.md",
+      "before_sha256": null,
+      "after_sha256": "6f742797033e8153fdff07f17f194e766283ccba9ab1afc07849c82a300e4f2b",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/setup-instructions/09-setup-history.md",
+      "before_sha256": null,
+      "after_sha256": "7c6dbd615792fa2d721aed527e7cf1c684d5f7104ae67bed09a462013e3af32e",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/setup-instructions/AGENTS.md",
+      "before_sha256": null,
+      "after_sha256": "05ef2f1a444998ea220f73179adcefefb13fde99977a9b94f1d34b12d8ed7eb3",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/setup-instructions/README.md",
+      "before_sha256": null,
+      "after_sha256": "e3b18a6ce66f7ba7c30415c44ff9e77defa8b6c817650807b2b26a1821ed23d0",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/environment-examples/backend/.env.example",
+      "before_sha256": null,
+      "after_sha256": "52b42e56537ed814d0fb415954156e2eb182f4aa5d5e95589f43e8f9f6d20605",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/environment-examples/frontend/.env.example",
+      "before_sha256": null,
+      "after_sha256": "2c53e6db950fcf9e7ffa9ebc3f124ad7a6ed836fc235db559ce6f7a6d7152239",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/environment-examples/scripts/company/docling_runtime/runtime.env.example",
+      "before_sha256": null,
+      "after_sha256": "99e03d19e98ad9bf7ed303f173de81e1415e77406f3f5a20acf29671e9fe7270",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "handover/environment-examples/infra/sql/postgres.env.example",
+      "before_sha256": null,
+      "after_sha256": "ea0d63704bd8ea79238292e7f8f093726ed4968cd2c0df4957663389a6b3bc14",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "frontend/src/AGENTS.md",
+      "before_sha256": null,
+      "after_sha256": "6d3c61a4999962f788a391c69da6d1591ea211a083c6c9a78fad5442518b4a61",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "frontend/src/api/AGENTS.md",
+      "before_sha256": null,
+      "after_sha256": "4d4244fdcaa510a3ac4a13e51a394e531f78f24a2198896f1b4e8082178c031c",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "frontend/src/components/AGENTS.md",
+      "before_sha256": null,
+      "after_sha256": "2b6c03352e1c8bb015967157e9e148449f853b2ce9ce26f9d5ffac47bbae9aa5",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "frontend/src/graph/AGENTS.md",
+      "before_sha256": null,
+      "after_sha256": "732de26a88af0177efb0f393739deafef5e7adb9bb37c45018568d3067898867",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "frontend/src/hooks/AGENTS.md",
+      "before_sha256": null,
+      "after_sha256": "f4a62d27339c2e94b2af9ecb625a6c87ef310c8a4ef7bd545bbe5e90e6734a8f",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "frontend/src/hooks/useGraphChat.ts",
+      "before_sha256": "cc6add058f7f21fa83952d5fbfdd6e5a7a313a8536a6421b96cd7188ef7f623f",
+      "after_sha256": "e6a1e6d0b0d1f40f54da48007f687dafccb9cf4188fcda27ed7d14f1e5ef6c49",
+      "origin": "company_chat_continuity_r1_2026-11-02"
+    },
+    {
+      "path": "frontend/src/styles/import-preview.css",
+      "before_sha256": "183155374d5ebb7b3127a2f1830dd8f851038e99736268536b8a3468d1eb82e7",
+      "after_sha256": "e44c21d37f128fe6a4e45be6c07226b07a6bb5290569975c5707204f59c0c526",
+      "origin": "company_csv_import_preview_pagination_r1_2026-10-20"
+    },
+    {
+      "path": "frontend/src/components/import/ImportPreview.tsx",
+      "before_sha256": "eab8de4320b3fe520bd53cad5711b29ccbc8b714f3f089e3eb60c81c61358562",
+      "after_sha256": "a1a7ffb501855cb10519e6f784a3cc339bdb742d71e49ff3ac0ffde5489c2264",
+      "origin": "company_csv_import_preview_pagination_r1_2026-10-20"
+    },
+    {
+      "path": "frontend/src/components/import/importPreviewPagination.ts",
+      "before_sha256": "69609230051bef4dea29410d00b8e1f7847579c655abf0dc0e072aa3c1f804e5",
+      "after_sha256": "65c899ba8fd8e83427d8bcac1244f0af3586dec8d27456a07d43eceee51da0c0",
+      "origin": "company_csv_import_preview_pagination_r1_2026-10-20"
+    },
+    {
+      "path": "docs/ai/AGENTS.md",
+      "before_sha256": null,
+      "after_sha256": "98b6b49fa351b18f5a1f16a6a008bbb787a0e4c5efbd1c15cd933c3e20450a1c",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "docs/app/AGENTS.md",
+      "before_sha256": null,
+      "after_sha256": "9147b8384b23ddd81dc46279f5ebf188e6dce9b8f83cc84f3d06d05b8afaaad4",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "docs/architecture/AGENTS.md",
+      "before_sha256": null,
+      "after_sha256": "80628e1fa0510cffac62556db4b207d4f95fc229bc4c9c1cdd934128a403c0d2",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "docs/company-context/AGENTS.md",
+      "before_sha256": null,
+      "after_sha256": "bf48fff92fc801d99fe697f43d4abca2fdd57f7c26ed8a37f6cd40a147a15fb0",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "docs/database/AGENTS.md",
+      "before_sha256": null,
+      "after_sha256": "8a4e1a4dad137210ffe68487156c30bdb3e8077af1a709d31bc25f6bdab2f0b3",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "backend/app/AGENTS.md",
+      "before_sha256": "9c9a322598b7f6d64cf306bdedd80ac8cb5227852386a09f19b5f167388c2603",
+      "after_sha256": "91990af2e61d0f6b0721ff19091d0893bf79dc6aaf2a261c5deb503ab41bb8e5",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "backend/app/main.py",
+      "before_sha256": "b22a476f9718235d865e45a4855a757145f3a484ae9265e216f030abe8249ae2",
+      "after_sha256": "888974e831fadb8de7d917fa4ec180177de30c220d61ea30b8d7000a393cff28",
+      "origin": "company_shared_knowledge_search_r23_2026-10-19"
+    },
+    {
+      "path": "backend/migrations/20261014_evidence_chunk_parents.sql",
+      "before_sha256": null,
+      "after_sha256": "a6e109f6be9ebe316b0adb66f09fe76aaddd2c3d6d5368b44416b0549afb2319",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "backend/migrations/AGENTS.md",
+      "before_sha256": null,
+      "after_sha256": "1150b8957a4a20b740e453be8531cde47ab55f9cae72d316d38aab99efa877f2",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "backend/migrations/README.md",
+      "before_sha256": "029238a7d528c745a11624e878cc20bc67c67a675e7651b7a4e6799eed3a2986",
+      "after_sha256": "13b519db6d4ea0af974654299e83eafe0e42d892dbb93348e177d9ee49df1cb2",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "backend/tests/test_ai_agent_pipeline.py",
+      "before_sha256": "fec75c1a5ce087c9538dd6ce454424bbe6c1240d49d9c0510e0332d49bfa511f",
+      "after_sha256": "1ff27bcce6974a61c7bb5d9a9bb3dd7075dfb7341f323c9f63846dd5c7389a8d",
+      "origin": "snapshot test reconciliation"
+    },
+    {
+      "path": "backend/tests/test_evidence_v4_retrieval.py",
+      "before_sha256": null,
+      "after_sha256": "48119b34ce1a046886c3ecfeb0039ec8a9537e8a44703e77cb4386c905e94814",
+      "origin": "snapshot test reconciliation"
+    },
+    {
+      "path": "backend/tests/test_graph_chat_service.py",
+      "before_sha256": "c3cf0c6d6842dc9a3a77e45e9227734cf603c75660cd5fc8c7bb5e9d1a4f0a73",
+      "after_sha256": "1dc6f730ceb1e3bbc62655e95c5f3cd4db4fc568b3684803263a7073cffca318",
+      "origin": "snapshot test reconciliation"
+    },
+    {
+      "path": "backend/tests/test_ingestion_pipeline.py",
+      "before_sha256": "7e06ab83f8a045e8205751046f08530f7ae05b546f3e5782ff84a7442a55cce6",
+      "after_sha256": "b09d68823afb72a6f5f910e8b569ac3ea6a4d88ddd9f92ef030d54fe27e9cf3a",
+      "origin": "snapshot test reconciliation"
+    },
+    {
+      "path": "backend/tests/test_opensearch_evidence_trial.py",
+      "before_sha256": null,
+      "after_sha256": "07de1a8d21a11e37b2e0e2b830bcf3644930efaa21417f0818db9c9721b5ac7e",
+      "origin": "snapshot test reconciliation"
+    },
+    {
+      "path": "backend/tests/test_shared_knowledge_search.py",
+      "before_sha256": null,
+      "after_sha256": "654de158ffd3ae834aa6a7374a96abf5d7ad02e1a1a91cffb62cbeb6e1935067",
+      "origin": "snapshot test reconciliation"
+    },
+    {
+      "path": "backend/app/api/AGENTS.md",
+      "before_sha256": null,
+      "after_sha256": "64a3d533a0ede0bc6d80b63c1866640da25e29ee53b78e061998728c4477e6be",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "backend/app/api/knowledge_routes.py",
+      "before_sha256": null,
+      "after_sha256": "f546b864a931a0dbe0ba9e6757c72ed24f4b5958e42b6ca57e382d09211fe96d",
+      "origin": "company_shared_knowledge_search_r23_2026-10-19"
+    },
+    {
+      "path": "backend/app/core/config.py",
+      "before_sha256": "9b9780514d72197f309120e879674f34d059c68e9a4a93aaf8dbeb834864422d",
+      "after_sha256": "957d0c136be4d59a96db05cd0dc43b211a14b7a4a6729a47882d21d2d739b3b0",
+      "origin": "company_evidence_v4_retrieval_r32_2026-11-03"
+    },
+    {
+      "path": "backend/app/repositories/AGENTS.md",
+      "before_sha256": null,
+      "after_sha256": "a69c0c53d38f1d73a9248b29dd032ce3577ca0e23cf5ebd2c2d0c503ada92972",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "backend/app/repositories/evidence_repository.py",
+      "before_sha256": "96fd935b6e705ecf38f8bee756eca0057e3531e1bb9e0fa28ee723b4566f63e5",
+      "after_sha256": "23221992e55a246886f07253f7c2f451a4ab5b708f2bcf05bf1b7b4aeb1483fa",
+      "origin": "company_evidence_document_review_r31_2026-10-29"
+    },
+    {
+      "path": "backend/app/repositories/long_term_memory_repository.py",
+      "before_sha256": "281b17e78af1842dc9f94f4cf42e6b696c6c2490200e44a3a9da6c55f2c20307",
+      "after_sha256": "ccd6b3eba8376bda40932ceb301470c4459c862caf33cef3dd2b69474630ce32",
+      "origin": "company_shared_knowledge_search_r23_2026-10-19"
+    },
+    {
+      "path": "backend/app/repositories/operational_data_repository.py",
+      "before_sha256": null,
+      "after_sha256": "33c9a2b25c0df1c2cfeb7dbecff225793e39eb2cc807cf676632a4747ee2ba1b",
+      "origin": "company_ai_agent_tool_orchestration_r6_2026-10-13"
+    },
+    {
+      "path": "backend/app/services/AGENTS.md",
+      "before_sha256": null,
+      "after_sha256": "2ce237e85f687d18bf69cf0350a4e49eabe51cd3cb390d7ce42f88ebcb3d8b7a",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "backend/app/services/ai_agent/AGENTS.md",
+      "before_sha256": null,
+      "after_sha256": "4eb984e3679ac39079b6e9f2c46fd3ff9b7605599df8410a7072eda99b9ee75b",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "backend/app/services/ai_agent/knowledge_intent.py",
+      "before_sha256": null,
+      "after_sha256": "465421cc7a6efa3bd9de2647c5e23f4bb354f7a6bf4bf7d343b27287a46557d0",
+      "origin": "company_shared_knowledge_search_r23_2026-10-19"
+    },
+    {
+      "path": "backend/app/services/ai_agent/run_context.py",
+      "before_sha256": "3c2ea8d82c026704a0b370112686e5d4dc15201717ce20ad75b69a5092c5bc8d",
+      "after_sha256": "55de80a1d90f6f8673018f555c3eff6b3059e9a5334a5e75ec397c874f672a19",
+      "origin": "company_ai_agent_tool_orchestration_r6_2026-10-13"
+    },
+    {
+      "path": "backend/app/services/ai_agent/tool_execution_guard.py",
+      "before_sha256": "7d0d528204cd8647aa39504547639c810e356d02a0d583ccac5aff2a475e8403",
+      "after_sha256": "62468757aebf86075449a51f78b0afabbebe603196d8675a1e43c381c4adb214",
+      "origin": "company_ai_agent_tool_orchestration_r6_2026-10-13"
+    },
+    {
+      "path": "backend/app/services/ai_model/ai_clients.py",
+      "before_sha256": "ff84afdc6b060d52787c4eb660aaf89edca94de5ccdf3a7695d76d1fafe14d3a",
+      "after_sha256": "b433108a4611e77b1fadfe17617b0340e7eb0c83f67b461b2d4f2e9364c2465b",
+      "origin": "company_evidence_rag_ai_judge_r27_2026-10-22"
+    },
+    {
+      "path": "backend/app/services/evidence/AGENTS.md",
+      "before_sha256": null,
+      "after_sha256": "9233263facea09c61e1a3cb764c6c4debff4e3bfc22a7c55960179397d7628ef",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "backend/app/services/evidence/chunk_hierarchy.py",
+      "before_sha256": null,
+      "after_sha256": "beff660561f7fc16968be9da0203bbdac5f70bb6d433b4761de41c5dc8e3667a",
+      "origin": "company_evidence_opensearch_single_compose_r22_2026-10-16"
+    },
+    {
+      "path": "backend/app/services/evidence/content_quality.py",
+      "before_sha256": "637d915eff50e8a735b6a2dd8d89c33c44cbc3acc2b6201c75654147fbdf2374",
+      "after_sha256": "845d7c2567d0e59f77182fc64bb619e5c2641e5f569167923e697e9304909624",
+      "origin": "company_evidence_content_quality_r29_2026-10-22"
+    },
+    {
+      "path": "backend/app/services/evidence/context.py",
+      "before_sha256": null,
+      "after_sha256": "70c2f2f6a47e2269a09161e53e658cfe43868a5044dbcec8e7fee550bcd575cc",
+      "origin": "company_evidence_opensearch_single_compose_r22_2026-10-16"
+    },
+    {
+      "path": "backend/app/services/evidence/document_processor.py",
+      "before_sha256": "b60192463b4a10b291a28c9fa3381f6ea04885d5c97b299fa56acdd1d5bc4d46",
+      "after_sha256": "a2e78bd947024f1d63a45d69c4078cda25d6f083cfd199ac891307603715f96c",
+      "origin": "company_evidence_content_quality_r29_2026-10-22"
+    },
+    {
+      "path": "backend/app/services/evidence/opensearch_backfill.py",
+      "before_sha256": null,
+      "after_sha256": "992016e79600b2233a621a1f1c63bf3c9d47debe0bf7b995a0366cfbb021280f",
+      "origin": "company_evidence_opensearch_single_compose_r22_2026-10-16"
+    },
+    {
+      "path": "backend/app/services/evidence/opensearch_trial.py",
+      "before_sha256": null,
+      "after_sha256": "f36b52bfefa9ca3f043cea0e0370a03b09cc39cecf268c56c636aeefc514b8a9",
+      "origin": "company_evidence_opensearch_single_compose_r22_2026-10-16"
+    },
+    {
+      "path": "backend/app/services/evidence/parent_backfill.py",
+      "before_sha256": null,
+      "after_sha256": "4edefdee64b3563a9742062a0221d5532ca3fca5cc0309b2dc377d3e3929c79d",
+      "origin": "company_evidence_opensearch_single_compose_r22_2026-10-16"
+    },
+    {
+      "path": "backend/app/services/evidence/reranking.py",
+      "before_sha256": null,
+      "after_sha256": "458a2687e45304e0ba4a74903ef0a9c87082bd05b0a1271a0de8756b90b5823c",
+      "origin": "company_evidence_v4_retrieval_r32_2026-11-03"
+    },
+    {
+      "path": "backend/app/services/evidence/retrieval.py",
+      "before_sha256": "44980cae7b3bdc6143e2104cf7a8f253df2d648159349a9beffce228f8cc4c33",
+      "after_sha256": "daaed95a214d1134f4b89ed1c79a43f13e1e7ecac08b903f75b68a0f73857803",
+      "origin": "company_evidence_v4_retrieval_r32_2026-11-03"
+    },
+    {
+      "path": "backend/app/services/evidence/retrieval_intent.py",
+      "before_sha256": null,
+      "after_sha256": "d9a78363bf646bbeb1a579fc925da0b13a9c1cc27538b5c3050c4da257752fd7",
+      "origin": "company_evidence_v4_retrieval_r32_2026-11-03"
+    },
+    {
+      "path": "backend/app/services/evidence/service.py",
+      "before_sha256": "86fb839758d8c58875a3e29cace45a12e34581b85e8c51d8fcdd46e4723a52d5",
+      "after_sha256": "a77551cf542e6edb6d2754e145f303a39dc239d4c542de7c46044a9d96c60749",
+      "origin": "company_evidence_document_review_r31_2026-10-29"
+    },
+    {
+      "path": "backend/app/services/evidence/__init__.py",
+      "before_sha256": "e8455309ac83ad4f1a1a6219631c9137b72cc74fcddd70500c796e43b8fbcdef",
+      "after_sha256": "e7cbd6ac6814b3083a93ec4abafd5a0c2fd09873bb41826082e2d9b27da69e04",
+      "origin": "company_shared_knowledge_search_hotfix_r24_2026-10-19"
+    },
+    {
+      "path": "backend/app/services/graph/graph_chat_support.py",
+      "before_sha256": "41fc6c5e83c1f47cfe65cd69916b0e91adc4ab81365b680844eadbfeb642a91f",
+      "after_sha256": "88e2b7dab6ab31b08e12c726034abd12f026b5d6ef44e203783e93e022e0aed4",
+      "origin": "company_ai_agent_tool_orchestration_r6_2026-10-13"
+    },
+    {
+      "path": "backend/app/services/graph_chat/intent_routing.py",
+      "before_sha256": "429a1754716c187159a20c333672f9ee3e85744c47250307d650fe534c97c25e",
+      "after_sha256": "6d79bfdc4eea6e8d2bc7ccb67c4be26e29de29c5931a3ad670120c23c2f9b619",
+      "origin": "company_ai_agent_tool_orchestration_r5_2026-10-05"
+    },
+    {
+      "path": "backend/app/services/knowledge/service.py",
+      "before_sha256": null,
+      "after_sha256": "f6cbe61cedb9951d06a7f466b78da85385e6500fba687df68b8553d75550441c",
+      "origin": "company_shared_knowledge_search_r23_2026-10-19"
+    },
+    {
+      "path": "backend/app/services/knowledge/__init__.py",
+      "before_sha256": null,
+      "after_sha256": "3dc463eaf10f7e20f1fdd85dbe4c38ebbdd13a3cc5564e1656925cf75be17acf",
+      "origin": "company_shared_knowledge_search_r23_2026-10-19"
+    },
+    {
+      "path": "backend/app/services/memory/AGENTS.md",
+      "before_sha256": null,
+      "after_sha256": "18527eba0519e56112e447ff4f63a32488e7ef6c9f5c7a1ffbf2e0e5ee1cc35e",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "backend/app/services/memory/coordinator.py",
+      "before_sha256": "f24993c320a9fa4104bec2f49be5dc28d6e4a7800ec43d797a1516df041a32ee",
+      "after_sha256": "8e5c47f3b8098e5f540e7c622812f7335e850bff73e13dc30ecf00cbdfe289ad",
+      "origin": "company_chat_continuity_r3_2026-11-02"
+    },
+    {
+      "path": "backend/app/services/memory/tool_trace.py",
+      "before_sha256": "311f49d10668bfd672f562dd79fc697a8636660986d4b7337ff4d4fb3fba4231",
+      "after_sha256": "5b5e285a24c8869d33c66d56e47d831f17c485b497a4cc1361e675f223225e61",
+      "origin": "company_ai_agent_tool_orchestration_r6_2026-10-13"
+    },
+    {
+      "path": "backend/app/services/operational_data/catalog.py",
+      "before_sha256": null,
+      "after_sha256": "2f3d5d3daa14bf5cb4af090e6ecd609a6793a8b449bae525d0936f3756e754c2",
+      "origin": "company_ai_agent_tool_orchestration_r6_2026-10-13"
+    },
+    {
+      "path": "backend/app/services/operational_data/schemas.py",
+      "before_sha256": null,
+      "after_sha256": "956af6cb048b96a6c0683299bad1a2d50c7ed51beff6642d362ca5e075381e0d",
+      "origin": "company_ai_agent_tool_orchestration_r6_2026-10-13"
+    },
+    {
+      "path": "backend/app/services/operational_data/service.py",
+      "before_sha256": null,
+      "after_sha256": "f89f6e6cdda94e85deda34eaf4a8e97ee0c99f240da1461d050030bade7a5d56",
+      "origin": "company_ai_agent_tool_orchestration_r6_2026-10-13"
+    },
+    {
+      "path": "backend/app/services/operational_data/__init__.py",
+      "before_sha256": null,
+      "after_sha256": "5daa7fbcd12407c640be02fd562cffe338118e8bc82ccb2e0052dbd2b34d529b",
+      "origin": "company_ai_agent_tool_orchestration_r6_2026-10-13"
+    },
+    {
+      "path": "backend/app/services/shared/constants.py",
+      "before_sha256": "8dce30eda3bc9f3a4056b71b6d0ba95d7f63b82e79632ecc918fb3125e405e87",
+      "after_sha256": "13e881e43095876b0589c9d30ca33ad38dafbefb6932ed5c99103ecb13048a59",
+      "origin": "company_ai_agent_tool_orchestration_r6_2026-10-13"
+    },
+    {
+      "path": "backend/app/services/memory/long_term/opensearch_backfill.py",
+      "before_sha256": null,
+      "after_sha256": "b8f9b8bcfbd5c11829066684ec6580798926d049ec7a705d07cef41b27a9adf9",
+      "origin": "company_shared_knowledge_search_r23_2026-10-19"
+    },
+    {
+      "path": "backend/app/services/memory/long_term/search_projection.py",
+      "before_sha256": null,
+      "after_sha256": "a7c49176c9b891c7696fed308bc5e5a9f954e1067227d5e1b0ed3b371dd6f262",
+      "origin": "company_shared_knowledge_search_r23_2026-10-19"
+    },
+    {
+      "path": "backend/app/services/memory/long_term/service.py",
+      "before_sha256": "6ddf7d685eed8eda8069b0f6a5c02c3e8cc757e6b7bbcfd32a4c390fec1a2678",
+      "after_sha256": "4733eda0efe0bce654a7a74e2c44f5f436dafefe3d568c22b94a614de5b54404",
+      "origin": "company_shared_knowledge_search_r23_2026-10-19"
+    },
+    {
+      "path": "backend/app/services/memory/short_term/session_memory.py",
+      "before_sha256": "c94319f623fc1644c6986488be40f606fa316f10276e228b2371644471c2360f",
+      "after_sha256": "ec9f12292d4a326c06749f9c246196871e43233103b68e20ce977043078ea191",
+      "origin": "company_chat_continuity_r1_2026-11-02"
+    },
+    {
+      "path": "backend/app/services/graph_chat/chat_service/routing.py",
+      "before_sha256": "a6f57e4c2b7bdd29ea67b39c4e12f5cadfb7e3a9d2e5239725ca1b3c6d80da07",
+      "after_sha256": "f671005960b9411b316fa4d61d7915e32f7e1a1ae9366a38ce20a89cb7570e0d",
+      "origin": "company_ai_agent_tool_orchestration_r6_2026-10-13"
+    },
+    {
+      "path": "backend/app/services/graph_chat/chat_service/service.py",
+      "before_sha256": "393a89d0dd2c3d457997ff9022969cf1e1c53be8f9dadc4c9ff1df280a9231a1",
+      "after_sha256": "c9b8b69275e3367b12e163d4bb0b9e2feb581bb2bbd1fc0af50655aa880e8add",
+      "origin": "company_chat_continuity_r3_2026-11-02"
+    },
+    {
+      "path": "backend/app/services/evidence/conversion/normalizer.py",
+      "before_sha256": "4356eecc8abe11db766cb0173f33a33c62d2c45d402595cd70bc8b2bdad11eca",
+      "after_sha256": "e792f18be35d88490c42caa6e5b944ef6d9e875f9df8b323e9671af036a45198",
+      "origin": "company_evidence_content_quality_r29_2026-10-22"
+    },
+    {
+      "path": "backend/app/services/ai_agent/langgraph_workflow/edges.py",
+      "before_sha256": "43b596315cdea99fa89df77ed991edc85804fd346cb833047795260537942820",
+      "after_sha256": "f0ac24def3faf2f4d3912524d766287073ddda89ed1a95ed9c187dc289e30a92",
+      "origin": "company_shared_knowledge_search_r23_2026-10-19"
+    },
+    {
+      "path": "backend/app/services/ai_agent/langgraph_workflow/nodes.py",
+      "before_sha256": "bbbf2064d67598d32aff5e4bd5ce3dcfbc02b9b758379ebec1527d0e76693cc3",
+      "after_sha256": "345d913cb4b4651afc6900ed9a6e3b9173b43205cb8283725e060ba6596d49bd",
+      "origin": "company_shared_knowledge_search_r23_2026-10-19"
+    },
+    {
+      "path": "backend/app/services/ai_agent/langgraph_workflow/workflow.py",
+      "before_sha256": "dc785471ad50b2d8a3f2e5a8f2276731a8bf278fb685809d506c479c50cfd1ba",
+      "after_sha256": "059116b7931386d970a0293452e835ccd769c26fc418138e7096ed9d6069da21",
+      "origin": "company_shared_knowledge_search_r23_2026-10-19"
+    },
+    {
+      "path": "backend/app/services/ai_agent/tools/dependency_graph.py",
+      "before_sha256": "b2f650a9b40d2e38ba016ca0d2dcb6a1976c0aaf6ffe23976b03c759bfc0874a",
+      "after_sha256": "735764a4d09adf8e5d7e01a0b2c695294c26fb2d04f0e805638622ad1e543ce3",
+      "origin": "company_ai_agent_tool_orchestration_r6_2026-10-13"
+    },
+    {
+      "path": "backend/app/services/ai_agent/tools/evidence_search.py",
+      "before_sha256": "9f780fdb63747588291bd951019fd4871abc4b1c99f76d8c3dc0ff057140ac28",
+      "after_sha256": "30b62ae9e1bd0c45d2d596f1d4cbdd1941f677adebd7cd7be05231bc8e907338",
+      "origin": "company_evidence_opensearch_single_compose_r22_2026-10-16"
+    },
+    {
+      "path": "backend/app/services/ai_agent/tools/knowledge_search.py",
+      "before_sha256": null,
+      "after_sha256": "ccd2d4fc8245770cd4a5a1ae243bf59b29b05197b32935af30a9c0eacd0e0cd2",
+      "origin": "company_shared_knowledge_search_r23_2026-10-19"
+    },
+    {
+      "path": "backend/app/services/ai_agent/tools/long_term_memory.py",
+      "before_sha256": "a89d9df9ce8d054534b541c19d45f6f5801f0e68e29b7663f74bb0030814e21c",
+      "after_sha256": "6194d29b875c5b5e3a948edba6cc18379680859bcaa2695fd304081ba43e42d4",
+      "origin": "company_ai_agent_tool_orchestration_r6_2026-10-13"
+    },
+    {
+      "path": "backend/app/services/ai_agent/tools/operational_data.py",
+      "before_sha256": "d7faa3c6a2c930514a1aaf00feaab287c40eba40e5a9371e31100b75b5436158",
+      "after_sha256": "0e8cce4acad237a860848e9ef49eeeb26fdd07023a2021ab54db650060d51109",
+      "origin": "company_ai_agent_tool_orchestration_r6_2026-10-13"
+    },
+    {
+      "path": "backend/app/services/ai_agent/tools/operational_data_schemas.py",
+      "before_sha256": "ef461e05530ebc63f9d354edc9cec8f8d1abee5b129ba300315c226eb030dcc7",
+      "after_sha256": "9497c617d24a05b9d5f7a9d9953ffc3278100011756a683d9f7cb751933685c7",
+      "origin": "company_ai_agent_tool_orchestration_r6_2026-10-13"
+    },
+    {
+      "path": "backend/app/services/ai_agent/tools/tool_metadata.py",
+      "before_sha256": "08a9307a5700cd0bd0d8ff217061f7a21bd0f086551c9abc305a8e0f88326361",
+      "after_sha256": "5e69a0a44464617c8c11d2e05d6a70000808dc0de4d46e8a9e1fa65be53badf3",
+      "origin": "company_shared_knowledge_search_r23_2026-10-19"
+    },
+    {
+      "path": "backend/app/evaluation_test/evidence_rag/cases.py",
+      "before_sha256": "fb8f2e72ed0991edca488bb738610fff254eee2b02a5a4affb2ff87c6972801b",
+      "after_sha256": "8520fc6d669909c100de0167ae018d8872cf0e8c4a999c58048121639044fbf5",
+      "origin": "company_evidence_rag_ai_judge_r27_2026-10-22"
+    },
+    {
+      "path": "backend/app/evaluation_test/evidence_rag/diagnostics.py",
+      "before_sha256": "2d0f000c945dba3c0147c7f0382f277e88276455eb5f403b218b2872a0104b45",
+      "after_sha256": "0d7fc22e4e3a557a1a64036ed4402343a515d2193af16c85440669a64ba929ce",
+      "origin": "company_evidence_rag_compact_report_r26_2026-10-21"
+    },
+    {
+      "path": "backend/app/evaluation_test/evidence_rag/retrieval.py",
+      "before_sha256": "f0f473594ffffe8411e245dcc04225fb305f495c44e9bed2014fc93452258d31",
+      "after_sha256": "1392c1080cbcfae0e6529cd3b56974f6c032a0df9d2d201fb887d8c11a942666",
+      "origin": "company_evidence_rag_answer_hit_r25_2026-10-20"
+    },
+    {
+      "path": "backend/app/evaluation_test/evidence_rag/scoring.py",
+      "before_sha256": "13ee1f26099939f0300d1e12a36bdb10c637ca9a062f3eee175698d60183209e",
+      "after_sha256": "cd167c6505a754fc028058dc34383b505ca17f98e759f225531165f29eaae380",
+      "origin": "company_evidence_rag_ai_judge_r27_2026-10-22"
+    },
+    {
+      "path": "backend/app/evaluation_test/evidence_rag/relevance/contract.py",
+      "before_sha256": "27c53e31267cce61893392801386c6dca840bd9a8b428078f618937ae32439d0",
+      "after_sha256": "2c84677cdb6aa5809b40f1c899d580ebbedd4c4216690fc04e42704050a1ed2a",
+      "origin": "company_evidence_rag_compact_judge_r28_2026-10-22"
+    },
+    {
+      "path": "backend/app/evaluation_test/evidence_rag/relevance/runtime.py",
+      "before_sha256": "f7a4aa02e5aba3569e134647f98458da4f4a16c19d22d010e2d67af8f96e59d8",
+      "after_sha256": "c291afbd2448f68a62bd33555fd98f8f513b19837c23965584aef2f08f9abd0a",
+      "origin": "company_evidence_rag_ai_judge_r27_2026-10-22"
+    },
+    {
+      "path": "backend/app/evaluation_test/evidence_rag/relevance/service.py",
+      "before_sha256": "9a4b82113cdca18eacff762d605e926f2bff13d82ebe6a46338fcf1599099378",
+      "after_sha256": "987cdf00f5c7f40d791754e11986fd699f54ab1bc79346f97a159d42837591e1",
+      "origin": "company_evidence_rag_compact_judge_r28_2026-10-22"
+    },
+    {
+      "path": "backend/app/evaluation_test/evidence_rag/relevance/__init__.py",
+      "before_sha256": "8cd599ef57659c55b9481a51f23e7f67b56555b7cb6b4b310a4ff814ce2ba381",
+      "after_sha256": "fcb0641650599f8e42850ed9e9668d9c7fcc8a015b41d9cbb8ef0361a57b55c3",
+      "origin": "company_evidence_rag_ai_judge_r27_2026-10-22"
+    },
+    {
+      "path": "backend/tests/AGENTS.md",
+      "before_sha256": null,
+      "after_sha256": "2e7b725465fd5eb2e7b22cc2e303229a6cc11d32903a27a9fe880581e78f62d8",
+      "origin": "company_handover_env_examples_r2_2026-11-02"
+    },
+    {
+      "path": "README.md",
+      "before_sha256": "4e237ae4dc075fbf7fe12ff18b62543c513d6f3e72a898bf78cb7d5d590ecf2b",
+      "after_sha256": "60d0fe3a856dd277e418e2a77b7ae58f18c0dd6fbce82bb4f0f922a1680c5587",
+      "origin": "November 3 source provenance update"
+    }
+  ],
+  "preserved_newer_snapshot_files": [
+    "backend/app/evaluation_test/evidence_rag/README.md",
+    "backend/app/evaluation_test/evidence_rag/evaluation_cases.sample.json"
+  ],
+  "notes": [
+    "Pre-September-8 packages reviewed as baseline/history; existing snapshot preserves their later corrections.",
+    "Standalone smoke kits and __zip_original alternatives are historical, not production overlays.",
+    "R11/R30 loose and ZIP versions match after LF normalization.",
+    "Linux shell wrappers and requirements normalized to LF, preserving Docling lock semantics.",
+    "Existing tests retained; three fixtures/contracts reconciled, three current offline search suites added.",
+    "Transfer packages remain unchanged.",
+    "Pre-existing frontend/dist output was preserved but not refreshed; it is not part of source reconciliation. Rebuild from the refreshed frontend source before use.",
+    "The snapshot handbook entry-point transfer-index link was rebased to the consolidated context folder."
+  ],
+  "verification": {
+    "backend": "615 passed, 9 skipped in both assembled candidate and published snapshot",
+    "frontend": "25 passed; tsc and Vite production build passed (candidate; Vite configLoader runner for sandbox compatibility)",
+    "r32_preflight": "package inventory, hashes, syntax, provider scan and installed source contracts passed",
+    "compileall": "backend app and company scripts passed"
+  }
+}

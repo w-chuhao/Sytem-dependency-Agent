@@ -68,4 +68,4 @@ Before an existing-database change, identify the target, take an approved backup
 
 The session JSON R1 patch serializes nested UUID/date values for JSONB events/state. It does not migrate the database or change SQL UUID columns. An import-cycle traceback or JSON serialization error should be fixed in code rather than by clearing tables.
 
-Further detail: [database router](../../docs/database.md), [session schema](../../docs/database/postgres-session-memory.md), [memory schema](../../docs/database/postgres-long-term-memory.md), [October 12 company correction](../../docs/company-context/current-session-2026-10-12.md).
+Further detail: [database router](../../docs/database.md), [session schema](../../docs/database/postgres-session-memory.md), [memory schema](../../docs/database/postgres-long-term-memory.md), [October 12 company correction](../../company-context/archive/sessions/current-session-2026-10-12.md).

@@ -7,15 +7,23 @@ description: Work safely with this repository's separate company/Linux Coder cod
 
 Use this skill for work that targets the separate company/Linux Coder environment, not for ordinary local Windows-only changes.
 
+Start at `company-context/README.md` and follow `company-context/AGENTS.md`.
+The consolidated hub contains `environment/` (company setup and model rules),
+`references/` (snapshot, retrieval and revision ledger), `transfers/` (packages),
+and `archive/` (sessions, raw evidence, plans, legacy artifacts and audits).
+The code snapshot is in `company-context/company_code/`; operator procedures remain in
+`handover/`. Historical archives and raw notes can contain former paths; use
+the hub's relocation map without rewriting those preservation copies.
+
 ## Meaning of “refer to company code”
 
 When the user asks to refer to company code, consult both sources before answering or changing company-targeted code:
 
-1. `company_code/` — the primary current source snapshot. Read `company_code/README.md` and then the relevant source files.
-2. `output/transfers/` — dated ZIP archives and any remaining non-duplicate source folders. Read `output/transfers/README.md`, identify the relevant archive, and inspect its README and files.
+1. `company-context/company_code/` — the primary current source snapshot. Read `company-context/company_code/README.md` and then the relevant source files.
+2. `company-context/transfers/` — dated ZIP archives and any remaining non-duplicate source folders. Read `company-context/transfers/README.md`, identify the relevant archive, and inspect its README and files. ZIP-only packages are intentional; inspect their members or extract into review staging outside the live checkout.
 
 For a company-targeted change, also read the maintained revision ledger at
-`docs/company-context/transfer-revisions.md`. It identifies the complete R-series
+`company-context/references/transfer-revisions.md`. It identifies the complete R-series
 for a change family and its currently cumulative revision.
 
 Compare file contents and dates. Transfers may be historical or additive; do not treat a ZIP as automatically newer or as a full replacement for the snapshot. If the live company checkout is available, compare it too before applying files.
@@ -30,9 +38,9 @@ them solely to fit this rule.
 
 Before generating, revising, or packaging company code:
 
-1. Find the relevant family in `docs/company-context/transfer-revisions.md`.
+1. Find the relevant family in `company-context/references/transfer-revisions.md`.
 2. Read every available revision from `R1` through the latest revision, plus
-   each archive README and the current `company_code/` counterpart.
+   each archive README and the current `company-context/company_code/` counterpart.
 3. Compare paths and contents. A later revision may be a partial overlay, not
    a replacement for all earlier code.
 4. Create the next revision number only after establishing what prior revisions
@@ -47,7 +55,7 @@ it does **not** authorize copying all earlier transfer files into the new ZIP.
 By default, a new ZIP contains only the newest production-code files, plus a
 README and preflight needed to apply those files safely. **Do not include test
 files in a transfer ZIP unless the user explicitly asks to include them.**
-Tests may still be created or updated in `company_code/` and used for local
+Tests may still be created or updated in `company-context/company_code/` and used for local
 verification; describe their availability in the transfer README rather than
 packaging them. Its README must name the earlier R revisions that the live
 checkout must already contain. Create a cumulative ZIP containing earlier
@@ -60,7 +68,7 @@ A new revision README must name every earlier R revision it incorporates or
 requires, state whether it is cumulative, and list its exact included files.
 If a package is intentionally additive, state the exact prerequisite revisions
 and never imply it is standalone. Update both the revision ledger and
-`output/transfers/README.md` whenever a new R revision is created.
+`company-context/transfers/README.md` whenever a new R revision is created.
 
 ### File-first deployment handoff
 
@@ -93,25 +101,12 @@ files the recipient must rename to `.json` before using or deploying them.
 Make preflight accept the transported `.txt` manifest, and verify the ZIP has no
 `.json` members. Keep transfer-only manifests out of `FILES_TO_COPY.txt`.
 
-The transfer README must provide concrete commands based on its actual file
-list. Use explicit staging and target variables and show both comparison and
-copy steps. A suitable Linux/Coder pattern is:
-
-```sh
-TRANSFER_DIR=/path/to/extracted-transfer
-TARGET_REPO=/home/coder/projects/cs-innovation
-
-while IFS= read -r path; do
-  diff -u "$TARGET_REPO/$path" "$TRANSFER_DIR/$path" || true
-done < "$TRANSFER_DIR/FILES_TO_COPY.txt"
-
-while IFS= read -r path; do
-  install -D -m 0644 "$TRANSFER_DIR/$path" "$TARGET_REPO/$path"
-done < "$TRANSFER_DIR/FILES_TO_COPY.txt"
-```
+Include comparison and copy instructions in the transfer README tailored to
+the package's actual files and target environment. Check for conflicting live
+edits before overwriting files.
 
 If a comparison shows newer or conflicting live edits, instruct the user to
-merge that file instead of running the copy loop unchanged. Tailor rebuild and
+merge that file instead of overwriting it. Tailor rebuild and
 verification commands to the copied files: backend/worker changes require the
 shared backend rebuild described below; frontend-only changes should rebuild
 and recreate only the frontend unless a documented dependency requires more.
@@ -123,15 +118,18 @@ company computer.
 
 ## Required context
 
-Start with `docs/company-context/README.md`. Read only the relevant focused chapter and raw note under `docs/company-context/raw/`:
+Start with `company-context/README.md`. Paths below are relative to
+`company-context/` unless explicitly prefixed with `docs/`. Read the relevant
+maintained guide first; consult dated history or original evidence when needed:
 
-- Coder/Podman, Dockerfile, Compose, TLS, volume, or deployment work: `coder-environment.md` and `raw/other_machine_environment.md`.
-- Model clients, provider migration, Qwen, GPT-OSS, MXBai, embedding dimensions, or AI settings: `ai-provider-and-models.md` and `raw/context.md`.
-- RAG quality, evidence ingestion, citations, or evaluation cases: `rag-and-evaluation.md` and `docs/future-rag-improvements.md`.
-- Snapshot provenance or current working-tree changes: `current-company-code.md` and the latest dated session note linked by the context README.
-- Transfer packaging or revision selection: `transfer-revisions.md`, then every
+- Coder/Podman, Dockerfile, Compose, TLS, volume, or deployment work: `environment/coder-environment.md` and relevant original evidence in `archive/raw/other_machine_environment.md`.
+- Model clients, provider migration, Qwen, GPT-OSS, MXBai, embedding dimensions, or AI settings: `environment/ai-provider-and-models.md` and relevant original evidence in `archive/raw/context.md`.
+- RAG quality, evidence ingestion, citations, or evaluation cases: `references/rag-and-evaluation.md` and repository-root `docs/future-rag-improvements.md`.
+- Snapshot provenance or current working-tree changes: `references/current-company-code.md` and the relevant latest dated session linked from `archive/sessions/README.md`.
+- Transfer packaging or revision selection: `references/transfer-revisions.md`, then every
   R revision in the selected family from `R1` through its latest revision.
-- Graph-chat retries, DeepSeek JSON failures, or September 7 transfers: `current-session-2026-09-07.md`. It distinguishes verified runtime code from the pending JSON-mode client replacement and records test limitations.
+- Graph-chat retries, DeepSeek JSON failures, or September 7 transfers: `archive/sessions/current-session-2026-09-07.md`. It distinguishes verified runtime code from the pending JSON-mode client replacement and records test limitations.
+- Historical design plans: `archive/plans/`; original other-machine artifacts: `archive/legacy/README.md`; folder-move and deduplication evidence: `archive/maintenance/README.md`. These are historical references, not routine setup instructions.
 
 Raw Markdown files are verbatim preservation copies. Do not simplify, overwrite, or use their historical commands as instructions without checking the current live environment.
 
@@ -155,10 +153,10 @@ Raw Markdown files are verbatim preservation copies. Do not simplify, overwrite,
 When asked to refresh company tracking:
 
 1. Confirm which source is the latest company candidate; do not assume the local working tree is current.
-2. Create or refresh `company_code/` from that source, including backend, frontend, Dockerfiles, Compose files, migrations, tests, and documentation. Exclude `.git`, `.codex`, `output`, dependency directories, caches, `.env`, and other credentials.
+2. Create or refresh `company-context/company_code/` from that source, including backend, frontend, Dockerfiles, Compose files, migrations, tests, and documentation. Exclude `.git`, `.codex`, `output`, the root `company-context/` archive hub, dependency directories, caches, `.env`, and other credentials.
 3. Update the snapshot README with date, provenance, scope, and exclusions.
-4. Preserve raw context as exact Markdown copies under `docs/company-context/raw/`; add/update concise navigation chapters rather than losing historical detail.
-5. Update `docs/company-context/current-session-YYYY-MM-DD.md` with the authority decision and relevant code-change areas.
+4. Preserve raw context as exact Markdown copies under `company-context/archive/raw/`; maintain current environment guidance under `company-context/environment/` and implementation guidance under `company-context/references/`.
+5. Update `company-context/archive/sessions/current-session-YYYY-MM-DD.md` with the authority decision and relevant code-change areas, and link it from the session index. Keep future packages under `company-context/transfers/`; do not recreate the former `notes/`, `legacy/`, or `maintenance/` roots or the old roots under `docs/` and `output/`.
 
 ## Transfer cleanup
 

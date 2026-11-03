@@ -58,8 +58,8 @@ constructs provider-neutral embeddings and the existing
 `EvidenceRetrievalService`, rather than the ingestion service or chat agent.
 `evaluate_case` calls that service once. `metrics.py` owns detailed cutoff
 metrics; `scoring.py` owns compact summary scores; `relevance/` owns optional
-judging/cache behavior. See the [current company contract](../../company_code/backend/app/evaluation_test/evidence_rag/README.md)
-and [source runner](../../company_code/backend/app/evaluation_test/evidence_rag/runner.py).
+judging/cache behavior. See the [current company contract](../../company-context/company_code/backend/app/evaluation_test/evidence_rag/README.md)
+and [source runner](../../company-context/company_code/backend/app/evaluation_test/evidence_rag/runner.py).
 
 ## What goes in the private case file
 
@@ -207,7 +207,7 @@ docker compose exec -T \
 
 To add AI precision, include `-e EVIDENCE_RAG_EVALUATION_AI_JUDGE=1` before
 `backend`. Preserve the existing private case path/scope/model configuration.
-Start with the one-case smoke procedure in the [R28 instructions](../../output/transfers/company_evidence_rag_compact_judge_r28_2026-10-22/README.md)
+Start with the one-case smoke procedure in the [R28 instructions](../../company-context/transfers/company_evidence_rag_compact_judge_r28_2026-10-22/README.md)
 before an expensive full judged run.
 
 ## How to use it when changing RAG

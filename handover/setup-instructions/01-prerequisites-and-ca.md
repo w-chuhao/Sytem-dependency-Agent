@@ -22,7 +22,7 @@ Verify it is the intended project. Notes mention both `~/projects/cs-innovation`
 
 ## 2. Establish the source baseline
 
-Compare the live files against the [revision ledger](../../docs/company-context/transfer-revisions.md) and [snapshot provenance](../../company_code/README.md). The applicable baseline includes Docling R9 with PostgreSQL 18 correction R10, AI-agent prerequisites through R6, evidence R22 and its earlier baseline, then shared search R23/R24 where required. Session JSON R1 is independent.
+Compare the live files against the [revision ledger](../../company-context/references/transfer-revisions.md) and [snapshot provenance](../../company-context/company_code/README.md). The applicable baseline includes Docling R9 with PostgreSQL 18 correction R10, AI-agent prerequisites through R6, evidence R22 and its earlier baseline, then shared search R23/R24 where required. Session JSON R1 is independent.
 
 Use a staging directory outside the live checkout when inspecting an existing transfer. Run its read-only preflight, compare the listed production files, and merge newer live changes before copying. Do not unzip an overlay over the live repository. This task does not create a new code transfer or establish that every prior overlay is installed.
 
@@ -30,7 +30,7 @@ For the current evaluator use R25-R28; quality processing is R29 and the
 stored-document refresh command is additive R30. These follow the earlier
 application baseline, not a replacement checkout. Older ZIPs were removed only
 after their extracted contents were verified; use the retained transfer folders
-and the latest R30 ZIP listed in the [transfer index](../../output/transfers/README.md).
+and the latest R30 ZIP listed in the [transfer index](../../company-context/transfers/README.md).
 
 ## 3. Verify tools, ports and capacity
 
@@ -119,4 +119,4 @@ The temporary converter installer reads current shell/pip configuration, require
 
 Company/Nexus CA trust allows approved package, image and gateway connections. The OpenSearch server's root CA is copied later from its running container and mounted at `/app/opensearch-root-ca.pem`. One does not substitute for the other. [Chapter 05](05-opensearch.md) covers that mount and the previously observed directory-versus-file failure.
 
-Source basis: [raw CA/build record](../../docs/company-context/raw/other_machine_environment.md), [current Coder context](../../docs/company-context/coder-environment.md), and [temporary installer](../../company_code/scripts/company/docling_runtime/install.py). Old MXBai text in the raw record is historical; current settings are in chapter 02.
+Source basis: [raw CA/build record](../../company-context/archive/raw/other_machine_environment.md), [current Coder context](../../company-context/environment/coder-environment.md), and [temporary installer](../../company-context/company_code/scripts/company/docling_runtime/install.py). Old MXBai text in the raw record is historical; current settings are in chapter 02.

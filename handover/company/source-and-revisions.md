@@ -6,7 +6,7 @@
 
 Use the live company checkout and runtime to establish deployed behavior. Then compare the company reference snapshot and applicable transfers. The top-level Windows development tree explains current local implementation but is not a company deployment source by default.
 
-The [snapshot README](../../company_code/README.md) records a September 1 base plus selected candidate changes through October 13 and later explanatory notes. Its `compose.yaml` has six services and lacks the later OpenSearch service; this is concrete evidence that the snapshot is not the full R22-R24 state. Do not claim it is a fresh October 19 live export.
+The [snapshot README](../../company-context/company_code/README.md) records a September 1 base plus selected candidate changes through October 13 and later explanatory notes. Its `compose.yaml` has six services and lacks the later OpenSearch service; this is concrete evidence that the snapshot is not the full R22-R24 state. Do not claim it is a fresh October 19 live export.
 
 Prepared transfers can be historical, cumulative within one family, or narrow additive overlays. Revision numbers are scoped to a family: evidence R10 and Docling R10 are different changes. A higher number in another family does not supersede unrelated code.
 
@@ -14,6 +14,8 @@ Prepared transfers can be historical, cumulative within one family, or narrow ad
 
 | Family/checkpoint | Role in the handover | Live boundary |
 | --- | --- | --- |
+| Chat-continuity R1 + R3 | Session-history/browser fixes followed by AI-selected short-term retrieval; R3 supersedes R2's regex fallback | 112 company tests on documented R5/R6 routing overlay; live model behavior, record status and rollout unverified |
+| Graph-workspace R4 | HTML saved-chat chooser over workspace R1/R2; supersedes optional R3 native-color attempt | 25 frontend tests/build and fixture-backed Chrome checks pass; company screenshot showed blank native choices, final R4 acceptance pending |
 | Evidence R5-R18 | Earlier routing/classification, retrieval and evolving evaluator baseline | Preserve required behavior; use ledger for exact dependency chain |
 | Evidence R19 | Five evaluator modules; retrieval-only report v19 | User reported a live v19 run; no proof of overall RAG quality |
 | Evidence R20/R21 | Parent/child/application search and main-Compose server implementation | Incorporated into R22; no need to apply separately when using R22 |
@@ -33,7 +35,15 @@ Prepared transfers can be historical, cumulative within one family, or narrow ad
 | Volumes/auth R2 | Cumulative replacement for R1; retained volume identity and fresh Neo4j bootstrap | Preserve subsequent Docling/OpenSearch Compose changes when merging |
 | Qwen3 schema R1 | Independent fresh-database consolidated 2560 schema | Not permission to reinitialize retained company data |
 
-The maintained [transfer ledger](../../docs/company-context/transfer-revisions.md) and [archive index](../../output/transfers/README.md) contain exact prerequisites and historical exceptions. This table is orientation, not a copy/apply order for an unknown checkout.
+The maintained [transfer ledger](../../company-context/references/transfer-revisions.md) and [archive index](../../company-context/transfers/README.md) contain exact prerequisites and historical exceptions. This table is orientation, not a copy/apply order for an unknown checkout.
+
+For the November 2 chat changes, start with the
+[session handover](../../company-context/archive/sessions/current-session-2026-11-02.md#current-transfer-selection-and-verification).
+Chat-continuity R3 and graph-workspace R3 are different families. Current selection
+is chat-continuity R1 then R3, and workspace R4 over its R1/R2 baseline. No new
+cumulative application ZIP was created. Use each package's individual file list;
+compare newer live edits and preserve other company overlays. The snapshot's R5
+policy-method gap must not be mistaken for a fully verified runtime baseline.
 
 ## Latest OpenSearch dependency chain
 
@@ -46,11 +56,11 @@ R25-R28 separately for evaluation. This documentation task creates no new
 production revision or deployment bundle.
 
 At the October 27 cleanup checkpoint, R30 was the latest retained ZIP; later
-R31 and handover ZIPs are indexed separately in output/transfers/README.md.
+R31 and handover ZIPs are indexed separately in company-context/transfers/README.md.
 All 13 removed older ZIPs were verified against retained extracted contents;
 line endings were reconciled before hash checks. Historical `.zip` names in
 the ledger remain provenance identifiers. Use the corresponding loose folders
-and [cleanup record](../../output/transfers/ZIP_CLEANUP_2026-10-27.txt).
+and [cleanup record](../../company-context/transfers/ZIP_CLEANUP_2026-10-27.txt).
 
 ## What October 19 actually established
 
@@ -78,4 +88,4 @@ Use a staging folder outside the checkout. Read the package README/preflight and
 
 At the eventual handover packaging stage, decide scope against the then-current live branch. This `handover/` folder does not replace the transfer manifest or authorize deployment.
 
-Primary records: [October 19](../../docs/company-context/current-session-2026-10-19.md), [October 16](../../docs/company-context/current-session-2026-10-16.md), [R22 README](../../output/transfers/company_evidence_opensearch_single_compose_r22_2026-10-16/README.md), [R23 README](../../output/transfers/company_shared_knowledge_search_r23_2026-10-19/README.md), [R24 README](../../output/transfers/company_shared_knowledge_search_hotfix_r24_2026-10-19/README.md).
+Primary records: [October 19](../../company-context/archive/sessions/current-session-2026-10-19.md), [October 16](../../company-context/archive/sessions/current-session-2026-10-16.md), [R22 README](../../company-context/transfers/company_evidence_opensearch_single_compose_r22_2026-10-16/README.md), [R23 README](../../company-context/transfers/company_shared_knowledge_search_r23_2026-10-19/README.md), [R24 README](../../company-context/transfers/company_shared_knowledge_search_hotfix_r24_2026-10-19/README.md).

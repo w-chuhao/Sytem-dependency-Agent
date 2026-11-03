@@ -135,7 +135,7 @@ October 20 logs now show a completed `searchKnowledge` request with document
 passages and an active memory, both retrieved through OpenSearch without fallback.
 This supersedes the October 19 retrieval uncertainty. Full corpus counts, exact
 R24 source/worker rollout and the effective memory-mapping setting remain
-unaudited. See the [current checkpoint](../../docs/company-context/current-session-2026-10-20.md).
+unaudited. See the [current checkpoint](../../company-context/archive/sessions/current-session-2026-10-20.md).
 
 During diagnosis, Lucene prefetch failed with `Operation not permitted` in
 `MappedMemoryUtils.isLoaded0`. The proposed workaround was
@@ -145,4 +145,4 @@ recreation of that service with its volume retained. A later connection-refused/
 search. Use the [runtime recovery checks](../../docs/app/opensearch-trial.md#runtime-failures-and-recovery-checks)
 if this recurs; these failures alone do not call for reingestion.
 
-Maintained commands and behavior: [OpenSearch runbook](../../docs/app/opensearch-trial.md), [R22 README](../../output/transfers/company_evidence_opensearch_single_compose_r22_2026-10-16/README.md), [R24 README](../../output/transfers/company_shared_knowledge_search_hotfix_r24_2026-10-19/README.md).
+Maintained commands and behavior: [OpenSearch runbook](../../docs/app/opensearch-trial.md), [R22 README](../../company-context/transfers/company_evidence_opensearch_single_compose_r22_2026-10-16/README.md), [R24 README](../../company-context/transfers/company_shared_knowledge_search_hotfix_r24_2026-10-19/README.md).

@@ -1,0 +1,301 @@
+# Current company code reference
+
+## November 3 snapshot reconciliation
+
+The [company snapshot](../company_code/README.md) now includes the applicable
+transfer baseline through evidence R32, AI-agent R6, chat-continuity R3,
+workspace R4, reachability R1 and the Docling/handover prerequisites. This
+supersedes earlier statements below that the snapshot lacks R5 routing,
+OpenSearch/shared search, refresh or R31's newer service/repository baseline.
+Those statements describe the snapshot at their recorded dates.
+
+The [November 3 handover](../archive/sessions/current-session-2026-11-03.md)
+records selection, test reconciliation and remaining live checks; the
+[file provenance](../archive/maintenance/snapshot-refresh-2026-11-03.json)
+records package origins and before/after hashes. This is a locally reconstructed
+candidate, not a fresh live export or verified deployment. Existing company
+model assignments, private configuration and runtime state remain unverified.
+
+R31's [manual-copy runbook](../../handover/future-changes.md#r31-manual-file-copy-update)
+preserves the newer transfer service/repository baseline, existing Docling scripts
+and private records. R30 refresh remains required for existing-source reviews.
+The snapshot remains older than the merged application baseline.
+
+## November 2 chat candidates and source authority
+
+The [latest session handover](../archive/sessions/current-session-2026-11-02.md#chat-continuity-symptom-source-findings-and-final-decision)
+records the APS follow-up regression, user decision to replace regex routing with
+AI-selected short-term retrieval, and the saved-chat screenshot/replacement.
+Current prepared files are selected edits, not a fresh company checkout export:
+
+- Chat-continuity R1 retains nested assistant-history mapping and browser session
+  restoration. R3 replaces its service/coordinator and adds model context selection
+  in `backend/app/services/graph_chat/follow_up.py`, with matching routing/agent
+  prompt updates. Context is requested before retrieval; standalone answers do
+  not receive old session context. Persistence still merges existing state.
+- Workspace R4 updates `frontend/src/components/chat/ChatSessionSelect.tsx` and
+  `frontend/src/styles/graph-workspace.css` to render HTML title buttons. It
+  supersedes the R3 native-option color fix, independent of memory revisions.
+
+The [R3 backend transfer](../transfers/company_chat_continuity_r3_2026-11-02.zip)
+requires chat-continuity R1 and the AI-agent R1–R6 baseline. The
+[R4 frontend transfer](../transfers/company_graph_chat_workspace_r4_2026-11-02.zip)
+requires workspace R1/R2. Optional intermediate overlays are superseded. The
+snapshot still lacks R5's `has_read_only_information_request` method and retains
+older routing.py; the 112-test company validation used a temporary R5/R6 overlay.
+Do not treat the entire snapshot as an already merged deployable replacement.
+Company/Windows frontend replacements match the tested R4 files; R3 backend
+selection is company-targeted, so the two backend trees are not fully equivalent.
+
+R4 build/typecheck, 25 frontend tests and fixture-backed Chrome checks passed.
+The original blank-popup screenshot is preserved in the session handover. No
+final live rollout, answer quality, browser acceptance, database deletion or
+durable-memory recovery was established. Earlier Docling evidence below is
+unchanged. No new transfer or source-code change is created by this context update.
+
+## November 2 Docling runtime evidence
+
+The [November 2 checkpoint](../archive/sessions/current-session-2026-11-02.md) records live user
+output from branch `rag-v3`: three failed document refreshes, host Docling
+stopped, and a confirmed CRLF requirements fingerprint mismatch. Python 3.12.11,
+architecture and OS match the saved record. Normalize formatting and retain the
+lock; successful recovery remains unverified. This is runtime evidence, not a
+new live-source snapshot or confirmed R31 rollout.
+
+## October 28 graph reachability candidate and live boundary
+
+User-supplied company Neo4j output shows `listAffectedSystems` running the
+old unbounded `AFFECTS*1..` path query for 20 minutes, and a separate instance
+still running after 3 hours 39 minutes. The direct `/api/graph/affected/aps`
+endpoint timed out after 20 seconds. The graph has 70 systems, 95 `AFFECTS`
+edges and six direct outgoing edges from `aps`. This establishes the slow
+query, not a proven cycle or infinite loop. See the [October 28 incident
+handover](current-session-2026-10-28.md).
+
+The targeted local `company_code/` candidate changes
+`backend/app/repositories/graph_queries.py`,
+`backend/app/repositories/neo4j_graph_repository.py` and adds
+`backend/app/repositories/graph_reachability.py`. The [independent R1
+transfer](../../company-context/transfers/company_graph_reachability_r1_2026-10-28/README.md)
+contains those three production paths. It uses a bounded edge read and
+breadth-first traversal, retains propagation and minimum-hop rules, and adds
+a 15-second server query timeout plus a 100,000-edge fail-closed limit. 25
+offline tests passed. The snapshot was not refreshed from the live
+checkout; live installation, Cypher execution and response timing are pending.
+
+## October 22 evaluator source and runtime boundary
+
+The targeted local/company evaluator reference now contains report v22 and the
+R28 compact, label-only judge. It inherits the existing client's output budget
+and keeps five-passage batches for all top ten results. R27 and R28 transfers
+were prepared; the broader snapshot has not been refreshed from the live machine.
+User-supplied company output confirms an R27-style run and one diagnostic
+truncation at the evaluator's 4,096-token override. R28 fixes that override, but
+company deployment and successful judging remain unconfirmed. Local tests:
+110 passed; company-focused tests: 116 passed; two private/live checks skip in
+each. See [October 22 handover](../archive/sessions/current-session-2026-10-22.md) for final decisions,
+private report paths, the one-case smoke check and image lifecycle guidance.
+
+## October 20 live search and local guidance
+
+The latest company chat trace successfully calls `searchKnowledge`, returns
+document passages and an active memory, and reports OpenSearch for both sources
+without fallback. CA connectivity and later availability recovery are demonstrated;
+corpus completeness, effective node settings and exact R24 source/worker rollout
+remain unaudited. See [the October 20 handover](../archive/sessions/current-session-2026-10-20.md).
+
+`company_code/AGENTS.md` is a locally prepared company-root guidance draft, pending
+the user's review before this session's packaging/deployment. No new package is
+created by this context update. This targeted documentation change is not a
+refresh of the older source snapshot from the live company checkout.
+
+## October 19 runtime evidence boundary
+
+Live logs show the OpenSearch node reaching green, `evidence-chunks-v1` later
+being created, and R23's memory-backfill import cycle. Index counts and
+successful OpenSearch-backed searches remain unverified. The prepared R24
+hotfix addresses the import cycle and missing memory-worker settings, but its
+live application is unconfirmed. The `company_code/` snapshot still has not
+been refreshed from the live checkout. See
+[the October 19 handover](../archive/sessions/current-session-2026-10-19.md) and the
+[backfill runbook](../../docs/app/opensearch-trial.md#backfill-reingestion-and-postgres-repair).
+
+## October 16 OpenSearch rollout boundary
+
+Evidence R22 is the current cumulative transfer and OpenSearch is the selected
+primary uploaded-evidence search path. The user reports that the server image
+was eventually built after an initial disk-space failure. The reference
+`company_code/` snapshot has not been refreshed from that live checkout. The
+last shared backend health request at that checkpoint could not connect. A
+later October 19 chat request returned HTTP 200, while CA mounting, effective
+OpenSearch environment, evidence-index population, and retrieval quality remain
+to be verified. See [the October 16 handover](../archive/sessions/current-session-2026-10-16.md).
+
+## October 14 live diagnosis boundary
+
+The user reports an R19 run and a separate blank browser-chat response, but
+the live checkout/image versions and final request status are still unknown.
+See [the October 14 handover](../archive/sessions/current-session-2026-10-14.md). This does not
+constitute a refresh of `company_code/` from the company machine.
+
+## October 13 evaluator state
+
+The `company_code/` evaluator is now retrieval-only report v19. The additive
+R19 transfer contains five evaluator modules and requires the existing R5–R18
+family baseline or equivalent merged code; its package integrity/preflight and
+58 focused offline tests passed. Two private/live tests skipped. This is a
+prepared source and transfer, not confirmed company deployment. The historical
+R18 owner example and the distinct live app-answer investigation are documented
+in [RAG and evaluation](rag-and-evaluation.md). Automatic Answer Hit/first
+complete-answer rank is planned; an AI relevance judge is only an optional
+later step after comparison with reviewed examples.
+
+## October 12 correction
+
+Apply the two-file R10 SQL overlay after the R9 cumulative baseline. The user's
+live retained data is PostgreSQL 18 under `18/docker`; R7–R9's PG16 replacement
+assumption was incorrect. R10 uses the Nexus-listed `0.8.6-pg18-bookworm` and
+refuses missing/ambiguous/incompatible stores before startup. See
+[October 12 handover](../archive/sessions/current-session-2026-10-12.md) for verification boundaries.
+The following October 9 status is historical.
+
+## Current progress — October 9, 2026
+
+The latest prepared handoff is **Docling R9**, a cumulative 50-file compilation
+of the R6 app setup, R7 SQL context and R8 operating corrections, requested after
+wrong-folder copies. No prior Docling ZIP must be applied first. R6 is the cumulative app
+baseline; its volume-deleting reset is superseded, and must not be run.
+
+The user plans to manually remove project containers/images to free space, keep
+all four named volumes and the existing database credentials, then rebuild and
+clear application SQL records and the Neo4j graph. This has **not been reported
+executed**. Uploaded files remain; clearing SQL makes old files unreferenced.
+No volume deletion, replacement-volume creation or automatic re-ingestion is
+part of the current setup. The original SQL Dockerfile was not recovered; the
+R7/R8 replacement and its company Nexus image availability remain unverified live.
+
+Docling is a host process under `/tmp`, accessed at `127.0.0.1:5001`; it is not
+a Compose container. One combined `compose.yaml` owns the six app/database/worker
+services. `compose.docling.yaml` is superseded. Restoring Docling after `/tmp`
+loss is separate from rebuilding images or explicitly clearing database records.
+
+Confirmed on company Coder: the earlier Torch/Docling diagnostic converts
+MD/HTML/DOCX, and the user reports the extensionless `../api/aiApi` import works.
+Locally: 21 mocked setup/clearing/deployment tests, six Linux existing-cluster
+checks, Compose contracts and R8 ZIP hashes pass. Earlier frontend builds/tests
+and basic conversion checks are recorded below. Company R8 copying, image build,
+store/password checks, clearing, migrations and end-to-end ingestion are pending;
+PDF/OCR remains unverified and requires approved weights.
+
+For exact files/commands see [the current handover](../archive/sessions/current-session-2026-10-09.md).
+The reference base remains September 1 plus targeted candidate edits; no live
+checkout refresh or deployment confirmation was received. `company_code/infra/sql`
+now contains the reconstructed R8 candidate, not recovered original files.
+
+
+September 29 adds the evidence-RAG R15 candidate. It measures top-K source
+ranking, applies reviewed standalone queries and bounded structured filters,
+and preserves the snapshot's newer multi-source memory-draft behavior. The
+additive R15 transfer requires R5–R14 and has not been confirmed live.
+
+September 28 adds the graph failure-highlighting R1 frontend candidate to
+`company_code/`. The investigated failed system now uses an explicit `down`
+state rendered in strong red, while affected systems and possible root causes
+render in amber. The transfer is
+`company_graph_failure_highlighting_r1_2026-09-28.zip`; it is source context,
+not proof of live deployment.
+
+September 15 adds the provider-neutral AI-agent orchestration R1-R3 candidate
+to `company_code/`. R1 introduces a separately configured OpenAI-compatible
+`AI_AGENT` for registered-tool selection and evidence drafting before the
+tool-free main reasoning model and verifier. R2 supplies the matched routing
+contract, full-memory/graph reasoning inputs, ten-item representative samples,
+and sanitized AI-agent diagnostics. R3 is the current compatibility overlay:
+it restores the existing frontend Summary and Results roles and the separate
+Impact Analysis Summary, Key Observations, and Recommended Next Steps
+explanation. These are source candidates, not proof of live deployment. Read
+[the September 15 handover](../archive/sessions/current-session-2026-09-15.md) and apply R1, R2,
+then R3 only after comparing the live checkout.
+
+September 14 adds the external-volume/Neo4j-authentication Compose candidate
+and replaces the active migration directories with the two consolidated 2560
+schemas. It also records R8-R14 as the latest evaluator transfer lineage. The
+`company_code/` evaluator entrypoint and README now include the R13 live-case
+path and R14 explicit Rank-1 source/score diagnostics. Compare them with the
+live checkout before deployment; the R14 source update and documentation are
+not proof that the live machine has received R14.
+
+The September 7 handover remains historical evidence for routing/parser
+failures and live model behavior. Its warning that the snapshot still used an
+older client shape has been superseded in the source snapshot by the R1-R3
+provider-neutral client/config candidate. This still does not authorize a
+blind live overwrite: compare the current `ai_clients.py`, `config.py`, and
+company gateway/TLS behavior as one deployment contract.
+
+The evidence-review resilience change is also an additive September 7 transfer,
+not a snapshot refresh: see
+`company-context/transfers/company_evidence_section_review_resilience_2026-09-07.zip`.
+It targets `EvidenceService`, `EvidenceImportPanel`, and evidence review CSS
+only; compare those files with the live checkout before applying it.
+
+For the current combined routing/RAG-v1 and mixed-DOCX classification change,
+use `company_evidence_first_knowledge_lookup_rag_v1_full_routing_evidence_classification_r5_2026-09-08.zip`.
+It supersedes R4 when both surfaces are required and includes the provider-neutral
+client, evidence service, review panel, CSS, and preflight. It remains an
+overlay and does not establish the live company checkout or gateway behavior.
+
+For evidence-RAG evaluation, R8 adds the P1-P3 precision controls and R9-R14
+progressively add retrieval visibility, Rank-1 document-only answer generation,
+compatibility repair, compact reporting, and the live `evaluation_cases.json`
+path correction. R14 adds top-level `returnedSourceId`, `semanticScore`,
+`lexicalScore`, and `hybridScore` fields, including nulls for a missing Rank-1
+result. These revisions remain source overlays; R14 live deployment has not
+been confirmed.
+
+`company_code/` is the current, source-only company reference snapshot. It was copied from the full current repository working tree on 2026-09-01, because the user confirmed that working tree is the newest company code candidate.
+
+The snapshot includes:
+
+- `backend/`: FastAPI application, model/client integration, evidence and graph services, worker, migrations, scripts, and tests.
+- `frontend/`: Vite/React application, API clients, evidence import UI, graph UI, and Dockerfile.
+- Root deployment files: `compose.yaml`, `docker-compose.database.yml`, examples, and project documentation.
+
+The current changes include the provider-neutral model-client transition (`ai_clients.py` replacing the removed Gemini client module), corresponding graph chat, evidence, memory, evaluation, migration, test, and documentation updates. They also include the RAG evaluation harness under `backend/app/evaluation_test/evidence_rag/` and `backend/tests/test_evidence_rag_evaluation.py`.
+
+The evidence import panel reflects the September 9 R1–R4 mixed-source memory
+promotion series. It drafts from all selected child sources by default, keeps
+their confirmed IDs as identity context, and normalizes untyped API system-ID
+arrays to strings before React state updates. This is source context only, not
+proof the live company checkout has been updated.
+
+The active fresh-database schema uses `Qwen/Qwen3-Embedding-4B` with 2560
+dimensions. All retrieval embedding columns use `halfvec(2560)` with cosine
+HNSW indexes; ordinary `vector(2560)` cannot retain an HNSW index. The company migration directory contains the complete
+`company_backend_memory_schema_2560.sql`, `company_frontend_evidence_schema_2560.sql`
+and additive `20261008_docling_preparation.sql`; setup applies them in that order. Historical conversion archives and the re-embedding script remain
+references for previously populated deployments.
+
+The snapshot's current `backend/app/core/config.py` and `ai_clients.py` now
+form the R1 provider-neutral candidate and include the required main/verifier
+output limits plus separate `AI_AGENT*` settings. That source state is not
+proof of the live configuration. A 2026-09-03 run used `deepseek-v4-flash`,
+and later user logs showed the AI-agent model value `kimi-k2-6`; preserve and
+verify the approved live assignments rather than inferring them from examples.
+Treat the live client, settings, gateway, timeout/output limits, and TLS/CA
+behavior as one matched deployment unit.
+
+For graph chat, `backend/app/services/ai_agent/langgraph_workflow/workflow.py`
+and its companion `edges.py` are a coupled unit: the runner inherits
+`LangGraphWorkflowEdgeMixin`, which supplies `_should_start_with_evidence`.
+Do not apply an old `workflow.py` transfer independently of its matching edge
+mixin. The 2026-09-01 corrective transfer restores only `edges.py` for a live
+checkout already affected by that incomplete historical overlay.
+
+This is a reference mirror, not a Git checkout and not a deployment artifact. Before applying a change to `/home/coder/projects/cs-innovation`, compare the company file with this snapshot and use the newest compatible material. Do not overwrite the company `.env`, certificates, provider configuration, or the company-local `evaluation_cases.json` containing uploaded-evidence IDs.
+
+Company-targeted code generation has a hard provider-neutral boundary: use
+`AITextClient`, `AIEmbeddingClient`, the OpenAI-compatible transport, and
+`AI_*` configuration only. Never send Gemini client imports, Gemini dependency
+entries, Gemini model defaults, or `GEMINI_*` aliases to the company machine.
+The only permitted references are preserved historical handovers and legacy
+data-migration comparisons.

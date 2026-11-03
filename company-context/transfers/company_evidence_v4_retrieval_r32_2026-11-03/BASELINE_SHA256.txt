@@ -1,0 +1,4 @@
+51531c109ce3d88a76e0dc614263407071ff41291c3586174ea1af6193ca5a47  backend/app/core/config.py
+6d4482fea094596228ab7f25c5e97062963e08adf13995889a7f8ed9233313df  backend/app/services/evidence/retrieval.py
+NEW  backend/app/services/evidence/retrieval_intent.py
+NEW  backend/app/services/evidence/reranking.py

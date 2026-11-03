@@ -110,7 +110,7 @@ Use actual configured index names/account. Equal counts are not sufficient accep
 
 Requires installed R29 plus the additive R30 modules and the earlier company
 application baseline. Install from staging using the exact paths in the
-[R30 manifest/instructions](../../output/transfers/company_evidence_rag_refresh_r30_2026-10-27/README.md).
+[R30 manifest/instructions](../../company-context/transfers/company_evidence_rag_refresh_r30_2026-10-27/README.md).
 Installing new Python needs the shared-image build/recreation in section 2;
 the routine commands below do not restart any container.
 

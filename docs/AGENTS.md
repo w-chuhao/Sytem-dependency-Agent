@@ -16,7 +16,7 @@ Follow the scoped `AGENTS.md` inside a chapter folder for its shortest map.
   shipped features.
 - `database.md` and `database/` explain Postgres, Neo4j and OpenSearch roles;
   `graph-schema.md` records graph semantics.
-- `company-context/` contains dated company Coder notes and revision history.
+- `../company-context/` contains company Coder notes, transfers and legacy context.
   These are evidence and history, not proof of the current live checkout.
 - `interview/`, `rag/` and other focused guides serve their named topics.
 

@@ -52,21 +52,21 @@
 - [AI architecture router](../../docs/ai-agent-architecture.md).
 - [Current workflow](../../docs/ai/current-graph-chat.md), [tool safety](../../docs/ai/tool-safety.md), [current memory](../../docs/ai/current-memory.md).
 - [Agent roadmap](../../docs/ai/agent-roadmap.md), [bounded evidence](../../docs/ai/bounded-evidence-gathering.md), [retrieval evaluation](../../docs/ai/retrieval-evaluation.md).
-- [Future RAG improvements](../../docs/future-rag-improvements.md) and [Postgres fallback router](../../docs/rag-plan-b-without-opensearch.md).
-- [Company report-v22 evaluator contract](../../company_code/backend/app/evaluation_test/evidence_rag/README.md), [interview evaluator walkthrough](../../docs/interview/rag-evaluator.md), and [handover evaluation runbook](../quality/verification-and-evaluation.md).
-- [Stored-document refresh operations](../company/operations.md#stored-document-refresh-r30) and [R30 transfer instructions](../../output/transfers/company_evidence_rag_refresh_r30_2026-10-27/README.md).
+- [Future RAG improvements](../../docs/future-rag-improvements.md) and [Postgres fallback design](../../docs/rag/plan-b/overview.md).
+- [Company report-v22 evaluator contract](../../company-context/company_code/backend/app/evaluation_test/evidence_rag/README.md), [interview evaluator walkthrough](../../docs/interview/rag-evaluator.md), and [handover evaluation runbook](../quality/verification-and-evaluation.md).
+- [Stored-document refresh operations](../company/operations.md#stored-document-refresh-r30) and [R30 transfer instructions](../../company-context/transfers/company_evidence_rag_refresh_r30_2026-10-27/README.md).
 
 ## Company context
 
-- [Company context index](../../docs/company-context/README.md): current interpretation and authority order.
-- [Snapshot README](../../company_code/README.md) and [current-company-code notes](../../docs/company-context/current-company-code.md): provenance and limits.
-- [Coder environment](../../docs/company-context/coder-environment.md), [AI provider rules](../../docs/company-context/ai-provider-and-models.md), [RAG findings](../../docs/company-context/rag-and-evaluation.md).
-- [Revision ledger](../../docs/company-context/transfer-revisions.md) and [transfer archive index](../../output/transfers/README.md): dependency selection.
-- [October 27 refresh checkpoint](../../docs/company-context/current-session-2026-10-27.md), [October 22 evaluator/quality evidence](../../docs/company-context/current-session-2026-10-22.md), and [October 20 successful shared search](../../docs/company-context/current-session-2026-10-20.md).
-- Earlier: [October 19 runtime evidence](../../docs/company-context/current-session-2026-10-19.md), [October 16 rollout](../../docs/company-context/current-session-2026-10-16.md), [October 14 diagnosis](../../docs/company-context/current-session-2026-10-14.md).
-- [October 12 PostgreSQL correction](../../docs/company-context/current-session-2026-10-12.md), [October 9 setup](../../docs/company-context/current-session-2026-10-09.md), [September 28 persistence/auth](../../docs/company-context/current-session-2026-09-28.md).
+- [Company context index](../../company-context/archive/sessions/README.md): current interpretation and authority order.
+- [Snapshot README](../../company-context/company_code/README.md) and [current-company-code notes](../../company-context/references/current-company-code.md): provenance and limits.
+- [Coder environment](../../company-context/environment/coder-environment.md), [AI provider rules](../../company-context/environment/ai-provider-and-models.md), [RAG findings](../../company-context/references/rag-and-evaluation.md).
+- [Revision ledger](../../company-context/references/transfer-revisions.md) and [transfer archive index](../../company-context/transfers/README.md): dependency selection.
+- [October 27 refresh checkpoint](../../company-context/archive/sessions/current-session-2026-10-27.md), [October 22 evaluator/quality evidence](../../company-context/archive/sessions/current-session-2026-10-22.md), and [October 20 successful shared search](../../company-context/archive/sessions/current-session-2026-10-20.md).
+- Earlier: [October 19 runtime evidence](../../company-context/archive/sessions/current-session-2026-10-19.md), [October 16 rollout](../../company-context/archive/sessions/current-session-2026-10-16.md), [October 14 diagnosis](../../company-context/archive/sessions/current-session-2026-10-14.md).
+- [October 12 PostgreSQL correction](../../company-context/archive/sessions/current-session-2026-10-12.md), [October 9 setup](../../company-context/archive/sessions/current-session-2026-10-09.md), [September 28 persistence/auth](../../company-context/archive/sessions/current-session-2026-09-28.md).
 
-Raw context under `docs/company-context/raw/` is historical preservation, not a current runbook. Newer focused chapters supersede old MXBai, PostgreSQL 16, combined-worker and reset commands where explicitly documented.
+Raw context under `company-context/archive/raw/` is historical preservation, not a current runbook. Newer focused chapters supersede old MXBai, PostgreSQL 16, combined-worker and reset commands where explicitly documented.
 
 ## Future architecture
 

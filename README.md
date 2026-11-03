@@ -56,7 +56,12 @@ See [docs/index.md](docs/index.md) for focused documentation.
 backend/   FastAPI app, services, repositories, migrations, and tests
 frontend/  Vite/React graph workspace and chat/import UI
 docs/      Current flows, AI architecture, database, and roadmap docs
+company-context/  Company notes, transfer packages, and legacy handoff material
 ```
+
+For company-targeted work, start at the [company context hub](company-context/README.md).
+The source reference stays in [company_code/](company_code/README.md), and the
+[handover handbook](handover/README.md) covers operator procedures.
 
 ## Prerequisites
 
@@ -149,7 +154,7 @@ A build updates the image; recreation replaces the containers using it.
 Old images and build cache can remain, so deleting everything before a build
 is not required. Keep named volumes. For the company Podman environment's
 separate recreation commands and disk inspection, see
-[image lifecycle guidance](docs/company-context/coder-environment.md#image-rebuilds-container-recreation-and-disk-usage).
+[image lifecycle guidance](company-context/environment/coder-environment.md#image-rebuilds-container-recreation-and-disk-usage).
 
 ## Local development without containers
 
@@ -242,7 +247,7 @@ the local `.env`, credentials, or TLS configuration into that machine.
 Use the [step-by-step company setup](handover/setup-instructions/README.md)
 for CA/Nexus trust, private settings, containers and PostgreSQL 18, temporary
 Docling under `/tmp`, OpenSearch, recovery, and first-use tests. The
-[historical Company Coder README](output/other_machine_context_2026-08-21/company-machine-readme/README.md)
+[historical Company Coder README](company-context/archive/legacy/company-machine-readme/README.md)
 is preserved for context; its older embedding/schema assumptions are superseded
 by the current company context and setup instructions.
 

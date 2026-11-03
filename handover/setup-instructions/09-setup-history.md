@@ -64,9 +64,9 @@ The latest supplied logs establish successful OpenSearch retrieval of document
 passages and an active memory for one request. They do not establish complete
 R24 rollout, full corpus counts, OCR acceptance or the complete live source state.
 The snapshot's October 13 title with later notes is provenance, not a new live
-capture. See the [October 20 checkpoint](../../docs/company-context/current-session-2026-10-20.md).
+capture. See the [October 20 checkpoint](../../company-context/archive/sessions/current-session-2026-10-20.md).
 Record new verification in maintained context rather than changing an older raw
 record. Existing packaged handover copies retain their preparation-time contents;
 these source updates need review before any later packaging.
 
-Primary records: [company context index](../../docs/company-context/README.md), [raw environment](../../docs/company-context/raw/other_machine_environment.md), [September 28](../../docs/company-context/current-session-2026-09-28.md), [October 9](../../docs/company-context/current-session-2026-10-09.md), [October 12](../../docs/company-context/current-session-2026-10-12.md), [October 16](../../docs/company-context/current-session-2026-10-16.md), [October 19](../../docs/company-context/current-session-2026-10-19.md), and [revision ledger](../../docs/company-context/transfer-revisions.md).
+Primary records: [company context index](../../company-context/archive/sessions/README.md), [raw environment](../../company-context/archive/raw/other_machine_environment.md), [September 28](../../company-context/archive/sessions/current-session-2026-09-28.md), [October 9](../../company-context/archive/sessions/current-session-2026-10-09.md), [October 12](../../company-context/archive/sessions/current-session-2026-10-12.md), [October 16](../../company-context/archive/sessions/current-session-2026-10-16.md), [October 19](../../company-context/archive/sessions/current-session-2026-10-19.md), and [revision ledger](../../company-context/references/transfer-revisions.md).

@@ -55,5 +55,5 @@ the present implementation.
 Company observations have dates: October 20 demonstrated one OpenSearch-backed
 document-plus-memory search; October 22 demonstrated one R28 evaluator smoke
 success, followed by a separate full-run judge/cache failure. Neither proves
-corpus completeness or overall semantic accuracy. See the [company status](../company-context/README.md)
+corpus completeness or overall semantic accuracy. See the [company status](../../company-context/archive/sessions/README.md)
 and [handover](../../handover/README.md) for deployment and operator context.

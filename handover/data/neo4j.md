@@ -66,7 +66,7 @@ Source name/type are required. A blank target represents a node-only row. Existi
 - [Graph service](../../backend/app/services/graph/dependency_graph_service.py): graph payload and domain behavior.
 - [Resolver](../../backend/app/services/graph/system_reference_resolver.py): real-ID resolution, ambiguity and optional reranking of actual candidates.
 - [Repository](../../backend/app/repositories/neo4j_graph_repository.py) and [queries](../../backend/app/repositories/graph_queries.py): access and mapping.
-- [Company repository](../../company_code/backend/app/repositories/neo4j_graph_repository.py): inspect compatibility before company changes.
+- [Company repository](../../company-context/company_code/backend/app/repositories/neo4j_graph_repository.py): inspect compatibility before company changes.
 
 Schema normalization has an audit-only default:
 

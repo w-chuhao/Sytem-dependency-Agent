@@ -100,7 +100,7 @@ docker compose exec backend python -m app.rag_refresh --source-id "$SOURCE_ID" -
 Saving review alone does not replace existing indexed chunks. Start with selected
 documents; confirm conversion and citation guards before a whole-corpus refresh.
 These are deployment instructions, not evidence that R31 or Docling recovery
-succeeded live. See the [November 2 checkpoint](../docs/company-context/current-session-2026-11-02.md).
+succeeded live. See the [November 2 checkpoint](../company-context/archive/sessions/current-session-2026-11-02.md).
 
 ## 1. Code changes with limited disk
 

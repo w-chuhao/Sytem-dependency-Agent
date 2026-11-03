@@ -67,4 +67,4 @@ full-run judge/cache failure. R29/R30 company rollout remains unconfirmed.
 
 The October 14 blank browser answer remains a separate reproduction task. A later successful request does not prove that earlier symptom is resolved in every route. Capture response shape, trace, container version, and browser error state together.
 
-Sources: [current application flow](../../docs/app/current-flow.md), [October 20 search](../../docs/company-context/current-session-2026-10-20.md), [October 22 evaluation](../../docs/company-context/current-session-2026-10-22.md), [October 27 refresh](../../docs/company-context/current-session-2026-10-27.md), [company snapshot](../../company_code/README.md).
+Sources: [current application flow](../../docs/app/current-flow.md), [October 20 search](../../company-context/archive/sessions/current-session-2026-10-20.md), [October 22 evaluation](../../company-context/archive/sessions/current-session-2026-10-22.md), [October 27 refresh](../../company-context/archive/sessions/current-session-2026-10-27.md), [company snapshot](../../company-context/company_code/README.md).

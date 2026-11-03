@@ -22,7 +22,7 @@ Follow a chapter folder's `AGENTS.md` for its short file map.
 - Write for the incoming operator: explain when to run a command, what it
   changes, and a concrete example. Keep command paths and relative links valid.
 - Distinguish the local source, `../company_code/` reference snapshot, dated
-  `../output/transfers/` packages and the live company checkout. The live
+  `../company-context/transfers/` packages and the live company checkout. The live
   checkout, configuration and mounted volumes decide what is actually present.
 - Do not claim that a candidate change was deployed unless there is live
   evidence. Keep current implementation distinct from future roadmap items.

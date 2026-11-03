@@ -3,8 +3,8 @@
 Updated **27 October 2026**. Shared OpenSearch search was observed October 20;
 one R28 evaluator smoke succeeded October 22 and a later full judged run failed.
 R29/R30 are prepared candidates, not confirmed company rollouts. See the
-[current refresh checkpoint](../../docs/company-context/current-session-2026-10-27.md)
-and [evaluation evidence](../../docs/company-context/current-session-2026-10-22.md).
+[current refresh checkpoint](../../company-context/archive/sessions/current-session-2026-10-27.md)
+and [evaluation evidence](../../company-context/archive/sessions/current-session-2026-10-22.md).
 
 This folder takes an incoming developer from obtaining the checkout and CA trust to running containers, restoring temporary Docling, and testing the application. It contains documentation and examples; none of the deployment commands below were executed against the company machine during preparation.
 
@@ -48,7 +48,7 @@ Read [company source authority](../company/source-and-revisions.md) before choos
 R25-R28 update the evaluator; R29 updates quality processing; R30 adds the
 refresh CLI. R30 requires the R29 application baseline and is not a cumulative
 replacement. Only R30's ZIP is retained; historical source folders remain in
-`output/transfers/`. Compare individual manifest paths from staging.
+`company-context/transfers/`. Compare individual manifest paths from staging.
 
 ## Expected completion
 

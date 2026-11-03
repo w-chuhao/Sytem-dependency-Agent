@@ -39,7 +39,7 @@ composition and broader quality still need acceptance. R29 quality changes and
 R30 refresh are prepared candidates; their company deployment is unconfirmed.
 R31 document review adds a nine-file overlay; use the
 [manual-copy update guide](future-changes.md#r31-manual-file-copy-update) and
-[November 2 recovery checkpoint](../docs/company-context/current-session-2026-11-02.md).
+[November 2 recovery checkpoint](../company-context/archive/sessions/current-session-2026-11-02.md).
 Successful conversion recovery and R31 acceptance remain unconfirmed.
 
 ## Read in this order
@@ -76,7 +76,7 @@ There are three different references:
 2. **`company_code/`:** the company source reference, based on the September 1 snapshot with selected later updates. Its heading records October 13, with later explanatory notes. It has not been refreshed from the live checkout and predates the R22-R24 search overlays.
 3. **The live company checkout and running containers:** the authority for what is actually deployed. It is not accessible or verified by this documentation task.
 
-Transfers under `output/transfers/` bridge some of those gaps. A prepared ZIP is evidence of a candidate change, not proof it was copied, rebuilt, configured, or accepted. Read [source and revisions](company/source-and-revisions.md) before selecting code.
+Transfers under `company-context/transfers/` bridge some of those gaps. A prepared ZIP is evidence of a candidate change, not proof it was copied, rebuilt, configured, or accepted. Read [source and revisions](company/source-and-revisions.md) before selecting code.
 
 ## Immediate priorities for the incoming owner
 
@@ -105,7 +105,7 @@ Transfers under `output/transfers/` bridge some of those gaps. A prepared ZIP is
   transfer; session UUID/date serialization and company field/provider contracts
   remain independent prerequisites. Preview/apply and memory review boundaries stay.
 - **Transfer storage:** only the latest R30 ZIP remains. Older extracted transfer
-  folders were retained after content/hash verification; use the [transfer index](../output/transfers/README.md).
+  folders were retained after content/hash verification; use the [transfer index](../company-context/transfers/README.md).
 
 
 For ongoing engineering, [AGENTS.md](../AGENTS.md), [the project README](../README.md), [documentation index](../docs/index.md), and current source remain the maintained references. This handbook provides an onboarding path through them.

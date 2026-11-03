@@ -1,0 +1,25 @@
+R32 verification - November 3, 2026
+
+Company test overlay: company_code Python source plus R22-R31 application/evaluator
+production overlays; staged R32 replaces only its four listed production files.
+Existing public evaluation_cases.sample.json is a test fixture only, never shipped.
+Company-focused offline suite: 143 passed, 2 skipped.
+Local focused equivalent suite: 146 passed, 2 skipped.
+Coverage: V4 intent, identifier boundaries, exact boosts, Postgres rank fusion,
+authorization/hydration before reranking, bounded reranker payload/timeout,
+invalid/duplicate/missing indices, non-finite scores, deterministic failure
+fallback, citations, existing service/content quality and retrieval evaluator.
+
+The first disposable test overlay omitted its public sample fixture (one test
+failed); adding that existing public fixture resolved the setup failure.
+No production-code correction was needed for this packaging task.
+
+Package preflight: inventory, SHA256, Python AST syntax, production provider
+restrictions, source-baseline comparison before installation, installed hashes
+and prerequisite contracts verified on the reconstructed company overlay.
+No live company source was available. Snapshot remains unchanged; only staged
+company production files were prepared. Live model/database/index acceptance,
+benchmark quality gains, restart and rollout remain unverified.
+Tests, fixture, private cases/reports and dependencies are excluded from ZIP.
+Transport integrity checks compare every ZIP member byte-for-byte with its loose
+folder, reject JSON/test/cache/secret filenames and verify LF text endings.

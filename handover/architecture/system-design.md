@@ -71,4 +71,4 @@ The API's `/health` reports that its process can answer. It does not probe all d
 
 The present company environment has constrained storage and one-node search. High availability, automated backups, restore drills, production identity, stronger readiness, complete latency/cost telemetry, and formal operating SLOs need explicit ownership. Record these as work items rather than inferring them from a containerized deployment.
 
-Sources: [application factory](../../backend/app/main.py), [company Compose snapshot](../../company_code/compose.yaml), [database ownership](../../docs/database/overview.md), [current source flow](../../structure.md).
+Sources: [application factory](../../backend/app/main.py), [company Compose snapshot](../../company-context/company_code/compose.yaml), [database ownership](../../docs/database/overview.md), [current source flow](../../structure.md).

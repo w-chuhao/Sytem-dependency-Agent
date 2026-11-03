@@ -163,7 +163,7 @@ within one model/rubric version. The current rubric is
 `passage-relevance-v2-labels`; old cached labels remain isolated.
 
 For company runtime evidence, truncation diagnosis and the prepared R28
-one-case check, see [October 22 handover](../company-context/current-session-2026-10-22.md).
+one-case check, see [October 22 handover](../../company-context/archive/sessions/current-session-2026-10-22.md).
 
 For source labeling, use a two-pass workflow:
 

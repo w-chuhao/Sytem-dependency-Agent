@@ -1,9 +1,0 @@
-backend/app/api/evidence_routes.py
-backend/app/repositories/evidence_repository.py
-backend/app/services/evidence/service.py
-backend/app/services/evidence/document_review.py
-backend/app/services/evidence/refresh/policy.py
-backend/app/services/evidence/refresh/service.py
-frontend/src/api/evidenceApi.ts
-frontend/src/components/import/EvidenceImportPanel.tsx
-frontend/src/components/import/DocumentReview.tsx

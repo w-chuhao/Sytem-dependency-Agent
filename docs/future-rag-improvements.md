@@ -1,7 +1,7 @@
 # RAG Progress and Improvement Roadmap
 
 October 22 next ingestion/retrieval increment is implemented as the local
-candidate and [company R29 overlay](../output/transfers/company_evidence_content_quality_r29_2026-10-22/README.md):
+candidate and [company R29 overlay](../company-context/transfers/company_evidence_content_quality_r29_2026-10-22/README.md):
 body-aware structure filtering, coherent section/page-bounded Docling prose,
 conservative deduplication and sentence/word-aware splitting. See
 [content-quality behavior and rollout](app/evidence-content-quality.md).
@@ -22,7 +22,7 @@ representations, chapter summaries, and cross-encoder reranking remain future wo
 
 For the company/Linux Coder variant, the latest prepared evaluator is
 document-retrieval report v22 (transfer R28 over R27/R26/R25), documented in
-[company RAG and evaluation](company-context/rag-and-evaluation.md). The
+[company RAG and evaluation](../company-context/references/rag-and-evaluation.md). The
 October 5 baseline description below is historical: its Rank-1 answer
 generation, strict pass/fail and source-recall labels describe R18 and earlier.
 Automatic Answer Hit@K and first complete-answer rank from existing expected

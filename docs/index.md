@@ -21,11 +21,11 @@ Start here when a task needs project documentation. Open the smallest matching r
 | Deployment rollout plan | [docs/deployment-plan.md](deployment-plan.md) |
 | Database and storage responsibilities | [docs/database.md](database.md) |
 | Neo4j graph schema | [docs/graph-schema.md](graph-schema.md) |
-| Postgres fallback when OpenSearch is unavailable | [docs/rag-plan-b-without-opensearch.md](rag-plan-b-without-opensearch.md) |
-| Company/Linux Coder context and source snapshot | [docs/company-context/README.md](company-context/README.md) |
-| October 28 company Neo4j graph-chat hang and prepared R1 fix | [Graph traversal handover](company-context/current-session-2026-10-28.md) |
-| Latest R31 deployment/context and Docling recovery checkpoint | [November 2 handover](company-context/current-session-2026-11-02.md) |
-| October 22 evaluator truncation, R28 smoke and image lifecycle | [Evaluator handover](company-context/current-session-2026-10-22.md) |
+| Postgres fallback when OpenSearch is unavailable | [Postgres fallback design](rag/plan-b/overview.md) |
+| Company/Linux Coder context, transfers and source snapshot | [Company context hub](../company-context/README.md) |
+| October 28 company Neo4j graph-chat hang and prepared R1 fix | [Graph traversal handover](../company-context/archive/sessions/current-session-2026-10-28.md) |
+| Latest company chat-memory decisions, saved-chat chooser fixes, R31 and Docling recovery | [November 2 handover](../company-context/archive/sessions/current-session-2026-11-02.md) |
+| October 22 evaluator truncation, R28 smoke and image lifecycle | [Evaluator handover](../company-context/archive/sessions/current-session-2026-10-22.md) |
 | User-facing chatbot behavior | [docs/chatbot.md](chatbot.md) |
 
 ## Editing Rules

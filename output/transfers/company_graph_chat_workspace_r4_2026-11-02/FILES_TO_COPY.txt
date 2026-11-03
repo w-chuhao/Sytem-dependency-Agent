@@ -1,2 +1,0 @@
-frontend/src/components/chat/ChatSessionSelect.tsx
-frontend/src/styles/graph-workspace.css

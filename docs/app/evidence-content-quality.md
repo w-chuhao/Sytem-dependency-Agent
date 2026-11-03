@@ -56,7 +56,7 @@ filename, reuses the old source. Rebuilding an OpenSearch projection or parent
 links does not re-extract, re-chunk or re-embed it. Existing-source reprocessing
 requires a separate controlled procedure and reference/citation review.
 
-Use the [company R29 handoff](../../output/transfers/company_evidence_content_quality_r29_2026-10-22/README.md)
+Use the [company R29 handoff](../../company-context/transfers/company_evidence_content_quality_r29_2026-10-22/README.md)
 for the five-file package, source comparison and shared-backend rebuild.
 The current evaluator remains literal; semantic fact coverage and a real chat
 workflow benchmark are separate follow-ups. A more lenient evaluator must not

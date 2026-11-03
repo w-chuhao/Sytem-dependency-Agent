@@ -8,8 +8,10 @@ agents do not spend tokens on long background docs unless a task needs them.
 
 - Treat the README and current source layout as the near-term source of truth.
 - Use the nearest `AGENTS.md` as a folder map when entering `backend/`,
-  `frontend/`, `docs/`, `handover/`, `company_code/` or `output/transfers/`.
+  `frontend/`, `docs/`, `handover/`, `company_code/` or `company-context/`.
   Follow only the branch related to the task.
+- For company context, source provenance and transfer selection, start at
+  `company-context/README.md`; the source snapshot remains in `company_code/`.
 - For a colleague taking over the company deployment, start at
   `handover/README.md`; use `handover/initial-setup.md` for first setup and
   `handover/future-changes.md` for updates and recovery. The live company

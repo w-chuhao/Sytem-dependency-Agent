@@ -1,5 +1,8 @@
 # OpenSearch evidence search workflow
 
+For optional exact-match boosts, Postgres RRF experiments, bounded reranking,
+and benchmark/rollback settings, see [V4 retrieval](rag-v4-retrieval.md).
+
 The filename is retained for link compatibility; this is the implemented
 uploaded-evidence workflow, not a temporary trial design. The October 16
 company R22 package carries the application and main-Compose changes. Company
@@ -207,7 +210,7 @@ A successful empty search remains empty. Fixing transport or file-read settings
 does not itself require backfill, reingestion, or an index-name change; repair
 projections only when they were missed or a compatible index needs rebuilding.
 
-The [October 20 company checkpoint](../company-context/current-session-2026-10-20.md)
+The [October 20 company checkpoint](../../company-context/archive/sessions/current-session-2026-10-20.md)
 records successful mixed retrieval after these failures, with corpus counts and
 effective runtime settings still unaudited. OpenSearch documents
 [memory-mapping configuration](https://docs.opensearch.org/latest/install-and-configure/configuring-opensearch/configuration-system/)

@@ -72,4 +72,4 @@ Tool traces should preserve tool name, summarized arguments, status, duration, s
 
 The verifier checks current claims against successful tool evidence, and historical claims against directly supporting recalled records. Relevance verification is not truth verification. A hypothesis should stay a hypothesis unless the required evidence supports confirmation.
 
-Sources: [AI architecture router](../../docs/ai-agent-architecture.md), [current graph chat](../../docs/ai/current-graph-chat.md), [tool safety](../../docs/ai/tool-safety.md), [company provider rules](../../docs/company-context/ai-provider-and-models.md).
+Sources: [AI architecture router](../../docs/ai-agent-architecture.md), [current graph chat](../../docs/ai/current-graph-chat.md), [tool safety](../../docs/ai/tool-safety.md), [company provider rules](../../company-context/environment/ai-provider-and-models.md).

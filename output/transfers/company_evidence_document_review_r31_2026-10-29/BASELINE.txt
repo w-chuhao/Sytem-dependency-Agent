@@ -1,9 +1,0 @@
-{
-  "backend/app/api/evidence_routes.py": "6d8338765fd65946c76fbb2c5e7d718b572e8f1dcdb16327dbba77d1c0fb5f84",
-  "backend/app/repositories/evidence_repository.py": "2d1416c4f67ddba20da04059d3fb35ee152d5e9c33f2a06b2cf947b6efea9bb1",
-  "backend/app/services/evidence/service.py": "a5da9fcfff79a110f70bca7d966ab0cfcc189756aa97bb0776c8c7e74012372f",
-  "backend/app/services/evidence/refresh/policy.py": "6dc9d98b8bef10cf7c000fca6df329ec8fa1b25f46ba0c9fccdd65c34ee20212",
-  "backend/app/services/evidence/refresh/service.py": "3989e76f0ff2abfbc2a9a2b3df97456e8afb65db875c3005940dfa8382b5a2cc",
-  "frontend/src/api/evidenceApi.ts": "7614725bee0bd28ff3326af7c5b56cb7555a89c4f46a3a7dd4a5329c565372e6",
-  "frontend/src/components/import/EvidenceImportPanel.tsx": "21a362d8a9c2a5cf1cf76205ed96956415faf4925792f022b80e4c1a9b96680e"
-}

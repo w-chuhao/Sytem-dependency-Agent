@@ -37,7 +37,7 @@ A reviewed `standaloneRetrievalQuery` overrides only search wording; otherwise
 use the original question. Conversation history does not invoke a rewriting
 model. Source/chunk/citation labels are optional; reviewed literal expected
 phrases remain the deterministic reference. Full case/schema details are in the
-[current company evaluator contract](../../company_code/backend/app/evaluation_test/evidence_rag/README.md).
+[current company evaluator contract](../../company-context/company_code/backend/app/evaluation_test/evidence_rag/README.md).
 For a worked explanation suitable for the incoming owner or an interview, read
 [how the evaluator works](../../docs/interview/rag-evaluator.md).
 
@@ -102,7 +102,7 @@ identify cached judgments. Failed batches are not cached; uncertainty is cached.
 The report-adjacent `.relevance-judge-cache.json` and
 `<report-stem>.judge-details.json` contain private judgments/evidence. Search
 latency excludes the separate judge duration. Start with the one-case smoke
-procedure in the [R28 handoff](../../output/transfers/company_evidence_rag_compact_judge_r28_2026-10-22/README.md).
+procedure in the [R28 handoff](../../company-context/transfers/company_evidence_rag_compact_judge_r28_2026-10-22/README.md).
 
 Exit 0 means execution completed, not that quality passed; valid uncertainty can
 also exit 0. Input, search, judge/cache or report-write failures return nonzero,
@@ -155,4 +155,4 @@ experiment requires a separate diagnostic, not an undocumented K=20 setting.
 | Browser | Nonblank answer, compatible structured results, citations, session replay, graph action, visible failure state |
 | Recovery | Converter restart and an approved backup/restore demonstration without data deletion |
 
-Keep acceptance evidence free of secrets and use approved private storage for sensitive passages. Record accepted source/image identities, completed checks, open gaps and owners using the [first-use procedure](../setup-instructions/06-testing-and-first-use.md). See the [current evaluator guide](../../company_code/backend/app/evaluation_test/evidence_rag/README.md) for the exact report-v22 contract.
+Keep acceptance evidence free of secrets and use approved private storage for sensitive passages. Record accepted source/image identities, completed checks, open gaps and owners using the [first-use procedure](../setup-instructions/06-testing-and-first-use.md). See the [current evaluator guide](../../company-context/company_code/backend/app/evaluation_test/evidence_rag/README.md) for the exact report-v22 contract.
