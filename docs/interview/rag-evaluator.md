@@ -207,7 +207,7 @@ docker compose exec -T \
 
 To add AI precision, include `-e EVIDENCE_RAG_EVALUATION_AI_JUDGE=1` before
 `backend`. Preserve the existing private case path/scope/model configuration.
-Start with the one-case smoke procedure in the [R28 instructions](../../company-context/transfers/company_evidence_rag_compact_judge_r28_2026-10-22/README.md)
+Start with the one-case smoke procedure in the [R28 instructions](../../company-context/transfers/versions.md#company_evidence_rag_compact_judge_r28_2026-10-22)
 before an expensive full judged run.
 
 ## How to use it when changing RAG

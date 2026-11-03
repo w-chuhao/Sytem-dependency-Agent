@@ -35,7 +35,7 @@ Prepared transfers can be historical, cumulative within one family, or narrow ad
 | Volumes/auth R2 | Cumulative replacement for R1; retained volume identity and fresh Neo4j bootstrap | Preserve subsequent Docling/OpenSearch Compose changes when merging |
 | Qwen3 schema R1 | Independent fresh-database consolidated 2560 schema | Not permission to reinitialize retained company data |
 
-The maintained [transfer ledger](../../company-context/references/transfer-revisions.md) and [archive index](../../company-context/transfers/README.md) contain exact prerequisites and historical exceptions. This table is orientation, not a copy/apply order for an unknown checkout.
+The maintained [transfer ledger](../../company-context/transfers/versions.md) and [archive index](../../company-context/transfers/README.md) contain exact prerequisites and historical exceptions. This table is orientation, not a copy/apply order for an unknown checkout.
 
 For the November 2 chat changes, start with the
 [session handover](../../company-context/archive/sessions/current-session-2026-11-02.md#current-transfer-selection-and-verification).
@@ -60,7 +60,7 @@ R31 and handover ZIPs are indexed separately in company-context/transfers/README
 All 13 removed older ZIPs were verified against retained extracted contents;
 line endings were reconciled before hash checks. Historical `.zip` names in
 the ledger remain provenance identifiers. Use the corresponding loose folders
-and [cleanup record](../../company-context/transfers/ZIP_CLEANUP_2026-10-27.txt).
+and [cleanup record](../../company-context/archive/maintenance/earlier-transfer-audits/ZIP_CLEANUP_2026-10-27.txt).
 
 ## What October 19 actually established
 
@@ -84,8 +84,16 @@ deployment or accepted document/mixed search. Later evidence is separate:
 
 When company code needs to move, review the full relevant family history and current counterparts before preparing the next revision. Compare live edits; do not overwrite a newer Compose file with an old cumulative package. Package narrowly unless a cumulative package is explicitly requested or tightly coupled files are necessary.
 
-Use a staging folder outside the checkout. Read the package README/preflight and compare only production paths from `FILES_TO_COPY.txt`; merge conflicts before copying. ZIPs transport files and must not be extracted over the live repository. Keep tests outside a production transfer unless explicitly requested. JSON transport files may require `.txt` suffixes and documented renaming. Preserve private env, certificates, credentials, dependencies and volumes.
+Extract ZIPs into a separate folder on the local computer, then copy/paste the
+loose files or their contents into remote NGINe Coder with matching relative
+paths. ZIP upload into Coder is unavailable. Stage production files outside the
+remote checkout when practical; read the README/preflight and compare only
+FILES_TO_COPY.txt paths, merging conflicts before applying. Run builds/checks in
+Coder. Skill-only packages list only the explicitly requested skill files and
+need no application rebuild. Keep tests outside production transfers unless
+requested. Paste `.json.txt` contents into final `.json` paths. Preserve private
+env, certificates, credentials, dependencies and volumes.
 
 At the eventual handover packaging stage, decide scope against the then-current live branch. This `handover/` folder does not replace the transfer manifest or authorize deployment.
 
-Primary records: [October 19](../../company-context/archive/sessions/current-session-2026-10-19.md), [October 16](../../company-context/archive/sessions/current-session-2026-10-16.md), [R22 README](../../company-context/transfers/company_evidence_opensearch_single_compose_r22_2026-10-16/README.md), [R23 README](../../company-context/transfers/company_shared_knowledge_search_r23_2026-10-19/README.md), [R24 README](../../company-context/transfers/company_shared_knowledge_search_hotfix_r24_2026-10-19/README.md).
+Primary records: [October 19](../../company-context/archive/sessions/current-session-2026-10-19.md), [October 16](../../company-context/archive/sessions/current-session-2026-10-16.md), [R22 README](../../company-context/transfers/versions.md#company_evidence_opensearch_single_compose_r22_2026-10-16), [R23 README](../../company-context/transfers/versions.md#company_shared_knowledge_search_r23_2026-10-19), [R24 README](../../company-context/transfers/versions.md#company_shared_knowledge_search_hotfix_r24_2026-10-19).

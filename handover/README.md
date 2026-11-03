@@ -5,6 +5,12 @@ shared document/memory OpenSearch search observed **20 October 2026**.
 
 This handbook is for the person taking ownership of the application in the company Linux/Coder environment. It explains the product, infrastructure, implemented behavior, source code, operational constraints, unfinished work, and intended direction. It is documentation in the current repository; it is not a deployment bundle, database backup, or new transfer revision.
 
+To move the AI-assisted company workflow into OpenCode, use the
+[workflow export guide](../.codex/skills/company-code-context/references/workflow-export.md).
+The current bundle contains only the skill. Unzip locally, then copy/paste its
+listed files into remote NGINe Coder; ZIP upload is unavailable. This handbook
+and the reference hub are not bundled. Compare live source before code changes.
+
 ## What the project does
 
 The project began as a system dependency viewer. It now combines an interactive dependency graph, controlled CSV import, AI-assisted investigation, uploaded-document retrieval, and reviewed operational memory. Its intended destination is an observability and dependency intelligence platform: understand what depends on a system, gather evidence about a problem, explain likely causes, and retain reviewed lessons for later investigations.

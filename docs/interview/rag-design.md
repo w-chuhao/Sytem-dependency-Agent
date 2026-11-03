@@ -87,7 +87,7 @@ a committed pending-projection checkpoint; errors remain retryable by rerunning
 the same command. This is not atomic across Postgres and OpenSearch. Changed
 vector dimensions still require a separate compatible schema/index migration.
 An endpoint/model alias changed behind the same name cannot be detected from
-configuration alone. See [R30 installation and limits](../../company-context/transfers/company_evidence_rag_refresh_r30_2026-10-27/README.md).
+configuration alone. See [R30 installation and limits](../../company-context/transfers/versions.md#company_evidence_rag_refresh_r30_2026-10-27).
 
 Re-uploading identical bytes while the source exists reuses the old source.
 Projection/parent backfill does not re-chunk it. Routine refresh therefore uses

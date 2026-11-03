@@ -18,7 +18,7 @@ quality issue. The source itself has conflicting stability/closure durations.
 No final app answer text was supplied for independent correctness grading.
 
 The user authorized ingestion/retrieval improvements first. Prepared
-[R29](../../transfers/company_evidence_content_quality_r29_2026-10-22/README.md)
+[R29](../../transfers/versions.md#company_evidence_content_quality_r29_2026-10-22)
 implements a shared body-quality policy, coherent bounded Docling prose,
 section recovery, sentence/word splitting and conservative same-location
 deduplication. Company converter options and R23 OpenSearch behavior are
@@ -56,8 +56,8 @@ or evaluate generated answers, graph correctness, memory retrieval or abstention
 | R28 | Label-only AI judgments, short batch IDs, concise prompts and inherited client output budget; no generated reasons or quote validation. |
 
 R28 is an additive two-file overlay over R27 and its documented baseline. Use
-the [R28 instructions](../../transfers/company_evidence_rag_compact_judge_r28_2026-10-22/README.md),
-the [transfer ledger](../../references/transfer-revisions.md) and the
+the [R28 instructions](../../transfers/versions.md#company_evidence_rag_compact_judge_r28_2026-10-22),
+the [transfer ledger](../../transfers/versions.md) and the
 [transfer index](../../transfers/README.md). Stage outside the company
 checkout, compare/merge only `FILES_TO_COPY.txt` paths, then rebuild the shared
 backend image and recreate its consumers. Earlier ZIPs remain unchanged.

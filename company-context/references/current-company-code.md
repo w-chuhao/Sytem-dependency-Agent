@@ -37,9 +37,9 @@ Current prepared files are selected edits, not a fresh company checkout export:
   `frontend/src/styles/graph-workspace.css` to render HTML title buttons. It
   supersedes the R3 native-option color fix, independent of memory revisions.
 
-The [R3 backend transfer](../transfers/company_chat_continuity_r3_2026-11-02.zip)
+The [R3 backend transfer](../transfers/versions.md#company_chat_continuity_r3_2026-11-02)
 requires chat-continuity R1 and the AI-agent R1–R6 baseline. The
-[R4 frontend transfer](../transfers/company_graph_chat_workspace_r4_2026-11-02.zip)
+[R4 frontend transfer](../transfers/versions.md#company_graph_chat_workspace_r4_2026-11-02)
 requires workspace R1/R2. Optional intermediate overlays are superseded. The
 snapshot still lacks R5's `has_read_only_information_request` method and retains
 older routing.py; the 112-test company validation used a temporary R5/R6 overlay.
@@ -70,13 +70,13 @@ still running after 3 hours 39 minutes. The direct `/api/graph/affected/aps`
 endpoint timed out after 20 seconds. The graph has 70 systems, 95 `AFFECTS`
 edges and six direct outgoing edges from `aps`. This establishes the slow
 query, not a proven cycle or infinite loop. See the [October 28 incident
-handover](current-session-2026-10-28.md).
+handover](../archive/sessions/current-session-2026-10-28.md).
 
 The targeted local `company_code/` candidate changes
 `backend/app/repositories/graph_queries.py`,
 `backend/app/repositories/neo4j_graph_repository.py` and adds
 `backend/app/repositories/graph_reachability.py`. The [independent R1
-transfer](../../company-context/transfers/company_graph_reachability_r1_2026-10-28/README.md)
+transfer](../transfers/versions.md#company_graph_reachability_r1_2026-10-28)
 contains those three production paths. It uses a bounded edge read and
 breadth-first traversal, retains propagation and minimum-hop rules, and adds
 a 15-second server query timeout plus a 100,000-edge fail-closed limit. 25

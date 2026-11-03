@@ -3,6 +3,9 @@
 These files explain repository organization and duplicate removal; they are
 not required for company setup or deployment.
 
+- [November 3 transfer retirement](transfer-retirement-2026-11-03.md): temporary
+  delivery workflow, metadata preservation and retained diagnostic exceptions.
+
 - [November 3 snapshot refresh](snapshot-refresh-2026-11-03.md): reviewed
   transfer selections, exact changed-file origins and before/after hashes.
   Read the [session handover](../sessions/current-session-2026-11-03.md) for

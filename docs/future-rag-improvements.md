@@ -1,7 +1,7 @@
 # RAG Progress and Improvement Roadmap
 
 October 22 next ingestion/retrieval increment is implemented as the local
-candidate and [company R29 overlay](../company-context/transfers/company_evidence_content_quality_r29_2026-10-22/README.md):
+candidate and [company R29 overlay](../company-context/transfers/versions.md#company_evidence_content_quality_r29_2026-10-22):
 body-aware structure filtering, coherent section/page-bounded Docling prose,
 conservative deduplication and sentence/word-aware splitting. See
 [content-quality behavior and rollout](app/evidence-content-quality.md).
@@ -67,7 +67,7 @@ from candidates or split across chunk boundaries. V1-V6 labels describe
 capabilities, not a mandatory execution order.
 
 ## What exists today
-- DOCX extraction preserves heading hierarchy, tables, sections, and citations; PDF extraction is page-based. However, splitting is still a uniform default of roughly 150 estimated tokens with overlap, not semantic unit-aware per document class. Also, the current implementation uses pypdf and python-docx, not Docling. [document_processor.py](C:\\Users\\86159\\Documents\\HTX\\system_dependency\\backend\\app\\services\\evidence\\document_processor.py)
+- DOCX extraction preserves heading hierarchy, tables, sections, and citations; PDF extraction is page-based. However, splitting is still a uniform default of roughly 150 estimated tokens with overlap, not semantic unit-aware per document class. Also, the current implementation uses pypdf and python-docx, not Docling. [document_processor.py](../backend/app/services/evidence/document_processor.py)
 - OpenSearch retrieval runs BM25 and filtered Faiss HNSW vector searches and
   combines their candidate ranks with backend reciprocal-rank fusion. Postgres
   rechecks access and current records, and remains the error fallback. The
@@ -77,8 +77,8 @@ capabilities, not a mandatory execution order.
   See [retrieval.py](../backend/app/services/evidence/retrieval.py).
 - Retrieval is scoped to active sources and can filter by associated systems/source ID. Optional `documentType`, `lifecycleStatus`, and exact `sourceDate` filters are implemented through the API, agent tool, service, repository, and evaluation cases. They use JSON source metadata, with category and application source-status fallbacks. Normalized source columns, version/environment/effective-date filters, and current-version enforcement remain planned. See [retrieval.py](../backend/app/services/evidence/retrieval.py) and [evidence_repository.py](../backend/app/repositories/evidence_repository.py).
 - Normal upload creation stores classification, category, preview, and system candidates, but does not populate reviewed source dates, document lifecycle status, or source-level versions. Document-profile chunks can contain extracted version facts, but those are not source-level version filters. Application source status `active` does not establish that a document is the current approved version. See [service.py](../backend/app/services/evidence/service.py).
-- The agent can call searchUploadedEvidence and carries citations into its references. [evidence_search.py](C:\\Users\\86159\\Documents\\HTX\\system_dependency\\backend\\app\\services\\ai_agent\\tools\\evidence_search.py)
-- There is a strong long-term-memory evaluation gate, but it is not the same as document-RAG evaluation. More importantly, when verification is unavailable—or a judgment is unknown—the implementation may retain plausible memories as unverified advisory context unless fail-closed is configured. That is a sensible availability tradeoff, but not the strict “unsupported claims must be removed” posture described in the slides. [gate.py](C:\\Users\\86159\\Documents\\HTX\\system_dependency\\backend\\app\\services\\memory\\long_term\\online_evaluation\\gate.py)
+- The agent can call searchUploadedEvidence and carries citations into its references. [evidence_search.py](../backend/app/services/ai_agent/tools/evidence_search.py)
+- There is a strong long-term-memory evaluation gate, but it is not the same as document-RAG evaluation. More importantly, when verification is unavailable—or a judgment is unknown—the implementation may retain plausible memories as unverified advisory context unless fail-closed is configured. That is a sensible availability tradeoff, but not the strict “unsupported claims must be removed” posture described in the slides. [gate.py](../backend/app/services/memory/long_term/online_evaluation/gate.py)
 - The separate long-term-memory benchmark and opt-in uploaded-evidence baseline harness are implemented. The evidence harness retrieves top-K candidates, generates an answer from Rank 1 only, and reports source Recall@1/3/5, MRR, generated-answer span coverage, and strict zero-result-plus-abstention accuracy. It writes a compact JSON comparison artifact. It does not evaluate the full LangGraph answer, automatic conversational rewriting, or claim-to-citation grounding. See [evaluation README](../backend/app/evaluation_test/evidence_rag/README.md).
 
 ## Recommended implementation plan

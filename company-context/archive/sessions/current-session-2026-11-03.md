@@ -1,5 +1,76 @@
 # November 3: company snapshot reconciled with transfer history
 
+## Later request: move the complete workflow to OpenCode
+
+Final installation clarification: company coding is in remote NGINe Coder, not
+the local company computer, and ZIPs cannot be copied into that environment.
+Unzip locally into a separate folder, then copy/paste only listed individual
+files or their complete contents into matching Coder project paths. Do not
+require remote ZIP upload/extraction. Run later checks/builds in Coder; installing
+the skill requires no application rebuild. Preserved historical commands below
+do not override this current transfer procedure.
+
+The skill, portable-export reference/helper, environment guides, hub navigation,
+transfer instructions, handover/manual-copy runbook and ledger were updated.
+Workflow R2 replaces the existing skill-only ZIP with four skill files plus a
+local README, copy inventory and hashes. It supplies no company source/context
+trees. No production code, model/provider configuration, raw evidence, runtime
+records, credentials or volumes changed. Company-side copying/loading remains
+unverified. Local packaging checks are recorded in the workflow R2 ledger entry.
+
+Scope correction: the user clarified that only the workflow skill was needed.
+The final handoff is `company-code-context-skill-only.zip` (four skill files,
+12,445 bytes) under transfers, without the company snapshot, history or handbook.
+At the user's request, the previous full ZIP, loose directory and checksum were
+deleted. The full-export account below records the superseded preparation;
+it is not the final requested deliverable. Referenced company context must
+already exist in the destination project. Sending/installing remain unverified.
+
+The user requested a ZIP containing the company-code-context workflow and all
+supporting context. Workflow R1 exports the whole skill under OpenCode's
+`.opencode/skills/`, the company hub including snapshot/tests and retained
+history, the handover handbook and supporting docs. It excludes private runtime
+configuration, certificate/key files, dependencies, build outputs, caches and
+nested transport packages. Historical bytes are preserved; JSON names travel
+with a `.txt` suffix and are restored by a hash-verifying helper after extraction.
+
+The canonical local skill now documents workspace-relative paths and portable
+usage, with a repeatable export script. Installation uses a separate reference
+workspace outside the live application checkout. FILES_TO_COPY.txt is empty;
+the snapshot is for comparison, not a full production replacement. No source
+refresh, new environment/model assignment, rebuild or data operation is implied.
+The [workflow R1 ledger entry](../../transfers/versions.md#company_workflow_opencode_r1_2026-11-03)
+owns scope, artifact names, prerequisites and status. ZIP/member integrity and
+JSON restoration are packaging checks; company-side discovery, delivery and
+live behavior remain unverified. Earlier application test results below retain
+their original scope and were not rerun for this packaging-only change.
+
+Packaging verification passed: skill validation, 829 ZIP members with CRC/byte
+checks, 822 reference files matched to local sources, all 11 JSON names restored,
+repeat restoration, deliberate changed-file rejection and ZIP SHA-256 sidecar.
+
+## Later decision: temporary transfers and one version ledger
+
+The user authorized retiring already reconciled transfer code copies and keeping
+version context instead. `company-context/transfers/` now contains README.md,
+AGENTS.md and the single maintained `versions.md`. Historical family decisions,
+package READMEs, file inventories and hashes are preserved as metadata, not
+another maintained ledger or a hidden production-code archive.
+
+Before retirement, all 152 refreshed-path hashes matched. All 244 backend/app
+and frontend/src file hashes remained unchanged after removing 105 transport
+entries. Eleven unique diagnostic/tool/audit entries were relocated and their
+bytes verified; see the [retirement audit](../maintenance/transfer-retirement-2026-11-03.md).
+The company skill now requires recorded revision review rather than recovering
+deleted archives. New packages must agree with the synchronized source snapshot.
+
+The user can manually delete a new ZIP after sending it. Preparation, sending,
+removal and confirmed deployment remain separate states. No sending or live
+deployment was inferred from this retirement. No Git commit was created; the
+latest snapshot and historical hashes alone cannot reproduce all old revisions.
+Environment setup did not change; environment links were checked and relevant
+version/navigation references were updated. No application behavior changed.
+
 ## Authority and scope
 
 The user moved the source reference to `company-context/company_code/` and

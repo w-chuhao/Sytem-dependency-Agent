@@ -39,5 +39,5 @@ the same physical location and blocks ambiguous mappings or protected citation
 replacement. Reviewed mixed parent sections should be inherited before initial
 confirmation; later active-source review/refresh targets the indexed child ID.
 
-See the [R31 transfer instructions](../../company-context/transfers/company_evidence_document_review_r31_2026-10-29.zip)
+See the [R31 transfer instructions](../../company-context/transfers/versions.md#company_evidence_document_review_r31_2026-10-29)
 for prerequisites, staged comparison, rebuilding and company acceptance checks.

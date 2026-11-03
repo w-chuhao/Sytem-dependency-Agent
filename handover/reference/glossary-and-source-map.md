@@ -54,14 +54,14 @@
 - [Agent roadmap](../../docs/ai/agent-roadmap.md), [bounded evidence](../../docs/ai/bounded-evidence-gathering.md), [retrieval evaluation](../../docs/ai/retrieval-evaluation.md).
 - [Future RAG improvements](../../docs/future-rag-improvements.md) and [Postgres fallback design](../../docs/rag/plan-b/overview.md).
 - [Company report-v22 evaluator contract](../../company-context/company_code/backend/app/evaluation_test/evidence_rag/README.md), [interview evaluator walkthrough](../../docs/interview/rag-evaluator.md), and [handover evaluation runbook](../quality/verification-and-evaluation.md).
-- [Stored-document refresh operations](../company/operations.md#stored-document-refresh-r30) and [R30 transfer instructions](../../company-context/transfers/company_evidence_rag_refresh_r30_2026-10-27/README.md).
+- [Stored-document refresh operations](../company/operations.md#stored-document-refresh-r30) and [R30 transfer instructions](../../company-context/transfers/versions.md#company_evidence_rag_refresh_r30_2026-10-27).
 
 ## Company context
 
 - [Company context index](../../company-context/archive/sessions/README.md): current interpretation and authority order.
 - [Snapshot README](../../company-context/company_code/README.md) and [current-company-code notes](../../company-context/references/current-company-code.md): provenance and limits.
 - [Coder environment](../../company-context/environment/coder-environment.md), [AI provider rules](../../company-context/environment/ai-provider-and-models.md), [RAG findings](../../company-context/references/rag-and-evaluation.md).
-- [Revision ledger](../../company-context/references/transfer-revisions.md) and [transfer archive index](../../company-context/transfers/README.md): dependency selection.
+- [Revision ledger](../../company-context/transfers/versions.md) and [transfer archive index](../../company-context/transfers/README.md): dependency selection.
 - [October 27 refresh checkpoint](../../company-context/archive/sessions/current-session-2026-10-27.md), [October 22 evaluator/quality evidence](../../company-context/archive/sessions/current-session-2026-10-22.md), and [October 20 successful shared search](../../company-context/archive/sessions/current-session-2026-10-20.md).
 - Earlier: [October 19 runtime evidence](../../company-context/archive/sessions/current-session-2026-10-19.md), [October 16 rollout](../../company-context/archive/sessions/current-session-2026-10-16.md), [October 14 diagnosis](../../company-context/archive/sessions/current-session-2026-10-14.md).
 - [October 12 PostgreSQL correction](../../company-context/archive/sessions/current-session-2026-10-12.md), [October 9 setup](../../company-context/archive/sessions/current-session-2026-10-09.md), [September 28 persistence/auth](../../company-context/archive/sessions/current-session-2026-09-28.md).

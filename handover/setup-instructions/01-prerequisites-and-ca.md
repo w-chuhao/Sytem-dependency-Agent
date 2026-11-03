@@ -22,7 +22,7 @@ Verify it is the intended project. Notes mention both `~/projects/cs-innovation`
 
 ## 2. Establish the source baseline
 
-Compare the live files against the [revision ledger](../../company-context/references/transfer-revisions.md) and [snapshot provenance](../../company-context/company_code/README.md). The applicable baseline includes Docling R9 with PostgreSQL 18 correction R10, AI-agent prerequisites through R6, evidence R22 and its earlier baseline, then shared search R23/R24 where required. Session JSON R1 is independent.
+Compare the live files against the [revision ledger](../../company-context/transfers/versions.md) and [snapshot provenance](../../company-context/company_code/README.md). The applicable baseline includes Docling R9 with PostgreSQL 18 correction R10, AI-agent prerequisites through R6, evidence R22 and its earlier baseline, then shared search R23/R24 where required. Session JSON R1 is independent.
 
 Use a staging directory outside the live checkout when inspecting an existing transfer. Run its read-only preflight, compare the listed production files, and merge newer live changes before copying. Do not unzip an overlay over the live repository. This task does not create a new code transfer or establish that every prior overlay is installed.
 

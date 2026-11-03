@@ -1,5 +1,10 @@
 # Company session history
 
+Latest workflow handoff: [November 3 OpenCode export](current-session-2026-11-03.md#later-request-move-the-complete-workflow-to-opencode)
+now records the user's skill-only scope and local extraction followed by file
+copy/paste into remote NGINe Coder. The earlier full export was removed.
+Preparation does not establish sending, OpenCode installation or live deployment.
+
 Latest source reconciliation: [November 3 snapshot refresh](current-session-2026-11-03.md)
 combines the reviewed transfers through evidence R32 into the company reference.
 It supersedes earlier snapshot-missing-prerequisite statements; live rollout
@@ -15,12 +20,12 @@ Read only the session relevant to your task.
 Latest chat handover: [November 2 chat continuity and saved-chat visibility](current-session-2026-11-02.md#chat-continuity-symptom-source-findings-and-final-decision).
 The company APS impact answer followed by a generic next-step reply does not
 prove long-term-memory deletion. The user's final choice is AI-selected session
-retrieval in [chat-continuity R3](../../transfers/company_chat_continuity_r3_2026-11-02.zip),
+retrieval in [chat-continuity R3](../../transfers/versions.md#company_chat_continuity_r3_2026-11-02),
 requiring R1 and superseding the R2 regex fallback. The blank native saved-chat
-popup is addressed by [workspace R4](../../transfers/company_graph_chat_workspace_r4_2026-11-02.zip),
+popup is addressed by [workspace R4](../../transfers/versions.md#company_graph_chat_workspace_r4_2026-11-02),
 requiring workspace R1/R2 and superseding the R3 CSS-only attempt. These are
 separate families. Offline tests pass; live deployment/model/browser acceptance
-and memory-record status remain unverified. Use the [revision ledger](../../references/transfer-revisions.md)
+and memory-record status remain unverified. Use the [revision ledger](../../transfers/versions.md)
 and package manifests before copying files; the source snapshot is not a live refresh.
 
 R31 manual deployment: [operator steps](../../../handover/future-changes.md#r31-manual-file-copy-update)
@@ -36,15 +41,15 @@ mismatch. LF normalization preserves the existing lock. Recovery remains pending
 Earlier graph traversal incident: [October 28 Neo4j traversal handover](current-session-2026-10-28.md)
 records the user-supplied `listAffectedSystems` hang, a second transaction
 running for over three hours, and a timed-out direct graph endpoint. The
-[graph reachability R1 transfer](../../transfers/company_graph_reachability_r1_2026-10-28.zip)
+[graph reachability R1 transfer](../../transfers/versions.md#company_graph_reachability_r1_2026-10-28)
 is prepared and tested offline; live deployment and response timing remain
 unverified. Compare its three production files with the live checkout first.
 
-Latest prepared operator layout: [Docling R11](../../transfers/company_docling_operator_migrations_r11_2026-10-28/README.md)
+Latest prepared operator layout: [Docling R11](../../transfers/versions.md#company_docling_operator_migrations_r11_2026-10-28)
 groups migration helpers and documents conditional old-path cleanup. It
 requires R9/R10; no live rollout or cleanup is claimed.
 
-Latest operator tooling: [R30 stored-document refresh](../../transfers/company_evidence_rag_refresh_r30_2026-10-27/README.md)
+Latest operator tooling: [R30 stored-document refresh](../../transfers/versions.md#company_evidence_rag_refresh_r30_2026-10-27)
 and the [October 27 handover](current-session-2026-10-27.md). This additive command
 requires R29 and its company baseline. It previews and explicitly refreshes
 stored documents, with version tracking, retry checkpoints and citation guards.
@@ -52,7 +57,7 @@ Installation requires a code rebuild; routine runs do not restart containers.
 No company deployment, clearing or refresh was performed here.
 
 Latest prepared ingestion/retrieval work:
-[R29 content-quality transfer](../../transfers/company_evidence_content_quality_r29_2026-10-22/README.md).
+[R29 content-quality transfer](../../transfers/versions.md#company_evidence_content_quality_r29_2026-10-22).
 The October 22 handover now records the supplied successful R28 smoke result,
 separate full-run judge failure, and an incident case demonstrating query,
 memory, chunk-quality and literal-reference differences. R29 is verified offline
@@ -62,13 +67,13 @@ Read the [October 22 evaluator and image-lifecycle handover](current-session-202
 first for the confirmed R27 token-limit failure, R28 correction, final batching
 decision, report behavior, offline verification and remaining company smoke test.
 
-The [R28 compact AI judge](../../transfers/company_evidence_rag_compact_judge_r28_2026-10-22/README.md)
+The [R28 compact AI judge](../../transfers/versions.md#company_evidence_rag_compact_judge_r28_2026-10-22)
 is the latest prepared evaluator overlay over R27. Two production files remove
 the 4,096-token override and use short-ID, label-only judgments in batches of
 five. The existing company verifier budget is inherited. Prior cache entries
 are retained under their old rubric; no live deployment or success is claimed.
 
-Earlier October 22 overlay: [R27 optional AI retrieval precision](../../transfers/company_evidence_rag_ai_judge_r27_2026-10-22/README.md)
+Earlier October 22 overlay: [R27 optional AI retrieval precision](../../transfers/versions.md#company_evidence_rag_ai_judge_r27_2026-10-22)
 adds coverage, answer MRR, separate human/AI precision and private judge
 details over R26/R25. The October 22 handover records the later R27-style
 company runtime failures; the live source snapshot has not been refreshed.
@@ -79,11 +84,11 @@ For an incoming owner's ordered installation and testing procedure, use the [han
 
 ## Latest handover
 
-The October 21 [R26 compact evaluator transfer](../../transfers/company_evidence_rag_compact_report_r26_2026-10-21/README.md)
+The October 21 [R26 compact evaluator transfer](../../transfers/versions.md#company_evidence_rag_compact_report_r26_2026-10-21)
 updates R25 with compact report v21, early-stop phrase checks and silent file
 output. It is prepared source, not a live rollout or source refresh.
 
-The October 20 [R25 evaluator preparation](../../transfers/company_evidence_rag_answer_hit_r25_2026-10-20/README.md)
+The October 20 [R25 evaluator preparation](../../transfers/versions.md#company_evidence_rag_answer_hit_r25_2026-10-20)
 adds document-only report v20 metrics up to ten results. It is an additive
 source transfer, not a live rollout; retain the R22–R24 application baseline.
 
@@ -122,7 +127,7 @@ superseded. The latest terminal identifies `~/projects/cs-innovation` as the liv
 checkout. Database startup and full setup completion remain unconfirmed.
 
 Start with [October 9 current progress](current-session-2026-10-09.md) and the
-[transfer ledger](../../references/transfer-revisions.md): **R9 is the current cumulative compilation** of all applicable R1–R8 Docling
+[transfer ledger](../../transfers/versions.md): **R9 is the current cumulative compilation** of all applicable R1–R8 Docling
 changes, requested after wrong-folder copies. No earlier Docling ZIP must be
 applied first; the correct existing company app remains required. Keep volumes; clear records only by
 explicit flag. The old R6 volume-deleting reset is superseded. Source/package
@@ -154,7 +159,7 @@ The agent must compare the relevant files and dates rather than assuming either 
 
 - Slow graph chat at `listAffectedSystems`, long-running Neo4j transactions,
   or the graph reachability R1 transfer: [October 28 traversal handover](current-session-2026-10-28.md)
-  and its [package README](../../transfers/company_graph_reachability_r1_2026-10-28.zip).
+  and its [package README](../../transfers/versions.md#company_graph_reachability_r1_2026-10-28).
 
 - Current report-v22/R28 evaluator, AI precision, null-score interpretation,
   the historical owner-question failure and separate live app-answer investigation:
@@ -177,7 +182,7 @@ The agent must compare the relevant files and dates rather than assuming either 
 - Deployment, Coder, TLS, containers, and volumes: [Coder environment](../../environment/coder-environment.md).
 - Model clients, Qwen/GPT-OSS, and Qwen3 embeddings: [AI provider rules](../../environment/ai-provider-and-models.md).
 - Current snapshot contents and recent change areas: [Current company code](../../references/current-company-code.md).
-- Company transfer versioning and package selection: [Transfer revision ledger](../../references/transfer-revisions.md).
+- Company transfer versioning and package selection: [Transfer revision ledger](../../transfers/versions.md).
 - RAG quality work and the evaluation harness: [RAG and evaluation](../../references/rag-and-evaluation.md).
 - Current persistent-graphroot, missing-volume, Neo4j Java-launcher diagnosis,
   and cumulative R2 deployment procedure:

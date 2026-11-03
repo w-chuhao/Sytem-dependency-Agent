@@ -108,7 +108,7 @@ replace browser context; and frontend mounting cleared cached session/history.
 The existing twelve-hour inactive-session cleanup can also delete transcript
 and state. That retention policy was found, not changed.
 
-[Chat-continuity R1](../../transfers/company_chat_continuity_r1_2026-11-02/README.md)
+[Chat-continuity R1](../../transfers/versions.md#company_chat_continuity_r1_2026-11-02)
 fixes those implementation paths except retention. Its four-file loose folder
 has no R1 ZIP and remains a prerequisite for the latest backend overlay.
 
@@ -117,8 +117,8 @@ user rejected phrase matching and requested an AI decision followed by a
 short-term-memory call. R2 is historical/superseded; do not reintroduce its matcher.
 
 The current candidate is
-[chat-continuity R3](../../transfers/company_chat_continuity_r3_2026-11-02.zip)
-and its [ZIP](../../transfers/company_chat_continuity_r3_2026-11-02.zip):
+[chat-continuity R3](../../transfers/versions.md#company_chat_continuity_r3_2026-11-02)
+and its [ZIP](../../transfers/versions.md#company_chat_continuity_r3_2026-11-02):
 
 1. `ShortTermContextSelector` in `graph_chat/follow_up.py` asks the existing company
    `AITextClient` whether the message needs prior chat context. It sees no old
@@ -158,8 +158,8 @@ The subsequent report/screenshot showed persistent symptoms. This CSS-only appro
 is superseded and must not be described as accepted live recovery.
 
 The current candidate is
-[graph-workspace R4](../../transfers/company_graph_chat_workspace_r4_2026-11-02.zip)
-and its [ZIP](../../transfers/company_graph_chat_workspace_r4_2026-11-02.zip).
+[graph-workspace R4](../../transfers/versions.md#company_graph_chat_workspace_r4_2026-11-02)
+and its [ZIP](../../transfers/versions.md#company_graph_chat_workspace_r4_2026-11-02).
 It replaces the native popup with app-rendered HTML title buttons and scoped
 styles. Empty/whitespace titles show Untitled chat. Existing session IDs/callbacks,
 current/loading labels and New Chat remain. Keyboard navigation, Escape/focus,

@@ -1,8 +1,0 @@
-backend/app/rag_refresh.py
-backend/app/repositories/evidence_refresh_repository.py
-backend/app/services/evidence/refresh/__init__.py
-backend/app/services/evidence/refresh/cli.py
-backend/app/services/evidence/refresh/policy.py
-backend/app/services/evidence/refresh/preparation.py
-backend/app/services/evidence/refresh/projection.py
-backend/app/services/evidence/refresh/service.py

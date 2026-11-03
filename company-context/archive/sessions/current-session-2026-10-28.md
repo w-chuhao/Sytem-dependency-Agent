@@ -33,7 +33,7 @@ snapshot query used the same unbounded pattern.
 
 ## Prepared company change
 
-The locally prepared [graph reachability R1 transfer](../../transfers/company_graph_reachability_r1_2026-10-28.zip)
+The locally prepared [graph reachability R1 transfer](../../transfers/versions.md#company_graph_reachability_r1_2026-10-28)
 contains three production files: a new traversal helper, an updated Neo4j
 repository and the query module with two retired path queries removed. The
 helper reads `AFFECTS` edges once, then visits reachable nodes using breadth-first

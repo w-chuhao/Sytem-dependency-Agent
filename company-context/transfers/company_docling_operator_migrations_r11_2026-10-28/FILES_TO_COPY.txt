@@ -1,5 +1,0 @@
-backend/migrations/clear_postgres_tables.sql
-backend/migrations/company_setup_migrations.py
-backend/migrations/migrate_simplified_graph_schema.py
-backend/migrations/reembed_qwen3_embedding_4b.py
-scripts/company/docling_runtime/setup.py

@@ -1,4 +1,0 @@
-backend/app/evaluation_test/evidence_rag/__init__.py
-backend/app/evaluation_test/evidence_rag/cases.py
-backend/app/evaluation_test/evidence_rag/runner.py
-backend/tests/test_evidence_rag_evaluation.py

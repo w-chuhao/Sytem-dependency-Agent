@@ -1,4 +1,0 @@
-frontend/src/components/import/EvidenceImportPanel.tsx
-frontend/src/components/import/EvidenceSectionReview.tsx
-frontend/src/components/import/evidenceReviewModel.ts
-frontend/src/styles/controls.css

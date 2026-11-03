@@ -11,6 +11,7 @@ consult the relevant archive branch when its evidence is needed.
 | [raw/](raw/) | Verbatim original notes and supporting screenshot | Checking exact original wording or evidence |
 | [plans/](plans/README.md) | Earlier Docling runtime plan and OpenSearch follow-up | Understanding design rationale and earlier experiments |
 | [legacy/](legacy/README.md) | Unique original other-machine overlays, diagrams and sample document | Inspecting an original artifact unavailable in current guides |
+| [diagnostics/](diagnostics/README.md) | Retained standalone smoke kits and unique historical transfer tools | Inspecting non-production diagnostics |
 | [maintenance/](maintenance/README.md) | Folder-move records, duplicate comparisons and inventories | Auditing this repository's organization and cleanup |
 
 Some recent sessions still describe unresolved work. Archiving a note does not

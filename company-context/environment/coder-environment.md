@@ -1,5 +1,92 @@
 # Coder environment and safe operations
 
+## November 3 CI runner feasibility checks
+
+The user reported `/usr/bin/podman` at version 4.9.3, Node at
+`/home/coder/nodejs-v22.19.0/bin/node`, Python through
+`/home/coder/pyenv/shims/python3`, and `x86_64` architecture. This establishes
+available command paths, not a working GitLab Runner installation or Podman API
+socket. Runner availability, GitLab permissions, approved Nexus runner/helper
+images or binary sources, TLS trust, and workspace process persistence remain
+unverified. Do not apply standard Docker socket installation commands unchanged.
+
+## Local extraction and remote NGINe Coder editing
+
+On November 3 the user clarified that company development runs in remote
+NGINe Coder, not on the local company computer. ZIP files cannot be copied into
+that environment. Extract each ZIP into a separate local folder first, then
+copy/paste the extracted files or their full contents into the remote Coder
+editor, preserving the listed relative paths. Create missing destination
+directories as needed. Do not instruct ZIP upload or remote extraction.
+
+For production changes, stage loose files outside the remote live checkout when
+practical, compare the package's requested relative paths and merge newer live edits before
+applying. Run builds, preflight and runtime checks inside Coder from the verified
+checkout, not in the local extraction folder. Paste `.json.txt` transport contents
+into the final `.json` path, and save shell/lock files with LF line endings.
+
+For skill-only installation, copy only `.opencode/skills/<requested-name>/`
+into the chosen Coder project. Keep a README locally if required commands/setup
+are documented; do not require separate copy lists or checksum files. The
+the context hub/snapshot are not included and must already be available for
+context-dependent work. No container rebuild is needed for installing a skill.
+The earlier observed checkout `/home/coder/projects/cs-innovation` is a reference;
+confirm the actual Coder project path before applying files. This clarification
+does not establish a new deployment, model configuration or runtime acceptance.
+
+## November 3 reconciled setup reference
+
+The [refreshed company snapshot](../company_code/README.md) now includes the
+applicable Docling R9/R10/R11, OpenSearch R22–R24, evidence changes through R32
+and handover/operator R2. This section describes inspected source and setup
+instructions; it does not establish the live company's installed versions or
+successful recovery. Older sections below retain dated runtime evidence.
+
+### Docling
+
+- The company converter is a host Python HTTP process on `127.0.0.1:5001`,
+  outside backend and Compose. Start through `scripts/company/docling-runtime.sh`.
+- Dependencies, caches, models and process markers live under the disposable
+  `/tmp/cs-innovation-docling-<uid>/` runtime. Small persistent records under
+  `scripts/company/docling_runtime/.runtime-records/` retain generated private
+  `runtime.env`, the dependency inventory/lock and model hashes. Preserve them
+  when `/tmp` is lost; restore the runtime through its manager.
+- Backend, memory-worker and evidence-worker load that generated environment.
+  It selects HTTP Docling and carries its generated token; the example file is
+  reference only and must not replace private runtime records. The Python
+  backend default in config is not proof of the effective deployed HTTP setting.
+- Transferred shell wrappers and requirements are normalized to LF in the
+  refreshed snapshot. The November 2 CRLF fingerprint diagnosis remains valid;
+  successful live converter recovery is still unverified.
+
+Use the snapshot's [Docling setup and recovery chapter](../company_code/handover/setup-instructions/04-temporary-docling.md)
+and [runtime manager](../company_code/scripts/company/docling_runtime/manager.py).
+
+### OpenSearch and durable stores
+
+- The [company Compose candidate](../company_code/compose.yaml) runs a separate
+  single-node OpenSearch 3.6.0 service from company Nexus, with host networking,
+  HTTPS on localhost:9200 and external `cs-innovation_opensearch-data` storage.
+- All three backend-image consumers receive the OpenSearch endpoint/auth settings
+  and read-only CA mount. The source CA is
+  `scripts/company/opensearch_runtime/.runtime-records/root-ca.pem`; it must be
+  a regular file and is separate from the company/Nexus CA. Keep TLS enabled.
+- `evidence-chunks-v1` and `memory-chunks-v1` are rebuildable search projections.
+  Postgres remains authoritative for evidence/memory records, validity and
+  lifecycle; Neo4j remains authoritative for graph topology. Document search
+  stays document-only; shared knowledge search combines documents and active
+  memories with authoritative validation and Postgres fallback.
+- The October 20 trace verified OpenSearch-backed document and memory retrieval
+  for that request. Current index counts, worker projection health, effective
+  mmap workaround, latest source rollout and end-to-end acceptance still require
+  live checks. The prepared Compose does not enable `node.store.allow_mmap=false`;
+  preserve and compare any live incident workaround rather than overwriting it.
+
+Use the snapshot's [OpenSearch setup chapter](../company_code/handover/setup-instructions/05-opensearch.md)
+and the [projection backfill runbook](../../docs/app/opensearch-trial.md#backfill-reingestion-and-postgres-repair).
+Backfill is not document reconversion or a Postgres schema migration. Preserve
+the named Postgres, Neo4j, uploads and OpenSearch volumes during recovery.
+
 R31 [manual-copy commands](../../handover/future-changes.md#r31-manual-file-copy-update)
 use staging outside the checkout. R31 adds no scripts, but existing Compose loads
 scripts/company/docling_runtime/.runtime-records/runtime.env for backend and both

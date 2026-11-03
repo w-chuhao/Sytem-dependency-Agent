@@ -1,15 +1,54 @@
 ---
 name: company-code-context
-description: Work safely with this repository's separate company/Linux Coder code reference, snapshots, transfers, and handover context. Use when the user asks to refer to company code, prepare company-targeted changes, refresh company context, or reconcile company transfer archives.
+description: Work safely with the company/Linux Coder source snapshot, version ledger, temporary transfer packages and handover context. Use for company-targeted code, new company context, snapshot upkeep, transfer preparation or transfer cleanup.
 ---
 
 # Company code context
 
 Use this skill for work that targets the separate company/Linux Coder environment, not for ordinary local Windows-only changes.
 
+## Default delivery format
+
+Use the accepted `workflow-opencode.zip` layout as the packaging default: a
+small ZIP containing only the requested files in their exact destination paths.
+The user unzips locally and copies/pastes files into remote NGINe Coder manually.
+Do not add FILES_TO_COPY.txt, checksum files, manifests, generic installers,
+preflight helpers or export tooling unless explicitly requested or essential to
+the particular change. Perform integrity checks locally without shipping helpers.
+Add a concise README.md only when commands or setup/prerequisite instructions are
+needed. State which commands run locally versus in Coder, their working directory,
+required prior revisions and any transport filename conversions. Put the exact
+included production paths in that README or the local ledger, not a separate list.
+
+For an OpenCode skill export, use `.opencode/skills/<requested-name>/SKILL.md`
+and only its required references/scripts/assets. Adapt explicit invocation wording
+for OpenCode and omit Codex-only `agents/openai.yaml`. Export the named skill:
+`workflow` means the workflow skill, not this company-code-context skill.
+Do not include company context, snapshots, handover or unrelated skills unless
+explicitly requested. This local skill remains the company work/packaging guide;
+editing it does not request exporting it or rebuilding earlier ZIPs.
+
+## OpenCode and workflow portability
+
+Paths in this skill are relative to the workspace root containing
+`company-context/` and `handover/`, not the skill directory. In OpenCode, install
+the complete skill directory at `.opencode/skills/company-code-context/` and ask
+"Use the company-code-context skill". Keep the context hub beside the skill's
+workspace. This skill-only package does not contain that hub or source snapshot;
+check which reference paths exist in Coder and report missing context rather than
+inventing revision history or copying the Windows application as company source.
+
+For workflow installation and packaging, read
+[references/workflow-export.md](references/workflow-export.md). Default to the
+skill folder and its supporting files only. Include context, source snapshots or
+tests in a workflow export only when explicitly requested. Never apply a snapshot
+over a live checkout as part of installing a skill.
+Other Codex skills are optional aids; if unavailable in OpenCode, perform their
+relevant documentation and evidence-first cleanup steps directly.
+
 Start at `company-context/README.md` and follow `company-context/AGENTS.md`.
 The consolidated hub contains `environment/` (company setup and model rules),
-`references/` (snapshot, retrieval and revision ledger), `transfers/` (packages),
+`references/` (snapshot and retrieval guidance), `transfers/` (the version ledger and temporary packages),
 and `archive/` (sessions, raw evidence, plans, legacy artifacts and audits).
 The code snapshot is in `company-context/company_code/`; operator procedures remain in
 `handover/`. Historical archives and raw notes can contain former paths; use
@@ -20,13 +59,13 @@ the hub's relocation map without rewriting those preservation copies.
 When the user asks to refer to company code, consult both sources before answering or changing company-targeted code:
 
 1. `company-context/company_code/` — the primary current source snapshot. Read `company-context/company_code/README.md` and then the relevant source files.
-2. `company-context/transfers/` — dated ZIP archives and any remaining non-duplicate source folders. Read `company-context/transfers/README.md`, identify the relevant archive, and inspect its README and files. ZIP-only packages are intentional; inspect their members or extract into review staging outside the live checkout.
+2. `company-context/transfers/versions.md` — the authoritative version ledger: revision families, prerequisites, changed paths, verification, snapshot synchronization and delivery/deployment status. Read `company-context/transfers/README.md` for the temporary-package workflow. Inspect any relevant package still present; deleted historical packages are expected and do not block work.
 
 For a company-targeted change, also read the maintained revision ledger at
-`company-context/references/transfer-revisions.md`. It identifies the complete R-series
+`company-context/transfers/versions.md`. It identifies the complete R-series
 for a change family and its currently cumulative revision.
 
-Compare file contents and dates. Transfers may be historical or additive; do not treat a ZIP as automatically newer or as a full replacement for the snapshot. If the live company checkout is available, compare it too before applying files.
+Compare the ledger with current snapshot source and any available package. For older decisions, consult relevant session records, retained package metadata or verified Git history when available. The latest snapshot alone cannot reproduce every old revision. Do not require retired archives or infer that their absence means missing source. Transfers may be additive; compare the live checkout too when available.
 
 ## Transfer revision series
 
@@ -38,9 +77,11 @@ them solely to fit this rule.
 
 Before generating, revising, or packaging company code:
 
-1. Find the relevant family in `company-context/references/transfer-revisions.md`.
-2. Read every available revision from `R1` through the latest revision, plus
-   each archive README and the current `company-context/company_code/` counterpart.
+1. Find the relevant family in `company-context/transfers/versions.md`.
+2. Review its full recorded R-series and dependencies, relevant session evidence,
+   current `company-context/company_code/` source and any available package.
+   Use retained metadata or verified Git history for retired packages when needed;
+   do not insist on recovering deleted archives before proceeding.
 3. Compare paths and contents. A later revision may be a partial overlay, not
    a replacement for all earlier code.
 4. Create the next revision number only after establishing what prior revisions
@@ -48,7 +89,7 @@ Before generating, revising, or packaging company code:
 
 ### Review broadly; package narrowly by default
 
-Always review all relevant context and R-tagged transfers before making a new
+Always review relevant context, recorded revision history and available transfers before making a new
 company change. That review prevents regressions and identifies dependencies;
 it does **not** authorize copying all earlier transfer files into the new ZIP.
 
@@ -67,8 +108,9 @@ required.
 A new revision README must name every earlier R revision it incorporates or
 requires, state whether it is cumulative, and list its exact included files.
 If a package is intentionally additive, state the exact prerequisite revisions
-and never imply it is standalone. Update both the revision ledger and
-`company-context/transfers/README.md` whenever a new R revision is created.
+and never imply it is standalone. Update `company-context/transfers/versions.md`
+whenever a revision is created; keep `README.md` as the short workflow guide,
+not a second version history.
 
 ### File-first deployment handoff
 
@@ -76,30 +118,40 @@ Treat a ZIP as a transport artifact, not as something to place inside or
 extract over the live repository. Future transfer packages must support this
 workflow:
 
-1. Transfer the ZIP or loose transfer folder to a staging directory outside
-   the target checkout.
-2. Extract there when a ZIP is used.
-3. Compare the listed change files with the live checkout.
-4. Copy or manually merge only those repo-relative change files into the
-   target repository.
-5. Run rebuild and verification commands from the target repository.
+1. Unzip on the user's local computer into a separate local folder, outside any
+   project checkout. The company development environment is remote NGINe Coder;
+   the user cannot copy a ZIP into it. Do not require ZIP upload or remote unzip.
+2. Copy/paste the extracted individual files or file contents into Coder,
+   preserving relative paths. If needed, create matching directories in the
+   Coder editor and paste each complete file. For production transfers, first
+   stage loose files outside the live checkout in Coder when practical.
+3. Compare the listed change files with the live checkout and merge conflicting
+   edits. Keep local extraction paths distinct from remote Coder paths.
+4. Apply only the requested repo-relative paths shown in the extracted folder
+   structure and README when present. For skills, copy only the requested
+   `.opencode/skills/<name>/` tree. Leave any package README locally.
+5. Run verification and any application rebuild from the remote Coder checkout,
+   never the local extraction folder. Skill-only changes need no app rebuild.
 
 Do not instruct the user to copy a ZIP into the target repository. Do not use
 an archive extraction command whose destination is the target repository.
 
-Every new transfer must include `FILES_TO_COPY.txt`. It must contain only the
-repo-relative production files intended for the target checkout, one path per
-line. Do not put `README.md`, manifests, preflight helpers, tests, private case
-files, reports, secrets, or transfer-only artifacts in this list unless the
-user explicitly asked to deploy one of them.
+Do not generate a separate copy-list file by default. Keep production files at
+their repo-relative paths; document prerequisites, scope and required commands
+in the README when needed. Existing historical packages may have FILES_TO_COPY.txt
+or preflight instructions; honor their documented scope without making those
+extra files a requirement for new packages.
 
 Company transfer attachments can block `.json` filenames. Before creating a
 transfer ZIP, carry required JSON files with a `.txt` suffix at the same
 repo-relative path (for example, `package.json.txt`, `package-lock.json.txt`,
 or `MANIFEST.txt`) and preserve their contents. In the README, identify which
 files the recipient must rename to `.json` before using or deploying them.
-Make preflight accept the transported `.txt` manifest, and verify the ZIP has no
-`.json` members. Keep transfer-only manifests out of `FILES_TO_COPY.txt`.
+Verify locally that the ZIP has no `.json` members. If a requested/essential
+preflight uses a manifest, accept its transported `.txt` name; do not generate
+either helper merely to satisfy a packaging convention.
+When pasting a transported `.json.txt` file into Coder, create its final `.json`
+filename there; keep the extracted local transport file unchanged.
 
 Include comparison and copy instructions in the transfer README tailored to
 the package's actual files and target environment. Check for conflicting live
@@ -113,8 +165,8 @@ and recreate only the frontend unless a documented dependency requires more.
 
 When handing off a completed transfer, link both the loose transfer directory
 and its ZIP when available. State clearly that deployment uses the individual
-paths from `FILES_TO_COPY.txt`; the ZIP is only for carrying the folder to the
-company computer.
+files at their preserved relative paths. Unzip locally, then copy/paste those
+files into remote Coder; the ZIP itself stays outside Coder.
 
 ## Required context
 
@@ -126,8 +178,8 @@ maintained guide first; consult dated history or original evidence when needed:
 - Model clients, provider migration, Qwen, GPT-OSS, MXBai, embedding dimensions, or AI settings: `environment/ai-provider-and-models.md` and relevant original evidence in `archive/raw/context.md`.
 - RAG quality, evidence ingestion, citations, or evaluation cases: `references/rag-and-evaluation.md` and repository-root `docs/future-rag-improvements.md`.
 - Snapshot provenance or current working-tree changes: `references/current-company-code.md` and the relevant latest dated session linked from `archive/sessions/README.md`.
-- Transfer packaging or revision selection: `references/transfer-revisions.md`, then every
-  R revision in the selected family from `R1` through its latest revision.
+- Transfer packaging or revision selection: `transfers/versions.md`; review the
+  full recorded family history, dependencies and any relevant package still present.
 - Graph-chat retries, DeepSeek JSON failures, or September 7 transfers: `archive/sessions/current-session-2026-09-07.md`. It distinguishes verified runtime code from the pending JSON-mode client replacement and records test limitations.
 - Historical design plans: `archive/plans/`; original other-machine artifacts: `archive/legacy/README.md`; folder-move and deduplication evidence: `archive/maintenance/README.md`. These are historical references, not routine setup instructions.
 
@@ -150,7 +202,50 @@ Raw Markdown files are verbatim preservation copies. Do not simplify, overwrite,
 
 ## Maintaining the reference
 
-When asked to refresh company tracking:
+### Required upkeep during company work
+
+Whenever company-targeted code is generated or changed, a transfer is prepared
+or revised, or new company context/evidence is received, review the relevant
+maintained context and update every affected guide as part of the same task.
+Do not wait for a separate request to refresh context or the source snapshot.
+This applies to company work covered by this skill; ordinary Windows-only
+changes do not automatically become company changes.
+
+- Review `company-context/environment/` for changes to setup, Coder/Podman,
+  Docling, OpenSearch, databases, storage, TLS/Nexus, configuration, providers,
+  models or recovery. Update the relevant environment chapter when affected,
+  even if the task primarily changes application code.
+- Review `company-context/references/` for affected snapshot provenance,
+  retrieval/evaluation behavior and revision dependencies. Update the owning
+  references, relevant operator instructions under `handover/`, and navigation
+  or agent guides when their instructions or paths change. Update the revision
+  single ledger at `company-context/transfers/versions.md` whenever a revision
+  is created or its synchronization/delivery/deployment status changes.
+- Record new decisions, incident evidence, verification and pending live checks
+  in the dated session handover and link it from the session index. Preserve
+  original raw notes and recorded historical evidence; correct maintained guidance instead.
+  Old transport packages are disposable under the cleanup workflow below.
+  Update only relevant context, keeping current guidance concise and historical
+  observations clearly dated. Source preparation and local tests never establish
+  live deployment or recovery.
+- For code changes, **update `company-context/company_code/` as well as the
+  transfer files**. Keep the snapshot's affected production files, necessary
+  dependencies, tests, configuration examples and documentation consistent with
+  the final company candidate. Merge with existing snapshot edits; do not leave
+  the implementation only in staging or a ZIP. Preserve company adaptations,
+  private configuration and unrelated work.
+- Build the narrow transfer from that reconciled candidate. Verify its deployed
+  file contents agree with the snapshot after documented transport conversions
+  such as `.json.txt` renaming and Linux line-ending normalization. Keep tests
+  in the snapshot and exclude them from packages unless explicitly requested.
+  Run relevant checks against the updated company source, update its README's
+  provenance/status when changed, and report the code and context paths updated
+  plus any unverified live behavior. Do not claim completion while required
+  snapshot or context synchronization remains outstanding; state any blocker.
+
+### Full snapshot refresh
+
+When asked to refresh the complete company reference:
 
 1. Confirm which source is the latest company candidate; do not assume the local working tree is current.
 2. Create or refresh `company-context/company_code/` from that source, including backend, frontend, Dockerfiles, Compose files, migrations, tests, and documentation. Exclude `.git`, `.codex`, `output`, the root `company-context/` archive hub, dependency directories, caches, `.env`, and other credentials.
@@ -160,6 +255,33 @@ When asked to refresh company tracking:
 
 ## Transfer cleanup
 
-Do not delete a transfer merely because its contents look similar. First compare every file path and byte hash between an extracted transfer folder and its corresponding ZIP. Only with user authorization may you delete an extracted folder proven exactly identical to its ZIP; retain the ZIP and document that it is historical. Keep any non-identical folder until reconciled.
+`company-context/company_code/` owns current company source;
+`company-context/transfers/versions.md` owns version metadata. The transfers
+folder is temporary delivery space, not a historical code archive.
+
+- For each new revision, synchronize and test the company snapshot first, record
+  purpose, exact production paths, prerequisites, additive/cumulative status,
+  verification, artifact name/hash and snapshot provenance in the local ledger;
+  do not add checksum artifacts to the ZIP for this bookkeeping. Record
+  an existing verified Git commit/tag when available; otherwise say not recorded.
+  Do not automatically commit unrelated work. Never promise historical rollback
+  from a latest-only snapshot without preserved source history.
+- Keep only pending delivery artifacts as needed. Once a package is verified
+  against the reconciled snapshot and its metadata is recorded, its redundant
+  loose folder can be removed under this standing workflow. Preserve unique
+  diagnostics, private/user artifacts and unresolved differences separately;
+  do not classify them as incorporated merely because a package is old.
+- The user may manually delete a local ZIP after transferring its extracted files
+  into Coder. Missing transport files
+  are normal; do not recreate them or ask for them just to review version history.
+  Record user-reported sending/removal when known. Do not automatically delete
+  an unsent ZIP or assume a package was sent merely because it disappeared.
+- Track prepared, sent and confirmed deployed separately, with dates/evidence
+  when available. Snapshot synchronization, ZIP creation, sending and deletion
+  never prove live installation or successful acceptance.
+- Do not create a second maintained ledger or repopulate old transfer folders.
+  Generate a new package from current snapshot paths when requested, clearly
+  stating its current baseline; do not call that an exact historical package
+  unless the original revision's source was recovered and verified.
 
 Use the repository cleanup and documentation workflows when they apply. Never replace live company code, push changes, run deployment commands, or remove data without the user's authority.

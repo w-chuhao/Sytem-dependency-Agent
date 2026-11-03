@@ -1,5 +1,0 @@
-NEW  backend/app/services/evidence/content_quality.py
-7ad543fd08d05c3d152ce84f90725124e5f5104bc3e98d32d4d411c5285b4bda  backend/app/services/evidence/document_processor.py
-f753a88c89b9a34ab542fe3a8a278c81fdaf104ce977079a0259e11fea9e6050  backend/app/services/evidence/retrieval.py
-2ac2acb99343c95ca4723115a7502fa26666e4ef1cc5f76ecaa5892e7992d8b7  backend/app/services/evidence/conversion/normalizer.py
-aeafa517782b3a971d0bfa629961579a20bb1bc691e81373d8480c57315bfbde  backend/app/services/evidence/conversion/preparation.py

@@ -1,25 +1,23 @@
-# Company transfer agent guide
+# Temporary transfer workflow
 
-This folder contains dated candidate packages and historical transfer records
-for the separate company Linux/Coder checkout. A ZIP or extracted folder is
-transport and review material, not proof of deployment. Read `README.md` here,
-`../../company_code/README.md` and
-`../references/transfer-revisions.md` before selecting a change.
+Read `README.md` and the relevant family in `versions.md`. Current source is
+`../company_code/`; history and prerequisites live in the ledger and linked
+metadata/session records. Missing old packages are normal, not a blocker.
 
-- Compare the live checkout before copying any file. A later revision can be
-  an additive overlay with earlier prerequisites, not a complete replacement.
-- Stage ZIPs outside the live repository. Follow each package's README and
-  `FILES_TO_COPY.txt`; copy or merge only the listed production paths. Keep
-  package README, preflight and hashes in the staging area.
-- Preserve historical packages. For a new package, review its revision family,
-  state prerequisites and exact file scope, and update the transfer index and
-  revision ledger. Do not silently edit an old ZIP or make its extracted folder
-  disagree with it.
-- ZIP-only revisions are intentional: exact extracted duplicates were removed
-  after every member path and SHA256 matched. Inspect the ZIP README and
-  manifest, or extract into staging outside the live checkout. The loose R11
-  and R30 folders differ from their ZIPs; compare both before using either.
-  The hub README maps historical paths embedded in preserved packages.
-- Never package secrets, private cases, certificates, model assets or tests by
-  default. Run package preflight and integrity checks before handoff, then
-  record separately what was verified locally and on the live host.
+Follow the `company-code-context` skill. Synchronize and verify the snapshot
+before packaging; retain narrow scope, explicit prerequisites, transport renaming
+and manual file-copy instructions. New ZIPs contain only requested destination
+files; add a README for required commands/setup. No separate copy lists, hashes,
+manifests or helpers unless requested or essential. Verify integrity locally.
+Record exact paths, provenance and checks in the single ledger. Do not duplicate
+its history in another index or require deleted R1-through-latest archives.
+
+ZIPs are extracted locally, then individual files/contents are copied into remote
+NGINe Coder; ZIP upload and remote unzip are unavailable. Skill-only packages
+carry only requested skill files plus local instructions, not the source snapshot.
+
+Once source synchronization and metadata are verified, redundant loose staging
+copies can be removed. Keep unsent ZIPs until delivery or explicit retirement;
+the user may delete sent ZIPs manually. Record reported sending/removal without
+inferring deployment. Preserve unresolved differences or unique diagnostics
+outside temporary delivery space. Never recreate retired packages automatically.

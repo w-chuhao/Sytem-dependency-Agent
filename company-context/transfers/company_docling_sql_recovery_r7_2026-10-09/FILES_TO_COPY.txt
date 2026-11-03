@@ -1,4 +1,0 @@
-infra/sql/Dockerfile
-infra/sql/postgres.env.example
-infra/sql/.dockerignore
-infra/sql/.gitignore

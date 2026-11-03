@@ -7,7 +7,7 @@ company-targeted development. For host setup, use [environment/](../environment/
 | --- | --- |
 | [Current company code](current-company-code.md) | Snapshot provenance, targeted candidate edits and limits of live verification |
 | [RAG and evaluation](rag-and-evaluation.md) | Retrieval behavior, evaluator decisions, findings and unresolved investigations |
-| [Transfer revisions](transfer-revisions.md) | Revision families, exact prerequisites and cumulative versus additive packages |
+| [Transfer revisions](../transfers/versions.md) | Revision families, exact prerequisites and cumulative versus additive packages |
 
 Compare the [source snapshot](../company_code/README.md) and relevant
 [transfers](../transfers/README.md) before preparing code. Current references

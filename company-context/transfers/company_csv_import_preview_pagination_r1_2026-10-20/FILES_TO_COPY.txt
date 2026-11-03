@@ -1,3 +1,0 @@
-frontend/src/components/import/ImportPreview.tsx
-frontend/src/components/import/importPreviewPagination.ts
-frontend/src/styles/import-preview.css

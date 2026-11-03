@@ -102,7 +102,7 @@ identify cached judgments. Failed batches are not cached; uncertainty is cached.
 The report-adjacent `.relevance-judge-cache.json` and
 `<report-stem>.judge-details.json` contain private judgments/evidence. Search
 latency excludes the separate judge duration. Start with the one-case smoke
-procedure in the [R28 handoff](../../company-context/transfers/company_evidence_rag_compact_judge_r28_2026-10-22/README.md).
+procedure in the [R28 handoff](../../company-context/transfers/versions.md#company_evidence_rag_compact_judge_r28_2026-10-22).
 
 Exit 0 means execution completed, not that quality passed; valid uncertainty can
 also exit 0. Input, search, judge/cache or report-write failures return nonzero,

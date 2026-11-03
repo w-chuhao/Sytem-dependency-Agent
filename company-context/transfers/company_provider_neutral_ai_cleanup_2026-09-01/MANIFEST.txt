@@ -1,7 +1,0 @@
-This archive contains provider-neutral replacements for the application, test,
-evaluation, and documentation files identified by the receiving repository's
-provider-name search. Generated node_modules is intentionally excluded.
-
-The notebook is transferred as docs/langgraph_runner_structure.ipynb.txt.
-All files preserve their normal repository-relative paths unless noted in
-APPLY_ORDER.txt.

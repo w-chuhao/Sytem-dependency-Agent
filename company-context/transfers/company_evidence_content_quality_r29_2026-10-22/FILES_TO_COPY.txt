@@ -1,5 +1,0 @@
-backend/app/services/evidence/content_quality.py
-backend/app/services/evidence/document_processor.py
-backend/app/services/evidence/retrieval.py
-backend/app/services/evidence/conversion/normalizer.py
-backend/app/services/evidence/conversion/preparation.py

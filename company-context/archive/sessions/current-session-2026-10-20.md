@@ -10,7 +10,7 @@ answer-hit/rank metrics up to ten and operational diagnostics. Only five
 evaluator production files are transferred; no app services, ranking changes,
 provider configuration, Compose, migration, private data or tests are bundled.
 50 focused tests pass, two private/live checks skip; tests remain in the company
-snapshot. See the [R25 transfer guide](../../transfers/company_evidence_rag_answer_hit_r25_2026-10-20/README.md).
+snapshot. See the [R25 transfer guide](../../transfers/versions.md#company_evidence_rag_answer_hit_r25_2026-10-20).
 This is not a live source refresh, deployment or measured company benchmark.
 The runtime evidence below remains separate.
 

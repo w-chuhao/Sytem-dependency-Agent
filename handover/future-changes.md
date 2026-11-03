@@ -32,9 +32,11 @@ starts the whole stack.
 R31 is a nine-file application overlay requiring R30 and the company baseline
 listed in its transfer README. The user prefers manual extraction and copy/paste:
 
-1. Extract the R31 ZIP outside the checkout, for example under
+1. Extract the R31 ZIP into a separate folder on the local computer. ZIPs cannot
+   be copied into remote NGINe Coder. Copy/paste loose files or their contents
+   into matching paths in Coder; if practical, stage them first under
    `/home/coder/transfer-staging/company_evidence_document_review_r31_2026-10-29/`.
-2. Compare each path in `FILES_TO_COPY.txt` with the live file and back up the
+2. In Coder, compare each path in `FILES_TO_COPY.txt` with the live file and back up the
    original. Manually copy or merge only those nine paths into the repo,
    preserving the `backend/` and `frontend/` folder structure and newer live edits.
 3. Leave README, preflight and metadata in staging. Preserve existing scripts,
@@ -47,7 +49,13 @@ under `/tmp`. R30's `app.rag_refresh` is a backend module and must already exist
 The separate handover R2 bundle supplies operator tooling, not the R31 app files.
 
 Before copying, run the staged preflight without `--installed`; investigate
-baseline mismatches and missing prerequisites. After manual copying, run:
+baseline mismatches and missing prerequisites.
+
+Run these commands in the remote Coder terminal. Copy/paste the loose preflight
+helper into the remote staging folder as well if using it; it is not an
+application file and should not be placed in the live source tree.
+
+After manual copying, run:
 
 ```sh
 cd /home/coder/projects/cs-innovation

@@ -5,7 +5,7 @@ to existing documents without clearing databases or uploading files again.
 Earlier clearing instructions were narrowed by the user to Postgres/OpenSearch;
 Neo4j clearing was explicitly unwanted. No clearing command was executed here.
 
-The prepared [R30 transfer](../../transfers/company_evidence_rag_refresh_r30_2026-10-27/README.md)
+The prepared [R30 transfer](../../transfers/versions.md#company_evidence_rag_refresh_r30_2026-10-27)
 adds eight new production modules over R29. It is not a full/cumulative package.
 The current company snapshot plus R22–R29 overlays were inspected and used for
 an offline reconstructed application test. The live company source, data and

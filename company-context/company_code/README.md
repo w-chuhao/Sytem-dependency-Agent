@@ -45,7 +45,7 @@ volumes, dependencies and generated build outputs are not supplied by this refre
 
 ## Navigation
 
-- [Company context hub](../README.md), [revision ledger](../references/transfer-revisions.md)
+- [Company context hub](../README.md), [revision ledger](../transfers/versions.md)
   and [transfer index](../transfers/README.md).
 - [Refresh provenance and file hashes](../archive/maintenance/snapshot-refresh-2026-11-03.json)
   and [dated handover](../archive/sessions/current-session-2026-11-03.md).

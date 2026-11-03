@@ -67,7 +67,7 @@ do not silently replace reviewed truth with an AI answer or verifier approval.
 The final app answer text was not included in the trace, so its correctness is
 not independently scored here. Names in supplied excerpts were anonymized.
 
-[R29](../transfers/company_evidence_content_quality_r29_2026-10-22/README.md)
+[R29](../transfers/versions.md#company_evidence_content_quality_r29_2026-10-22)
 addresses ingestion/retrieval noise first: known heading prefixes, standalone
 report titles, context-only fragments, conservative same-location duplicates,
 grouped prose and intact overlap. Preparation versioning preserves cached
@@ -93,7 +93,7 @@ explicit 4,096-token override; the user reports a configured verifier budget
 of 16,384. This establishes truncation for that diagnostic request, not every
 failed batch or a successful rollout of the fix.
 
-The additive [R28 transfer](../transfers/company_evidence_rag_compact_judge_r28_2026-10-22/README.md)
+The additive [R28 transfer](../transfers/versions.md#company_evidence_rag_compact_judge_r28_2026-10-22)
 requires R27 and replaces only the relevance contract/service. It removes the
 output override and sends compact label-only output with short IDs in batches
 of five, still scoring all top ten. No generated reasons/quotes or quote checks.
@@ -113,7 +113,7 @@ using the configured verifier in batches of five, with validated evidence
 quotes and private cached judgments. No case edits or new dependencies are
 required. Human labels and deterministic scores remain independent.
 
-The additive [R27 transfer](../transfers/company_evidence_rag_ai_judge_r27_2026-10-22/README.md)
+The additive [R27 transfer](../transfers/versions.md#company_evidence_rag_ai_judge_r27_2026-10-22)
 requires R26/R25 and their documented prerequisites; ten production files,
 including a narrowly adjusted provider-neutral text client, are packaged.
 101 local and 107 company tests pass; two private/live checks skip in each.
@@ -129,7 +129,7 @@ retry queries or change backend ranking. Default limit is now ten.
 EVIDENCE_RAG_EVALUATION_VERBOSE=1 retains full reviewed metrics and passage
 diagnostics. With a report path set, the CLI writes only the file while
 execution errors go to stderr. 62 company tests pass; two checks skip.
-The narrow [R26 transfer](../transfers/company_evidence_rag_compact_report_r26_2026-10-21/README.md)
+The narrow [R26 transfer](../transfers/versions.md#company_evidence_rag_compact_report_r26_2026-10-21)
 requires R25 and preserves its company adapter/validation. Existing private
 cases remain supported. This is prepared source, not confirmed live deployment
 or measured semantic accuracy. Earlier R25/v20 entries below are historical.
@@ -151,7 +151,7 @@ text/ingestion clients, call shared knowledge search, expand parents, run
 LangGraph or generate answers. Existing cases and filters remain supported.
 50 focused tests pass, two private/live checks skip. R25 changes only five
 evaluator production paths; see the
-[file-first transfer guide](../transfers/company_evidence_rag_answer_hit_r25_2026-10-20/README.md).
+[file-first transfer guide](../transfers/versions.md#company_evidence_rag_answer_hit_r25_2026-10-20).
 The snapshot still predates live R22–R24 application source; those prerequisites
 must be retained. Live rollout and accuracy remain unverified.
 
@@ -331,7 +331,7 @@ Coverage is literal phrase matching, not semantic correctness or faithfulness.
 Rank-1 generation and pass/fail remain unchanged. The additive three-file
 transfer requires R5-R17; no re-ingestion or model/dependency change is needed.
 Tests and private data/reports stay outside the ZIP. See
-[R18 instructions](../transfers/company_evidence_rag_precision_coverage_r18_2026-10-12/README.md).
+[R18 instructions](../transfers/versions.md#company_evidence_rag_precision_coverage_r18_2026-10-12).
 This is prepared source, not confirmed company deployment or measured accuracy.
 
 The long-term strategy is documented in
