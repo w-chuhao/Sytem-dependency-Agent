@@ -1,14 +1,15 @@
-# 01. Obtain access, choose source, and establish CA trust
+# 01. Get company access, verify the checkout, and configure certificates
 
 [Setup index](README.md) | [Next: configuration](02-configuration.md)
 
-## 1. Obtain the required company material
+## 1. Obtain access, approved build files, and existing configuration
 
 Ask the outgoing owner/company administrators for authorized access to the Coder workspace, live repository and branch, Nexus package/image repositories, model gateway, CA distribution, retained data/backup location and approved evaluation documents. Record owners/access references rather than copying credentials into documentation.
 
 Obtain the **company-approved** backend/frontend Dockerfiles and their supporting configuration. Recorded backend build inputs include `backend/config/pip.conf` and `backend/config/debian.sources`; confirm their actual live locations and contents with the owner. Frontend package manifests/lockfile and registry/CA configuration must match the live company build. The local snapshot is not a complete reproducible record of those infrastructure files.
 
-For a new checkout use the company's repository URL and approved revision. For an existing checkout do not clone over it or overwrite it with `company_code/`. From that actual checkout:
+For a new checkout use the company's repository URL and approved revision. For an existing checkout do not clone over it or overwrite it with
+`company-context/company_code/`. From that actual checkout:
 
 ```sh
 pwd
@@ -18,21 +19,21 @@ git rev-parse HEAD
 git status --short
 ```
 
-Verify it is the intended project. Notes mention both `~/projects/cs-innovation` and `~/projects/systems`; the directory name alone does not identify the right checkout. Commands in the following company chapters run from this root, not from the Windows repository or inside its `company_code/` subfolder.
+Verify it is the intended project. Notes mention both `~/projects/cs-innovation` and `~/projects/systems`; the directory name alone does not identify the right checkout. Commands in the following company chapters run from this root, not from the
+Windows repository or its `company-context/company_code/` snapshot.
 
-## 2. Establish the source baseline
+## 2. Work from the verified company checkout
 
-Compare the live files against the [revision ledger](../../company-context/transfers/versions.md) and [snapshot provenance](../../company-context/company_code/README.md). The applicable baseline includes Docling R9 with PostgreSQL 18 correction R10, AI-agent prerequisites through R6, evidence R22 and its earlier baseline, then shared search R23/R24 where required. Session JSON R1 is independent.
+Use the company checkout with its PostgreSQL 18 configuration, approved model
+clients, host Docling runtime, shared search, and workers. See
+[source code and update process](../company/source-code-and-update-process.md) for source boundaries.
 
-Use a staging directory outside the live checkout when inspecting an existing transfer. Run its read-only preflight, compare the listed production files, and merge newer live changes before copying. Do not unzip an overlay over the live repository. This task does not create a new code transfer or establish that every prior overlay is installed.
+For future updates, stage selected files, compare them with the checkout, and
+merge intended changes before rebuilding. Copy/paste files or contents into
+matching Coder paths; ZIP upload is unavailable. Preserve private settings and
+approved build configuration.
 
-For the current evaluator use R25-R28; quality processing is R29 and the
-stored-document refresh command is additive R30. These follow the earlier
-application baseline, not a replacement checkout. Older ZIPs were removed only
-after their extracted contents were verified; use the retained transfer folders
-and the latest R30 ZIP listed in the [transfer index](../../company-context/transfers/README.md).
-
-## 3. Verify tools, ports and capacity
+## 3. Check installed tools, service ports, and disk space
 
 ```sh
 python3 --version
@@ -49,23 +50,19 @@ ss -ltn
 
 The company baseline uses Python 3.13 and Podman Compose 1.0.6 behind `docker compose`. The converter installer accepts Python >=3.10 with `venv`, but its saved dependency lock includes the exact Python/architecture. Use the agreed company version instead of changing interpreter under an existing lock.
 
-The converter installer requires at least **12 GiB reported free on its temporary filesystem** for the tested Torch distribution; real workspace quota can be lower. Persistent Podman storage separately needs room for databases, images, builds and OpenSearch. Historical home storage was only 9.8 GiB total. A large-looking `/tmp` does not create persistent build capacity.
+The converter installer requires at least **12 GiB reported free on its temporary filesystem** for the tested Torch distribution; real workspace quota can be lower. Persistent Podman storage separately needs room for databases, images, builds and OpenSearch. A large-looking `/tmp` does not create persistent build capacity.
 
-The 9 October 2026 check recorded `/home/coder` at 9.8 GB total and 433 MB
-free, with Podman's graphroot at
-`/home/coder/.local/share/containers/cs-innovation-storage` on that filesystem.
-These are historical observations, not current capacity. If the live
-`podman info --format '{{.Store.GraphRoot}}'` and `df -h /home/coder` confirm the
-same constraint, ask NGINE to increase the **persistent `/home/coder`
-filesystem or workspace quota**, allowing for retained named volumes, required
-images and build headroom. Send NGINE the current graphroot, `df -h` and
-`podman system df` output. See the [operator request and full reset](../future-changes.md#persistent-disk-space-request-to-ngine).
+If persistent storage is constrained, ask NGINE to increase the filesystem or
+workspace quota backing `/home/coder` and the Podman graphroot. Allow room for
+retained named volumes, required images, and rebuild headroom. Supply current
+`podman info`, `df -h`, and `podman system df` output. See the
+[capacity request](../code-changes.md#check-persistent-disk-space-and-request-more-from-ngine).
 
 Podman graphroot must be persistent and outside `/tmp`. If it points under `/tmp`, involve the workspace owner to migrate/configure storage with a backup plan. Do not edit graphroot blindly: selecting another directory can make existing volumes appear missing without moving them.
 
 Check host ports 5434 (Postgres), 7687 (Neo4j Bolt), 8000 (backend), 8080 (frontend), 5001 (Docling), and 9200 (OpenSearch). Do not kill an unfamiliar process to make a port available.
 
-## 4. Obtain and inspect the company CA
+## 4. Obtain and verify the company CA certificate
 
 Obtain the approved PEM-encoded company root/intermediate bundle from IT or the existing trusted setup. Verify its fingerprint through the approved channel. Do not download a server's presented certificate and assume it is a trusted root.
 
@@ -96,7 +93,7 @@ git check-ignore .local-certs/ngine-root.crt
 
 Local excludes do not untrack files already committed; inspect `git ls-files` for the relevant paths. If a secret is already tracked, use the company's incident/rotation procedure. Keep `.local-certs` outside Docker build contexts, and ensure build contexts' `.dockerignore` files exclude private env/runtime artifacts. The intended build trust input is the approved CA argument, not a copy of all private files.
 
-## 5. Supply host and build trust
+## 5. Configure certificate trust for host tools and image builds
 
 The recorded build contract uses a base64 company CA in `NGINE_ROOT_CA_CERT`. Export it without printing the certificate/base64 value:
 
@@ -115,7 +112,7 @@ The company backend Dockerfile is recorded as using a Nexus Python base image, d
 
 The temporary converter installer reads current shell/pip configuration, requires HTTPS company Nexus indexes, preserves certificate/proxy settings, disables caches and does not print authenticated pip output. Restore approved Nexus authentication privately if required. Do not use `trusted-host`, `curl -k`, `NODE_TLS_REJECT_UNAUTHORIZED=0`, or public-registry fallbacks.
 
-## 6. Keep the two CAs distinct
+## 6. Distinguish company certificates from the OpenSearch certificate
 
 Company/Nexus CA trust allows approved package, image and gateway connections. The OpenSearch server's root CA is copied later from its running container and mounted at `/app/opensearch-root-ca.pem`. One does not substitute for the other. [Chapter 05](05-opensearch.md) covers that mount and the previously observed directory-versus-file failure.
 

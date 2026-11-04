@@ -6,7 +6,7 @@ Current implementation details live in [structure.md](../structure.md). AI and
 memory details are routed through [docs/ai-agent-architecture.md](ai-agent-architecture.md).
 OpenSearch uploaded-evidence search is current; its broader operational-data
 use remains roadmap work. Postgres fallback details are routed through
-[docs/rag-plan-b-without-opensearch.md](rag-plan-b-without-opensearch.md).
+[docs/rag-plan-b-without-opensearch.md](rag/plan-b/overview.md).
 
 Preserve the distinction between current implementation and roadmap features when editing these chapters.
 

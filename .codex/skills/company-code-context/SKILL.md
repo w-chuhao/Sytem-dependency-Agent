@@ -94,7 +94,8 @@ company change. That review prevents regressions and identifies dependencies;
 it does **not** authorize copying all earlier transfer files into the new ZIP.
 
 By default, a new ZIP contains only the newest production-code files, plus a
-README and preflight needed to apply those files safely. **Do not include test
+README when commands/setup are needed; include preflight only when essential
+to that particular change or explicitly requested. **Do not include test
 files in a transfer ZIP unless the user explicitly asks to include them.**
 Tests may still be created or updated in `company-context/company_code/` and used for local
 verification; describe their availability in the transfer README rather than
@@ -266,19 +267,27 @@ folder is temporary delivery space, not a historical code archive.
   an existing verified Git commit/tag when available; otherwise say not recorded.
   Do not automatically commit unrelated work. Never promise historical rollback
   from a latest-only snapshot without preserved source history.
-- Keep only pending delivery artifacts as needed. Once a package is verified
-  against the reconciled snapshot and its metadata is recorded, its redundant
-  loose folder can be removed under this standing workflow. Preserve unique
-  diagnostics, private/user artifacts and unresolved differences separately;
-  do not classify them as incorporated merely because a package is old.
-- The user may manually delete a local ZIP after transferring its extracted files
-  into Coder. Missing transport files
-  are normal; do not recreate them or ask for them just to review version history.
-  Record user-reported sending/removal when known. Do not automatically delete
-  an unsent ZIP or assume a package was sent merely because it disappeared.
-- Track prepared, sent and confirmed deployed separately, with dates/evidence
-  when available. Snapshot synchronization, ZIP creation, sending and deletion
-  never prove live installation or successful acceptance.
+- Continue ascending R numbers within each existing family after cleanup. New
+  code revisions use the next number; status/policy updates do not consume one.
+- Maintain a delivery summary in `versions.md`: family, latest prepared revision,
+  latest confirmed-sent revision/date, pending or delivery-unknown revisions,
+  deployment evidence and retained ZIP path. Preserve earlier revision metadata.
+- Keep one ZIP of the latest confirmed-sent revision per family, without duplicate
+  loose delivery folders after verification. Preserve newer unsent packages until
+  sent, explicitly cancelled or superseded by a recorded decision. A newer prepared
+  revision must not displace the last confirmed-sent ZIP.
+- Mark sent only from explicit user confirmation or delivery evidence, recording
+  the date when known. Prepared, sent and confirmed deployed remain separate.
+  Missing artifacts or snapshot reconciliation do not establish delivery. Mark
+  historical gaps unknown, not sent or definitely unsent.
+- After a newer revision is confirmed sent, retain its verified ZIP and retire
+  that family's older sent ZIP/duplicate staging after recording scope, hashes
+  and prerequisites. Preserve unique diagnostics and unresolved differences.
+  An additive ZIP is not a complete company backup.
+- Already retired exact packages remain absent unless original source can be
+  recovered and verified. Never reconstruct a supposedly sent revision from the
+  latest candidate. If the user removes the retained ZIP, record its absence
+  without erasing confirmed delivery history.
 - Do not create a second maintained ledger or repopulate old transfer folders.
   Generate a new package from current snapshot paths when requested, clearly
   stating its current baseline; do not call that an exact historical package

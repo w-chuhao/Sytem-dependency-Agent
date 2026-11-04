@@ -1,263 +1,292 @@
 # System Dependency Platform
 
-An observability and dependency-intelligence application for exploring service
-dependencies, importing graph data, retaining governed operational memory, and
-asking read-only AI investigation questions.
+A dependency intelligence application for exploring system relationships,
+investigating impact, asking evidence-grounded AI questions, and retaining
+reviewed operational knowledge. The project is evolving toward a broader
+observability platform.
 
-The current application combines a React graph workspace with a FastAPI API,
-Neo4j dependency graph, and Postgres-backed chat, memory, and evidence state.
+This is the overall README for the repository. Start here for the current app,
+source layout, and local development. Use the [documentation index](docs/index.md)
+for technical chapters and the [handover handbook](handover/README.md) for
+company deployment and operations.
 
-## What it does
+## Note to team
+Hi everyone, I’ve tried to make the documentation clear and easy to follow. Please bear with me if anything is unclear, and feel free to ask questions.
 
-- Visualizes `System` nodes and directed `AFFECTS` relationships.
-- Finds downstream impact and possible upstream root causes.
-- Imports dependency CSV data through a preview-first, explicit-apply flow.
-- Provides read-only LangGraph AI chat using approved backend tools.
-- Stores durable, reviewed long-term memory and recalls relevant prior
-  incidents through Postgres and pgvector.
-- Supports evidence upload, asynchronous extraction/indexing, cited search,
-  and reviewable memory drafts.
-- Uses OpenSearch as the primary uploaded-evidence search engine, combining
-  BM25 and vector candidates with backend reciprocal-rank fusion. Postgres
-  remains authoritative and supplies the fallback search path.
-- Uses Docling as the primary converter for PDFs (including scans), DOCX,
-  PPTX, Markdown, uploaded HTML, and PNG/JPEG documents. See the
-  [Docling trial guide](docs/app/docling-trial.md) for setup and limits.
-- Offers a Telegram adapter over the same backend services.
-- Includes a document-retrieval evaluator with hit rate, phrase coverage,
-  answer MRR and separate reviewed/optional AI precision. See the
-  [evaluator guide](backend/app/evaluation_test/evidence_rag/README.md).
+I’ve added AGENTS.md files throughout the repository to help coding agents navigate the codebase and understand the context of each folder.
 
-## Architecture
+OpenCode is the coding agent available in HTX NGINe Coder. I’ve also included a skill for it, which you’re welcome to use(can look at
+the readme to understand what it does or can just ask the agent to explain it).
+
+I’ll share the personal version of the repository from my laptop as well, so you can work with it locally using agents such as Codex or Claude Code.
+
+Please try to use an AI agent to explore and understand what this code base is doing as there is a lot of files might take a while to
+manually look through
+
+## Important pointers
+
+It took me a while to get my NGINe Coder and GitLab accounts, so you may want
+to apply early. If access is holding things up, you can ask DD Sam to help
+expedite the requests.
+
+The repository should have what you need to get started. I haven't set up
+CI/CD or production yet, as those require separate applications and approvals.
+I'm not familiar with the full process, so please check with the relevant
+team on the next steps.
+
+When applying for API access, please list all the models you need in the same
+request. An API key only gives you access to the approved models, rather than
+every model available. The token budgets I've configured are working estimates,
+not confirmed platform limits, so you can request a higher allocation if needed.
+
+The OpenCode API key requires a separate application. Getting that access took
+some time, which is why I initially used my personal coding agent with
+placeholder APIs and no HTX data.
+
+One thing to keep in mind: `/home/coder` is the persistent folder in our
+workspace. Unless a path is backed by an explicitly configured persistent
+volume, please treat anything outside it as temporary, as it may be cleared
+after a workspace refresh.
+
+We're currently very short on persistent storage, so I had to install Docling
+under `/tmp`. You may need to restore it after refreshing the workspace;
+the steps are in the [Docling recovery guide](handover/setup-instructions/04-docling-installation-and-recovery.md).
+Uploaded documents and database records are stored separately in persistent volumes.
+
+There also isn't enough room to keep both old and new container images during
+a rebuild, so we currently need to remove the old application images first.
+Please follow the [rebuild and storage guide](handover/code-changes.md#1-rebuild-after-code-changes-including-when-disk-space-is-limited)
+and keep the database and upload volumes when doing this.
+
+Please request more persistent storage for `/home/coder` from the NGINe team.
+That would give us room for Docling, our data, and future image rebuilds without
+having to keep working around the space limit. Extra `/tmp` space alone won't
+solve the persistent storage shortage.
+
+## Current capabilities
+
+- **Dependency workspace:** visualize and inspect systems with Cytoscape,
+  create systems, highlight downstream impact, and investigate possible
+  upstream causes.
+- **CSV import:** preview systems and dependencies, resolve names, surface
+  row-level validation issues, then explicitly apply validated changes.
+- **AI investigation:** read-only graph chat orchestrated by LangGraph with
+  approved LangChain tools, saved conversations, evidence references, and
+  graph actions such as selection and highlighting.
+- **Operational memory:** review proposed memories, retain durable records in
+  Postgres, and retrieve relevant history with backend-owned embeddings and
+  pgvector. Historical memory does not establish current graph state or cause.
+- **Uploaded evidence:** preview uploads, convert documents with Docling,
+  process them asynchronously, and search cited passages. Lightweight native
+  extraction provides a fallback for supported formats.
+- **Document review:** review document types and optional source-backed
+  incident fields or passage summaries before saving accepted proposals.
+  Original passages and citation provenance remain available.
+- **Search:** OpenSearch provides hybrid keyword/vector retrieval when
+  configured, including parent/child passage context and a rebuildable active
+  memory projection. Postgres owns durable records and supplies fallback search.
+- **Integrations and evaluation:** a Telegram adapter uses the same backend
+  services; the document-retrieval evaluator measures retrieval quality and
+  supports reviewed or optional AI precision scoring.
+
+## Architecture and data ownership
 
 ```text
-React/Vite UI -> FastAPI -> Neo4j       (dependency graph truth)
-                         -> Postgres    (sessions, memory, evidence, audit)
-                         -> OpenSearch  (rebuildable evidence and active-memory search indexes)
-                         -> AI tools    (bounded LangGraph workflow)
+React / TypeScript / Cytoscape
+              |
+          FastAPI API <--- Telegram adapter
+              |
+      Services and repositories
+              |-- Neo4j: dependency graph
+              |-- Postgres + pgvector: sessions, memory, evidence, jobs, audit
+              |-- OpenSearch: rebuildable evidence and memory search indexes
+              |-- LangGraph / LangChain: approved AI tools and verification
+
+Memory worker   -> asynchronous memory jobs
+Evidence worker -> document conversion, chunking, embeddings, indexing
+Docling service -> document conversion and OCR
 ```
 
-The graph chat is read-only. Models select approved typed tools; backend code
-constructs and executes graph/database queries. Recalled memory can support an
-explicitly historical incident claim when its stored details and provenance
-support it, but it never establishes current graph state, impact, or cause.
+Neo4j stores `System` nodes identified by stable `systemId` values and directed
+`AFFECTS` relationships. An edge from A to B means B may be affected when A
+fails or changes. `propagate` controls traversal beyond a direct dependency;
+see the [graph schema](docs/graph-schema.md).
 
-OpenSearch retrieval for uploaded evidence, active long-term-memory search
-projection, and parent/child passage expansion are implemented locally.
-Broader OpenSearch indexing for incidents, tickets, and logs, plus Prometheus,
-Loki, and Kubernetes discovery, remain roadmap work. See the
-[backfill runbook](docs/app/opensearch-trial.md#backfill-reingestion-and-postgres-repair)
-for rebuilding search indexes from Postgres.
-See [docs/index.md](docs/index.md) for focused documentation.
+The browser calls backend APIs. Models select approved typed tools; backend
+code constructs and executes database queries. Graph chat is read-only; system
+creation and CSV apply are separate explicit application actions.
 
-## Repository layout
+Postgres is authoritative for memory lifecycle, review status, uploaded-source
+metadata, sessions, and audit. OpenSearch indexes can be rebuilt from those
+records. Uploaded files and prepared conversion artifacts also require the
+shared evidence storage volume.
 
-```text
-backend/   FastAPI app, services, repositories, migrations, and tests
-frontend/  Vite/React graph workspace and chat/import UI
-docs/      Current flows, AI architecture, database, and roadmap docs
-company-context/  Company notes, transfer packages, and legacy handoff material
+## Repository map
+
+| Path | Purpose |
+| --- | --- |
+| `backend/app/api/` | FastAPI HTTP routes |
+| `backend/app/services/` | Graph, chat, AI, memory, evidence, import, and channel services |
+| `backend/app/repositories/` | Neo4j and Postgres persistence and query construction |
+| `backend/app/core/` | Settings and connection helpers |
+| `backend/app/memory_worker.py`, `backend/app/evidence_worker.py` | Background worker entry points |
+| `backend/app/evaluation_test/` | Retrieval evaluation tooling |
+| `backend/migrations/`, `backend/tests/` | Database schemas, upgrade scripts, and pytest coverage |
+| `frontend/src/api/` | Backend API clients |
+| `frontend/src/components/`, `frontend/src/hooks/` | React UI and data/state coordination |
+| `frontend/src/graph/` | Cytoscape data, styling, inspection, and graph actions |
+| `docs/` | Current behavior, architecture, data contracts, and roadmap |
+| `handover/` | Setup, operations, recovery, and colleague-facing guides |
+| `company-context/` | Company context, source provenance, transfer ledger, and archives |
+| `company-context/company_code/` | Separate company source reference snapshot |
+| `compose.yaml` | Local API, frontend, workers, and Docling services |
+| `AGENTS.md`, `.codex/skills/` | Repository guidance and Codex workflows |
+
+The editable local application lives in top-level `backend/` and `frontend/`.
+For company work, start at the [company context hub](company-context/README.md)
+and verify source provenance and the live checkout before selecting transfers.
+Generated output, temporary files, and historical packages are not the main
+application source. See [structure.md](structure.md) for request-flow chapters.
+
+## Local setup
+
+Use the [ordered local development guide](handover/setup-instructions/08-local-development.md)
+for a fresh installation, including isolated databases and host/container
+networking. The commands below summarize startup with databases already
+available.
+
+### Container prerequisites and configuration
+
+- Docker Desktop with Linux containers and Docker Compose for container startup.
+- Reachable Neo4j and Postgres with pgvector, initialized for this application.
+- Compatible model credentials for AI chat, embeddings, and document enrichment.
+  Graph browsing and CSV import can be tested without AI configuration.
+
+The containers still need database addresses, model credentials, and other
+runtime settings. Compose reads these from `backend/.env`. Keep the existing
+file if the environment is already configured; this step is only for a fresh
+checkout without that file:
+
+```powershell
+if (-not (Test-Path -LiteralPath backend/.env)) {
+    Copy-Item -LiteralPath backend/.env.example -Destination backend/.env
+}
 ```
 
-For company-targeted work, start at the [company context hub](company-context/README.md).
-The source reference stays in [company_code/](company_code/README.md), and the
-[handover handbook](handover/README.md) covers operator procedures.
+Keep private configuration out of Git. Configure these groups in `backend/.env`:
 
-## Prerequisites
+| Settings | Purpose |
+| --- | --- |
+| `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD` | Graph database connection |
+| `POSTGRES_DSN` | Application Postgres connection |
+| `AI_AGENT`, `AI_AGENT_API_KEY`, `AI_AGENT_BASE_URL` | OpenAI-compatible tool-selection agent |
+| `AI_MODEL_NAME`, `AI_MODEL_API_KEY`, `AI_VERIFIER_MODEL` | Answer writer and verifier |
+| `AI_EMBEDDING_MODEL`, `AI_EMBEDDING_DIMENSIONS` | Embedding model and stored-vector contract |
+| `EVIDENCE_SEARCH_BACKEND`, `OPENSEARCH_*` | Optional primary search backend; `postgres` selects the fallback explicitly |
+| `EVIDENCE_CONVERSION_ENGINE`, `DOCLING_URL` | Conversion engine and service connection |
+| `EVIDENCE_UPLOAD_DIR` | Evidence storage path inside the application containers |
+| `TELEGRAM_BOT_TOKEN` | Optional Telegram integration |
 
-- Docker Desktop with Docker Compose, for the local container stack.
-- Python 3.13+ for local backend development and tests.
-- Node.js 22+ and npm for local frontend development.
-- A reachable Neo4j database and Postgres database with the `vector` extension.
-- An AI API key and model settings if graph chat, memory embeddings, or
-  verification are enabled.
+The local text and embedding clients use Google GenAI; the agent client is
+OpenAI-compatible. The example configuration lists a Qwen embedding model,
+but that setting alone does not make the local Google client use a company
+gateway. Confirm a supported model produces the required vector dimensions
+before ingestion. The current fresh schemas use `halfvec(2560)`. See the
+[local AI readiness guidance](handover/setup-instructions/08-local-development.md#6-match-local-ai-clients-models-and-embedding-dimensions)
+for the existing compatibility limitation and supported setup choices.
 
-## Local setup with Docker Compose
+### Database initialization
 
-For an ordered setup with isolated local databases, development servers, and
-testing, see [local development setup](handover/setup-instructions/08-local-development.md).
-The checked-in Compose file does not provision Neo4j or Postgres. The guide also
-documents the current local embedding-client/model compatibility limitation;
-graph-only startup does not establish full AI/RAG readiness.
+`compose.yaml` does not provision Neo4j, Postgres, or OpenSearch. Use existing
+services or follow the local guide's isolated-database extension. For a fresh local database, follow the
+[container-based initialization steps](handover/setup-instructions/08-local-development.md#4-start-only-the-local-databases-and-initialize-schema).
+Those commands run the SQL client inside the Postgres container and apply the
+memory schema before the evidence schema.
 
-1. Create `backend/.env` from [backend/.env.example](backend/.env.example).
-   Keep real secrets only in that local file; do not commit it.
+For an existing database, back up and inspect its schema, then apply only the
+required upgrades. The [migration map](backend/migrations/README.md) covers
+Docling preparation, parent passages, graph normalization, and embedding
+migration. Rebuilding an application image does not apply database migrations.
 
-2. Set the database and model values. For the local container stack, Postgres
-   is expected to be reachable from containers via `host.docker.internal`, not
-   `localhost`:
+### Container startup
 
-   ```env
-   NEO4J_URI=neo4j+s://your-instance.databases.neo4j.io
-   NEO4J_USER=your_user
-   NEO4J_PASSWORD=your_password
-   POSTGRES_DSN=postgresql://htx:your_password@host.docker.internal:5433/system
-   AI_MODEL_API_KEY=your_key
-   AI_MODEL_NAME=gemini-3.1-flash-lite
-   AI_VERIFIER_MODEL=gemini-2.5-flash-lite
-   AI_AGENT=kimi-k2.6
-   AI_AGENT_API_KEY=your_agent_key
-   AI_AGENT_BASE_URL=https://api.moonshot.ai/v1
-   AI_EMBEDDING_MODEL=Qwen/Qwen3-Embedding-4B
-   AI_EMBEDDING_DIMENSIONS=2560
-   ```
+From the repository root, after database and configuration setup:
 
-   `AI_AGENT` selects approved tools and prepares an evidence-grounded draft.
-   `AI_MODEL_NAME` writes the final answer, and `AI_VERIFIER_MODEL` verifies it.
-   The AI agent client is OpenAI-compatible, so another deployment can replace
-   the base URL and model value with an approved gateway without code renaming.
+```powershell
+docker compose up -d --build
+docker compose ps
+docker compose logs --tail=100 backend memory-worker evidence-worker docling frontend
+```
 
-3. Apply the Postgres schema before starting features that use sessions,
-   memory, or evidence. Existing installations must also apply
-   `backend/migrations/20261008_docling_preparation.sql` before starting v6.
-   Apply `backend/migrations/20261014_evidence_chunk_parents.sql` before using
-   parent/child document retrieval; see [parent/child chunks](docs/app/parent-child-chunks.md).
-   See [Database migrations](#database-migrations).
+If using the local guide's Compose extension, include its `-f` arguments in
+every Compose command.
 
-4. Build and start the stack:
+- [Application](http://localhost:8080)
+- [API health](http://localhost:8000/health)
+- [Interactive API documentation](http://localhost:8000/docs)
 
-   ```powershell
-   docker compose up -d --build
-   docker compose ps
-   docker compose logs --tail=100 backend memory-worker evidence-worker docling frontend
-   ```
+The health endpoint checks that the API process responds. Verify database,
+model, conversion, and search operations separately before treating all
+features as ready.
 
-5. Open <http://localhost:8080>. The API health endpoint is
-   <http://localhost:8000/health> and FastAPI docs are at
-   <http://localhost:8000/docs>.
+The API and both workers share one backend image and the `evidence_uploads`
+volume. Docling runs in its own pinned CPU image with bundled models. Its
+port is available within the Compose network, without a published host port.
 
-`backend`, `memory-worker`, and `evidence-worker` share one application image.
-The API and evidence worker share `evidence_uploads`, including prepared
-conversion artifacts. Docling runs in its own pinned CPU image, with models
-included in the image. The memory worker handles memory jobs while the evidence
-worker prepares and indexes uploaded sources.
+## Verification and routine operations
 
-### Normal local lifecycle
+Check container status, API health, and representative graph, upload, and search
+flows after startup. See the [verification guide](handover/quality/testing-and-search-evaluation.md)
+for detailed checks.
+
+For retrieval quality checks, use the
+[document evaluator guide](backend/app/evaluation_test/evidence_rag/README.md).
+
+Routine container lifecycle commands, from the repository root:
 
 ```powershell
 docker compose stop
 docker compose start
 docker compose logs -f
-docker compose down
 ```
 
-Do not add `-v` to routine commands. Removing volumes deletes durable data.
-
-For a backend or worker source change, rebuild and replace all three consumers:
+After backend source changes, rebuild and replace all three image consumers:
 
 ```powershell
 docker compose build backend
 docker compose up -d --force-recreate --no-deps backend memory-worker evidence-worker
 ```
 
-A build updates the image; recreation replaces the containers using it.
-Old images and build cache can remain, so deleting everything before a build
-is not required. Keep named volumes. For the company Podman environment's
-separate recreation commands and disk inspection, see
-[image lifecycle guidance](company-context/environment/coder-environment.md#image-rebuilds-container-recreation-and-disk-usage).
+For frontend changes, run `docker compose up -d --build frontend`. Preserve
+named volumes during routine rebuilds and shutdowns. Use the
+[code changes and recovery guide](handover/code-changes.md) for backfills,
+search repair, database upgrades, and deliberate data resets.
 
-## Local development without containers
+## Company deployment and roadmap
 
-Backend:
+The company Linux/Coder environment has separate provider, certificate,
+registry, container, and database requirements. Start at the
+[company setup index](handover/setup-instructions/README.md), then use
+[initial setup](handover/initial-setup.md) or
+[updates and recovery](handover/code-changes.md).
 
-```powershell
-cd backend
-python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-```
+Uploaded-evidence search, memory projection, and document review are implemented
+locally. Kubernetes discovery, broader incident/ticket/log ingestion,
+Prometheus/Loki integration, automated detection, and richer observability
+remain [roadmap work](docs/future-architecture.md).
 
-Run the worker separately when testing asynchronous memory or evidence jobs:
+## Further reading
 
-```powershell
-cd backend
-python -m app.memory_worker --loop --memory-only
-```
-
-In another terminal, run `python -m app.evidence_worker --loop`. Local Docling
-connection options are described in the [trial guide](docs/app/docling-trial.md).
-
-Frontend:
-
-```powershell
-cd frontend
-npm ci
-npm run dev
-```
-
-## Database migrations
-
-Use the separate [initial setup commands](handover/initial-setup.md)
-and [future changes and recovery commands](handover/future-changes.md)
-for company schema, builds, backfills and data clearing.
-
-Back up and inspect a non-empty database before applying schemas. The current
-fresh-database schemas use 2560-dimensional Qwen3 embeddings stored as
-`halfvec(2560)`.
-
-From the repository root:
-
-```powershell
-psql "$env:POSTGRES_DSN" -f backend/migrations/company_backend_memory_schema_2560.sql
-psql "$env:POSTGRES_DSN" -f backend/migrations/company_frontend_evidence_schema_2560.sql
-```
-
-On bash shells, replace `$env:POSTGRES_DSN` with `$POSTGRES_DSN`.
-
-Apply the two consolidated fresh-database schemas in that order. Existing
-installations may also require the reviewed Docling-preparation and
-parent-passage migrations noted above; do not reinitialize retained stores.
-The older embedding-conversion migrations are historical.
-
-The following script deletes application rows while retaining tables, indexes,
-extensions, and seeded categories. It is destructive and is not a normal setup
-step:
-
-```powershell
-psql "$env:POSTGRES_DSN" -f backend/migrations/clear_postgres_tables.sql
-```
-
-If the Neo4j graph needs its simplified schema normalized, audit first and add
-`--apply` only after the audit reports that it is safe:
-
-```powershell
-python backend/migrations/migrate_simplified_graph_schema.py
-python backend/migrations/migrate_simplified_graph_schema.py --apply
-```
-
-## Verification
-
-```powershell
-python -m pytest backend/tests/test_long_term_memory.py -q
-cd frontend
-npm run typecheck
-npm run build
-```
-
-Use the Python environment available on your machine if it differs from the
-example above. Run focused backend tests for the subsystem you changed before
-using the full test suite.
-
-## Company Coder deployment
-
-The company/Linux Coder environment is not a drop-in copy of this local setup:
-it uses Podman through `docker compose`, a provider-neutral AI client, separate
-configured text-model roles, and Qwen3 2560-dimensional embeddings. Do not copy
-the local `.env`, credentials, or TLS configuration into that machine.
-
-Use the [step-by-step company setup](handover/setup-instructions/README.md)
-for CA/Nexus trust, private settings, containers and PostgreSQL 18, temporary
-Docling under `/tmp`, OpenSearch, recovery, and first-use tests. The
-[historical Company Coder README](company-context/archive/legacy/company-machine-readme/README.md)
-is preserved for context; its older embedding/schema assumptions are superseded
-by the current company context and setup instructions.
-
-## Further documentation
-
-- [Project handover](handover/README.md)
-- [Step-by-step setup and recovery](handover/setup-instructions/README.md)
-- [Current request and source flow](docs/app/current-flow.md)
-- [Graph chat flow](docs/app/graph-chat-flow.md)
-- [Memory flow](docs/app/memory-flow.md)
-- [AI architecture and safety](docs/ai-agent-architecture.md)
-- [Database responsibilities](docs/database.md)
-- [Graph schema](docs/graph-schema.md)
+| Topic | Guide |
+| --- | --- |
+| All documentation | [Documentation index](docs/index.md) |
+| Current request flow and source structure | [Structure router](structure.md) |
+| AI tools, verification, and memory | [AI architecture](docs/ai-agent-architecture.md) |
+| Storage ownership and schemas | [Database documentation](docs/database.md) |
+| Dependency direction and CSV contract | [Graph schema](docs/graph-schema.md) |
+| Document conversion | [Docling guide](docs/app/docling-trial.md) |
+| Document subtype and proposal review | [Document review](docs/app/document-review.md) |
+| Search setup and backfills | [OpenSearch guide](docs/app/opensearch-trial.md) |
+| Parent/child evidence context | [Passage retrieval](docs/app/parent-child-chunks.md) |
+| Company provenance and transfers | [Company context hub](company-context/README.md) |
+| Colleague onboarding and operations | [Handover handbook](handover/README.md) |

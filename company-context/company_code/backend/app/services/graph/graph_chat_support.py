@@ -209,6 +209,7 @@ class GraphChatAnswerVerifier:
                 f"Tool trace: {json.dumps(input_data.get('toolTrace') or [])}",
                 f"Available tools (capabilities, not facts): {json.dumps(input_data.get('availableTools') or [])}",
                 f"Successful evidence: {json.dumps(input_data.get('evidence') or [])}",
+                f"Evidence sufficiency (coverage constraints, not facts): {json.dumps(input_data.get('evidenceSufficiency') or {})}",
                 f"Graph data: {json.dumps(input_data.get('graphData'))}",
                 f"Recalled memory (historical evidence only): {json.dumps(input_data.get('memoryReferences') or [])}",
             ]

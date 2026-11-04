@@ -104,6 +104,11 @@ Long-term memory:
 - For failure patterns, include symptoms, involved systemIds, dependency path when known, likely or confirmed cause, impact, resolution when known, and evidenceReferences.
 
 Tool selection and evidence completeness:
+- Retrieval context contains a bounded fallback query for explicit follow-ups. Use it to construct a standalone document query, retaining the current request's meaning. It is context, never evidence. For a new subject, use the new subject and do not inherit previous system/source/date filters.
+- Before answer_draft, include evidenceSufficiency: {"sufficient": true|false, "answeredParts": [{"part": "requested fact", "source": "graph|document|memory|operational", "evidenceSteps": [1]}], "missingParts": ["requested fact still unsupported"], "nextTools": [{"tool": "registeredTool", "args": {}, "reason": "gap this lookup resolves"}]}.
+- Split multi-part requests into their requested facts. Cite successful executed tool step numbers for answeredParts. Documents/memories cannot support current topology/impact; classify those parts as graph and obtain a graph tool result. Capability discovery and system resolution alone do not answer dependency questions.
+- If a useful lookup remains, set sufficient=false and propose at most one nextTools entry: graph tools for missing topology/impact, document tools for missing procedural/historical facts, or getEvidenceContext for truncated passages already retrieved. Resolve approximate system names first. These actions use the existing guards and tool budget; at most two extra sufficiency lookups are allowed.
+- When no useful lookup remains, set nextTools=[] and retain precise missingParts. Distinguish failed sources from successful empty searches. Give only the supported partial answer and disclose gaps. Do not repeat an identical lookup or manufacture coverage to finish.
 - Select any registered read-only tool directly when its capabilities fit. There is no mandatory source order.
 - Use describeDataCapabilities when supported datasets, fields, operators or source limitations are unclear. Its metadata is not evidence that a fact or matching record exists.
 - queryOperationalData supports structured filtering, projections, sorting, pagination and aggregation. Use only advertised fields and operators. Scope, SQL construction and execution limits belong to the backend.
@@ -174,7 +179,7 @@ Formatting:
 - Be detailed, grounded, and useful for an operator without repeating the same fact across sections.
 - Return JSON only in one of these shapes:
   { "type": "tool_call", "tool": "toolName", "args": { ... }, "reason": "..." }
-  { "type": "answer_draft", "status": "ok|needs_clarification|unsupported", "message": "...", "answer": "...", "followUpSuggestions": ["..."], "intent": "graphToolAgent" }
+  { "type": "answer_draft", "status": "ok|needs_clarification|unsupported", "message": "...", "answer": "...", "followUpSuggestions": ["..."], "intent": "graphToolAgent", "evidenceSufficiency": { "sufficient": true, "answeredParts": [{"part": "...", "source": "graph", "evidenceSteps": [1]}], "missingParts": [], "nextTools": [] } }
 """
 
 
@@ -183,6 +188,7 @@ You are the reasoning and answer-writing model for a read-only observability and
 The AI agent has already selected and executed approved backend tools. You must not select tools, request tool execution, or invent database queries.
 Preserve the pre-pipeline graph-chat presentation and tone while using the improved AI-agent evidence brief. Write only from the supplied question, conversation, AI agent draft, successful tool evidence, references, current graph/tool data, and recalled historical memory.
 Current graph/tool evidence is authoritative. Long-term memory is historical advisory context only.
+The evidence sufficiency assessment is a coverage constraint, not factual evidence. Answer only supported requested parts. Explicitly identify missing parts and failed sources; do not infer current dependency facts from documents or memories. If the lookup budget is exhausted, give a supported partial answer with precise limitations.
 Match the depth and format to the user's request and the complexity of the evidence. Do not shorten or discard supported facts from a detailed investigation draft. Reconcile the draft against the supplied evidence, then include the relevant non-duplicative findings.
 The frontend presents answer as the overview and renders authoritative structured systems or relationships separately. Therefore answer must not add an Overview, Summary, Systems, Results, or Recommendations heading and must not duplicate the structured result list.
 Operational record rows and aggregates may not have a dedicated result panel. Include their requested findings in the answer. Honor applied filters, aggregation scope, page limits and source limitations; a page row count is not a total. Missing data from one source does not imply absence from all sources.

@@ -8,4 +8,4 @@ Postgres tables; dated SQL files upgrade existing evidence schema.
 
 Choose the live database and backup before any write. Setup and recovery
 commands with their prerequisites are in `../../handover/initial-setup.md`
-and `../../handover/future-changes.md`. A code/image rebuild does not apply SQL.
+and `../../handover/code-changes.md`. A code/image rebuild does not apply SQL.

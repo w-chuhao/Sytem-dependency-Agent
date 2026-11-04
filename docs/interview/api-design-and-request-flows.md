@@ -4,7 +4,7 @@
 
 This is a teaching guide for explaining the system in an interview. It connects the resume-level story to the real implementation: system design, API design, Neo4j and Postgres access, agent orchestration, and the RAG lifecycle. Code excerpts are shortened only for readability and name the repository file they come from.
 
-## Implementation checkpoint: 27 October 2026
+## Application design
 
 The current public families include graph, import, AI/session/memory, evidence
 and shared `/api/knowledge/search`. The four walkthroughs group user journeys;
@@ -20,19 +20,50 @@ New ingestion also builds parents and projects children to OpenSearch; projectio
 failure can leave successful Postgres ingestion needing repair.
 
 Document search uses BM25 plus filtered vectors and backend RRF, followed by
-Postgres validation and R29 content filters where deployed. It has no configured
-cross-encoder or dedicated exact-identifier retrieval channel. Shared search
+Postgres validation and content filters. Optional exact-term boosts and HTTP
+reranking are configurable; normalized identifier indexing is a future extension. Shared search
 adds active memory; parent expansion is an explicit separate operation.
 
-The company R30 maintenance entrypoint is `python -m app.rag_refresh`, not a
-public HTTP or chat write API. See [refresh behavior](rag-design.md#r29-quality-and-r30-stored-document-refresh)
-and [the separate document evaluator](rag-evaluator.md). Company R29/R30 rollout
-remains unconfirmed; the code excerpts below distinguish local SDK calls from
+The company stored-document refresh maintenance entrypoint is `python -m app.rag_refresh`, not a
+public HTTP or chat write API. See [refresh behavior](rag-design.md#content-quality-and-stored-document-refresh)
+and [the separate document evaluator](rag-evaluator.md). The code excerpts below distinguish local SDK calls from
 the company's OpenAI-compatible provider boundary.
+
+## Current route additions and source-specific differences
+
+The four paths below group interview journeys. [Application assembly](../../backend/app/main.py)
+actually mounts graph, import, AI/session/memory, evidence, shared knowledge and
+Telegram routers, plus `/health`. These routes are unversioned. Production
+version adapters later in the study material are proposals.
+
+| Route or operation | What the current implementation does |
+| --- | --- |
+| `GET /api/evidence/sources/{source_id}/document-review` | Load source/section passages and review anchors |
+| `POST .../document-review/proposals` | Propose bounded subtype-specific items; this does not accept them or index them |
+| `PUT .../document-review` | Validate checksum, passage digest, supported subtype and exact quotations, then save source metadata |
+| `POST /api/knowledge/search` | Merge document and active-memory results with independent backend diagnostics and Postgres rechecks |
+| `POST /api/ai/query-graph` | Run session/routing and bounded tool orchestration; the runner includes retrieval context and coverage metadata |
+| `python -m app.rag_refresh` | Company-only operator CLI, not an HTTP write endpoint or a graph-chat tool |
+
+Source: [document review routes](../../backend/app/api/evidence_routes.py),
+[shared search](../../backend/app/services/knowledge/service.py),
+[workflow runner response](../../backend/app/services/ai_agent/langgraph_workflow/workflow.py).
+Review save and memory approval are distinct writes. A saved active review does
+not replace indexed passages; the company refresh command does that explicitly.
+The local tree does not contain that CLI automatically.
+
+Document search has an ordinary result limit up to 20; report-v22 evaluation
+clamps its own K to ten. `searchKnowledge` also bounds its merged results to 20.
+The typed agent `searchKnowledge` tool separately caps its limit at ten. These
+are different contracts, not a single global top-K constant.
+Search query hints do not grant access: the tools obtain team scope from run
+context, while the present browser identity and caller-supplied API scope still
+need trusted authentication/authorization for production isolation.
 
 ## Contents
 
-- [Implementation checkpoint: 27 October 2026](#implementation-checkpoint-27-october-2026)
+- [Application design](#application-design)
+- [Current route additions and source-specific differences](#current-route-additions-and-source-specific-differences)
 
 - [Browser routing, Nginx, API requests, and middleware](#browser-routing-nginx-api-requests-and-middleware)
 - [API design: stable contracts over clever endpoints](#api-design-stable-contracts-over-clever-endpoints)
@@ -920,7 +951,6 @@ agent_result = self._run_graph_tool_agent(
     normalized_history,
     memory_context,
     route_decision.get("incidentFrame"),
-    evidence_first=bool(route_decision.get("evidenceFirst")),
 )
 response = self._verify_graph_agent_result(normalized_question, agent_result)
 return self.memory_coordinator.finalize(
@@ -1014,8 +1044,13 @@ response = client.chat.completions.create(
 response = client.models.generate_content(**request)
 ```
 
-The verifier node calls `self.verifier.verify(...)` with the question, answer,
-tool trace, graph data, and memory references. `GraphChatAnswerVerifier` in
+Before writing, the agent node validates optional coverage and can schedule up
+to two additional read-only lookups under the existing tool budget. Preparation
+adds follow-up retrieval hints without changing the original question. See
+[the current query/coverage flow](agent-design.md#how-follow-up-retrieval-and-evidence-coverage-work-today).
+
+The verifier node calls `self.verifier.verify(...)` with the original question, answer,
+tool trace, graph data, memory references, successful evidence, and coverage assessment. `GraphChatAnswerVerifier` in
 `services/graph/graph_chat_support.py` calls its configured
 `model_client.generate_text(...)` to judge those claims. Routing, writing, and
 verification are separate model roles; the workflow can request more evidence
@@ -1421,7 +1456,7 @@ else:
     content = Path(source["storage_path"]).read_bytes()
     extracted = self._extract(category, suffix, content, filename, selected_sections)
 # The following lines execute once per extracted chunk:
-embedding = self.embedding_client.embed_text(text, "evidence chunk embedding")
+embedding = self.embedding_client.embed_text(metadata.get("embeddingText", text), "evidence chunk embedding")
 # Chunk records also retain citations, metadata, and embedding model identity.
 parents = EvidenceChunkHierarchy().build(UUID(str(source["id"])), chunks)
 self.repository.insert_chunk_parents(parents)
@@ -1493,8 +1528,9 @@ The backend embeds the question, applies scope and metadata filters, retrieves
 exact-term, lexical, and vector candidates through the evidence-search adapter,
 and returns bounded results with citations. The dedicated exact-term channel is a design extension; the current OpenSearch implementation uses
 reciprocal rank fusion followed by Postgres authorization/lifecycle validation;
-the Postgres fallback uses normalized weighted scores. Cross-encoder reranking
-remains a future evaluation item.
+the Postgres path defaults to normalized weighted scores and optionally uses RRF.
+Exact-term boosts and a bounded HTTP reranker adapter are implemented and default
+off; selecting an actual reranker endpoint and demonstrating a gain remain separate work.
 
 **Actual status and search calls.** The frontend's `getEvidenceJob` calls
 `GET /api/evidence/jobs/{job_id}`. Although the excerpt's TypeScript parameter is
@@ -1509,30 +1545,33 @@ For `POST /api/evidence/search`, the route delegates to
 and calls its `search(...)` method:
 
 ```python
-embedding = self.embedding_client.embed_text(
-    normalized_query, "evidence retrieval query"
-)
 candidates = self.repository.search_hybrid_chunks(
     scope_id=scope_id,
     query=normalized_query,
     embedding=embedding,
-    system_ids=normalized_system_ids,
+    system_ids=list(intent.system_ids),
     source_id=source_id,
     filters=normalized_filters,
-    candidate_limit=max(bounded_limit * 4, 20),
+    candidate_limit=self._candidate_limit(bounded_limit),
 )
-return self._rank(candidates, normalized_query)[:bounded_limit]
+use_rrf = getattr(settings, "evidence_ranking_method", "legacy") == "rrf"
+if use_rrf:
+    candidates = self._fuse_candidates(candidates)
+ranked = self._rank(candidates, normalized_query, fusion=use_rrf, minimum_relevance=True)
+return self._finish_ranking(ranked, intent, bounded_limit)
 ```
 
-`normalized_system_ids` abbreviates the inline normalization in the actual
-source. `EvidenceRepository.search_hybrid_chunks` executes SQL through `_rows`:
+`intent.system_ids` comes from the validated deterministic retrieval intent.
+This excerpt is the Postgres branch after query embedding and OpenSearch selection;
+`_finish_ranking` applies exact boosting and optional reranking after content checks. `EvidenceRepository.search_hybrid_chunks` executes SQL through `_rows`:
 vector candidates use `embedding <=> %(embedding)s::halfvec`, lexical
 candidates use `websearch_to_tsquery` and `ts_rank_cd`, and their IDs are
 combined. The Postgres fallback retriever maps ranked rows into cited results returned as
 `{"results": ...}`. OpenSearch retrieval uses the same frontend contract while
 combining BM25 and filtered vector candidates with RRF, Postgres rechecks and
 content filtering. Parent/neighbor expansion is a separate `getEvidenceContext`
-operation; no cross-encoder reranker is installed. This search calls the embedding model; it does not need a
+operation. The HTTP adapter does not install a cross-encoder model. Search calls
+the embedding model and may call the optional reranker; it does not need an answer-writing
 text-generation model to return ranked passages.
 
 ### Evidence promotion scenario

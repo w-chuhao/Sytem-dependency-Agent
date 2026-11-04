@@ -1,39 +1,32 @@
-# Future plan and incremental delivery
+# Planned platform features and delivery milestones
 
 [Back to handbook](../README.md)
 
-## Product direction
+## Where the platform is heading
 
 Evolve the dependency viewer into an observability and dependency intelligence platform. Keep the graph as the structural center, add trustworthy current evidence, detect suspicious conditions deterministically, investigate abnormal/user-requested cases with bounded AI, and retain reviewed learning. Do not replace working graph/chat/data services just to match a future diagram.
 
 This roadmap summarizes the existing architectural direction. The delivery order below is a practical sequence for the incoming owner; dates and company resource commitments are not established.
 
-## Phase 0: complete company acceptance
+## Phase 1: extend retrieval quality and evaluation
 
-Finish the R24 comparison/merge decision, verify shared-image consumers and CA mounts, repair projections, and record evidence/memory index counts and direct retrieval diagnostics. Reproduce the blank-browser symptom or establish a supported passing case with response/trace/image identity. Inventory backups, identity/access ownership, model routes and storage capacity.
+Build on hybrid retrieval, reviewed representations, stored-source refresh,
+optional ranking controls, and the document evaluator. Expand reviewed questions
+and compare changes on a fixed corpus, scope, backend, and result limit.
 
-**Done when:** another operator can start the existing application, ingest an approved document, find it with citations, recall eligible memory, explain which backend ran, and recover the temporary converter without resetting data.
+Add semantic fact coverage, claim-to-citation entailment, and evaluation of full
+chat answers, follow-ups, abstention, and multi-passage synthesis. Keep retrieval
+metrics separate from answer correctness and model-estimated precision.
 
-## Phase 1: make retrieval quality measurable
+Extend refresh with reviewed citation remapping, vector-schema migrations, and
+processing-stage lineage. Broaden summary coverage and derived system-profile
+facts while preserving original references and review.
 
-Use the existing R25-R28 report-v22 document-retrieval evaluator. Answer Hit,
-complete-answer prefix rank, answer MRR and separate reviewed/optional AI precision
-are implemented, not future metric work. Label a representative subset, inspect
-top-ten passages and explicit denominators, and compare search backends on the
-same corpus. Semantic fact coverage, true corpus recall, claim/citation entailment
-and full chat-answer evaluation remain separate follow-ups.
+Evaluate bounded query rewriting, richer metadata filters, and evidence
+sufficiency. Compare ranking options independently and retain rollback settings.
 
-Compare R29 filtering on unchanged data, then trial R30 refresh on selected
-stored sources to isolate new chunking. R30's safe refresh exists as a candidate;
-remaining work includes live acceptance, reviewed citation remapping for blocked
-sources, vector-schema migrations and broader processing-stage versioning. Avoid
-replacing this with routine database clearing or manual uploads.
-
-Complete document-aware ingestion incrementally. Parent/child passages and bounded context already exist. FAQ pairs, incident-field representations, chapter summaries and derived system-profile/maintenance facts are separate future enrichments. They must retain original source/chunk references and review; enrichment must not silently rewrite the system catalogue.
-
-Next, evaluate query rewriting, conservative metadata filters, multi-passage evidence sufficiency and a cross-encoder reranker. Rerank only after checking that answer passages appear in the candidate set. Cross-encoding cannot recover evidence never retrieved. Add claim-to-citation checks and feedback data after establishing a reproducible baseline.
-
-**Done when:** quality changes can be explained by comparable labeled results, failures distinguish retrieval from generation, and citations point to the passages actually supporting material claims.
+**Done when:** comparable labeled results explain quality changes, retrieval and
+generation failures are distinguishable, and material claims cite supporting text.
 
 ## Phase 2: integrate current observability evidence
 
@@ -100,11 +93,11 @@ the controlled write executor even when such a runtime exists.
 
 After reviewed incidents, curate compact summaries, resolution notes and `failure_pattern` memories in Postgres with evidence. OpenSearch may project eligible records. Improve thresholds/retrieval from confirmed outcomes first; consider trained prediction only after collecting labeled incident and normal windows, causes, resolutions and false positives.
 
-## Frontend and operational maturity across phases
+## Add UI and operational support alongside each phase
 
 Add evidence panels, timelines, freshness/partial-source state, incident/risk views and inspection of dependency paths as their backend contracts become real. Preserve current selection, highlighting, CSV and chat interactions. Add authentication/authorized scopes, readiness, request correlation, queue visibility, provider latency/cost measurements, retention, backups and restore drills alongside feature work.
 
-## Design choices to preserve
+## Keep these architecture rules as the platform grows
 
 - No model-generated executable SQL, Cypher, OpenSearch DSL, PromQL or log queries.
 - No database-side embedding dependency such as `pgai`.

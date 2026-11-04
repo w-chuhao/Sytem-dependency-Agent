@@ -1,10 +1,10 @@
-# Frontend development handover
+# Find and change frontend code
 
 [Back to handbook](../README.md)
 
 First-time developers should complete the [setup guide](../setup-instructions/README.md). The [local development chapter](../setup-instructions/08-local-development.md) shows database dependencies, browser API settings, and the Vite development server.
 
-## Stack and entry points
+## Find the React entry point and application pages
 
 The frontend uses React, TypeScript, Vite, React Router, and Cytoscape. [App.tsx](../../frontend/src/App.tsx) wires page hooks into a persistent dashboard shell. The graph is an interactive application with state shared between ordinary controls and chat-driven actions; it is not just a rendered image.
 
@@ -15,7 +15,7 @@ The frontend uses React, TypeScript, Vite, React Router, and Cytoscape. [App.tsx
 | `/memory-review` | `MemoryReviewWorkspace` | Review proposed durable memories |
 | `/` and unknown routes | Redirect | Return to graph workspace |
 
-## Where to make changes
+## Choose the component, hook, API client, or graph module
 
 | Location | Responsibility |
 | --- | --- |
@@ -30,7 +30,7 @@ The frontend uses React, TypeScript, Vite, React Router, and Cytoscape. [App.tsx
 
 Start with [frontend flow](../../docs/app/frontend-flow.md), then read the actual hook and component together. Some older diagrams omit evidence import; the current `App.tsx` mounts `useEvidenceImport` and passes evidence props to the import workspace.
 
-## Graph and chat interaction
+## Keep chat actions and graph selection in sync
 
 Normal graph controls and AI answers must operate on the same stable IDs. [chatGraphAction.ts](../../frontend/src/graph/chatGraphAction.ts) maps successful graph tools into actions such as impact analysis, root-cause analysis, system selection, and type filtering. `useGraphWorkspace` applies those actions and drives graph refresh/highlighting.
 
@@ -38,7 +38,25 @@ After a chat response, `useGraphChat` retains `sessionId`, updates result state,
 
 Keep these states coherent: selected node, inspected object, highlighted nodes/edges, query mode, and fit target. An API change that returns a new result shape can break the graph while leaving text chat apparently functional.
 
-## Presentation contract
+## Understand the graph dock and saved-chat chooser
+
+The workspace uses a graph area with a dock containing Chat and Inspector tabs.
+`components/graph/GraphChatDock.tsx` owns the tab controls; `GraphWorkspace.tsx`
+composes the graph, chat and inspection content. Deterministic hub-aware layout
+and collision handling live in `graph/layout.ts`. A resizable-layout helper
+exists in source but the current `GraphWorkspace` does not mount it; do not
+promise a draggable divider solely from that helper's presence.
+
+The saved-chat chooser renders saved conversations as HTML buttons in
+`components/chat/ChatSessionSelect.tsx`, replacing native option popups. Its controls include
+selected/loading states and Arrow/Home/End navigation; use the
+[continuity checklist](../quality/testing-and-search-evaluation.md#test-document-review-search-ranking-chat-history-and-graph-traversal)
+when changing it. `useGraphChat` retains the active session
+and bounded browser history, loads a selected session from the backend, and
+clears the active browser conversation on New chat. New chat is not durable
+memory deletion.
+
+## How backend answer fields appear in the UI
 
 The staged AI response keeps these meanings:
 
@@ -50,38 +68,47 @@ The staged AI response keeps these meanings:
 
 Do not put all content into a single text field or expose internal verifier metadata just to debug a response. Diagnose it using sanitized backend traces and the actual HTTP payload.
 
-## Import behavior to preserve
+## Preserve CSV preview and document confirmation
 
 CSV preview must surface row-level problems and ambiguity before apply. An explicit apply is the write boundary. On success, refresh graph data so imported nodes and relationships are visible.
 
-The independent October 20 CSV preview-pagination transfer bounds displayed rows
-and changes page navigation without changing backend preview/apply semantics.
-Verify the current `ImportPreview`/pagination helper/styles as a set; its transfer
-revision is unrelated to evidence R30. R30 refresh is a CLI operation, not an
-additional upload button or an implicit browser-side write.
+CSV preview pagination bounds displayed rows and provides page navigation while
+preserving backend preview/apply semantics. Keep `ImportPreview`, its pagination
+helper, and styles compatible. Document refresh is a CLI maintenance operation.
 
 Evidence import has a separate lifecycle: preview and selection, explicit confirmation, asynchronous job status, optional summary draft, and explicit promotion. A generated summary is not automatically reusable memory. In the company multi-source flow, reviewers may select several detected child sources and exclude unrelated ones; selected source references and system associations must survive promotion.
 
-## Configuration and company differences
+## Edit the document review and proposal flow
+
+`components/import/DocumentReview.tsx`, `useEvidenceImport.ts` and
+`api/evidenceApi.ts` implement document review. Select a document subtype, optionally
+generate proposals, edit their text, explicitly accept/reject items and save.
+Mixed documents require section-specific review; selected child sources inherit
+review data during confirmation. Model failure leaves ordinary indexing usable.
+
+The existing-document review flow accepts a source ID. Saving updates metadata;
+company stored-document refresh updates active indexed representations separately. Check
+that stale reviews and invalid quotations surface errors, selected systems and
+sections survive confirmation, and citations return original evidence text.
+
+## Configure browser API URLs for local or company use
 
 Browser code must call backend APIs. It must never contain model keys, database credentials, or direct AI-gateway/database calls. `VITE_*` values are compiled into the browser bundle and must be treated as public.
 
-The company candidate uses API-relative build values; older raw notes contain Coder proxy-relative values. Determine the actual browser URL and proxy routing before changing them. A successful local request to port 8000 does not prove a browser behind the Coder proxy can reach the same API. Company source and local source can differ; compare the relevant component, hook, and API client as a set.
+The company application uses API-relative build values; older raw notes contain Coder proxy-relative values. Determine the actual browser URL and proxy routing before changing them. A successful local request to port 8000 does not prove a browser behind the Coder proxy can reach the same API. Company source and local source can differ; compare the relevant component, hook, and API client as a set.
 
-## Development and verification
+## Run the frontend and check UI changes
 
 From `frontend/` in the local development checkout:
 
 ```sh
 npm ci
 npm run dev
-npm run typecheck
-npm run test
-npm run build
 ```
 
 Use the company-approved Nexus path and existing manifest/lockfile when working in Coder. Do not replace company build configuration with local registry defaults.
 
-For graph changes, manually check graph load, impact/upstream views, selection/inspection, fit, chat-driven highlight, loading/error states, and CSV preview/apply. For evidence UI changes, check review selection, job completion/failure, citations, draft editing and promotion. Static type checking cannot prove these interactions.
-
-The reported blank-answer symptom needs one captured browser request: status, response body shape, rendered state, and browser console error, correlated with backend trace and source/image version. Do not attribute it to extraction quality without that evidence.
+Use the [development checks](../quality/testing-and-search-evaluation.md#run-backend-and-frontend-source-checks)
+and [functional acceptance matrix](../quality/testing-and-search-evaluation.md#verify-the-deployed-application-before-completing-handover)
+for the affected workspace. Static type checking cannot prove UI interactions.
+Diagnose blank answers using the [first-use response checks](../setup-instructions/06-testing-and-first-use.md#6-test-ai-answers-memory-review-and-saved-conversations).

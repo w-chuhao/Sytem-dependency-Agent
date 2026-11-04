@@ -2,16 +2,17 @@
 
 [Interview index](README.md)
 
-This guide consolidates the original in-depth RAG material with the newer implementation examples. It keeps the conceptual explanations, sample records, detailed design choices, and end-to-end operational pipeline. The complete pipeline combines Docling conversion and native-parser fallbacks, Silver/Gold lineage, OpenSearch hybrid retrieval, Postgres/pgvector memory and fallback retrieval, and live observability evidence. For HTTP handlers and subsequent database/model calls, see the [evidence API scenarios](api-design-and-request-flows.md#path-4-evidence-upload-ingestion-and-retrieval-api).
+This guide consolidates the original in-depth RAG material with the newer implementation examples. It keeps the conceptual explanations, sample records, detailed design choices, and end-to-end operational pipeline. The implemented document path combines Docling conversion or an explicitly selected native parser, normalized artifacts, OpenSearch hybrid retrieval, and authoritative Postgres/pgvector storage. The extended pipeline below adds generalized Silver/Gold lineage and live observability evidence as design work. For HTTP handlers and subsequent database/model calls, see the [evidence API scenarios](api-design-and-request-flows.md#path-4-evidence-upload-ingestion-and-retrieval-api).
 
-## Implementation checkpoint: 27 October 2026
+## Application design
 
 The current retrieval path is **OpenSearch-first when configured**, with BM25
 and filtered Faiss HNSW vectors combined by backend RRF. Postgres rechecks
 visibility, lifecycle, filters and citation text, and supplies the error-fallback
 or explicitly selected comparison path. A successful empty OpenSearch search
-does not trigger another engine. There is no configured cross-encoder or
-dedicated normalized exact-identifier channel; those are later design options.
+does not trigger another engine. Optional exact-term boosts, Postgres RRF and
+a bounded HTTP reranker adapter are implemented but default off. A dedicated
+normalized identifier index and a qualified cross-encoder model are separate extensions.
 
 `/api/evidence/search` is document-only. Shared `/api/knowledge/search` and
 `searchKnowledge` add an independent active-memory projection. Direct
@@ -36,15 +37,61 @@ after a failed Docling conversion.
 The current [evaluator](rag-evaluator.md) is retrieval-only report v22, default
 and maximum K=10, with literal coverage/answer rank and separate human/optional
 AI precision. It does not generate an answer, search memory or expand parents.
-Company R29/R30 are offline-tested candidates; deployment and quality gains are
-not established. One October 20 shared search and October 22 judged smoke run
-are observed successes, not complete-corpus acceptance.
+Evaluate quality improvements on reviewed cases and inspect actual citations;
+retrieval scores and full chat-answer correctness remain separate measures.
 
-## R29 quality and R30 stored-document refresh
+## Reviewed representations, ranking controls, and conversational retrieval
 
-R29 improves two stages independently:
+[Document review](../../backend/app/services/evidence/document_review.py) is now a
+concrete ingestion feature. Supported subtypes include incident reports, FAQs,
+runbooks, manuals, architecture documents and general documents. Optional model
+proposals sample at most 12 passages across three batches, report coverage, and
+require explicit accept/reject decisions. Checksums, passage digests and exact
+quotations reject stale or unsupported reviews. Model failure leaves ordinary
+source indexing usable; the proposals do not replace evidence or create memory.
 
-| Stage | R29 behavior | Existing documents |
+Accepted fields/summaries embed their reviewed text while preserving source
+quotations. FAQ pairs can embed the question and return both question and answer;
+runbook/manual chunks preserve bounded procedure context. Original chunks remain.
+This distinction matters in code: `metadata.get("embeddingText", text)` can differ
+from the stored/cited source text. Saving an active-source review updates metadata;
+company stored-document refresh regenerates indexed representations separately.
+It adds no new SQL schema or OpenSearch mapping.
+
+The [retrieval service](../../backend/app/services/evidence/retrieval.py) supports:
+
+| Control | Actual behavior |
+| --- | --- |
+| Default Postgres ranking | Normalized semantic/full-text scoring with minimum-relevance checks |
+| Optional Postgres RRF | Fuse semantic and lexical ranks; OpenSearch already uses its own RRF path |
+| Optional exact boost | Match explicit technical/quoted identifiers and supplied system IDs against answer-bearing text; no inferred access filters |
+| Optional HTTP reranker | Score hydrated, authorized, content-filtered and deduplicated candidates; retain deterministic order/backend on error |
+
+[Defaults](../../backend/app/core/config.py) keep experiments off. The
+[HTTP adapter](../../backend/app/services/evidence/reranking.py) bounds candidate
+count, text size, response size and timeout, requires finite scores covering all
+submitted passages, and requires HTTPS for credentials. It does not provision a
+model or prove an improvement. Inspect `reranker=disabled/applied/fallback`,
+latency and score margins, and compare one setting at a time.
+
+[Conversation-aware retrieval](agent-design.md#how-follow-up-retrieval-and-evidence-coverage-work-today)
+adds bounded query hints and structured source coverage inside the LangGraph
+agent. The helper uses explicit follow-up/topic-change wording and nearest user
+history; it is not a general multilingual model rewriter. The agent may select a
+better standalone query. Coverage recovery chooses a registered missing-source
+lookup under existing guards, not a mandatory parent-first sequence. Retrieval
+and coverage hints never become evidence by themselves.
+
+Report v22 can compare the configured ranking path for a reviewed standalone
+query. It does not exercise the live conversation helper, `evidenceSufficiency`,
+parent expansion, or the writer/verifier; see the
+[evaluator boundary](rag-evaluator.md#testing-conversational-retrieval-and-coverage-separately).
+
+## Content quality and stored-document refresh
+
+Content processing improves two stages independently:
+
+| Stage | Processing behavior | Existing documents |
 | --- | --- | --- |
 | Preparation/chunking | Group neighboring prose within section/page/slide boundaries; recover conventional headings; retain contributing references; keep labelled table rows; prefer sentence splits and whole-word overlap | Requires processing stored originals with the new pipeline |
 | Retrieval | Filter heading/title/context-only fragments after recognized prefixes; retain short facts and explicit date/time answers; collapse exact same-location duplicates before final limit | Works on existing chunks after deploying the code |
@@ -53,9 +100,9 @@ Search text uses at most a local heading while full heading paths remain in
 metadata. Grouping is bounded and conservative, not guaranteed semantic
 coherence. Filtering uses the existing bounded candidate pool; it cannot repair
 bad old embeddings or guarantee K valid passages. No schema/index mapping,
-model-provider or reranker change is required for R29.
+model-provider or reranker change is required for content quality.
 
-R30 adds the company operator entrypoint `python -m app.rag_refresh`. After its
+Stored-document refresh adds the company operator entrypoint `python -m app.rag_refresh`. After its
 one-time installation and backend/worker rebuild, routine commands are:
 
 ```bash
@@ -69,7 +116,7 @@ The command does not operate on the memory index or restart containers.
 
 Refresh fingerprints extraction code/options, chunking code/budgets and embedding
 model/endpoint/dimensions. The first run establishes a baseline per active
-document; later identical completed sources skip. Chunk changes reuse R30's raw
+document; later identical completed sources skip. Chunk changes reuse stored-document refresh's raw
 conversion cache when present; a first run may reconvert the saved original
 because the earlier review artifact lacks raw Docling structure. Embedding-only
 changes reuse chunk text. Cached successful vectors allow interrupted runs to
@@ -87,7 +134,7 @@ a committed pending-projection checkpoint; errors remain retryable by rerunning
 the same command. This is not atomic across Postgres and OpenSearch. Changed
 vector dimensions still require a separate compatible schema/index migration.
 An endpoint/model alias changed behind the same name cannot be detected from
-configuration alone. See [R30 installation and limits](../../company-context/transfers/versions.md#company_evidence_rag_refresh_r30_2026-10-27).
+configuration alone. See [Document refresh operations](../../handover/company/operations.md#understand-stored-document-refresh-and-handle-failures).
 
 Re-uploading identical bytes while the source exists reuses the old source.
 Projection/parent backfill does not re-chunk it. Routine refresh therefore uses
@@ -230,7 +277,7 @@ alternative, not a silent fallback after a failed Docling conversion.
 ### 1. Split extracted text into bounded, overlapping chunks
 
 Source: [document_processor.py](../../backend/app/services/evidence/document_processor.py).
-This is the current R29 splitter; the earlier word-boundary-only excerpt is superseded.
+This is the current content quality splitter; the earlier word-boundary-only excerpt is superseded.
 
 ```python
 def _conservative_chunks(self, text: str, filename: str, metadata: dict[str, Any]) -> list[EvidenceChunk]:
@@ -294,7 +341,7 @@ not a synonym for overlapping chunks.
 Source: [backend/app/services/evidence/service.py](../../backend/app/services/evidence/service.py). Excerpt from the surrounding class or function.
 
 ```python
-embedding = self.embedding_client.embed_text(text, "evidence chunk embedding")
+embedding = self.embedding_client.embed_text(metadata.get("embeddingText", text), "evidence chunk embedding")
 expected_dimensions = int(getattr(self.settings, "ai_embedding_dimensions", 768))
 if len(embedding) != expected_dimensions:
     raise RuntimeError(f"Evidence embedding must contain {expected_dimensions} dimensions; received {len(embedding)}.")
@@ -305,8 +352,11 @@ chunks.append({"id": uuid4(), "source_id": source["id"], "chunk_index": index, "
 After the loop, the same service stores the batch and completes the job:
 
 ```python
+parents = EvidenceChunkHierarchy().build(UUID(str(source["id"])), chunks)
+self.repository.insert_chunk_parents(parents)
 self.repository.insert_chunks(chunks)
 self.repository.finish_indexing(source["id"], job["id"], len(extracted["rows"]), len(chunks))
+try_index_completed_source(self.repository, self.settings, source["id"])
 ```
 
 This excerpt sits inside the ingestion job's loop over extracted chunks. An **embedding** is the numerical representation used for semantic matching. The service checks its dimension before storage so vectors match the configured database schema. Each record stores the original text, source ID, metadata, embedding model, and citation label; the vector supplements the evidence rather than replacing it.
@@ -330,27 +380,50 @@ Source: [backend/app/services/evidence/retrieval.py](../../backend/app/services/
 
 ```python
 normalized_filters = self._normalize_filters(filters)
+intent = EvidenceRetrievalIntent.build(normalized_query, system_ids or [], normalized_filters, source_id)
 bounded_limit = max(1, min(20, int(limit or self.default_limit)))
 embedding = self.embedding_client.embed_text(normalized_query, "evidence retrieval query")
 if len(embedding) != self.embedding_dimensions:
     raise RuntimeError(f"Evidence retrieval requires {self.embedding_dimensions}-dimension embeddings; received {len(embedding)}.")
+settings = get_settings()
+use_opensearch = settings.evidence_search_backend == "opensearch" or (
+    settings.evidence_search_backend == "auto" and bool(settings.opensearch_url)
+)
+if use_opensearch:
+    try:
+        results = self._search_opensearch(
+            normalized_query, embedding, scope_id, list(intent.system_ids), source_id,
+            normalized_filters, bounded_limit,
+        )
+        self.last_search_backend = "opensearch"
+        return self._finish_ranking(results, intent, bounded_limit)
+    except Exception:
+        logger.exception("OpenSearch evidence search failed; using Postgres fallback")
+self.last_search_backend = "postgres"
 candidates = self.repository.search_hybrid_chunks(
     scope_id=scope_id,
     query=normalized_query,
     embedding=embedding,
-    system_ids=[item.strip() for item in (system_ids or []) if str(item).strip()],
+    system_ids=list(intent.system_ids),
     source_id=source_id,
     filters=normalized_filters,
-    candidate_limit=max(bounded_limit * 4, 20),
+    candidate_limit=self._candidate_limit(bounded_limit),
 )
-return self._rank(candidates, normalized_query)[:bounded_limit]
+use_rrf = getattr(settings, "evidence_ranking_method", "legacy") == "rrf"
+if use_rrf:
+    candidates = self._fuse_candidates(candidates)
+ranked = self._rank(candidates, normalized_query, fusion=use_rrf, minimum_relevance=True)
+return self._finish_ranking(ranked, intent, bounded_limit)
 ```
 
 The query is embedded with the same configured vector dimension. `scope_id`, system IDs, optional source ID, and allowlisted metadata filters narrow the search. The service requests more candidates than it will return, then ranks and truncates them to a limit capped at 20.
 
 The repository owns parameterized SQL. Its semantic branch uses pgvector cosine distance (`<=>` on stored `halfvec` embeddings); its lexical branch uses Postgres full-text search (`websearch_to_tsquery` and `ts_rank_cd`). It merges candidates from both branches before service ranking; see [evidence_repository.py](../../backend/app/repositories/evidence_repository.py).
 
-**Semantic retrieval** helps with paraphrases; **lexical retrieval** helps with exact names and error strings. Ranking normalizes scores within the candidate set and weights semantic score at 0.6 and lexical score at 0.4, with a profile bonus for explicit document-profile questions. These are ranking heuristics, not probabilities that an answer is correct.
+**Semantic retrieval** helps with paraphrases; **lexical retrieval** helps with exact names and error strings. The default Postgres branch normalizes scores within its candidate set and
+weights semantic score at 0.6 and lexical score at 0.4, with a profile bonus for
+explicit profile questions. The optional Postgres RRF and OpenSearch fusion
+branches use fused ranks instead; final exact boosts and reranking are separate. These are ranking heuristics, not probabilities that an answer is correct.
 
 ### 4. Reject weak matches and return citeable evidence
 
@@ -362,7 +435,9 @@ def _has_minimum_relevance(self, semantic: float, lexical: float) -> bool:
     return lexical > 0 or semantic >= self.MINIMUM_SEMANTIC_SCORE
 ```
 
-The semantic threshold is currently `0.30`; a positive lexical score also passes this gate. Ranking additionally excludes structural-only chunks and profile chunks when the question does not ask for profile facts. These checks reduce irrelevant context, but they do not establish that a passage fully answers the question.
+The Postgres minimum-relevance gate uses semantic score `0.30`; a positive
+lexical score also passes it. The OpenSearch fusion branch does not apply this
+Postgres-only threshold. Ranking additionally excludes structural-only chunks and profile chunks when the question does not ask for profile facts. These checks reduce irrelevant context, but they do not establish that a passage fully answers the question.
 
 Results contain text, `chunkId`, `sourceId`, citation, filename, page/section metadata, and score diagnostics. The agent's evidence-search tool can collect them for the writer and verifier. Retrieval supplies candidate support; generation and verification must still keep claims within that support.
 
@@ -370,8 +445,9 @@ Results contain text, `chunkId`, `sourceId`, citation, filename, page/section me
 
 ## Contents
 
-- [Implementation checkpoint: 27 October 2026](#implementation-checkpoint-27-october-2026)
-- [R29 quality and R30 stored-document refresh](#r29-quality-and-r30-stored-document-refresh)
+- [Application design](#application-design)
+- [Reviewed representations, ranking controls, and conversational retrieval](#reviewed-representations-ranking-controls-and-conversational-retrieval)
+- [Content quality and stored-document refresh](#content-quality-and-stored-document-refresh)
 - [RAG evaluator](rag-evaluator.md)
 
 - [Repository code walkthrough: preparing and retrieving evidence](#repository-code-walkthrough-preparing-and-retrieving-evidence)
@@ -496,7 +572,11 @@ The distinction prevents an accidental shortcut: a compact memory can guide the 
 
 ## RAG pipeline at a glance
 
-This section introduces the complete RAG pipeline before the next chapter explains each stage in depth.
+This section introduces the extended design before explaining each stage. The
+implemented subset is described above. General extraction-run lineage, automated
+quality-based parser escalation, live telemetry and production authorization are
+not implied by the diagrams below. Reviewed document representations, bounded
+query hints and coverage recovery are implemented subsets of that broader design.
 
 The RAG pipeline combines staged Bronze/Silver/Gold ingestion, source-specific chunking, hybrid retrieval, measured evaluation, and observability evidence.
 
@@ -529,7 +609,9 @@ validate source
 -> mark source active, partially processed, or failed
 ```
 
-The evidence path records a durable ingestion job. Workers perform Docling/OCR conversion, native-parser fallback, extraction, enrichment, embedding, and indexing outside the upload request. All conversion paths use the same job contract rather than making the browser wait for model-heavy document processing.
+The evidence path records a durable ingestion job. Workers perform the explicitly configured Docling or supported native extraction,
+bounded document enrichment, embedding, and indexing outside the upload request.
+A failed Docling/OCR request is not silently retried as incomplete native text. All conversion paths use the same job contract rather than making the browser wait for model-heavy document processing.
 
 Large documents are processed asynchronously. The user receives a job ID and sees progress rather than waiting for OCR, embeddings, or summaries in a single HTTP request.
 
@@ -967,7 +1049,9 @@ Docling's standard PDF processing combines specialized stages rather than asking
 | Formats produce incompatible extraction shapes | Unified document representation | Normalize PDF and DOCX evidence through one adapter contract |
 | Retrieval needs inspectable source references | Element provenance and available layout coordinates | Connect a result to its source region or structure |
 
-This mapping is the architectural reason for selecting Docling, not a guarantee that every document will be interpreted correctly. A table can still have incorrectly merged cells, OCR can misread an identifier, and figure descriptions can contain model errors. The platform retains warnings, original evidence, native-parser fallback, and a reviewed evaluation set.
+This mapping is the architectural reason for selecting Docling, not a guarantee that every document will be interpreted correctly. A table can still have incorrectly merged cells, OCR can misread an identifier, and figure descriptions can contain model errors. The application retains original evidence and an explicitly selectable native
+parser for supported formats. Compare conversion paths on a reviewed evaluation
+set; an extraction error does not authorize a silent fallback.
 
 Docling does not automatically create the application's entire Bronze/Silver/Gold pipeline. The backend still owns IDs, access scope, database mapping, extraction-run versioning, job lifecycle, embeddings, search projection, and human review. A `DoclingDocument` is an input to that governed process.
 
@@ -989,7 +1073,6 @@ from pathlib import Path
 from docling.datamodel.base_models import InputFormat
 from docling.datamodel.pipeline_options import PdfPipelineOptions
 from docling.document_converter import DocumentConverter, PdfFormatOption
-
 
 class DoclingConversionAdapter:
     def __init__(self, artifacts_path: Path | None = None):
@@ -1145,7 +1228,6 @@ from pathlib import Path
 
 import httpx
 
-
 class DoclingServeClient:
     def __init__(self, base_url: str):
         self.base_url = base_url.rstrip("/")
@@ -1250,14 +1332,19 @@ Docling runtime dependencies and model artifacts are supplied through approved p
 
 The deployment covers model-artifact hosting, private-registry packages, CPU/GPU and memory requirements, conversion timeouts, file-size limits, authentication, malware/untrusted-file handling, audit logging, and persistent model storage. Browser code never calls Docling directly; a backend-owned conversion client submits the file, validates the structured response, and translates it into the application's Silver contract.
 
-Docling remains replaceable and evidence-tested. It can improve extraction, but it is not guaranteed to interpret every complex table, diagram, or reading order correctly. The conversion boundary therefore retains a lightweight native-parser fallback, enables Docling through configuration, compares conversion paths on a representative evaluation set, and selects defaults based on answer-span coverage, table fidelity, reading order, citation quality, latency, and failure rates.
+Docling remains replaceable and evidence-tested. It can improve extraction, but it is not guaranteed to interpret every complex table, diagram, or reading order correctly. The conversion boundary retains a lightweight native-parser alternative selected
+through configuration. Compare that path with Docling on representative documents
+using answer-span coverage, table fidelity, reading order, citations, latency and
+failure rates. This is an evaluation method, not an implemented automatic
+quality-based engine selector.
 
 ### Enrichment strategy: create retrieval-ready Gold knowledge
 
 This section describes the extended enrichment design. The implemented path
-stores source/profile metadata, sections, chunks, embeddings, parents and
-search projections; it does not yet implement every extraction-run, exact-term,
-FAQ/incident-field or semantic enrichment record illustrated below.
+stores source/profile metadata, sections, chunks, embeddings, parents, reviewed
+FAQ/incident/procedure representations and search projections. Generalized
+extraction-run schemas, dedicated exact-term indexes, universal semantic
+enrichment and automatic complete-document summaries remain design examples.
 
 Enrichment begins only after extraction has produced traceable Silver evidence. It answers a different question: **what additional representations will help the system find and use this evidence safely?** Enrichment must not overwrite the extracted source or turn a model inference into an uncited fact.
 
@@ -1593,7 +1680,11 @@ RRF and authoritative Postgres checks. Dedicated exact-term retrieval, generic
 authority/version/freshness boosts and cross-encoder reranking in the complete
 design below are extensions. The Postgres SQL excerpt is fallback-specific.
 
-The hybrid retrieval service supports OpenSearch evidence search and the Postgres retrieval fallback behind one typed contract. The current OpenSearch path combines BM25 lexical and vector candidates with reciprocal rank fusion, then applies authoritative Postgres validation and parent expansion. The Postgres fallback combines normalized semantic and full-text scores, preserving scope and citations. A cross-encoder reranker remains a measured future option.
+The hybrid retrieval service supports OpenSearch evidence search and the Postgres retrieval fallback behind one typed contract. The current OpenSearch path combines BM25 lexical and vector candidates with reciprocal rank fusion, then applies authoritative Postgres validation and content checks. Parent/neighbor
+expansion is a separate approved tool call, not an automatic search stage. The
+Postgres path defaults to weighted scoring and optionally uses RRF. Exact boosts
+and a bounded HTTP reranker are implemented, default-off experiments; a particular
+cross-encoder model and its benefit still require qualification.
 
 Postgres fallback flow:
 
@@ -1686,7 +1777,11 @@ The exact fusion constants, candidate counts, HNSW search breadth, boosts and re
 
 #### Conversation-aware retrieval and sufficiency checking
 
-Users often ask follow-up questions such as “What about the one before that?” A retrieval system should not send that fragment directly to search. It first uses the conversation state to form a **standalone retrieval query**, while retaining the original wording for the answer and audit trail.
+Users often ask follow-up questions such as “What about the one before that?”
+The current helper prepares bounded context for explicitly signaled follow-ups;
+the agent can then choose a more precise standalone query. The original question
+remains authoritative. This implements a conservative subset of the general
+conversation-rewriting design, not arbitrary reference resolution.
 
 ```text
 recent conversation + current question
@@ -1916,7 +2011,10 @@ Hybrid retrieval obtains candidates from exact-term, BM25 and vector channels, f
 
 For multi-turn conversations, the pipeline first resolves references such as “that service,” “the previous incident,” or “the one before it” into a standalone retrieval query. It records both the original question and the rewritten search intent so the process remains inspectable.
 
-Retrieval then has a sufficiency gate. If the top chunks answer only part of the question, the system does not fill the gap with fluent speculation. It expands in a controlled order: first parent or adjacent chunk context, then another allowed source type, then a clarification request or an explicit evidence gap. This is the retrieval equivalent of an agent loop: obtain evidence, assess whether it is enough, and take the smallest justified next action.
+The implemented agent can validate a structured sufficiency assessment and
+schedule up to two missing-source lookups. Their order is model-proposed and
+backend-guarded; a fixed parent-first strategy would be a separate policy. The
+writer receives remaining gaps instead of permission to fill them with speculation. This is the retrieval equivalent of an agent loop: obtain evidence, assess whether it is enough, and take the smallest justified next action.
 
 ### Step 9: let the agent gather evidence, not guess
 
@@ -1931,7 +2029,9 @@ For a dependency investigation, the agent may:
 5. request parent context when the retrieved child is not enough;
 6. build an evidence brief that keeps graph facts, current signals, documents, and historical lessons distinct.
 
-The agent chooses the smallest sufficient set of tools. It does not fan out across every source on every request. When several sources are independent, the platform can query them in bounded parallel, with limits per investigation, session, backend, and model provider.
+The agent chooses the smallest sufficient set of tools. It does not fan out across every source on every request. Bounded parallel source gathering with limits per investigation, session,
+backend and model provider is an extended design; the current registered tool
+loop executes one selected tool action at a time.
 
 ### Step 10: compose a grounded answer
 

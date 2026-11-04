@@ -17,7 +17,8 @@ NGINe Coder; ZIP upload and remote unzip are unavailable. Skill-only packages
 carry only requested skill files plus local instructions, not the source snapshot.
 
 Once source synchronization and metadata are verified, redundant loose staging
-copies can be removed. Keep unsent ZIPs until delivery or explicit retirement;
-the user may delete sent ZIPs manually. Record reported sending/removal without
+copies can be removed. Keep newer unsent ZIPs and one verified latest confirmed-sent ZIP per family.
+Only retire an older sent copy after the newer sent copy is verified; retain
+revision metadata. User deletion of a sent ZIP changes retention, not delivery history. Record reported sending/removal without
 inferring deployment. Preserve unresolved differences or unique diagnostics
 outside temporary delivery space. Never recreate retired packages automatically.

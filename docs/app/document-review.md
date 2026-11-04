@@ -1,8 +1,7 @@
 # Document-aware ingestion and review (V3)
 
-Implemented locally and prepared for company deployment as evidence R31.
-Company rollout and live model quality still require acceptance. The full
-evaluator/baseline work remains deferred.
+Document review adds subtype choices and explicitly accepted source-backed
+representations to ordinary upload and indexing.
 
 Upload preview includes a document subtype review: incident report, FAQ,
 runbook, manual, architecture document or general document. Existing category
@@ -32,12 +31,12 @@ or OpenSearch mapping change is required. API endpoints under
 the source in the requested scope; draft and active sources are eligible.
 
 For active documents, use “Review an existing document” with the source ID.
-Saving changes review metadata; the company R30 `--source-id` dry-run/apply flow
+Saving changes review metadata; the company stored-document refresh `--source-id` dry-run/apply flow
 updates stored chunks and projections. A review digest invalidates the previous
-processing checkpoint. R30 maps approved quotations to refreshed passages at
+processing checkpoint. Stored-document refresh maps approved quotations to refreshed passages at
 the same physical location and blocks ambiguous mappings or protected citation
 replacement. Reviewed mixed parent sections should be inherited before initial
 confirmation; later active-source review/refresh targets the indexed child ID.
 
-See the [R31 transfer instructions](../../company-context/transfers/versions.md#company_evidence_document_review_r31_2026-10-29)
-for prerequisites, staged comparison, rebuilding and company acceptance checks.
+See the [document processing update guide](../../handover/code-changes.md#reprocess-existing-documents-after-processing-or-review-changes)
+for rebuild and source-refresh checks.

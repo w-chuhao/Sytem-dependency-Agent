@@ -17,7 +17,7 @@ through LangGraph; document conversion and embedding are backend concerns.
   `app/repositories/` holds persistence; `app/core/` holds shared settings.
   `app/evaluation_test/` contains evaluation tooling. `tests/` holds tests.
 - `migrations/README.md` explains schema and explicit data operations. Consult
-  `../handover/initial-setup.md` or `../handover/future-changes.md` before
+  `../handover/initial-setup.md` or `../handover/code-changes.md` before
   suggesting an operator command.
 - For graph chat and tool safety, start at `../docs/ai-agent-architecture.md`.
   For evidence and memory search, see `../docs/app/opensearch-trial.md` and

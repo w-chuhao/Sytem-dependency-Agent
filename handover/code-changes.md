@@ -1,6 +1,9 @@
-# Future changes and recovery
+# Apply code changes and recover the application
 
-## Quick command guide
+Use this guide when application code or configuration changes after installation,
+or when processing, search, or the workspace needs recovery.
+
+## Choose the procedure for your change or problem
 
 Run these from the verified company checkout root. Choose the scenario below,
 then follow its detailed section before applying a command.
@@ -27,90 +30,7 @@ Company `docker compose` delegates to Podman Compose 1.0.6; recreate app
 consumers individually for routine updates. The full reset below rebuilds and
 starts the whole stack.
 
-## R31 manual file copy update
-
-R31 is a nine-file application overlay requiring R30 and the company baseline
-listed in its transfer README. The user prefers manual extraction and copy/paste:
-
-1. Extract the R31 ZIP into a separate folder on the local computer. ZIPs cannot
-   be copied into remote NGINe Coder. Copy/paste loose files or their contents
-   into matching paths in Coder; if practical, stage them first under
-   `/home/coder/transfer-staging/company_evidence_document_review_r31_2026-10-29/`.
-2. In Coder, compare each path in `FILES_TO_COPY.txt` with the live file and back up the
-   original. Manually copy or merge only those nine paths into the repo,
-   preserving the `backend/` and `frontend/` folder structure and newer live edits.
-3. Leave README, preflight and metadata in staging. Preserve existing scripts,
-   private runtime records, configuration, certificates and named volumes.
-
-R31 adds no scripts, schema or dependency changes. Existing Compose loads
-`scripts/company/docling_runtime/.runtime-records/runtime.env` for backend and
-both workers. The host Docling scripts generate that file and manage conversion
-under `/tmp`. R30's `app.rag_refresh` is a backend module and must already exist.
-The separate handover R2 bundle supplies operator tooling, not the R31 app files.
-
-Before copying, run the staged preflight without `--installed`; investigate
-baseline mismatches and missing prerequisites.
-
-Run these commands in the remote Coder terminal. Copy/paste the loose preflight
-helper into the remote staging folder as well if using it; it is not an
-application file and should not be placed in the live source tree.
-
-After manual copying, run:
-
-```sh
-cd /home/coder/projects/cs-innovation
-TRANSFER_DIR=/home/coder/transfer-staging/company_evidence_document_review_r31_2026-10-29
-python3 "$TRANSFER_DIR/preflight.py" --target "$PWD" --installed
-```
-
-Resolve reported differences before rebuilding. Manually merged files can
-legitimately differ from package hashes and need individual review. Verify the
-live service names and company provider-neutral source before building.
-If transferred wrappers or saved-lock checks fail, follow the
-[documented LF repair](setup-instructions/04-temporary-docling.md#transfer-line-endings-and-saved-dependency-lock)
-first; retain the saved dependency lock for the confirmed CRLF-only mismatch.
-
-```sh
-bash scripts/company/docling-runtime.sh start &&
-bash scripts/company/docling-runtime.sh status &&
-bash scripts/company/docling-runtime.sh smoke &&
-docker compose build --no-cache backend frontend &&
-docker compose up -d --force-recreate --no-deps backend &&
-docker compose up -d --force-recreate --no-deps memory-worker &&
-docker compose up -d --force-recreate --no-deps evidence-worker &&
-docker compose up -d --force-recreate --no-deps frontend
-```
-
-```sh
-docker compose ps
-curl --fail --show-error http://127.0.0.1:8000/health
-docker compose logs --tail=100 backend memory-worker evidence-worker frontend
-docker compose exec backend python -m app.rag_refresh --help
-```
-
-Hard-refresh frontend port 8080. For new uploads, inspect proposals, accept or
-reject them, save review, then confirm ingestion. For an existing active source,
-save review in the UI, then dry-run one source:
-
-```sh
-SOURCE_ID='REPLACE_WITH_SOURCE_UUID'
-docker compose exec backend python -m app.rag_refresh --source-id "$SOURCE_ID" --dry-run
-```
-
-Inspect the result before applying. Add the source's scope options shown by
-`--help` when outside the default scope. Then apply and check stability:
-
-```sh
-docker compose exec backend python -m app.rag_refresh --source-id "$SOURCE_ID" --apply
-docker compose exec backend python -m app.rag_refresh --source-id "$SOURCE_ID" --dry-run
-```
-
-Saving review alone does not replace existing indexed chunks. Start with selected
-documents; confirm conversion and citation guards before a whole-corpus refresh.
-These are deployment instructions, not evidence that R31 or Docling recovery
-succeeded live. See the [November 2 checkpoint](../company-context/archive/sessions/current-session-2026-11-02.md).
-
-## 1. Code changes with limited disk
+## 1. Rebuild after code changes, including when disk space is limited
 
 For frontend-only changes, such as changing a graph button or page layout:
 
@@ -130,20 +50,21 @@ docker compose up -d --force-recreate --no-deps memory-worker
 docker compose up -d --force-recreate --no-deps evidence-worker
 curl --fail http://127.0.0.1:8000/health
 ```
+
+Then [verify image identities](setup-instructions/06-testing-and-first-use.md#1-verify-prerequisites-and-start-backend-workers-and-frontend),
+inspect logs, and test the changed feature. A successful build alone does not
+show that every consumer is running the new image.
+
 The routine backend rebuild above uses `--no-cache` to rebuild without cached
 layers. It does not remove old images. For example, if the build fails with
 `no space left on device` because old and new images cannot fit together, use
 the full reset below after checking the Podman store's scope.
 
-### Persistent disk space: request to NGINE
+### Check persistent disk space and request more from NGINE
 
-The last recorded company storage check (9 October 2026) showed `/home/coder`
-on a **9.8 GB filesystem with 433 MB free**. The recorded Podman graphroot was
-`/home/coder/.local/share/containers/cs-innovation-storage`, on that same
-filesystem. Images, builds and named database/upload volumes compete for this
-persistent space. The much larger reported `/tmp`/root overlay is temporary
-shared backing space, so it does not increase persistent build capacity.
-These figures and the graphroot path are historical; check the live host:
+Images, builds, and named database/upload volumes share persistent storage.
+Check `/home/coder` and the actual Podman graphroot before rebuilding. Temporary
+`/tmp` space does not increase persistent build capacity. Inspect usage with:
 
 ```sh
 podman info --format '{{.Store.GraphRoot}}'
@@ -179,7 +100,7 @@ Check `podman volume ls` and `podman ps -a` before the reset. `--remove-orphans`
 also removes old containers belonging to this Compose project but absent from
 the current file. The all/force Podman commands affect every workload in the
 same Podman store. If `up` fails or starts consumers before their dependencies
-are ready, use the [ordered restart](setup-instructions/07-recovery-and-maintenance.md#ordinary-workspace-restart)
+are ready, use the [ordered restart](setup-instructions/07-recovery-and-maintenance.md#stop-and-restart-the-workspace-without-deleting-data)
 to bring up stores, backend, workers and frontend in sequence. Verify mounts,
 image identities, health and one feature request after startup. Do not add
 `down -v`, `podman system prune --volumes`, volume prune or `podman system
@@ -192,14 +113,14 @@ cannot create missing tables. The historical
 identity/mount guards but also applies the v6 migration; it is **not** a
 general-purpose code update command.
 
-## 2. Document processing and search changes
+## 2. Refresh stored documents or repair search indexes
 
 An uploaded document is converted into text, split into passages, stored in
 Postgres and made searchable in OpenSearch. Choose the commands for the step
 that changed or failed. Run them from the company checkout after the relevant
 services are healthy.
 
-### Document processing code changed
+### Reprocess existing documents after processing or review changes
 
 If conversion, passage splitting or embedding code changed, first rebuild the
 backend image and recreate backend, memory-worker and evidence-worker using
@@ -233,6 +154,8 @@ docker compose exec -T backend python -m app.rag_refresh --apply
 ```
 
 Add `--scope-id YOUR_SCOPE` if the documents are outside `default-team`.
+For saved active-source review changes, use the same flow on the indexed child
+source ID, not a mixed-document parent; saving metadata alone does not update chunks.
 `--dry-run` only shows the plan. `--apply` may reconvert the retained original,
 split passages and regenerate embeddings; it does not require re-uploading.
 Unchanged documents are skipped on later runs. Review any blocked document
@@ -246,33 +169,24 @@ and skipped documents; zero failures alone does not prove new chunks were made.
 `failed: 3`, `apply: true`, exit code 1 means three refreshes failed. If conversion
 is unavailable or rejects a file, check host Docling `status` and `smoke` first;
 the message alone cannot distinguish a stopped service, authentication,
-connectivity or unsupported input. See [Docling troubleshooting](setup-instructions/04-temporary-docling.md#transfer-line-endings-and-saved-dependency-lock).
+connectivity or unsupported input. See [Docling troubleshooting](setup-instructions/04-docling-installation-and-recovery.md#fix-windows-line-endings-without-changing-the-saved-dependency-lock).
 
-If the host Docling converter's source changed but its dependency lock did not,
-restart and check the host process separately from the backend image:
+Host converter changes are separate from the backend image. Follow the
+[Docling lifecycle table](setup-instructions/04-docling-installation-and-recovery.md#6-recover-a-stopped-or-unavailable-converter)
+for source updates, [managed rebuild](setup-instructions/04-docling-installation-and-recovery.md#7-rebuild-only-for-reviewed-dependency-changes)
+for reviewed dependency changes, and [model installation](setup-instructions/04-docling-installation-and-recovery.md#4-install-approved-pdf-and-ocr-model-files)
+for new approved PDF/OCR weights. Recreate backend and both workers if converter
+settings or its token changed.
 
-For example, do this after correcting the converter's table extraction code.
+For reference guards, processing caches, and pending-index recovery, read the
+[stored-document refresh safeguards](company/operations.md#understand-stored-document-refresh-and-handle-failures).
 
-```sh
-bash scripts/company/docling-runtime.sh stop
-bash scripts/company/docling-runtime.sh start
-bash scripts/company/docling-runtime.sh smoke
-```
-
-For example, if the approved Docling package versions changed, use
-`bash scripts/company/docling-runtime.sh rebuild` followed by `smoke` instead;
-rebuilding needs extra temporary space. For new approved
-PDF/OCR model files, run
-`bash scripts/company/docling-runtime.sh models /path/to/approved/models`
-and check `status`. A typical case is a newly supplied OCR model needed for
-scanned PDFs. If converter settings or its token changed, recreate the
-backend and both workers so they load the new settings.
-
-### Search index needs repair
+### Repair missing or stale document and memory search indexes
 
 If documents still exist in Postgres but document search is missing or stale,
 repair the OpenSearch copy without reconverting files or regenerating
-embeddings. For example, use this when a known uploaded PDF's current passage
+embeddings. Reindexing recreates a missing configured document index and reconciles
+stale entries for selected active sources; it does not repair the memory index. For example, use this when a known uploaded PDF's current passage
 is absent from search although the source is active. Preview first, then apply:
 
 ```sh
@@ -301,46 +215,25 @@ docker compose exec -T backend python -m app.services.memory.long_term.opensearc
 docker compose exec -T backend python -m app.services.memory.long_term.opensearch_backfill --apply
 ```
 
+Memory backfill also reconciles inactive/expired entries. A zero-source apply
+may create an empty index; it does not prove records were ingested.
+
 These index commands copy existing Postgres text and vectors into OpenSearch;
 they do not fix missing Postgres records or a changed embedding dimension.
 Afterward, try a scoped search and check its citations and `searchBackend`
-diagnostic. See the [search operations guide](company/operations.md#6-direct-functional-search)
+diagnostic. See the [search operations guide](company/operations.md#6-test-document-and-memory-search-directly)
 for detailed checks.
 
-## 3. Workspace refresh: restore Docling
+## 3. Restore document conversion after a workspace refresh
 
-A workspace refresh can clear `/tmp`, where the host Docling converter and its
-dependencies live. If the checkout, uploaded files and named database volumes
-are still present in persistent storage, restore the converter before starting
-the app. For example, after a Coder workspace replacement, `status` reports
-that the converter is stopped although the database volumes still exist:
+A workspace refresh can remove the temporary converter while leaving persistent
+uploads and database volumes intact. Follow [Docling recovery](setup-instructions/04-docling-installation-and-recovery.md#6-recover-a-stopped-or-unavailable-converter),
+restore [approved PDF/OCR models](setup-instructions/04-docling-installation-and-recovery.md#4-install-approved-pdf-and-ocr-model-files)
+if needed, then use the [workspace restart order](setup-instructions/07-recovery-and-maintenance.md#stop-and-restart-the-workspace-without-deleting-data).
+If a named volume is missing, locate or restore it; converter recovery cannot
+recreate application data.
 
-```sh
-bash scripts/company/docling-runtime.sh start
-bash scripts/company/docling-runtime.sh status
-bash scripts/company/docling-runtime.sh smoke
-```
-
-`start` restores the converter under `/tmp` using its saved configuration.
-It does not clear uploads or databases. If PDF/OCR model files were also lost,
-restore the approved copies and confirm `pdfReady=true` in `status`. For
-example, use this when ordinary text uploads work after a refresh but scanned
-PDFs cannot be converted:
-
-```sh
-bash scripts/company/docling-runtime.sh models /path/to/approved/models
-bash scripts/company/docling-runtime.sh status
-```
-
-Then start the database/search services, backend, workers and frontend in the
-[workspace restart order](setup-instructions/07-recovery-and-maintenance.md#ordinary-workspace-restart).
-If the converter's token or settings changed, recreate the backend and both
-workers to load them. If a named volume is missing, restore that volume from
-the approved backup; restarting Docling cannot recreate its data. Use
-`rebuild` only for a reviewed converter update, since it needs more `/tmp`
-space than ordinary recovery.
-
-## Deliberate data clearing and graph migration
+## Clear test data or migrate the graph deliberately
 
 These are separate from code updates and RAG repair. Stop writes and verify
 the target and backup first:
@@ -360,8 +253,8 @@ the target and backup first:
 - Neo4j schema normalization, for example when an older graph still has legacy
   relationship fields that the current code no longer uses: run
   `python backend/migrations/migrate_simplified_graph_schema.py` for an audit,
-  then `--apply` only after confirming the live company branch does not need
-  legacy protocol fields. See [graph rules](data/neo4j.md).
+  then `--apply` only after a clean audit and confirming the live company branch
+  does not need legacy protocol fields. See [graph rules](data/neo4j.md).
 
 For example, if existing rows still use older embeddings and the approved
 Qwen3-Embedding-4B model must be applied, the re-embedding helper is

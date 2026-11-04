@@ -12,7 +12,7 @@ The product starts as a dependency-graph application and grows into an evidence-
 - Does this resemble a previous incident, and what was learned then?
 - Which claim is supported by graph facts, current evidence, or historical memory?
 
-## Implementation checkpoint: 27 October 2026
+## Application design
 
 The implemented product has graph exploration, preview/apply CSV import,
 bounded LangGraph chat, document preparation/review, cited evidence search and
@@ -27,17 +27,60 @@ artifacts live in persistent shared storage. The API, evidence-worker and
 memory-worker share the backend image, but conversion and indexing are separate
 jobs with explicit confirmation between them.
 
-R29 improves grouped prose, sentence/overlap boundaries, heading/noise filtering
-and duplicate suppression. R30 is a prepared company command that refreshes
+Content processing improves grouped prose, sentence/overlap boundaries, heading/noise filtering
+and duplicate suppression. Stored-document refresh is a company command that refreshes
 stored documents selectively and repairs their search projection. Code deployment
 still needs the image rebuild/recreation; routine refresh does not restart
-containers or require manual re-upload. See [RAG design](rag-design.md#r29-quality-and-r30-stored-document-refresh)
+containers or require manual re-upload. See [RAG design](rag-design.md#content-quality-and-stored-document-refresh)
 and the [evaluator guide](rag-evaluator.md).
 
-The company October 20 trace demonstrated one successful document-plus-memory
-OpenSearch search. R29/R30 deployment is unconfirmed. Prometheus/Loki/Kubernetes,
-trained failure prediction and supervisor/specialist agents remain extended
-design examples rather than current integrations.
+Prometheus/Loki/Kubernetes, trained prediction, and supervisor/specialist
+investigations are future extensions described later in this guide.
+
+## Current implementation details worth explaining
+
+The browser mounts `/graph`, `/import` and `/memory-review` in [App.tsx](../../frontend/src/App.tsx).
+[GraphWorkspace](../../frontend/src/components/GraphWorkspace.tsx) keeps Chat and
+Inspector in a dock next to the graph; the saved-chat chooser uses HTML controls,
+not a native select popup. [CSV preview pagination](../../frontend/src/components/import/importPreviewPagination.ts)
+bounds displayed rows without changing backend preview/apply validation.
+[DocumentReview](../../frontend/src/components/import/DocumentReview.tsx) provides
+subtype selection and optional source-backed proposals before confirmation.
+A resizable helper in source is not proof that a draggable split is mounted.
+
+Stable IDs connect ordinary graph controls, the inspector and
+[chat-driven graph actions](../../frontend/src/graph/chatGraphAction.ts).
+`answer`, `data`, `aiExplanation` and references serve different UI purposes.
+New agent coverage/query metadata is returned by the backend runner, but the
+current [frontend result type](../../frontend/src/graph/types.ts) does not establish
+an interactive coverage inspector. Describe only what the mounted UI renders.
+
+[FastAPI](../../backend/app/main.py) mounts six router families: graph, CSV import,
+AI/session/memory, evidence, shared knowledge search and Telegram. Most domain
+handlers and database/model clients are synchronous. FastAPI supports async
+handlers, but this application is not an end-to-end nonblocking database pipeline.
+Its [Postgres helper](../../backend/app/core/postgres.py) opens short-lived psycopg
+connections; a production connection pool is not shown there.
+
+The [local Compose file](../../compose.yaml) starts frontend, backend, two workers
+and Docling. It does not provision local Neo4j, Postgres or OpenSearch servers.
+The company stack has its own seven-service configuration and host Docling.
+These are deployment variants of the application, not evidence of a microservice
+per backend domain. Telegram is a [thin channel adapter](../../backend/app/api/telegram_routes.py)
+over the same services, not a separate investigation engine.
+
+For graph/CSV details, inspect [the actual header catalogue](../../backend/app/services/csv_import/csv_import_fields.py)
+and [queries](../../backend/app/repositories/graph_queries.py). The local source
+currently retains `source_system_id` and `protocol`, even though an older parser
+docstring still says five columns. Direct neighbors are included even with
+`propagate=false`; longer impact paths require all hops to propagate. The company
+[bounded traversal helper](../../company-context/company_code/backend/app/repositories/graph_reachability.py)
+is distinct from local variable-length Cypher.
+
+Conversation-aware retrieval and [structured evidence coverage](agent-design.md#how-follow-up-retrieval-and-evidence-coverage-work-today)
+now run inside the local agent nodes. They keep the original question, bound
+follow-up lookups, and expose remaining gaps; they do not turn the project into
+a supervisor/specialist system or prove real-model quality.
 
 ## Repository code walkthrough: frontend requests and backend boundaries
 
@@ -125,8 +168,9 @@ For a selected system `PAYMENT_API`, the hook asks its loader for affected syste
 
 ## Contents
 
-- [Implementation checkpoint: 27 October 2026](#implementation-checkpoint-27-october-2026)
+- [Application design](#application-design)
 
+- [Current implementation details worth explaining](#current-implementation-details-worth-explaining)
 - [Repository code walkthrough: frontend requests and backend boundaries](#repository-code-walkthrough-frontend-requests-and-backend-boundaries)
 - [The product idea and mental model](#the-product-idea-and-mental-model)
   - [The problem](#the-problem)
@@ -214,7 +258,9 @@ The frontend is deliberately thin in its authority. It renders data and sends us
 
 ### Backend: FastAPI as the application boundary
 
-FastAPI is a good fit because this product needs typed HTTP contracts, asynchronous request handling, validation, and clear API documentation. It also works naturally with Pydantic models, which helps make payloads predictable.
+FastAPI is a good fit because this product needs typed HTTP contracts, validation,
+dependency injection, and clear API documentation. Asynchronous evidence jobs run
+in workers; most current domain request handlers use synchronous service calls. It also works naturally with Pydantic models, which helps make payloads predictable.
 
 The backend is organized conceptually into three layers:
 
@@ -330,10 +376,10 @@ Postgres stores durable application information:
 
 Postgres is a strong fit because those records need transactions, explicit lifecycle states, relational links, filtering, and auditability. With pgvector and full-text search, it also supports durable-memory retrieval and the evidence-search fallback. OpenSearch holds a rebuildable Gold evidence projection for large-scale lexical/vector retrieval; it does not own source validity or memory lifecycle.
 
-
 ## Search and observability responsibilities
 
-OpenSearch is the scalable search engine for rebuildable Gold evidence projections. The current uploaded-evidence path combines BM25 and vector candidates with metadata filters and reciprocal rank fusion. Postgres still owns source identity, access scope, lifecycle, ingestion jobs, citation text, and reviewed memories. A cross-encoder reranker has not been added.
+OpenSearch is the scalable search engine for rebuildable Gold evidence projections. The current uploaded-evidence path combines BM25 and vector candidates with metadata filters and reciprocal rank fusion. Postgres still owns source identity, access scope, lifecycle, ingestion jobs, citation text, and reviewed memories. An optional bounded HTTP reranker adapter is implemented and defaults off;
+no installed cross-encoder model or measured gain is established by that adapter.
 
 In the extended observability design, Prometheus owns raw metrics and the selected log backend (Loki or OpenSearch) owns raw logs. Backend tools will query bounded windows; Kubernetes discovery will supply workload identity. These integrations remain roadmap work. Uploaded event/metric queries do not implement them, and a text mention must not automatically become a graph dependency.
 
@@ -415,7 +461,7 @@ The review step matters. An uploaded report can be incomplete, outdated, or wron
 
 ### Final project narrative
 
-> My project is an evidence-based dependency investigation platform. It starts with a graph model of services because topology is the foundation for impact analysis. I use a React graph workspace for operators and a FastAPI backend to keep UI, services, and data access separate. Neo4j owns dependency truth, while Postgres owns session state, evidence, memory, and audit lifecycle. A LangGraph workflow turns a user question into a bounded investigation: resolve entities, call approved graph or evidence tools, synthesize an answer, and verify that the answer is supported. The RAG pipeline uses Docling/OCR and native-parser fallbacks, traceable Silver elements, parent-child Gold chunks, backend-owned embeddings, OpenSearch hybrid evidence retrieval, Postgres/pgvector memory retrieval, citations, evaluation, and reviewed memory promotion. Prometheus metrics, a selected log backend and Kubernetes discovery are planned sources for bounded live observability evidence. The consistent principle is that models can plan, summarize, and rank, but deterministic backend services own identity, query execution, lifecycle, and trust.
+> My project is an evidence-based dependency investigation platform. It starts with a graph model of services because topology is the foundation for impact analysis. I use a React graph workspace for operators and a FastAPI backend to keep UI, services, and data access separate. Neo4j owns dependency truth, while Postgres owns session state, evidence, memory, and audit lifecycle. A LangGraph workflow turns a user question into a bounded investigation: resolve entities, call approved graph or evidence tools, synthesize an answer, and verify that the answer is supported. The RAG pipeline uses Docling conversion and an explicitly selected native-parser alternative, traceable Silver elements, parent-child Gold chunks, backend-owned embeddings, OpenSearch hybrid evidence retrieval, Postgres/pgvector memory retrieval, citations, evaluation, and reviewed memory promotion. Prometheus metrics, a selected log backend and Kubernetes discovery are planned sources for bounded live observability evidence. The consistent principle is that models can plan, summarize, and rank, but deterministic backend services own identity, query execution, lifecycle, and trust.
 
 ### How to use this guide in an interview
 

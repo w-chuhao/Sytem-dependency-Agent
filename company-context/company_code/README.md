@@ -1,10 +1,28 @@
-# Company code reference — reconciled November 3, 2026
+# Company code reference — November 3 baseline plus November 4 R33
 
 This is the company-targeted source candidate reconstructed from the existing
 user-designated snapshot and available transfer history through November 3.
 It is not a fresh export of the live Coder checkout, and does not prove rollout
 or production acceptance. Compare live files and private configuration before
 deployment; do not replace a company checkout wholesale from this folder.
+
+## November 4 V5 candidate
+
+Evidence R33 merges conversational retrieval and structured evidence sufficiency
+into seven production files, preserving company JSON parsing, diagnostics and
+chat-continuity R3's model-selected session context. Focused tests and
+[V5 documentation](docs/ai/conversational-retrieval.md) are synchronized.
+156 offline tests passed across the changed workflow and adjacent graph/chat,
+shared-search, session-context and V4 retrieval paths. This result is separate
+from the earlier full-snapshot validation below.
+
+The narrow [R33 transfer](../transfers/versions.md#company_evidence_v5_conversational_r33_2026-11-04)
+requires R32's merged baseline plus chat-continuity R1/R3. It contains seven
+production files and a README, without tests. No model/provider configuration,
+schema, dependency or data change was made. Prepared locally; delivery and live
+deployment/quality remain unverified. The dated
+[November 4 handover](../archive/sessions/current-session-2026-11-04.md) records
+the merge and verification; the November 3 hash inventory remains historical.
 
 ## Included source baseline
 
@@ -49,5 +67,13 @@ volumes, dependencies and generated build outputs are not supplied by this refre
   and [transfer index](../transfers/README.md).
 - [Refresh provenance and file hashes](../archive/maintenance/snapshot-refresh-2026-11-03.json)
   and [dated handover](../archive/sessions/current-session-2026-11-03.md).
-- [Company setup handbook](handover/README.md), [agent guidance](AGENTS.md),
+- [Maintained company setup handbook](../../handover/README.md), [agent guidance](AGENTS.md),
   [backend map](backend/AGENTS.md) and [frontend map](frontend/AGENTS.md).
+
+### Handbook authority in this workspace
+
+The maintained operator documentation is [the top-level handbook](../../handover/README.md),
+audited against this candidate on November 3. The bundled `handover/` copy
+predates that audit and is retained for provenance. Follow the maintained guide
+for current source composition, transfer retirement and feature acceptance.
+This navigation correction changes no application source or deployment status.

@@ -1,12 +1,9 @@
 # RAG evaluator: what it tests and how it works
 
-[Interview index](README.md) | [RAG design](rag-design.md) | [Operator evaluation guide](../../handover/quality/verification-and-evaluation.md)
+[Interview index](README.md) | [RAG design](rag-design.md) | [Operator evaluation guide](../../handover/quality/testing-and-search-evaluation.md)
 
-Updated **27 October 2026**. The current evaluator is **document retrieval,
-report v22**, delivered by R25-R28 on the company application baseline. R29
-changes ingestion/retrieval quality; R30 refreshes existing documents. Neither
-changes the scoring definition. One October 22 R28 smoke succeeded; a later
-full-run judge/cache failure remains unresolved in the supplied evidence.
+The document-retrieval evaluator produces **report v22**, measuring retrieval
+independently of ingestion changes, document refresh, and the live chat workflow.
 
 ## The interview answer
 
@@ -25,7 +22,9 @@ full-run judge/cache failure remains unresolved in the supplied evidence.
 | Real document query embeddings and retrieval | Yes; normal configured backend/provider calls |
 | OpenSearch BM25/vector candidate fusion | Yes when selected; actual backend/fallback diagnostics are recorded |
 | Postgres visibility, lifecycle and filter checks | Yes, through the existing retrieval service |
-| R29 filtering/deduplication | Yes if the deployed retrieval code contains R29 |
+| Content filtering/deduplication | Yes |
+| Optional Postgres RRF, exact-term boost, or HTTP reranker | Yes when enabled in the same retrieval settings; keep a fixed baseline |
+| Conversational retrieval context and evidence-sufficiency recovery | No; these run inside the agent workflow |
 | Generated assistant answer or live verifier | No |
 | LangGraph routing/tool selection or conversation rewriting | No |
 | `searchKnowledge` and long-term memory retrieval | No |
@@ -56,7 +55,11 @@ The module entrypoint is `app.evaluation_test.evidence_rag.runner`. `load_cases`
 validates input before retrieval. The company factory in `retrieval.py`
 constructs provider-neutral embeddings and the existing
 `EvidenceRetrievalService`, rather than the ingestion service or chat agent.
-`evaluate_case` calls that service once. `metrics.py` owns detailed cutoff
+The local runner instead defaults to constructing `EvidenceService`, which delegates
+to the same retrieval class. That constructor also creates ingestion/text-client
+collaborators; constructing them does not mean the benchmark invokes conversion
+or answer generation. The company adapter isolates those dependencies.
+`evaluate_case` calls the selected retrieval service once. `metrics.py` owns detailed cutoff
 metrics; `scoring.py` owns compact summary scores; `relevance/` owns optional
 judging/cache behavior. See the [current company contract](../../company-context/company_code/backend/app/evaluation_test/evidence_rag/README.md)
 and [source runner](../../company-context/company_code/backend/app/evaluation_test/evidence_rag/runner.py).
@@ -75,7 +78,10 @@ A minimal illustrative case is:
     "expectedOutcome": "answer",
     "systemIds": [],
     "filters": {},
+    "conversationHistory": [],
     "expectedSourceIds": [],
+    "expectedChunkIds": [],
+    "expectedCitations": [],
     "expectedAnswerSpans": ["increased the pool limit", "restarted affected workers"]
   }]
 }
@@ -90,7 +96,9 @@ that team. Supported filters are `documentType`, `lifecycleStatus` and exact ISO
 
 Expected answer spans must be short, source-reviewed literal phrases. A reference
 sentence assembled by a person or model may not occur verbatim in the document.
-Source IDs can be omitted during discovery; their metrics then stay unscored.
+Keep the required source/chunk/citation arrays present, using empty arrays during
+discovery; their identity metrics then stay unscored. The loader requires
+`systemIds`, `filters`, `conversationHistory`, and all four expected-result arrays.
 Optional chunk/citation IDs and `relevanceJudgments` add separate checks. A
 judgment identifies a **source/chunk pair**, not just a filename. Invalid dates,
 duplicate labels, empty phrases and unfinished placeholders are rejected.
@@ -144,7 +152,7 @@ not measure abstention behavior.
 
 ## Why an AI judge is optional and separate
 
-R27 added optional AI precision; R28 changed its response to compact labels.
+Optional AI precision uses compact relevance labels.
 The judge normally uses the configured `AI_VERIFIER_MODEL`, with an optional
 evaluator-only model override. It evaluates all returned passages up to K,
 including those after the literal answer is already found.
@@ -155,14 +163,14 @@ passage text, headings and populated scope-related case context. Short IDs 1-5
 replace real source/chunk identifiers in the prompt. The response contains only
 `relevant`, `irrelevant` or `uncertain` labels. Backend validation requires exact
 ID coverage and valid labels; it does not guarantee a correct semantic judgment.
-There are no generated reasons or supporting quotes in the R28 contract.
+There are no generated reasons or supporting quotes in the passage judge contract.
 
 AI precision uses the same fixed K denominator but remains a separate metric
 from human precision. An uncertain or failed judgment makes that case's AI
 precision null. Empty retrieval scores zero without a judge call. Human labels
 and the private case file are never overwritten by AI output.
 
-R28 inherits the configured client's output budget instead of forcing 4,096
+The passage judge inherits the configured client's output budget instead of forcing 4,096
 tokens. The reported company verifier budget was 16,384, not a universal default.
 Known length truncation appears as `output_truncated`. Compact labels reduce
 requested output; they do not guarantee that a reasoning model uses fewer tokens.
@@ -180,7 +188,7 @@ optional AI precision still checks the complete returned top K.
 | `.relevance-judge-cache.json` | Reusable validated model judgments |
 
 Cache identity includes model/route, rubric, scope, question/expected facts and
-exact passage inputs. The R28 rubric is `passage-relevance-v2-labels`; older
+exact passage inputs. The passage judge rubric is `passage-relevance-v2-labels`; older
 rubric entries remain but are not reused. Failed batches are not cached;
 uncertain judgments are cached. Changed inputs can invalidate entries even if
 the report filename changes. Keep all private cases, reports and caches out of
@@ -207,15 +215,68 @@ docker compose exec -T \
 
 To add AI precision, include `-e EVIDENCE_RAG_EVALUATION_AI_JUDGE=1` before
 `backend`. Preserve the existing private case path/scope/model configuration.
-Start with the one-case smoke procedure in the [R28 instructions](../../company-context/transfers/versions.md#company_evidence_rag_compact_judge_r28_2026-10-22)
-before an expensive full judged run.
+For a one-case smoke run, create a separate private case file containing one
+reviewed case and point `EVIDENCE_RAG_EVALUATION_CASES` at it. Setting
+`EVIDENCE_RAG_EVALUATION_LIMIT=1` limits passages per case, not the number of
+cases. Keep the intended K for a comparable judged run. Use the
+[operator guide](../../handover/quality/testing-and-search-evaluation.md) for acceptance context.
+
+## Testing conversational retrieval and coverage separately
+
+The case loader records `conversationHistory` but `evaluate_case` does not use
+it to construct the search query. Its actual selection is:
+
+```python
+query = str(case.get("standaloneRetrievalQuery") or case["question"]).strip()
+```
+
+Source: [cases.py](../../backend/app/evaluation_test/evidence_rag/cases.py).
+The optional AI relevance judge also receives the original question and reviewed
+expected facts, not the live agent's rewritten conversation or coverage assessment.
+Use a clear question and explicit facts for meaningful passage judgments.
+
+| Experiment | What it establishes |
+| --- | --- |
+| Reviewed standalone query in report v22 | Whether the document retriever can find the required phrases for that query |
+| Unchanged ambiguous fragment such as "How was it fixed?" | Retrieval for that fragment only; it does not test the live follow-up helper |
+| Scripted conversational-retrieval tests | Query substitution, preserved explicit filters, coverage provenance, duplicate prevention and lookup budgets |
+| Real multi-turn chat with actual model and stores | Whether the live route, query, tools, coverage decisions and final supported answer work together |
+
+To assess the new conversation path, keep a known earlier user question, then
+ask an implicit follow-up and an explicit topic change. Inspect the runner's
+`retrievalContext`, actual `toolTrace` query, and `orchestrationTrace`. Test a
+question requiring both a documented procedure and current graph impact, with
+empty and failed source variants. Check that the writer exposes remaining gaps
+and the verifier does not promote a document into current graph evidence.
+The runner returns the coverage metadata; browser display of every diagnostic
+is not established by that return shape.
+
+Run the existing offline contracts from the repository root:
+
+```powershell
+.venv/Scripts/python.exe -m pytest backend/tests/test_evidence_rag_compact.py backend/tests/test_evidence_rag_metrics.py backend/tests/test_evidence_rag_ai_judge.py backend/tests/test_conversational_retrieval.py -q
+```
+
+Use the corresponding Python executable in your configured environment. These
+tests inject retrieval/model doubles; they do not ingest company data or qualify
+provider behavior. For a real local benchmark the module is
+`python -m backend.app.evaluation_test.evidence_rag.runner`; use
+`EVIDENCE_RAG_EVALUATION_CASES`, `EVIDENCE_RAG_EVALUATION_SCOPE`, and a new report
+path. Local text/embedding clients must support the chosen models and stored
+vector dimensions; a company Qwen setting alone does not adapt the local SDK.
+
+**Interview answer:** "I separate retriever quality from orchestration quality.
+The v22 benchmark searches documents once and measures literal fact coverage,
+rank, and passage precision. I test conversation-aware queries and bounded
+coverage recovery through the agent path separately. Neither an AI relevance
+label nor a successful source lookup proves that the final claim is entailed."
 
 ## How to use it when changing RAG
 
 1. Freeze questions, reviewed phrases, corpus, scope, K, model and rubric.
 2. Run and retain a baseline, inspecting errors and actual passages.
-3. Deploy R29 filtering and compare the unchanged corpus first.
-4. Trial R30 refresh on a selected source to isolate the chunking change; review
+3. Deploy content quality filtering and compare the unchanged corpus first.
+4. Trial stored-document refresh on a selected source to isolate the chunking change; review
    citations and any affected chunk-based labels, then rerun evaluation.
 5. Compare hit rate, coverage, answer MRR, precision and scored/error counts
    together. Test the same question separately through chat and its tool trace.

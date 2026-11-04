@@ -1,5 +1,11 @@
 # Handover agent guide
 
+> Retained snapshot handbook copy. In this workspace, use the
+> [maintained company handbook](../../../handover/README.md) and
+> [current company source context](../../references/current-company-code.md#handover-audit-and-current-entry-points).
+> This copy predates the November 3 documentation audit; its older source and
+> transfer-storage statements do not describe the reconciled candidate.
+
 This folder is the colleague-facing handbook for taking over the company
 Linux/Coder deployment. It explains the product, current and planned behavior,
 source layout, infrastructure, setup, operations and recovery. It is not a

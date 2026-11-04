@@ -28,7 +28,7 @@ into the final `.json` path, and save shell/lock files with LF line endings.
 For skill-only installation, copy only `.opencode/skills/<requested-name>/`
 into the chosen Coder project. Keep a README locally if required commands/setup
 are documented; do not require separate copy lists or checksum files. The
-the context hub/snapshot are not included and must already be available for
+context hub/snapshot are not included and must already be available for
 context-dependent work. No container rebuild is needed for installing a skill.
 The earlier observed checkout `/home/coder/projects/cs-innovation` is a reference;
 confirm the actual Coder project path before applying files. This clarification
@@ -87,7 +87,7 @@ and the [projection backfill runbook](../../docs/app/opensearch-trial.md#backfil
 Backfill is not document reconversion or a Postgres schema migration. Preserve
 the named Postgres, Neo4j, uploads and OpenSearch volumes during recovery.
 
-R31 [manual-copy commands](../../handover/future-changes.md#r31-manual-file-copy-update)
+R31 [manual-copy commands](../../handover/code-changes.md#r31-manual-file-copy-update)
 use staging outside the checkout. R31 adds no scripts, but existing Compose loads
 scripts/company/docling_runtime/.runtime-records/runtime.env for backend and both
 workers. Preserve those records, the host converter tooling and the OpenSearch CA.
@@ -98,7 +98,7 @@ Host `python3` was 3.12.11 through pyenv and matched the saved runtime. The
 requirements mismatch was exactly CRLF versus LF, confirmed by both hashes;
 Python activation and lock regeneration are not the repair for this incident.
 Host wrappers run outside containers; backend refresh calls the host service.
-See [safe repair commands](../../handover/setup-instructions/04-temporary-docling.md#transfer-line-endings-and-saved-dependency-lock)
+See [safe repair commands](../../handover/setup-instructions/04-docling-installation-and-recovery.md#fix-windows-line-endings-without-changing-the-saved-dependency-lock)
 and [observed evidence and pending checks](../archive/sessions/current-session-2026-11-02.md).
 
 ## Image rebuilds, container recreation and disk usage

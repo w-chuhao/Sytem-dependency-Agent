@@ -2,7 +2,7 @@
 
 Run from the repository root against the explicitly selected local database.
 The [initial setup](../../handover/initial-setup.md) and
-[future changes](../../handover/future-changes.md) guides give
+[code changes](../../handover/code-changes.md) guides give
 the commands and prerequisites.
 
 | Area | Files | Use |

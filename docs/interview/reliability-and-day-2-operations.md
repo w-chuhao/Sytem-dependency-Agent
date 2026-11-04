@@ -6,7 +6,7 @@ This chapter explains reliability in general and then applies it to the System
 Dependency Platform. It explains the platform's contract, release, runtime,
 data, observability, and recovery controls as one complete operating system.
 
-## Implementation checkpoint: 27 October 2026
+## Application design
 
 The implemented stores are Neo4j, authoritative Postgres and rebuildable
 OpenSearch document/active-memory projections. The API and both workers share
@@ -25,18 +25,18 @@ implemented controls. Explain them as improvements you would introduce.
 | Operation | What it changes | Container action |
 | --- | --- | --- |
 | Deploy new backend/RAG Python | Installed code shared by API and workers | Build backend and recreate all consumers |
-| R30 stored-document refresh | Versioned chunks/vectors and document search projection | Run installed command; no restart |
-| Projection-only repair | OpenSearch copy of intact Postgres chunks/vectors | Backfill or R30 `--reindex`; no restart |
+| Stored-document refresh | Versioned chunks/vectors and document search projection | Run installed command; no restart |
+| Projection-only repair | OpenSearch copy of intact Postgres chunks/vectors | Backfill or stored-document refresh `--reindex`; no restart |
 | Restore missing temporary converter | Docling software/models under `/tmp` | Restore converter; recreate consumers only if loaded runtime settings changed |
 | Change app environment | Settings loaded by selected processes | Recreate affected consumers; image build usually unnecessary |
 
-R29's filtering works on existing chunks after code deployment. Its improved
-chunking requires processing existing sources, which R30 automates from stored
+Content filtering works on existing chunks after code deployment. Its improved
+chunking requires processing existing sources, which stored-document refresh automates from stored
 files. A first refresh may call Docling on those originals; it is still real
 processing. Routine refresh does not require clearing Postgres, OpenSearch or
 Neo4j, and it does not reinstall either converter or search software.
 
-R30 prepares replacements, commits a source-level Postgres checkpoint, then
+Stored-document refresh prepares replacements, commits a source-level Postgres checkpoint, then
 reconciles source-scoped search entries. Projection failure remains pending and
 the same command resumes it. This is not an atomic transaction across stores;
 chat search can temporarily see incomplete results. Private caches and old-chunk
@@ -46,12 +46,47 @@ need a separate compatible schema/index migration.
 
 Report-v22 [evaluation](rag-evaluator.md) separates quality scores from execution
 errors. A green OpenSearch node, HTTP 200 or zero-exit benchmark is only partial
-evidence. The October 20 successful shared search and October 22 one-case judge
-smoke do not establish full-corpus quality or completed R29/R30 deployment.
+evidence. Compare quality on a representative reviewed corpus and inspect individual
+failures before drawing conclusions from aggregate scores.
+
+### Current failure controls and gaps in the code
+
+The [chat route](../../backend/app/api/graph_ai_routes.py) uses a process-wide
+bounded semaphore and per-session locks. Saturation maps to HTTP 429, session
+lock timeout to 409, and validated domain errors to 400. These are in-process
+controls; multiple API replicas would need a deliberate cross-process session
+coordination design. They are not company SSO or a distributed rate limiter.
+
+The [evidence worker](../../backend/app/evidence_worker.py) claims one job at a
+time, maintains a 30-second heartbeat, and asks the
+[repository](../../backend/app/repositories/evidence_repository.py) to recover
+stalled jobs. Claims use `FOR UPDATE SKIP LOCKED`; attempts and max-attempt state
+bound retries. This supports recoverable processing, not an exactly-once promise
+across Postgres, uploads and OpenSearch. The memory worker's `--memory-only` mode
+keeps evidence jobs on their separate consumer.
+
+The [retriever](../../backend/app/services/evidence/retrieval.py) distinguishes
+OpenSearch failure from a successful empty result. Errors can fall back to
+Postgres; empty results stay empty. An optional reranker failure retains
+previous deterministic ranking and the selected backend, with fallback diagnostics.
+A future circuit-breaker service is different from these existing exception paths.
+
+The [agent coverage check](../../backend/app/services/ai_agent/evidence_sufficiency.py)
+separates failed sources, empty successful searches, and unsupported coverage.
+It permits only bounded read-only recovery and passes gaps to writing and
+verification. It is not proof of semantic entailment or a uniform time/cost
+budget across all model and database calls. The company session selector,
+refresh CLI and bounded reachability remain source-specific implementations.
+
+For acceptance, use both the [document benchmark](rag-evaluator.md) and real
+agent/browser checks. Offline tests can establish deterministic budgets and
+failure paths; they do not establish gateway reliability, deployed OCR quality,
+latency SLOs, automatic backup/restore, or successful company rollout.
 
 ## Contents
 
-- [Implementation checkpoint: 27 October 2026](#implementation-checkpoint-27-october-2026)
+- [Application design](#application-design)
+  - [Current failure controls and gaps in the code](#current-failure-controls-and-gaps-in-the-code)
 
 - [1. What Reliability Means](#1-what-reliability-means)
 - [2. The Main Reliability Layers](#2-the-main-reliability-layers)
@@ -477,8 +512,9 @@ schema remains backward compatible or the worker deployment is coordinated.
 
 ### Project-specific health and degradation
 
-The platform exposes cheap liveness separately from readiness and capability
-status. Dependencies are classified rather than reduced to one vague boolean:
+The proposed production design would expose cheap liveness separately from
+readiness and capability status. The current source exposes `/health` liveness
+only; the following response is a design example, not an existing endpoint. Dependencies are classified rather than reduced to one vague boolean:
 
 ```json
 {

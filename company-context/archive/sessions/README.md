@@ -1,14 +1,28 @@
 # Company session history
 
+Latest prepared code handoff: [November 4 V5 / evidence R33](current-session-2026-11-04.md).
+The company snapshot and seven-file ZIP are synchronized; 156 offline tests
+passed. Sending, Coder installation and live quality remain unverified. Earlier
+delivery reports below retain their original status.
+
 Latest workflow handoff: [November 3 OpenCode export](current-session-2026-11-03.md#later-request-move-the-complete-workflow-to-opencode)
 now records the user's skill-only scope and local extraction followed by file
 copy/paste into remote NGINe Coder. The earlier full export was removed.
-Preparation does not establish sending, OpenCode installation or live deployment.
+The [final accepted format](current-session-2026-11-03.md#final-accepted-delivery-format-and-local-skill-update)
+exports the requested workflow skill without transfer extras; the local company
+skill now uses that default, adding a README only for required commands/setup.
+The user subsequently reported the final workflow export sent and recalled
+evidence V4/R32 as likely sent. See the [delivery update](current-session-2026-11-03.md#user-reported-priority-deliveries);
+installation and live deployment remain unverified.
 
 Latest source reconciliation: [November 3 snapshot refresh](current-session-2026-11-03.md)
 combines the reviewed transfers through evidence R32 into the company reference.
 It supersedes earlier snapshot-missing-prerequisite statements; live rollout
 and runtime acceptance remain unverified.
+
+Latest handbook audit: [November 3 documentation refresh](current-session-2026-11-03.md#repository-and-handover-documentation-audit)
+aligns the maintained top-level handover with reconciled source and current
+local/company differences. It changes no runtime or application source.
 
 Dated handovers record decisions, incidents, tests and pending live checks.
 Some issues remain open; placement here does not establish resolution.

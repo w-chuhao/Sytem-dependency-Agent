@@ -1,5 +1,17 @@
 # Current company code reference
 
+## November 4 evidence R33 candidate
+
+The snapshot now merges V5 into seven production files over its November 3
+baseline. Company JSON parsing, diagnostics, semantic context selection and R3
+chat prompts are preserved. New modules own bounded conversational retrieval
+and structured evidence sufficiency; tests and focused documentation accompany
+them in the snapshot. The narrow transfer excludes tests and requires R32's
+merged prerequisites plus chat-continuity R1/R3. See the
+[R33 record](../transfers/versions.md#company_evidence_v5_conversational_r33_2026-11-04)
+for exact paths and integrity evidence. 156 company-focused offline tests passed;
+no live source export, sending, deployment or model-quality result is established.
+
 ## November 3 snapshot reconciliation
 
 The [company snapshot](../company_code/README.md) now includes the applicable
@@ -16,10 +28,48 @@ records package origins and before/after hashes. This is a locally reconstructed
 candidate, not a fresh live export or verified deployment. Existing company
 model assignments, private configuration and runtime state remain unverified.
 
-R31's [manual-copy runbook](../../handover/future-changes.md#r31-manual-file-copy-update)
+R31's [manual-copy runbook](../../handover/code-changes.md#r31-manual-file-copy-update)
 preserves the newer transfer service/repository baseline, existing Docling scripts
 and private records. R30 refresh remains required for existing-source reviews.
-The snapshot remains older than the merged application baseline.
+The November 3 snapshot includes that merged application baseline; the dated
+November 2 gaps below describe its earlier state, not the reconciled candidate.
+
+## Handover audit and current entry points
+
+Use the [maintained company handbook](../../handover/README.md),
+[setup sequence](../../handover/setup-instructions/README.md) and
+[updates/recovery](../../handover/code-changes.md). The November 3 audit checked
+all 34 maintained handbook Markdown files against company source and local
+counterparts. The snapshot-bundled October handbook is retained reference
+material; its older source-gap and package-retention claims are superseded.
+
+Company implementation anchors checked during this audit:
+
+- [Reachability](../company_code/backend/app/repositories/graph_reachability.py):
+  bounded edge snapshot, breadth-first traversal, 15-second query timeout and
+  100,000-edge refusal boundary.
+- [Session context selection](../company_code/backend/app/services/graph_chat/follow_up.py):
+  company R3 selects bounded prior context before routing; selector failure
+  requests context without forcing a route.
+- [Document review](../company_code/backend/app/services/evidence/document_review.py)
+  and [refresh policy](../company_code/backend/app/services/evidence/refresh/policy.py):
+  exact source quotations, reviewed representations and active-source refresh.
+- [Ranking](../company_code/backend/app/services/evidence/retrieval.py): R32
+  optional Postgres RRF, exact boosts and HTTP reranking default off; candidate
+  checks and deterministic fallback remain.
+- [Saved-chat chooser](../company_code/frontend/src/components/chat/ChatSessionSelect.tsx):
+  R4 HTML title buttons replace the native popup.
+
+Company Compose includes seven services and the search CA mounts for all three
+backend consumers. Its generic application Dockerfiles still do not reproduce
+the approved live CA/Nexus build configuration. Confirm live build files and
+private settings independently. The company refresh CLI, reachability helper
+and context selector must not be assumed present in the top-level local backend.
+
+Documentation checks establish consistency with inspected source. The earlier
+615-backend/25-frontend test results belong to snapshot reconciliation and were
+not rerun for this audit. Live database, model, Docling recovery, browser behavior
+and deployment remain unverified. Dated sections below retain historical findings.
 
 ## November 2 chat candidates and source authority
 

@@ -1,5 +1,11 @@
 # System Dependency Platform: company handover
 
+> Retained snapshot handbook copy. In this workspace, use the
+> [maintained company handbook](../../../handover/README.md) and
+> [current company source context](../../references/current-company-code.md#handover-audit-and-current-entry-points).
+> This copy predates the November 3 documentation audit; its older source and
+> transfer-storage statements do not describe the reconciled candidate.
+
 Updated: **27 October 2026**. Latest supplied evaluator evidence: **22 October 2026**;
 shared document/memory OpenSearch search observed **20 October 2026**.
 

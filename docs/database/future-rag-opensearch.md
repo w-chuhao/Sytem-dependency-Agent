@@ -5,13 +5,13 @@
 Postgres is authoritative for uploaded sources, ingestion jobs, child chunks,
 parent passages, embeddings, scope, active/deleted status, and citation text.
 OpenSearch stores rebuildable projections of active evidence child chunks in
-`evidence-chunks-v1` and, with shared-search R23, active long-term memory
+`evidence-chunks-v1` and, with shared search, active long-term memory
 chunks in `memory-chunks-v1`. It supplies BM25 and filtered vector candidates;
 the backend merges candidates before Postgres revalidates scope, lifecycle,
 expiry, and citations.
 
 New ingestion projects completed sources automatically; active memory writes
-also project after R23 and the company R24 worker configuration fix. Existing
+also project through the configured memory worker. Existing
 chunks can be backfilled idempotently from Postgres. Evidence backfill does not
 remove stale OpenSearch entries; memory backfill reconciles inactive or expired
 ones. A fresh evidence index name is preferred for a clean rebuild after
@@ -82,7 +82,6 @@ Do not store raw log lines, raw metric samples, full Prometheus time series, or
 large trace payloads in Postgres RAG tables. Those remain in the selected
 observability backends.
 
-
 ## Future OpenSearch Expansion
 
 OpenSearch should be treated as a search database for text-heavy operational
@@ -140,7 +139,6 @@ Postgres memory. Postgres memory should store compact summaries and evidence
 references, not duplicate large raw documents, raw logs, or raw metric samples.
 Neo4j remains authoritative for dependency relationships; OpenSearch evidence
 can support an answer but should not silently override the graph.
-
 
 ## Long-Term Memory Split
 

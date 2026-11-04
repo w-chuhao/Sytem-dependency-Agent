@@ -14,7 +14,7 @@ agents do not spend tokens on long background docs unless a task needs them.
   `company-context/README.md`; the source snapshot is in `company-context/company_code/`.
 - For a colleague taking over the company deployment, start at
   `handover/README.md`; use `handover/initial-setup.md` for first setup and
-  `handover/future-changes.md` for updates and recovery. The live company
+  `handover/code-changes.md` for updates and recovery. The live company
   checkout and running services must be checked before acting on these notes.
 - For long-term product and platform direction, read
   `docs/index.md` first, then the relevant `docs/architecture/` chapter when the task touches future architecture, observability, Kubernetes, incidents, logs, metrics, traces, or data model evolution.

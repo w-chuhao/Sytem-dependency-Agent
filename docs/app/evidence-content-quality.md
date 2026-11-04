@@ -1,7 +1,7 @@
 # Evidence ingestion and retrieval content quality
 
-The October 22 local candidate and company R29 overlay address heading-only
-hits and fragmented converted documents. Company rollout is not established.
+Ingestion groups related prose and retrieval filters structural noise while
+preserving source locations, short facts, and citations.
 
 ## Ingestion
 
@@ -56,8 +56,8 @@ filename, reuses the old source. Rebuilding an OpenSearch projection or parent
 links does not re-extract, re-chunk or re-embed it. Existing-source reprocessing
 requires a separate controlled procedure and reference/citation review.
 
-Use the [company R29 handoff](../../company-context/transfers/versions.md#company_evidence_content_quality_r29_2026-10-22)
-for the five-file package, source comparison and shared-backend rebuild.
+Use [stored-document refresh](../../handover/company/operations.md#understand-stored-document-refresh-and-handle-failures)
+when processing changes must apply to existing sources.
 The current evaluator remains literal; semantic fact coverage and a real chat
 workflow benchmark are separate follow-ups. A more lenient evaluator must not
 hide a real absence of answer evidence.

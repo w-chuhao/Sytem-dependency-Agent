@@ -21,7 +21,120 @@ records below retain their original reported runtime evidence; delivery and
 exact deployment of these packages remain unknown unless explicitly recorded.
 Removing a package does not mean it was sent or deployed.
 
+## Delivery tracking and retained copies
+
+Policy updated November 3: continue R numbering within each existing family.
+Retain one verified ZIP of the latest **confirmed-sent** revision per family;
+keep newer pending packages separately until sent, cancelled or explicitly
+superseded. Retire older sent ZIPs and duplicate staging only after the newer
+sent copy is verified and metadata recorded. Historical revision records remain.
+An additive ZIP is not a full deployed-source backup.
+
+The table below is the delivery view of this same ledger. Unknown means delivery
+was not established; it does not mean definitely unsent. Confirmed-sent dates and
+deployment evidence must be recorded independently. Existing source changes and
+handbook edits have not been sent merely because they exist in this workspace.
+
+| Family | Latest recorded candidate | Latest confirmed sent / date | Delivery status | Retained latest-sent ZIP |
+| --- | --- | --- | --- | --- |
+| Evidence/document retrieval | R33 (V5), prepared November 4 | R32 likely; user report November 3, exact send date unknown | R33 prepared, sending not confirmed; R32 remains tentative | R32 ZIP retired; pending R33: `company_evidence_v5_conversational_r33_2026-11-04.zip` |
+| Evaluator | R28 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
+| Chat continuity | R3 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
+| AI-agent orchestration | R6 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
+| Docling integration | R11 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
+| Graph workspace | R4 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
+| Dependency reachability | R1 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
+| CSV preview pagination | R1 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
+| Session JSON | R1 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
+| Persistent volumes/Neo4j auth | R2 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
+| Handover/environment examples | R2 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
+| Standalone Docling smoke | R2 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
+| Workflow / OpenCode export | Accepted final skill-only export; R1/R2 history retained | Final `workflow-opencode.zip`; user report November 3, exact send date unknown | User-reported sent; installation unverified | `workflow-opencode.zip` |
+
+User update on November 3 identifies workflow OpenCode and evidence retrieval
+V4 as the important latest deliveries. The workflow export is recorded as
+user-reported sent. V4 maps to evidence **R32**; the user said "I think", so
+R32 sending remains tentative rather than conclusively confirmed. Neither
+report establishes successful installation, rebuild or feature acceptance.
+
+The retained `workflow-opencode.zip` passed ZIP CRC verification. SHA-256:
+`e15220e51c7bc0b4fccaa6ceef242c869404bb0e80292f4dd841c5147cfdcacd`.
+The existing `company-code-context-skill-only.zip` is superseded/wrong-scope,
+not the accepted workflow delivery; no new sending is inferred for it.
+R32's original ZIP was already retired. Its implementation is retained in the
+company snapshot; no replacement historical ZIP was fabricated.
+
+Evidence **R33** was prepared November 4 as recorded below; the next evidence-family
+code revision is **R34**. "V4" and "V5" are feature labels, not R numbers. The workflow family already recorded
+R1/R2 scope corrections; its next new numbered revision is **R3**, referencing
+the accepted final skill-only export as its baseline. This status update
+creates no new revision or package.
+
+## Evidence R33: V5 conversational retrieval — November 4, 2026
+
+<a id="company_evidence_v5_conversational_r33_2026-11-04"></a>
+
+- Narrow additive, non-cumulative overlay over R32. Requires evidence R5–R19,
+  R22 (incorporating R20/R21), R23/R24, R29/R30/R31/R32; AI-agent R1–R6;
+  Docling R9/R10; and chat-continuity R1/R3, or verified equivalent merged
+  behavior. R25–R28 evaluator is retained separately; superseded chat R2 is not
+  required. These prerequisites are not bundled installations.
+- Purpose: bounded follow-up retrieval context with original/derived query
+  traceability; structured answered/missing parts and source failures;
+  provenance validation and at most two guarded missing-evidence lookups.
+  Preserves company JSON parsing, diagnostics, semantic session-context
+  selection, model assignments, current graph authority and existing budgets.
+- Exact production paths (all under `backend/app/services/`):
+  `ai_agent/conversation_retrieval.py`, `ai_agent/evidence_sufficiency.py`,
+  `ai_agent/constants.py`, `ai_agent/workflow_state.py`,
+  `ai_agent/langgraph_workflow/nodes.py`,
+  `ai_agent/langgraph_workflow/workflow.py`, `graph/graph_chat_support.py`.
+  Five replacements retain their required earlier baseline behavior; two new
+  modules supply V5. No unrelated earlier paths are carried forward.
+- Reconciled into `company-context/company_code/` from its November 3 candidate
+  by merging only the local V5 delta. Snapshot tests and focused docs are also
+  synchronized; no provider client, configuration, schema or dependency change.
+  Existing verified Git commit/tag for this R33 candidate: not recorded.
+- Company verification: 156 offline tests passed across conversational retrieval,
+  AI pipeline, shared knowledge, memory coordinator, graph chat, semantic context
+  selection and V4 retrieval. Seven Python files parsed; company active-source
+  provider scan clean. Tests remain in the snapshot, outside the ZIP. Earlier
+  Windows-only graph-chat failures are not observed in this company-focused run.
+- Artifact: [ZIP](company_evidence_v5_conversational_r33_2026-11-04.zip),
+  [loose directory](company_evidence_v5_conversational_r33_2026-11-04/) and
+  [README](company_evidence_v5_conversational_r33_2026-11-04/README.md).
+  30,639 bytes; SHA-256
+  `714d037f5371ef19579a5e8e9653521155c8ff2f8b7e2a5b73396905301fa486`.
+  Eight members: seven production files plus README. CRC, exact inventory and
+  snapshot/staging/member byte equality passed. No JSON members, tests, private
+  settings, helper scripts, copy lists or checksum artifacts are shipped.
+- Handoff: unzip locally outside checkouts; copy/paste individual files into
+  remote NGINe Coder after live comparison/merge. Rebuild the shared backend
+  image and recreate backend, memory-worker and evidence-worker individually.
+  No frontend rebuild, migration, source refresh or search backfill is required.
+- Status: prepared for the user's requested handoff; sending not confirmed.
+  Deployment, live model/gateway acceptance and measured quality unverified.
+  No live checkout, container, database, private configuration or volume changed.
+
+On user confirmation, update the relevant row and revision record with the
+revision/date, retained artifact and separate deployment evidence. Future
+revision preparation updates the candidate/pending state without advancing sent.
+
 ## Workflow migration exports
+
+Current accepted artifact: `workflow-opencode.zip`, containing only
+`.opencode/skills/workflow/SKILL.md` and five references. Earlier R1/R2
+company-code-context exports below were scope mistakes and are superseded as the
+requested deliverable. The final OpenCode export omits agents/openai.yaml and
+adapts explicit invocation wording. The user reported this final export sent
+on November 3; exact sending date and Coder loading remain unverified.
+
+The subsequent LOCAL company-code-context skill update changes future packaging
+defaults only: explicitly select the requested skill, include destination files
+only, and add README.md only for required commands/setup. No copy-list, checksum,
+manifest or helper artifacts by default. Integrity/provenance checks stay local;
+historical package requirements remain recorded. That update did not regenerate
+the accepted workflow ZIP or change any application revision family.
 
 <a id="company_workflow_opencode_r1_2026-11-03"></a>
 ### Company workflow for OpenCode R1 - November 3, 2026
@@ -113,7 +226,7 @@ Read the relevant family there before generating its next revision.
 
 | Family | Current candidate | Prerequisites / selection |
 | --- | --- | --- |
-| Evidence/document retrieval | R32 | Evidence R5–R19, R22 (includes R20/R21), R23/R24, R29/R30/R31; AI-agent R1–R6; Docling R9/R10. Retain evaluator R25–R28. |
+| Evidence/document retrieval | R33 | R32 and its evidence R5–R19, R22 (R20/R21), R23/R24, R29/R30/R31, AI-agent R1–R6 and Docling R9/R10 baseline; chat-continuity R1/R3. Retain evaluator R25–R28. |
 | Evaluator | R28 | R25–R27 and evidence application baseline; separate from live answer acceptance |
 | Chat continuity | R3 | R1 plus AI-agent R1–R6; R2 regex fallback superseded |
 | AI-agent orchestration | R6 | R1–R5 and evidence/Docling baseline |
@@ -133,8 +246,8 @@ unverified. Retirement removes delivery copies; it does not install code.
 
 ## Historical package index
 
-Package names below are metadata identifiers. There are no pending delivery
-packages in this folder after this cleanup. For exact reviewed paths and original
+Package names below are historical metadata identifiers from the November 3
+cleanup. Later pending deliveries are recorded above. For exact reviewed paths and original
 package instructions/hashes, consult the linked retirement metadata. Earlier
 source may be superseded and is not recoverable from hashes alone.
 
@@ -240,7 +353,7 @@ source may be superseded and is not recoverable from hashes alone.
 | <a id="company_graph_chat_workspace_r3_2026-11-02"></a>`company_graph_chat_workspace_r3_2026-11-02` | 2026-11-02 | Incorporated or superseded in current candidate | Not recorded / unverified |
 | <a id="company_graph_chat_workspace_r4_2026-11-02"></a>`company_graph_chat_workspace_r4_2026-11-02` | 2026-11-02 | Incorporated or superseded in current candidate | Not recorded / unverified |
 | <a id="company_handover_env_examples_r2_2026-11-02"></a>`company_handover_env_examples_r2_2026-11-02` | 2026-11-02 | Incorporated or superseded in current candidate | Not recorded / unverified |
-| <a id="company_evidence_v4_retrieval_r32_2026-11-03"></a>`company_evidence_v4_retrieval_r32_2026-11-03` | 2026-11-03 | Incorporated or superseded in current candidate | Not recorded / unverified |
+| <a id="company_evidence_v4_retrieval_r32_2026-11-03"></a>`company_evidence_v4_retrieval_r32_2026-11-03` | 2026-11-03 | Incorporated or superseded in current candidate | User recalls V4 as latest sent (November 3 report); tentative; deployment unverified |
 
 ## Retired loose helpers
 

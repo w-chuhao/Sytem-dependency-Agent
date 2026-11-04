@@ -50,6 +50,9 @@ class AgentState(TypedDict, total=False):
     answerDraft: dict[str, Any]
     verification: dict[str, Any]
     evidenceRequest: list[str]
+    retrievalContext: dict[str, Any]
+    evidenceSufficiency: dict[str, Any]
+    sufficiencyLookupCount: int
     aiExplanation: str
     orchestrationTrace: list[dict[str, Any]]
     agentDiagnostics: list[dict[str, Any]]

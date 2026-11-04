@@ -4,9 +4,13 @@ import re
 import time
 from typing import Any
 
+from pydantic import ValidationError
+
 from ...graph import extract_json
 from ...memory.tool_trace import authoritative_verification_tool_trace
 from ..knowledge_intent import requires_knowledge_search
+from ..conversation_retrieval import prepare_retrieval_context, retrieval_tool_args
+from ..evidence_sufficiency import MAX_SUFFICIENCY_LOOKUPS, source_failures, validate_sufficiency
 from ..run_context import (
     AgentRunContext,
     get_current_run_context,
@@ -45,11 +49,14 @@ class LangGraphWorkflowNodeMixin:
             "answerDraft": state.get("answerDraft") or {},
             "verification": state.get("verification") or {},
             "agentDiagnostics": state.get("agentDiagnostics") or [],
+            "retrievalContext": prepare_retrieval_context(
+                str(state.get("question") or ""), state.get("history") or [], state.get("sessionState") or {},
+            ),
         }
         if requires_knowledge_search(str(state.get("question") or "")) and "searchKnowledge" in self.tool_map:
             return {**prepared, "status": "tool_call", "nextAction": {
                 "type": "tool_call", "tool": "searchKnowledge",
-                "args": {"query": str(state.get("question") or ""), "limit": 5},
+                "args": {"query": prepared["retrievalContext"]["query"], "limit": 5},
                 "reason": "Backend-required search of documents and active memory.",
             }}
         return prepared
@@ -78,6 +85,9 @@ class LangGraphWorkflowNodeMixin:
         if parsed.get("type") == "tool_call":
             return {**state, "nextAction": parsed, "status": "tool_call"}
         if parsed.get("type") in {"answer_draft", "final_answer"}:
+            state = self._assess_evidence_sufficiency(state, parsed)
+            if state.get("status") == "tool_call":
+                return state
             if self.legacy_single_model:
                 return {**state, "finalAnswer": parsed, "answerDraft": parsed, "status": "final_answer"}
             draft = {**parsed, "type": "answer_draft"}
@@ -88,6 +98,51 @@ class LangGraphWorkflowNodeMixin:
             "fallbackRequired": True,
             "reason": "AI_AGENT returned an unsupported output shape.",
         }
+
+    def _assess_evidence_sufficiency(self, state: AgentState, draft: dict[str, Any]) -> AgentState:
+        """Dispatch at most two additional lookups through the normal tool guard.
+
+        Older agent clients can omit the assessment and retain verifier-based
+        evidence recovery. Invalid supplied assessments never bypass verification.
+        """
+        proposal = draft.get("evidenceSufficiency")
+        if proposal is None:
+            return {**state, "status": "answer_draft", "evidenceSufficiency": {
+                "status": "not_provided", "sufficient": False, "answeredParts": [], "missingParts": [],
+                "nextTools": [], "sourceFailures": source_failures(state.get("toolTrace") or []),
+            }}
+        try:
+            assessment = validate_sufficiency(proposal, state.get("toolTrace") or [])
+        except (ValidationError, ValueError, TypeError):
+            assessment = {"sufficient": False, "answeredParts": [],
+                          "missingParts": ["The evidence coverage assessment was invalid."],
+                          "nextTools": [], "sourceFailures": source_failures(state.get("toolTrace") or [])}
+        count = int(state.get("sufficiencyLookupCount") or 0)
+        lookups = assessment.get("nextTools") or []
+        action = lookups[0] if lookups else None
+        if action:
+            tool_name = action["tool"]
+            action = {**action, "args": retrieval_tool_args(
+                tool_name, action["args"], str(state.get("question") or ""), state.get("retrievalContext") or {},
+            )}
+            decision = self.execution_guard.validate(tool_name, self.tool_map.get(tool_name), action["args"])
+            repeated = any(item.get("tool") == tool_name and item.get("args") == action["args"]
+                           for item in state.get("toolTrace") or [])
+            can_lookup = (decision.allowed and decision.metadata is not None
+                          and decision.metadata.mode == "read_only" and not repeated
+                          and count < MAX_SUFFICIENCY_LOOKUPS
+                          # Leave room to return from the tool loop and write a partial answer.
+                          and int(state.get("stepCount") or 0) + 1 < int(state.get("maxSteps") or 0))
+        else:
+            can_lookup = False
+        trace = [*(state.get("orchestrationTrace") or []),
+                 {"stage": "evidence_sufficiency", **assessment, "lookupScheduled": bool(can_lookup)}]
+        updated = {**state, "evidenceSufficiency": assessment, "orchestrationTrace": trace,
+                   "evidenceRequest": assessment["missingParts"], "status": "answer_draft"}
+        if can_lookup:
+            return {**updated, "status": "tool_call", "nextAction": {"type": "tool_call", **action},
+                    "sufficiencyLookupCount": count + 1}
+        return updated
 
     def _reasoning_node(self, state: AgentState) -> AgentState:
         """Generate the user-facing answer without exposing tools to the reasoning model."""
@@ -135,6 +190,7 @@ class LangGraphWorkflowNodeMixin:
                 "memoryReferences": context.long_term_memory_references,
                 "availableTools": self.available_tools,
                 "evidence": [item for item in context.evidence if item.get("status") == "ok"],
+                "evidenceSufficiency": state.get("evidenceSufficiency") or {},
             }
         )
         status = verification.get("status")
@@ -190,6 +246,7 @@ class LangGraphWorkflowNodeMixin:
         tool_name = str(action.get("tool") or "").strip()
         tool = self.tool_map.get(tool_name)
         args = action.get("args") if isinstance(action.get("args"), dict) else {}
+        args = retrieval_tool_args(tool_name, args, str(state.get("question") or ""), state.get("retrievalContext") or {})
         args = self._ground_incident_system_reference(context, tool_name, args)
         reason = str(action.get("reason") or "Selected by LangGraph tool loop.").strip()
 

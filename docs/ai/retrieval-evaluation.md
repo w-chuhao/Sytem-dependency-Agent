@@ -1,13 +1,13 @@
 # Chat Retrieval Evaluation
 
-## Offline document evaluator (October 22)
+## Offline document evaluator
 
 The separate [document benchmark](../../backend/app/evaluation_test/evidence_rag/README.md)
 now produces report v22. It measures one top-ten document search with compact
 hit ranks and macro hit rate, phrase coverage, answer MRR and optional reviewed
 precision. `EVIDENCE_RAG_EVALUATION_AI_JUDGE=1` enables separate AI-estimated
 passage precision using the configured verifier; it does not modify cases,
-human labels or the online recall gate. The R28 judge returns labels only using
+human labels or the online recall gate. The passage judge returns labels only using
 short IDs, with no evaluator output budget override. Versioned judgments are
 privately cached; full passage identities/text/labels stay in a sidecar instead
 of the compact report.
@@ -138,7 +138,7 @@ but ranks below the final context cutoff.
 
 ### Uploaded-evidence benchmark labeling
 
-The local uploaded-evidence benchmark is retrieval-only (report v22, R28 judge).
+The local uploaded-evidence benchmark is retrieval-only (report v22, the passage judge judge).
 It searches documents once per case, defaults/caps results at ten, and stops
 phrase checks once the complete answer prefix is found. Compact results show
 the hit rank or checked ranks/missing phrases. Verbose diagnostics are opt-in
@@ -162,8 +162,7 @@ verifier budget rather than an evaluator-specific cap, and compare AI scores
 within one model/rubric version. The current rubric is
 `passage-relevance-v2-labels`; old cached labels remain isolated.
 
-For company runtime evidence, truncation diagnosis and the prepared R28
-one-case check, see [October 22 handover](../../company-context/archive/sessions/current-session-2026-10-22.md).
+For operational checks, see the [evaluation runbook](../../handover/quality/testing-and-search-evaluation.md).
 
 For source labeling, use a two-pass workflow:
 

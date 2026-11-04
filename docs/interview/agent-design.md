@@ -4,7 +4,7 @@
 
 This guide consolidates the original agent study material and the newer interview explanations. The detailed model/database call trace is in the [Graph Chat API scenario](api-design-and-request-flows.md#path-2-graph-chat-session-and-memory-api); this guide explains the concepts, choices, authority boundaries, and workflow.
 
-## Implementation checkpoint: 27 October 2026
+## Application design
 
 The current workflow has one bounded tool agent with separate writing and
 verification roles. `AI_AGENT` chooses tools, `AI_MODEL_NAME` writes without
@@ -21,14 +21,72 @@ child from Postgres. The LangGraph/backend guards own required evidence tools,
 scope, argument validation and budgets, so tool choice is not unrestricted.
 
 OpenSearch returns candidates, Postgres validates current evidence/citations,
-and the model reasons over those results. R29 changes passage quality and R30
-adds an operator-only stored-document refresh; neither grants chat write
+and the model reasons over those results. Content processing changes passage quality and the operator refresh command updates stored sources; neither grants chat write
 authority. The offline [RAG evaluator](rag-evaluator.md) tests document retrieval,
 not this agent loop or its final answer. Its optional AI judge is separate from
 the live answer verifier even when both use the verifier model role.
 
 Supervisor/specialist subgraphs and live telemetry/discovery remain future work.
 The detailed extended scenarios below should be explained with that distinction.
+
+## How follow-up retrieval and evidence coverage work today
+
+Two decisions must stay separate. The company [session-context selector](../../company-context/company_code/backend/app/services/graph_chat/follow_up.py)
+uses a model to decide whether to load bounded prior conversation before routing.
+The local [retrieval helper](../../backend/app/services/ai_agent/conversation_retrieval.py)
+uses already supplied history to prepare search hints. The latter is deterministic;
+it is not a general model-powered question rewriter or a substitute for the selector.
+
+For an explicit follow-up such as "How was it resolved?", the helper looks at
+at most six recent turns, selects the nearest earlier user question, and adds
+up to five last-result system hints. Prior assistant assertions do not become
+query facts. Explicit topic-change wording keeps the new question independent.
+The final retrieval query is bounded to 2,000 characters. No previous scope,
+source, lifecycle, or date filter is silently copied.
+
+Request preparation places this in `retrievalContext` while keeping `question`
+authoritative for writing, system-reference guards, and verification. Required
+`searchKnowledge` uses the derived query. A document/shared search that repeats
+the original question receives the same substitution; a different query explicitly
+chosen by the agent is preserved. Actual arguments are recorded in `toolTrace`.
+
+The draft may also contain an `evidenceSufficiency` object:
+
+```json
+{
+  "sufficient": false,
+  "answeredParts": [
+    {"part": "Documented recovery steps", "source": "document", "evidenceSteps": [1]}
+  ],
+  "missingParts": ["Current downstream impact"],
+  "nextTools": [
+    {"tool": "listAffectedSystems", "args": {"systemId": "PAYMENT-API"},
+     "reason": "Check the current dependency graph"}
+  ]
+}
+```
+
+This object is a proposed assessment, not proof. [Backend validation](../../backend/app/services/ai_agent/evidence_sufficiency.py)
+checks that cited step numbers succeeded and used the claimed source category.
+Shared search must actually contain document or memory hits for that category.
+An empty document search, failed lookup, capability description, or system
+resolution alone cannot establish the requested factual coverage. Rejected parts
+become missing parts; execution failures remain separate from successful empty results.
+
+At most one follow-up lookup is proposed per assessment and two are scheduled
+per run. They must be registered read-only tools, pass normal argument and
+scope guards, avoid an identical earlier call, and leave room under the global
+ten-tool-step budget. The writer receives remaining gaps; the verifier retains
+its three-pass limit and may still reject unsupported answers. Coverage checks
+validate provenance, not semantic entailment or guaranteed question completeness.
+Omitted assessments are marked `not_provided`, not sufficient; malformed ones
+are incomplete. Claim-level grounding remains future work.
+
+This recovery is implemented inside the existing nodes, without a new supervisor
+or parallel specialist graph. Inspect `orchestrationTrace` for coverage decisions,
+`toolTrace` for actual lookups, and the [scripted regression tests](../../backend/tests/test_conversational_retrieval.py)
+for guards. The [retrieval evaluator](rag-evaluator.md#testing-conversational-retrieval-and-coverage-separately)
+does not execute this loop; live follow-up quality needs separate acceptance.
 
 ## Repository code walkthrough: tools, state, and graph edges
 
@@ -61,7 +119,7 @@ Source: [backend/app/services/ai_agent/tools/dependency_graph.py](../../backend/
 make_tool(
     get_system_by_id,
     name="getSystemById",
-    description="Get one stored system by exact resolved systemId, including canonical name and systemType.",
+    description="Get system identity by resolved systemId: canonical name and systemType. Does not expose ownership, procedures or live health. For facts outside these fields, consider documents or other registered sources.",
     args_schema=SystemIdArgs,
 ),
 ```
@@ -95,11 +153,8 @@ workflow.add_node("normalize_evidence", self._normalize_evidence_node)
 workflow.add_node("finalize", self._finalize_node)
 workflow.add_node("unsupported", self._unsupported_node)
 workflow.set_entry_point("prepare_request")
-workflow.add_conditional_edges(
-    "prepare_request",
-    self._should_start_with_evidence,
-    {"tools": "tools", "ai_agent": "ai_agent"},
-)
+workflow.add_conditional_edges("prepare_request", self._should_start_with_evidence,
+                               {"tools": "tools", "ai_agent": "ai_agent"})
 workflow.add_conditional_edges(
     "ai_agent",
     self._should_continue_after_ai_agent,
@@ -174,7 +229,8 @@ def _should_continue_after_tools(self, state: AgentState) -> str:
 
 The agent writes a structured `status`; Python code decides what that status permits next. `tool_call` routes to execution, `answer_draft` routes to the writer, and an unrecognized status routes to `unsupported`. After a tool runs, `stepCount` and `maxSteps` prevent an endless loop. The verifier has a separate review-cycle limit.
 
-`AgentState` also carries `question`, `evidence`, `references`, `toolTrace`, `nextAction`, and `verification` (see [workflow_state.py](../../backend/app/services/ai_agent/workflow_state.py)). This lets a multi-step investigation use earlier observations and retain an audit trail.
+`AgentState` also carries `question`, `retrievalContext`, `evidenceSufficiency`,
+`sufficiencyLookupCount`, `evidence`, `references`, `toolTrace`, `nextAction`, and `verification` (see [workflow_state.py](../../backend/app/services/ai_agent/workflow_state.py)). This lets a multi-step investigation use earlier observations and retain an audit trail.
 
 ### 4. Validate a requested action before invoking its tool
 
@@ -185,6 +241,7 @@ action = state.get("nextAction") or {}
 tool_name = str(action.get("tool") or "").strip()
 tool = self.tool_map.get(tool_name)
 args = action.get("args") if isinstance(action.get("args"), dict) else {}
+args = retrieval_tool_args(tool_name, args, str(state.get("question") or ""), state.get("retrievalContext") or {})
 args = self._ground_incident_system_reference(context, tool_name, args)
 reason = str(action.get("reason") or "Selected by LangGraph tool loop.").strip()
 
@@ -198,8 +255,9 @@ The tool node looks up the requested name in the registered `tool_map`, extracts
 
 ## Contents
 
-- [Implementation checkpoint: 27 October 2026](#implementation-checkpoint-27-october-2026)
+- [Application design](#application-design)
 
+- [How follow-up retrieval and evidence coverage work today](#how-follow-up-retrieval-and-evidence-coverage-work-today)
 - [Repository code walkthrough: tools, state, and graph edges](#repository-code-walkthrough-tools-state-and-graph-edges)
 - [Interview lens: explain the design before the implementation](#interview-lens-explain-the-design-before-the-implementation)
 - [What “agentic workflow” means here](#what-agentic-workflow-means-here)
@@ -289,7 +347,7 @@ tool call
   -> name one approved tool and provide typed arguments
 
 answer draft
-  -> declare that the evidence packet is ready for the reasoning model
+  -> propose coverage and an answer brief; backend checks coverage before writing
 
 clarification or unsupported result
   -> stop safely when the request cannot be answered with permitted evidence
@@ -313,7 +371,8 @@ user question
 -> backend-required checks prevent premature completion when a system still
    needs resolution, current graph evidence is missing, or required evidence
    and memory retrieval have not happened
--> reasoning model turns the completed evidence brief into operator-facing text
+-> bounded sufficiency recovery can request a missing source, or preserve explicit gaps
+-> reasoning model turns the supported evidence and remaining gaps into operator-facing text
 -> verifier compares the claims with authoritative tool results
 -> if approved or safely revised: normalize evidence and finalize
 -> if specific evidence is missing: route the request back to AI_AGENT for one
@@ -400,7 +459,9 @@ An interview-quality way to describe this is: **the agent plans for missing evid
 
 ### Bounded autonomy, evidence sufficiency, and graceful stopping
 
-An agent needs explicit stopping rules. Without them, it can repeatedly retrieve similar material, grow latency and cost, and still become no more certain. A robust workflow sets a maximum number of tool rounds, a time or cost budget, and a clear evidence-sufficiency check.
+An agent needs explicit stopping rules. Without them, it can repeatedly retrieve similar material, grow latency and cost, and still become no more certain. A robust workflow sets a maximum number of tool rounds, a time or cost budget, and a clear evidence-sufficiency check. The current implementation enforces tool
+and review counts plus the coverage recovery described above; a uniform end-to-end
+time/cost budget is a production improvement, not established by those counts.
 
 For example, the workflow can stop when it has a resolved entity, a graph result for impact, and cited evidence for any procedural claim. It can make one extra retrieval pass when the verifier identifies a specific gap. If the gap remains, it should return the useful partial result plus an explicit limitation: *“The dependency path is confirmed, but the available evidence does not establish the cause.”*
 

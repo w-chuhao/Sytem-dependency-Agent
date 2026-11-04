@@ -1,5 +1,29 @@
 # November 3: company snapshot reconciled with transfer history
 
+## Final accepted delivery format and local skill update
+
+The user confirmed `workflow-opencode.zip` as the correct export: the requested
+`workflow` skill's SKILL.md and five references under `.opencode/skills/workflow/`,
+without OpenAI agents metadata, company context, copy lists or checksum artifacts.
+The earlier company-code-context exports and full-context preparation below were
+scope mistakes, not the accepted skill. No company-side installation is confirmed.
+
+The user then asked to update the LOCAL company-code-context skill to make this
+format the default. The local skill and its packaging reference/helper now select
+the named skill explicitly, preserve destination-relative paths, omit transfer
+extras and add a README only for necessary commands/setup. It retains company
+source reconciliation, local integrity checks, revision bookkeeping, JSON
+transport conversion and remote NGINe Coder manual-copy safeguards. Historical
+copy-list/preflight instructions remain applicable to their original packages.
+
+Updated the owning transfer/environment/handover navigation to agree. No company
+production source or snapshot refresh is needed for this packaging preference.
+The accepted workflow ZIP was not changed by the local skill update. Validation
+passed for skill frontmatter, a six-file workflow export, reference-byte equality,
+optional README inclusion and rejection of a missing explicit skill selection.
+Verification exports stayed in local temporary workspace; no new delivery or
+runtime acceptance was claimed.
+
 ## Later request: move the complete workflow to OpenCode
 
 Final installation clarification: company coding is in remote NGINe Coder, not
@@ -134,3 +158,66 @@ Read the [snapshot README](../../company_code/README.md) and
 The local reversible backup is kept outside the snapshot under `.codex-work/`.
 This refresh creates no transfer revision or ZIP for deployment. Compare live
 files and verify private settings before any later rollout.
+
+## Repository and handover documentation audit
+
+The user requested an updated root README, then an audit of the codebase and
+all maintained handover chapters using the update-doc and workflow skills.
+The audit compared local backend/frontend source, registered API routes,
+service/repository domains, workers, migrations, public configuration examples,
+Compose and company operator scripts with the November 3 reconciled snapshot
+and single revision ledger. Private runtime configuration was not read.
+
+The root README is the repository entry point. The top-level `handover/` is the
+maintained operator handbook; dated handbook copies inside source snapshots or
+historical artifacts were not blanket-overwritten. Chapters now describe the
+reconciled provenance, retired transfers, bounded reachability, R31 review and
+refresh, R32 default-off ranking, company R3 session selection, R4 HTML saved-chat
+chooser, provider/build differences and feature-specific acceptance checks.
+The current-company-code reference's remaining post-reconciliation contradiction
+was corrected without rewriting its dated historical findings.
+
+Application source, snapshot composition, private settings, raw evidence,
+revision families and live runtime state were unchanged. No new transfer ZIP,
+deployment, SQL, clearing, model call or application test run is implied.
+Historical snapshot test counts retain their original scope. Documentation checks passed: all 34 maintained handover Markdown files, 315
+local links/anchors, balanced code fences, key route/module/test/settings/Compose
+contracts and `git diff --check`. Application tests were not rerun for these
+documentation-only edits; company live acceptance remains unverified.
+
+## Company-context second pass
+
+The user requested a second check using company-code-context and explicit
+integration with the company context. Rechecked the snapshot status, selected
+revision families, handbook navigation and source-contract anchors. Found that
+the snapshot README still routed operators to its October bundled handbook.
+Changed that entry point to the maintained top-level handbook, and added clear
+reference-copy notices to the bundled README/agent guide. Company hub and
+implementation references now link the current audit and operator procedures.
+
+The snapshot's production baseline, historical inventories and raw records were
+preserved. Documentation navigation changes do not create a production transfer
+revision or establish deployment. Current commands still require live approved
+build files, private settings and functional acceptance. Application tests and
+live operations were not run for this documentation follow-up.
+
+## Latest-sent revision retention preference
+
+The user requested continued R numbering and one retained copy of the latest
+sent revision. The company skill and transfer guide now interpret this per
+existing revision family: one latest confirmed-sent ZIP, with newer unsent work
+preserved until disposition. The single ledger now has a delivery summary;
+unknown historical sending stays unknown. No new application revision, transfer,
+deployment or artifact deletion occurred. Existing retired archives were not
+recreated. Sending confirmation remains necessary to identify the first retained
+latest-sent baseline; this request itself did not confirm a particular revision.
+
+## User-reported priority deliveries
+
+The user named "workflow opencode, companyevidence retrieval v4" as the latest
+important items, adding "I think". Record final workflow-opencode.zip as
+user-reported sent and evidence V4/R32 as tentative sent; exact sending dates
+and installation/deployment remain unverified. The existing workflow ZIP passed
+CRC/hash verification. The R32 original was already retired and was not recreated.
+Continue evidence with R33 and the existing workflow R1/R2 family with R3;
+status bookkeeping itself consumes no revision. Other families remain unknown.

@@ -3,10 +3,7 @@
 For optional exact-match boosts, Postgres RRF experiments, bounded reranking,
 and benchmark/rollback settings, see [V4 retrieval](rag-v4-retrieval.md).
 
-The filename is retained for link compatibility; this is the implemented
-uploaded-evidence workflow, not a temporary trial design. The October 16
-company R22 package carries the application and main-Compose changes. Company
-runtime verification is still in progress.
+This guide covers uploaded-evidence search, configuration, and projection maintenance.
 
 The current implementation makes OpenSearch the primary retrieval engine for uploaded evidence
 when `OPENSEARCH_URL` is configured. `EVIDENCE_SEARCH_BACKEND=auto` selects it;
@@ -36,14 +33,13 @@ The OpenSearch index is the normal search path. Postgres owns source approval,
 access scope, citation text, and lifecycle; Neo4j owns graph relationships.
 OpenSearch indexes citeable children; Postgres supplies bounded parent context
 through `getEvidenceContext` when a retrieved child needs more surrounding text.
-The R23 shared-search implementation also projects active long-term memory
+The shared-search implementation also projects active long-term memory
 chunks into a separate `memory-chunks-v1` index. Postgres still owns memory
 status, expiry, embeddings, and evidence references. The existing
 `/api/evidence/search` remains document-only; `/api/knowledge/search` and
-`searchKnowledge` combine document and memory candidates. R24 repairs the
-memory-backfill import cycle and supplies the missing OpenSearch settings to
-the company memory-worker. Neither revision indexes logs, tickets, metrics,
-or graph nodes.
+`searchKnowledge` combine document and memory candidates. The memory worker receives the same OpenSearch connection and CA settings.
+Document and memory indexes hold text evidence; live telemetry uses separate
+backend integrations.
 
 OpenSearch provides BM25 lexical relevance and Faiss HNSW vector candidates.
 The backend currently makes two OpenSearch queries and combines their ranks
@@ -121,8 +117,7 @@ docker compose exec -T backend python -m app.services.memory.long_term.opensearc
 docker compose exec -T backend python -m app.services.memory.long_term.opensearch_backfill --apply
 ```
 
-The evidence backfill is available with R22. The memory backfill requires R23
-and the R24 import fix on the company machine. It projects only active,
+Evidence and memory backfills populate their respective indexes. It projects only active,
 unexpired memories and reconciles indexed memories that have become inactive or
 expired. A generated AI-summary draft is absent until promotion creates an
 active memory. Both backfills reuse stable chunk IDs, so rerunning does not
@@ -210,9 +205,7 @@ A successful empty search remains empty. Fixing transport or file-read settings
 does not itself require backfill, reingestion, or an index-name change; repair
 projections only when they were missed or a compatible index needs rebuilding.
 
-The [October 20 company checkpoint](../../company-context/archive/sessions/current-session-2026-10-20.md)
-records successful mixed retrieval after these failures, with corpus counts and
-effective runtime settings still unaudited. OpenSearch documents
+OpenSearch documents
 [memory-mapping configuration](https://docs.opensearch.org/latest/install-and-configure/configuring-opensearch/configuration-system/)
 and [index store types](https://docs.opensearch.org/latest/install-and-configure/configuring-opensearch/index-settings/).
 

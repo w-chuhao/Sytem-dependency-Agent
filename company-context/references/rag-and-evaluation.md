@@ -1,6 +1,22 @@
 # RAG improvements and evaluation
 
-R31's [manual-copy deployment guide](../../handover/future-changes.md#r31-manual-file-copy-update)
+## November 4 V5 conversational retrieval candidate
+
+[Evidence R33](../transfers/versions.md#company_evidence_v5_conversational_r33_2026-11-04)
+adds bounded follow-up query context, original/derived query traceability and
+structured coverage of answered parts, missing parts and execution failures.
+Coverage recovery uses registered read-only tools, avoids duplicate calls,
+respects global budgets and allows at most two extra lookups. Documents and
+historical memory do not establish current dependency facts. Company JSON
+parsing, diagnostics and model-selected session context are preserved.
+
+The snapshot and narrow seven-file transfer are synchronized; 156 offline tests
+passed. No ingestion, ranking, evaluator, provider or index contract changed.
+R32 and its prerequisites plus chat-continuity R1/R3 remain required. Sending,
+live deployment, model behavior and quality gains remain unverified. Provenance
+validation does not establish claim-level entailment; that remains V6 work.
+
+R31's [manual-copy deployment guide](../../handover/code-changes.md#r31-manual-file-copy-update)
 covers saved-review invalidation through R30. Saving review alone leaves existing
 indexed chunks unchanged: dry-run/apply one source, then dry-run again for
 stability, retaining its scope options. New uploads use saved review during
@@ -24,7 +40,7 @@ User output reports three sources and three conversion failures during apply;
 this is not a successful refresh or a retrieval-quality measurement. Host
 Docling startup was subsequently blocked by the confirmed CRLF requirements
 mismatch. See [incident evidence](../archive/sessions/current-session-2026-11-02.md) and the
-[refresh guide](../../handover/future-changes.md#document-processing-code-changed).
+[refresh guide](../../handover/code-changes.md#reprocess-existing-documents-after-processing-or-review-changes).
 Dry run is optional and read-only. Zero failures in a dry run does not establish
 successful conversion; for apply, inspect each source's completed/skipped status.
 
@@ -44,7 +60,7 @@ and the [October 27 checkpoint](../archive/sessions/current-session-2026-10-27.m
 
 The current evaluator remains R25-R28/report v22; R29/R30 do not redefine its
 scores. Its default/maximum K is ten. The [new interview walkthrough](../../docs/interview/rag-evaluator.md)
-and [updated handover](../../handover/quality/verification-and-evaluation.md)
+and [updated handover](../../handover/quality/testing-and-search-evaluation.md)
 explain deterministic phrase/rank checks, human/AI precision, caches and failure
 semantics. R30's 132-pass/six-skip offline suite does not establish live integration
 or benchmark improvement. One October 22 R28 smoke succeeded; the separate full-run

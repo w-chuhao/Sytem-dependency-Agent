@@ -1,14 +1,14 @@
-# Document RAG, conversion, and OpenSearch
+# How uploaded documents become searchable evidence
 
 [Back to handbook](../README.md)
 
-## What RAG adds
+## How retrieved documents support AI answers
 
 Retrieval-augmented generation first finds relevant stored evidence, then supplies bounded passages to the answer workflow. It lets an answer refer to uploaded runbooks, reports, or reviewed operational knowledge rather than relying only on model training. Retrieval does not guarantee that the selected passage answers the question, and a citation is useful only if its text supports the claim.
 
 Keep three stages separate when diagnosing quality: extraction determines what text exists, retrieval determines what passages are returned, and generation determines what the answer says. A failure at one stage cannot be diagnosed from a score produced by another.
 
-## Ingestion and review
+## Follow a document from upload to indexing
 
 ```text
 Upload -> evidence-worker conversion / normalization -> saved review preview
@@ -24,7 +24,7 @@ The UI retrieves categories and supported formats from the backend. Conversion/p
 
 A useful lifecycle model is Bronze (original upload), Silver (normalized text/elements, tables and provenance), and Gold (chunks, embeddings, search records and derived summaries). This model explains ownership; it is not a claim that a separate lakehouse exists.
 
-## Docling and native extraction
+## Choose Docling or native document extraction
 
 The local app uses a backend-owned conversion interface with Docling support for
 PDF, DOCX, PPTX, Markdown, uploaded HTML and PNG/JPEG documents, including
@@ -41,9 +41,9 @@ volume; Postgres holds source/jobs/chunks/vectors and OpenSearch holds derived
 search records. The converter's temporary software/model cache is separate.
 Database-clearing scripts do not uninstall Docling or clear OpenSearch.
 
-## R29 content quality and R30 refresh
+## Improve passage quality and refresh existing documents
 
-R29 normalizer version 2 groups neighboring prose within known section/page/slide
+The document normalizer groups neighboring prose within known section/page/slide
 boundaries, recovers conventional headings, retains all contributing element
 references and keeps table rows labelled. Splitting prefers sentence endings
 and whole-word overlap. Search text uses a local heading; full paths remain in
@@ -52,24 +52,41 @@ same-location duplicate bodies. Explicit date/time questions can retain bare
 dates/times; short labelled facts remain eligible.
 
 The retrieval policy works on existing chunks after deployment. Improved chunking
-requires processing existing documents. R30 automates that from saved originals
+requires processing existing documents. Stored-document refresh automates that from saved originals
 or its raw-conversion cache; repeated identical uploads reuse the old source and
-ordinary projection backfill cannot change chunks. R30 is a separate opt-in
-company candidate, not automatic work triggered by installing R29.
+ordinary projection backfill cannot change chunks. Refresh is an explicit maintenance operation after processing changes.
 
-See [refresh commands and safeguards](../company/operations.md#stored-document-refresh-r30).
-It preserves source identity/associations, retains exact unchanged chunk citations,
-blocks unsafe reference/section changes and checkpoints failed search projection.
-Older review artifacts remain intact; the first refresh may run Docling again on
-the saved original. No routine database clearing or converter/search upgrade is needed.
+Use the [refresh command guide](../code-changes.md#reprocess-existing-documents-after-processing-or-review-changes)
+and [reference/checkpoint safeguards](../company/operations.md#understand-stored-document-refresh-and-handle-failures)
+when applying processing changes to stored documents.
 
-## Child search and parent context
+## How reviewed summaries, FAQ pairs, and procedures are indexed
+
+Review supports incident reports, FAQs, runbooks, manuals, architecture documents
+and general documents. Category and related-system selection retain their
+existing meaning. Incident fields and passage/chapter summaries are optional
+model proposals: at most 12 sampled passages across three calls, with explicit
+coverage reporting. Reviewers accept/reject items and save; stale anchors,
+unsupported fields and missing exact quotations are rejected.
+
+Original chunks remain. Accepted representations embed reviewed text but return
+the supporting source quotation and provenance. Explicit FAQ question/answer
+pairs embed the question and return both parts. Runbook/manual representations
+group bounded text within physical/heading boundaries. These are implemented
+representations, not a claim of complete summary coverage for long documents.
+
+A saved active-source review updates metadata only. Company stored-document refresh is needed
+to replace indexed chunks, and can block ambiguous quotation remapping or protected
+citations. Review mixed sections before initial confirmation; later active-source
+review/refresh targets the indexed child ID. See [document review](../../docs/app/document-review.md).
+
+## Search small passages and retrieve their surrounding context
 
 Child chunks are embedded, searchable and citeable. Parents preserve bounded surrounding context without competing as separate search hits. Current parents are capped at 2,400 characters and respect known section/page/slide/heading boundaries. Document-profile chunks have no parent.
 
 `searchUploadedEvidence` returns child references including `parentId`. `getEvidenceContext` expands an already retrieved child with parent text and up to two neighbors on each side, enforcing source, parent, lifecycle and scope boundaries. Legacy children without a parent use the supported neighbor-window behavior. Cite the actual child supporting the fact; parent text supplies interpretation context. Existing child/citation IDs remain stable during parent backfill.
 
-## Hybrid search
+## Combine keyword and vector search with Postgres checks
 
 For documents, the current backend performs:
 
@@ -80,11 +97,33 @@ For documents, the current backend performs:
 5. Recheck candidate IDs against Postgres for current active status, scope, filters and citation text.
 6. Return bounded cited passages and retrieval diagnostics.
 
-BM25 helps exact names and terms. Vector search finds semantic similarity. RRF combines rankings rather than treating two incomparable scores as probabilities. No cross-encoder reranker is currently configured. The index uses the same model/dimension contract as ingestion.
+BM25 helps exact names and terms. Vector search finds semantic similarity. RRF combines rankings rather than treating two incomparable scores as probabilities. An optional HTTP reranker adapter exists and defaults off; no live endpoint
+configuration or measured improvement is established by this handover. The index uses the same model/dimension contract as ingestion.
 
 `EVIDENCE_SEARCH_BACKEND=auto` uses OpenSearch when configured; `postgres` forces the comparison/rollback path. OpenSearch request errors fall back to Postgres. A successful empty OpenSearch response remains empty; it must not silently invoke another engine and conceal indexing problems. Stale hits can occupy candidate slots even when Postgres rejects them, so rechecks do not eliminate the need for projection maintenance.
 
-## Documents, memory, and graph are different paths
+## Adjust search ranking and optional reranking
+
+Optional ranking adds independently configurable Postgres RRF, exact-term boosting,
+and HTTP reranking. Keep the [configuration defaults](../setup-instructions/02-configuration.md#keep-optional-search-ranking-settings-off-for-the-baseline)
+for baseline acceptance. OpenSearch already uses RRF; the Postgres switch does not
+change that path.
+
+Exact hints come from explicit identifiers, quoted terms and supplied system IDs;
+they do not infer lifecycle or permission filters. Boosting and optional reranking
+operate only on hydrated, authorized, content-filtered, deduplicated passages.
+The adapter caps candidate count at 20-40, text at the configured per-passage
+limit, and timeout at 0.1-10 seconds. Its endpoint accepts query/documents/top_n
+and returns indexed finite relevance scores for every supplied passage.
+Credentials require HTTPS. The endpoint/model must be provisioned separately.
+
+On reranker failure, deterministic order and backend are retained with
+`reranker=fallback`. Successful reranking reports scores/latency; other diagnostics
+include ranking method, exact matches/boost and score margin. Scores are ranking
+signals, not confidence. Compare one switch at a time on fixed reviewed cases,
+corpus, scope and K before enabling it. No database/index migration is required.
+
+## Choose document search, memory search, or graph tools
 
 | Entry point | Sources |
 | --- | --- |
@@ -94,16 +133,13 @@ BM25 helps exact names and terms. Vector search finds semantic similarity. RRF c
 | `getEvidenceContext` | Bounded original context from Postgres |
 | Graph tools | Neo4j |
 
-R23 adds `memory-chunks-v1` separately from `evidence-chunks-v1`. Shared search merges independently ranked document and memory results and favors original documents on equal rank. It validates memory citations against active scoped originals. A generated draft has no search projection until promotion and lifecycle rules create eligible memory.
+Shared search uses `memory-chunks-v1` separately from `evidence-chunks-v1`. Shared search merges independently ranked document and memory results and favors original documents on equal rank. It validates memory citations against active scoped originals. A generated draft has no search projection until promotion and lifecycle rules create eligible memory.
 
-## Company rollout and repair
+## Diagnose missing search results and choose a repair
 
-R22 includes parent/child/OpenSearch code and main-Compose server changes. R23
-adds shared search; R24 fixes the import cycle and memory-worker settings/mounts.
-The snapshot predates their full merged state. October 20 evidence demonstrates
-one document-plus-memory OpenSearch search without fallback, superseding the
-October 19 search uncertainty. Whole-corpus counts and exact live source/settings
-remain unaudited. R29/R30 rollout and quality improvement are unconfirmed.
+The application includes document and active-memory search with settings and
+CA mounts for both workers. Verify backend diagnostics, scoped counts, and
+citations when troubleshooting retrieval.
 
 Choose the repair by what is missing:
 
@@ -113,9 +149,9 @@ Choose the repair by what is missing:
 | CA path is a directory or TLS fails | Correct regular-file mount/trust; retain TLS verification |
 | Authoritative chunks exist but search index is absent/incomplete | Projection backfill |
 | Old children lack parent links | Parent migration/backfill |
-| Extracted text/chunks/embeddings need a compatible pipeline update | Trial installed R30 refresh on one source; review blockers/changed citation labels |
+| Extracted text/chunks/embeddings need a compatible pipeline update | Trial installed stored-document refresh on one source; review blockers/changed citation labels |
 | Authoritative records are gone | Approved restore or original-source ingestion; search index is not a full backup |
 
-Use the exact commands in [company operations](../company/operations.md) and the maintained [backfill runbook](../../docs/app/opensearch-trial.md). Evidence backfill upserts active records but does not delete all stale index entries; memory backfill also reconciles inactive/expired entries. Clearing Postgres does not clear either index. A deliberate fresh dataset needs a fresh compatible index or an explicitly reviewed cleanup procedure.
+Use the [search repair commands and backfill limits](../code-changes.md#repair-missing-or-stale-document-and-memory-search-indexes) after identifying the cause. Clearing Postgres does not clear either index; a deliberate fresh dataset needs a fresh compatible index or an explicitly reviewed cleanup procedure.
 
-Quality work should start with inspected answer-bearing passages, not a larger model. Compare engines using the same scope, documents and labeled queries. See [evaluation](../quality/verification-and-evaluation.md) for why source hit, passage relevance, phrase coverage and answer correctness are different measurements.
+Quality work should start with inspected answer-bearing passages, not a larger model. Compare engines using the same scope, documents and labeled queries. See [evaluation](../quality/testing-and-search-evaluation.md) for why source hit, passage relevance, phrase coverage and answer correctness are different measurements.

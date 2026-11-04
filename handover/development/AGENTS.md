@@ -8,3 +8,8 @@ with the changed side, then inspect source in `../../backend/` or
 These chapters help a new owner find code. Current source and focused tests
 decide behavior; company deployment still requires comparison with the live
 checkout.
+
+For company-specific contracts also inspect
+../../company-context/company_code/: refresh CLI, bounded reachability and
+model-selected session context differ from the local backend. The frontend
+chapter distinguishes mounted UI from helpers that merely exist in source.

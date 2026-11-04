@@ -1,8 +1,8 @@
-# 04. Install and recover Docling under `/tmp`
+# 04. Install and restore the host Docling document converter
 
 [Setup index](README.md) | [Back to database setup](03-company-containers-and-databases.md) | [Failure recovery](07-recovery-and-maintenance.md)
 
-## What is temporary and what is retained
+## Separate temporary converter software from persistent runtime records
 
 The company converter is a host Python HTTP process bound to `127.0.0.1:5001`. It is not installed in backend and not a company Compose service. The Linux-only manager sets up a private virtual environment and redirects model/cache/scratch writes under:
 
@@ -29,7 +29,7 @@ scripts/company/docling_runtime/.runtime-records/
 
 The dependency manager requires owner-only runtime/records directories (0700) and private configuration (0600), refuses symlinks and checks Linux process start identity before stopping its own process. It does not operate on application volumes. Keep records intact during routine recovery.
 
-## 1. Confirm prerequisites
+## 1. Check Python, company package access, and temporary space
 
 From the company checkout, ensure chapter 01's CA/Nexus shell settings and approved authentication work. Confirm Python/venv, port 5001 and temporary space:
 
@@ -42,9 +42,9 @@ test -f scripts/company/docling-runtime.sh
 test -f backend/app/services/evidence/conversion/local_runner.py
 ```
 
-The installer needs at least 12 GiB reported temporary free space and compatible binary wheels in Nexus. Its pinned requirements are in `scripts/company/docling_runtime/requirements.txt`, including Docling slim **2.92.0**, Torch **2.13.0** and torchvision **0.28.0** in the inspected candidate. Preserve the matched set; do not install an arbitrary latest Docling or public PyTorch wheel to bypass a missing company artifact.
+The installer needs at least 12 GiB reported temporary free space and compatible binary wheels in Nexus. Its pinned requirements are in `scripts/company/docling_runtime/requirements.txt`, including Docling slim **2.92.0**, Torch **2.13.0** and torchvision **0.28.0** in the dependency lock. Preserve the matched set; do not install an arbitrary latest Docling or public PyTorch wheel to bypass a missing company artifact.
 
-## 2. Start and install
+## 2. Start Docling and install missing dependencies
 
 Run these commands on the **Coder host**, outside the backend container. The
 wrapper invokes host `python3` and manages Docling's own temporary virtual
@@ -59,7 +59,7 @@ On first run it creates private records and a random API token, creates the disp
 
 The process is detached after successful startup; no terminal needs to stay open. Repeating `start` reuses a healthy matching process/dependency environment. It does not reinstall everything on every start. The manager keeps model downloads offline during conversion and does not assume a public model download route.
 
-## 3. Verify actual conversion
+## 3. Verify readiness and basic document conversion
 
 ```sh
 bash scripts/company/docling-runtime.sh status
@@ -72,7 +72,7 @@ bash scripts/company/docling-runtime.sh smoke
 
 Do not call the host health endpoint without its API key and interpret 401 as a crash. The manager attaches the token automatically. The service deliberately rejects browser-origin requests; browsers should upload through FastAPI.
 
-## 4. Add approved PDF/OCR assets when needed
+## 4. Install approved PDF and OCR model files
 
 Obtain approved Docling layout/TableFormer and EasyOCR weights through the company distribution process. The source directory must be outside the runtime, contain regular files (no symlinks), and include the expected `EasyOcr` directory/model structure. A manifest alone does not contain the weights.
 
@@ -85,7 +85,7 @@ The manager stops its service, ensures dependencies, copies weights into tempora
 
 Weights are copied under `/tmp`; restore them with `models APPROVED_PATH` after temporary storage loss. Keep the approved source distribution available outside the runtime. Do not put downloaded weights into Git or the handover folder.
 
-## 5. Connect the worker
+## 5. Verify the evidence worker can reach Docling
 
 Company Compose loads generated `runtime.env` into backend and workers and uses host networking. After containers are started in chapter 06, verify from the actual evidence-worker using settings without printing the API key:
 
@@ -95,7 +95,7 @@ podman exec evidence-worker python -c 'from app.core.config import get_settings;
 
 If `runtime.env` was regenerated, the new token must reach containers through recreation; restarting only the converter cannot update an old worker environment.
 
-## 6. If it goes down
+## 6. Recover a stopped or unavailable converter
 
 Use the smallest applicable recovery:
 
@@ -127,7 +127,7 @@ tail -n 100 "$DOCLING_TEMP_ROOT/service.log"
 
 Review logs privately before sharing. Do not use `killall python` or recursively delete `/tmp` to restart this service.
 
-## 7. When `rebuild` is appropriate
+## 7. Rebuild only for reviewed dependency changes
 
 ```sh
 bash scripts/company/docling-runtime.sh rebuild
@@ -137,7 +137,7 @@ It stops the owned service and **renames** its verified temporary root to a reta
 
 Do not delete `.runtime-records` to silence a checksum/version error. Resolve whether the incoming source, interpreter or package inventory changed. For ordinary outages, `start` or `stop`/`start` is sufficient.
 
-## Transfer line endings and saved dependency lock
+## Fix Windows line endings without changing the saved dependency lock
 
 Example: after transferring files from Windows, Bash reports `set: pipefail`
 as an invalid option even when invoked explicitly with `bash`. A hidden CR at
@@ -173,13 +173,8 @@ print('LF requirements hash:', hashlib.sha256(raw.replace(b'\r\n', b'\n')).hexdi
 PY
 ```
 
-In the confirmed November 2 incident, Python 3.12.11, x86_64 and Linux matched.
-Requirements SHA256 with LF was
-`ffb68a373c29fbd4f7513ab497d39b9750aa2b7bd0a6b35b81e6020be3e79fa7`;
-the same contents with CRLF gave
-`c46d5922273fcff5d05dbea1448f0f249abab19e7d7a47e3a018382ae3e9b7d8`.
-Those hashes identify this specific requirements version, not every future file.
-When LF-normalized contents match the saved hash, repair formatting and retry:
+When Python, architecture, and LF-normalized dependency contents match the
+saved lock, repair formatting and retry:
 
 ```sh
 sed -i 's/\r$//' scripts/company/docling_runtime/requirements.txt
@@ -202,14 +197,18 @@ LF before packaging and inspect archive bytes. Suggested Git rules are
 `scripts/company/docling_runtime/requirements.txt text eol=lf`; review and commit
 renormalization separately. Rules alone do not change an already-created ZIP.
 
-## 8. Pending uploads after recovery
+## Verify conversion and resume document jobs after recovery
+
+Check the actual Coder interpreter, saved dependency lock, LF line endings,
+converter status, and a representative smoke conversion after recovery.
+Test PDF/OCR models separately when those formats are required.
 
 Restoring Docling is different from refreshing stored document chunks. Original
 uploads and `.conversion.json` review artifacts are persistent; losing `/tmp`
-does not erase them or the Postgres/OpenSearch records. R30 may need the restored
+does not erase them or the Postgres/OpenSearch records. Stored-document refresh may need the restored
 converter for a first stored-source refresh, then can reuse its private raw
 conversion cache for later chunk-only changes. Its normal command runs do not
-restart containers or reinstall Docling. See [refresh operations](../company/operations.md#stored-document-refresh-r30).
+restart containers or reinstall Docling. See [refresh operations](../company/operations.md#understand-stored-document-refresh-and-handle-failures).
 
 Inspect the evidence job's stage/attempt state. The pipeline has bounded retries and abandoned-job recovery; a converter outage can leave work queued or terminally failed. Restore readiness first, then use the application's supported retry/reupload behavior. Identical content can reuse an existing source; verify the returned job/source state rather than assuming every reupload creates a clean document. Do not clear Postgres, remove uploads or rerun database setup to repair the converter.
 
