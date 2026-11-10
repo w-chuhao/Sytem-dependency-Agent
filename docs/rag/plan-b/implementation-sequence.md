@@ -17,7 +17,7 @@ for now. Preserve existing filters. The next priority is baseline-guided ranking
 improvement on existing chunks, which does not require re-ingestion. Prioritize
 document-aware chunking instead when misses show absent or fragmented answers.
 See [RAG progress and delivery roadmap](../../future-rag-improvements.md) for
-V1-V6 status and acceptance checks. The platform sequence below remains a
+current progress and future acceptance ideas; V6 is a suggestion only. The platform sequence below remains a
 roadmap; it does not imply that telemetry tools or all named future tools exist.
 
 ## Recommended Implementation Sequence

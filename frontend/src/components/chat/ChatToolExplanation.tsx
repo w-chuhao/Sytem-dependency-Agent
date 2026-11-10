@@ -1,7 +1,7 @@
 import { renderMarkdown } from "./ChatRenderers.js";
 
 /**
- * Renders grounded recommendations attached to a detailed graph-chat answer.
+ * Renders additional evidence-based explanation for a non-simple chat answer.
  */
 export function ChatToolExplanation({ explanation }) {
   const trimmed = String(explanation || "").trim();
@@ -12,7 +12,7 @@ export function ChatToolExplanation({ explanation }) {
 
   return (
     <section className="chat-subsection chat-ai-explanation">
-      <h3>Recommendations</h3>
+      <h3>AI explanation</h3>
       <div className="chat-ai-explanation-body">{renderMarkdown(trimmed)}</div>
     </section>
   );

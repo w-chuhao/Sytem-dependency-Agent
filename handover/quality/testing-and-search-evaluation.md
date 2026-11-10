@@ -183,3 +183,12 @@ propagation/cycle handling, and measure real Neo4j response time.
 | Recovery | Converter restart and an approved backup/restore demonstration without data deletion |
 
 Keep acceptance evidence free of secrets and use approved private storage for sensitive passages. Record accepted source/image identities, completed checks, open gaps and owners using the [first-use procedure](../setup-instructions/06-testing-and-first-use.md). See the [current evaluator guide](../../company-context/company_code/backend/app/evaluation_test/evidence_rag/README.md) for the exact report-v22 contract.
+
+## Future answer-verification evaluation
+
+V6 is a suggestion only; its separate full-investigation runner has been removed.
+Continue using the existing document-only evaluator and V5 workflow tests.
+If claim-level verification is reconsidered, evaluate correct paraphrases and
+false rejections alongside supported claims, completeness, failures and latency.
+Do not treat a verifier's own approval as an independent quality score.
+See [the V6 suggestion](../../docs/ai/claim-grounding.md).

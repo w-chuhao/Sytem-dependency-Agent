@@ -44,3 +44,21 @@ Status: prepared for requested handoff; sending is not confirmed. Live checkout,
 private settings, TLS, containers, durable volumes and records were not changed.
 The user's earlier tentative R32 delivery report is unchanged. Deployment,
 live-model quality and acceptance remain pending.
+
+## Later prompt amendment: historical context and recovery suggestions
+
+The user requested matching edits to `REASONING_MODEL_PROMPT` in the local and
+company `backend/app/services/ai_agent/constants.py`. Next-step questions now
+explicitly require troubleshooting/recovery suggestions grounded in relevant
+retrieved incidents. Outage-impact questions include what happened previously
+and conclude with suggestions in the last paragraph of `answer`, rather than
+leaving them only in `aiExplanation` or follow-up question buttons. Preserve
+graph authority and conditional wording; disclose missing history and do not
+invent previous incidents or successful fixes. Additional explanation must not
+repeat the requested suggestions.
+
+The existing pipeline suites passed: 12 local and 12 company tests. No new
+model call, retrieval change, configuration change or live validation occurred.
+The user asked for constants edits, not a replacement transfer. R33's staged
+files and ZIP remain unchanged; the amended company constants are now newer
+than that package. The next code-transfer number remains R34.

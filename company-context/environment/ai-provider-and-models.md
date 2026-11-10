@@ -1,5 +1,28 @@
 # Company AI provider and model rules
 
+## November 6 user-reported current configuration
+
+The user reported `AI_AGENT=kimi-k2-6`, `AI_MODEL_NAME=deepseek-v4-flash`,
+`AI_VERIFIER_MODEL=qwen3-5-122b`, `AI_EMBEDDING_MODEL=qwen3-embedding-4b` and
+2560 dimensions; main/verifier output budgets are 16384, request timeout 120,
+memory source cap 120000 and candidate pool 40. OpenSearch is selected.
+The minimal company examples preserve these choices while leaving keys/URLs/DSN
+passwords as placeholders. This is user-reported configuration, not a live
+connectivity/model-access test. Do not replace it with the old 4096-token or
+12000-character generic examples. Model spelling is a gateway route contract.
+Other omitted settings use code defaults; generated/Compose connection values
+are explained in [the configuration guide](../../handover/environment-examples/README.md).
+
+
+## V6 withdrawn; no grounding-mode configuration
+
+The V6 claim-level implementation was reverted at the user's request on November
+6. It is a suggestion only. `RAG_GROUNDING_MODE` is not used by the restored
+application and may be removed from a private env file; no private file was
+edited. The earlier V5 verifier remains. Keep all approved provider/model roles,
+output budgets, embedding dimensions and gateway/TLS settings unchanged.
+See [rollback operations](../../handover/code-changes.md#return-to-v5-after-the-withdrawn-v6-candidate).
+
 ## October 22 evaluator and model-role clarification
 
 The company evaluator log confirms `qwen3-5-122b` was selected as the judge.

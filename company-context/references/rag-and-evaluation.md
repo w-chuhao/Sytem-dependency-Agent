@@ -1,6 +1,50 @@
 # RAG improvements and evaluation
 
+## November 6: explanation for non-simple investigations
+
+R38 requests evidence-based aiExplanation for non-simple investigation/explanatory
+answers, beyond recommendations; simple lookups keep it empty. Requested recovery
+steps remain in answer. UI heading is AI explanation. Local/company prompts and
+V5 docs synchronized, preserving company-specific context/provider behavior.
+No V6, new validator or tests; syntax, local TypeScript and package checks passed.
+Live compliance/deployment unverified. R38 carries R37 prompts plus the UI label.
+
+
+## November 6: question-specific answer-layout prompts
+
+Evidence R37 aligns the tool-agent brief, writer and verifier instructions for
+outage-impact and next-step/recovery questions. Requested actions remain in answer;
+ordinary lookups stay concise. Only the two prompt constants files change.
+No universal schema/validator or V6 behavior added. Local/company sources and V5
+documentation are synchronized. No new tests or test runs, per user instruction;
+syntax/provider/package checks passed. Live output/deployment remains unverified.
+
+
+## November 6: V6 withdrawn, suggestion only
+
+The user requested complete removal of the V6 implementation. Current local and
+company source retain V5 conversational retrieval/evidence sufficiency and the
+existing answer verifier, plus the later historical-incident prompt amendment.
+Claim-block enforcement, advisory/verification labels, response feedback,
+feedback migration source and the separate investigation evaluator were removed.
+V6 is now only an [optional future suggestion](../../docs/ai/claim-grounding.md),
+not a retrieval-quality improvement or current deployment requirement.
+
+Use the R36 rollback handoff after live source comparison if R34 was installed.
+No data deletion or SQL rollback is needed; a previously created feedback table
+can stay unused. Keep templates/model budgets and existing source/index data.
+The original R34 preparation and test results remain historical; its cancelled
+package is retired. See [operator steps](../../handover/code-changes.md#return-to-v5-after-the-withdrawn-v6-candidate)
+and [the current revision ledger](../transfers/versions.md).
+
 ## November 4 V5 conversational retrieval candidate
+
+Subsequent prompt amendment in local/company `REASONING_MODEL_PROMPT`:
+outage-impact answers include supported prior-incident context and finish with
+history-backed troubleshooting/recovery suggestions; next-step answers give
+the suggestions directly. Missing historical evidence stays explicit. The
+amended company constants are not in the earlier R33 ZIP. Both pipeline suites
+passed (12 tests each); live model behavior remains unverified.
 
 [Evidence R33](../transfers/versions.md#company_evidence_v5_conversational_r33_2026-11-04)
 adds bounded follow-up query context, original/derived query traceability and
@@ -10,11 +54,11 @@ respects global budgets and allows at most two extra lookups. Documents and
 historical memory do not establish current dependency facts. Company JSON
 parsing, diagnostics and model-selected session context are preserved.
 
-The snapshot and narrow seven-file transfer are synchronized; 156 offline tests
+At R33 packaging, the snapshot and narrow seven-file transfer were synchronized; 156 offline tests
 passed. No ingestion, ranking, evaluator, provider or index contract changed.
 R32 and its prerequisites plus chat-continuity R1/R3 remain required. Sending,
 live deployment, model behavior and quality gains remain unverified. Provenance
-validation does not establish claim-level entailment; that remains V6 work.
+validation does not establish claim-level entailment; that is only a future V6 suggestion, not current functionality.
 
 R31's [manual-copy deployment guide](../../handover/code-changes.md#r31-manual-file-copy-update)
 covers saved-review invalidation through R30. Saving review alone leaves existing

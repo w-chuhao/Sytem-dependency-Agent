@@ -89,11 +89,13 @@ Main responsibilities:
 - Normalize question and history.
 - Load Postgres-backed memory context when `userId` is present.
 - Block destructive graph write requests.
-- Route generic, clarification, unsupported, and graph prompts.
+- Let the classifier model select generic, clarification, unsupported and graph
+  routes. The company classifier retries malformed output; inspect live source
+  rather than assuming the local deterministic fallback is installed.
 - Run the LangGraph investigation workflow for graph prompts.
 - Fall back to deterministic direct tools for simple inventory questions.
-- Add graph result explanations.
-- Verify higher-risk graph answers.
+- Return the reasoning model's graph result explanation.
+- Verify every normal AI-agent answer.
 - Persist user messages, assistant messages, tool events, and session state.
 - Return memory references, memory proposals, and pipeline job references when
   long-term memory is involved.
@@ -149,15 +151,22 @@ or an evidence-grounded answer draft:
 }
 ```
 
-The reasoning model receives the draft, complete recalled-memory objects,
-authoritative graph/tool data, cited report evidence, and a representative
-ten-item result sample without receiving tools. It preserves the established
-UI contract: `answer` is rendered under Summary, structured data under Results,
-and `aiExplanation` contains Impact Analysis Summary, Key Observations, and
-Recommended Next Steps. The verifier checks both summary and explanation,
-may revise either, and may request more evidence from `AI_AGENT`.
-The workflow is capped at ten tool executions and three reasoning/verifier
-passes.
+The reasoning model receives the draft and accumulated evidence without any
+tools. The verifier receives its generated answer and authoritative tool trace.
+An explicit `needs_more_evidence` verdict returns concise evidence requests to
+`AI_AGENT`; approved and revised answers finish. The workflow is capped at ten
+tool executions and three reasoning/verifier passes, then uses the safe
+deterministic fallback.
+
+Successful investigation answers use an adaptive UI contract. A simple
+`answer` renders directly without a forced heading. Detailed answers render
+`answer` as Overview, structured `data` as Systems or affected relationships,
+and `aiExplanation` as Recommendations. Verification metadata remains in the
+backend response for audit and debugging but is not rendered in browser chat.
+The reasoning stage receives the complete recalled
+long-term-memory objects, authoritative graph/tool data, cited uploaded-report
+evidence, and a ten-item representative sample. The verifier may revise the
+overview, the recommendations, or both when grounded evidence was omitted.
 
 
 ## Registered AI Tools
@@ -165,9 +174,9 @@ passes.
 Tool provider files:
 
 ```text
-backend/app/services/ai_agent/tool_providers.py
-backend/app/services/ai_agent/session_memory_tool_provider.py
-backend/app/services/ai_agent/long_term_memory_tool_provider.py
+backend/app/services/ai_agent/tools/dependency_graph.py
+backend/app/services/ai_agent/tools/short_term_memory.py
+backend/app/services/ai_agent/tools/long_term_memory.py
 ```
 
 Dependency graph tools:
@@ -189,9 +198,10 @@ getFullGraph
 Future tools should prefer flexible typed query schemas over one-off tools for
 every question variant. For example, a future graph query tool may accept
 validated filters such as direction, max depth, protocols, tiers, owner domains,
-and whether only propagating edges should be followed. Future OpenSearch tools
-should similarly accept source types, time ranges, system IDs, severity/status,
-tags, and limits, while backend code owns the OpenSearch DSL.
+and whether only propagating edges should be followed. The current uploaded-
+evidence OpenSearch path accepts validated scope, system, source, metadata, and
+limit parameters behind `searchUploadedEvidence`. Future OpenSearch source
+families should likewise use typed filters while backend code owns the DSL.
 
 Memory tools:
 
@@ -207,6 +217,12 @@ memory coordinator validates proposals before any session state write.
 `proposeLongTermMemory` creates governed memory proposals that must pass backend
 validation and review/pipeline processing before becoming trusted recall
 context.
+
+Memory recall does not pass through OpenSearch. The agent may call
+`recallLongTermMemory`, `searchUploadedEvidence`, both, or neither according to
+the evidence plan. A completed chat response proves only that the chosen path
+completed; confirm OpenSearch use from the evidence tool trace and returned
+retrieval diagnostics.
 
 Graph chat remains read-only for Neo4j dependency data.
 

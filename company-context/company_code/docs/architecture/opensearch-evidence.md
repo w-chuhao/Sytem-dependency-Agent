@@ -1,16 +1,42 @@
 # OpenSearch Evidence Layer
 
 
-OpenSearch should be introduced when the platform needs large-scale text search,
-hybrid keyword/vector retrieval, strong metadata filtering, aggregations, or
-log-style search over operational evidence. It is a search database/service, not
-just a library and not a text-to-SQL engine.
+OpenSearch is implemented for uploaded-document evidence search. It performs
+BM25 and filtered vector candidate retrieval over active child chunks; backend
+code fuses the ranks and rechecks scope, lifecycle, filters, citation text, and
+parent context in Postgres. It is a search database/service, not the system of
+record and not a text-to-SQL engine.
+
+OpenSearch is also the intended long-term operational evidence layer. The
+current slice indexes uploaded evidence only. Incidents, tickets, alerts, logs,
+investigation summaries, and optional memory projections remain roadmap work.
+The Postgres hybrid path is the supported fallback.
+
+## Current uploaded-evidence flow
+
+```text
+confirmed upload
+  -> extraction, child chunks, embeddings, parent passages in Postgres
+  -> active child projection in evidence-chunks-v1
+
+question
+  -> BM25 candidates + filtered Faiss HNSW vector candidates
+  -> backend reciprocal-rank fusion
+  -> Postgres authorization, lifecycle, filter, text, and citation recheck
+  -> cited children plus bounded parent context
+```
+
+New completed ingestion jobs project automatically. Existing active chunks use
+the idempotent OpenSearch backfill, or a clean reingestion can populate a fresh
+index name. `EVIDENCE_SEARCH_BACKEND` changes retrieval selection only; it does
+not move authoritative records away from Postgres. OpenSearch request failures
+fall back to Postgres search.
 
 ## Future operational-data flow
 
-This is a roadmap design, not a current implementation. OpenSearch is the fast,
-detailed search layer for high-volume operational data; it is not long-term
-memory and it does not replace Postgres or Neo4j.
+The following is a roadmap expansion beyond the current uploaded-evidence
+index. OpenSearch can become the fast, detailed search layer for high-volume
+operational data; it is not long-term memory and does not replace Postgres or Neo4j.
 
 ```text
 Kubernetes and applications

@@ -173,12 +173,23 @@ class FakePipelineRepository:
         self.failed.append((job_id, message))
 
 
+class FakeEvidenceRepository:
+    """Keep pipeline evaluation offline, including automatic evidence linking."""
+
+    def promotion_for_memory_job(self, job_id, scope_id):
+        return None
+
+    def insert_memory_evidence_links(self, links):
+        assert links == []
+
+
 def build_service(rag_verifier=None):
     """Build service."""
     service = IngestionPipelineService(
         FakePipelineRepository(),
         FakeMemoryService(),
         rag_verifier or FakeRagVerifier(),
+        evidence_repository=FakeEvidenceRepository(),
     )
     service.settings = FakeSettings()
     return service

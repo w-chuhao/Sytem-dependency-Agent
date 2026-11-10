@@ -1,6 +1,6 @@
 # Conversational retrieval and evidence sufficiency (V5)
 
-Implemented in the company source candidate as evidence R33. Company deployment and live-model quality
+Implemented in the local backend. Company deployment and live-model quality
 have not been validated by the offline tests.
 
 ## Follow-up retrieval
@@ -67,7 +67,7 @@ Clients that omit coverage retain the existing verifier path and are explicitly
 marked `not_provided`; they are not marked sufficient. Malformed assessments
 are treated as incomplete coverage. These provenance checks do not prove
 semantic entailment: the answer verifier remains responsible for checking the
-answer against the evidence. Claim-level grounding remains V6 work.
+answer against the evidence. Claim-level grounding is only a [V6 suggestion](claim-grounding.md); it is not implemented.
 
 ## Verification
 
@@ -77,3 +77,19 @@ failed/empty lookups, incorrect provenance, forbidden actions, duplicate
 prevention, and both local and global budgets. Tests use scripted model
 responses without external services. Evaluate real follow-ups and multi-part
 questions against the deployed models before claiming a quality improvement.
+
+## Question-specific answer presentation
+
+Writer and verifier prompts agree on the requested layout. Outage-impact answers
+present supported potential impact, relevant cited historical context when
+retrieved, then recovery/check suggestions in the final answer paragraph.
+Next-step/troubleshooting/recovery requests lead with actions in answer.
+Missing relevant historical support is disclosed; only justified evidence-gathering
+checks are suggested in that case. Every non-simple investigation/explanatory answer also requests aiExplanation:
+evidence-based rationale, implications, context or limitations without duplicating
+the main answer. It may include supported advice but is not limited to it. Only
+simple fact/count/system/direct-dependency lookups leave it empty. The UI labels
+this section AI explanation; requested actions remain directly in answer. Plain lookups/counts stay concise.
+This is conditional prompt guidance, not a new schema or code format validator.
+No new tests were added/run for this prompt-only update at the user's request;
+live output still needs checking against retrieved evidence and verifier revisions.

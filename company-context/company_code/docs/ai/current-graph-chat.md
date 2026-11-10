@@ -4,8 +4,8 @@ This document is the detailed AI, tool-use, and memory reference for the
 system dependency platform. Use it when changing graph chat, LangGraph workflow
 behavior, tool safety, structured evidence, verifier behavior, or memory.
 
-For the current end-to-end request flow, see `structure.md`. For future
-OpenSearch evidence architecture, see
+For the current end-to-end request flow, see `structure.md`. For current
+OpenSearch evidence architecture and its future expansion, see
 `docs/architecture/opensearch-evidence.md`. If OpenSearch is unavailable, use
 `docs/rag-plan-b-without-opensearch.md` for the Postgres/pgvector, Loki, and
 Prometheus fallback design. For durable repo rules, see `AGENTS.md`.
@@ -13,18 +13,23 @@ Prometheus fallback design. For durable repo rules, see `AGENTS.md`.
 ## Current AI Graph Chat
 
 The current graph chat is a bounded investigation workflow backed by separate
-AI-agent, reasoning, and verifier model roles, LangGraph, LangChain
-`StructuredTool` wrappers, Neo4j graph services, Postgres
+AI agent, reasoning, and verifier model roles,
+LangGraph, LangChain `StructuredTool` wrappers, Neo4j graph services, Postgres
 session and shared long-term memory, answer verification, and frontend-ready structured
 references.
+
+The tool-using agent selects evidence sources per request. OpenSearch is entered
+through `searchUploadedEvidence`; `recallLongTermMemory` remains a separate
+Postgres/pgvector path, and graph resolution remains in Neo4j. A successful
+chat response or memory-recall log is not evidence that OpenSearch ran.
 
 Current implementation:
 
 ```text
 backend/app/services/graph_chat/chat_service.py
--> backend/app/services/ai_agent/graph_chat_workflow.py
--> backend/app/services/ai_agent/tool_providers.py
--> backend/app/services/ai_agent/session_memory_tool_provider.py
+-> backend/app/services/ai_agent/langgraph_workflow/
+-> backend/app/services/ai_agent/tools/
+-> backend/app/services/ai_model/ai_clients.py
 ```
 
 The compiled LangGraph workflow uses these staged nodes:
@@ -46,25 +51,101 @@ Unsafe or unsupported states route to:
 unsupported
 ```
 
-`AI_AGENT` chooses only registered tools and produces a grounded draft.
-`AI_MODEL_NAME` receives no tools and writes the final answer, which
-`AI_VERIFIER_MODEL` approves, revises, or sends back for more evidence. The
-browser and models do not run database queries directly; backend services own
-query construction and execution.
+`AI_AGENT` is the model-name setting for the OpenAI-compatible tool
+orchestrator. It can request only registered tools and produces a structured
+answer draft. `AI_MODEL_NAME` receives the draft and collected evidence but no
+tools, then writes the final answer. `AI_VERIFIER_MODEL` receives that answer,
+the explanation, authoritative tool trace, graph data, and historical memory.
+It can approve, revise, or request specific additional evidence.
 
-Successful investigations preserve the established frontend presentation.
-`answer` is the detailed narrative rendered below the UI's existing Summary
-label, while authoritative structured `data` is rendered separately as
-Results. `aiExplanation` contains Impact Analysis Summary, Key Observations,
-and Recommended Next Steps. `AI_AGENT` improves tool selection and prepares a
-complete evidence brief; it does not redefine the final voice or layout. The
-writer receives full recalled-memory records and up to ten representative
-graph items. Report claims retain returned citations; memories are named and
-explicitly labeled as historical advisory context. The verifier checks both
-the summary and explanation and may revise either.
-Incident and impact investigations also request a focused uploaded-evidence
-search when available, so relevant internal reports can be summarized rather
-than silently omitted.
+For successful investigations, the staged pipeline adapts presentation depth
+to the request. Simple answers render directly without a forced section heading.
+Detailed `answer` content is rendered as Overview, authoritative structured
+`data` is rendered as Systems or affected relationships when available, and
+`aiExplanation` contains grounded Recommendations. Verifier status remains
+backend metadata and is not displayed in the browser chat. `AI_AGENT` improves tool selection
+and prepares a complete evidence brief; it does not redefine the final voice
+or layout. The writer receives full recalled-memory records and up to ten
+representative graph items. Report claims retain returned citations; recalled
+memories are named and explicitly labeled as historical advisory context. The
+verifier checks both the summary and explanation and may revise either.
+
+The route classifier model owns confident normal routing decisions. Backend
+pattern matching remains as a fallback for low-confidence or failed
+classification, while destructive-write blocking, memory semantics, session
+resolution follow-ups, tool validation, and query construction remain
+backend-controlled safety boundaries.
+The agent chooses sources according to the facts requested and the tools'
+capabilities. Document retrieval, memory recall and graph traversal are not
+inserted automatically based on question keywords. The verifier receives the
+available tool schemas and successful evidence, and can request another lookup
+when an answer is incomplete or concludes too broadly that information is absent.
+
+The workflow permits at most ten tool executions and three reasoning/verifier
+passes. Agent, reasoning, verifier, malformed-output, or budget failures use
+the deterministic direct graph-tool fallback when it can answer safely.
+
+The browser and models do not run database queries directly. The frontend calls
+FastAPI, `AI_AGENT` chooses from approved tools, and backend services own query
+construction and execution.
+
+## Structured data capabilities
+
+`describeDataCapabilities` exposes approved dataset fields, types, filter
+operators and source limitations. Its operational field descriptions come from
+the same catalog used to validate queries. Discovery metadata is kept in the
+tool trace but is not factual evidence or the primary UI result.
+
+`queryOperationalData` supports `evidence_sources`, `ingestion_jobs`, `events`
+and `metrics`. These are uploaded evidence metadata, ingestion jobs, extracted
+events and uploaded metric samples; they are not live monitoring integrations.
+The agent may choose this tool directly and combine its results with graph,
+document or memory tools using returned stable identifiers.
+
+Example arguments for counting all failed jobs by stage:
+
+```json
+{
+  "dataset": "ingestion_jobs",
+  "filters": [{"field": "status", "operator": "equals", "value": "failed"}],
+  "aggregation": {"operation": "count", "groupBy": ["stage"]},
+  "orderBy": [{"field": "value", "direction": "desc"}],
+  "limit": 25
+}
+```
+
+Filters are ANDed; `in` matches any supplied value. Supported operators depend
+on field type: `equals`, `in`, literal `contains`, `gte`, `lte` and `is_null`.
+Record queries accept `select`, `orderBy`, `limit` and `offset`. Aggregation
+supports record counts and numeric sum/average/min/max, with up to three grouping
+fields. Numeric metric aggregates require grouping or equality constraints on
+both metric name and unit, preventing accidental combinations of unlike measures.
+
+Backend validation rejects unknown fields, raw query text, scope overrides and
+unsupported operations. Repositories own SQL expressions and bind filter values.
+Reads use a read-only transaction, a five-second statement timeout and UTC for
+timestamps without explicit offsets. Deleted sources are excluded; event/metric
+content requires an active source. Aggregation runs over all matches before
+pagination. Results include applied arguments, scope, columns, `hasMore` and
+`nextOffset`; page counts must not be presented as total counts. Limits are 100
+rows per page and offset 10,000. Pages reflect current data, not a shared snapshot.
+
+`getEvidenceContext` expands a chunk already retrieved in the current run with
+up to two neighboring chunks on each side. The repository rechecks team scope
+and active source status and keeps the window within one source. Each passage
+retains its chunk/source IDs and citation; text over 8,000 characters is explicitly
+marked truncated. No matching passage and an execution failure remain distinct.
+
+Unsupported query fields return a validation error that the agent may correct
+within the existing tool budget. Unknown tools and prohibited execution modes
+remain blocked. The model cannot add datasets, arbitrary joins, query expressions
+or new ingestion sources at runtime. Missing capabilities should be reported as
+such, without claiming that the underlying databases contain no answer.
+
+Offline regression cases cover document-only and graph-only answers, capability
+discovery plus aggregation, graph IDs feeding event queries, and verifier-driven
+recovery from a premature graph-only conclusion. These use scripted models;
+live model selection quality must be evaluated separately.
 
 ## Historical Memory Verification
 

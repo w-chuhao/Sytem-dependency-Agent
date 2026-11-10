@@ -1,0 +1,5 @@
+source_node_name,source_node_type,target_node_name,target_node_type,protocol,propagate
+System A,Internal,System B,,PostgreSQL,TRUE
+System B,Internal,System C,Internal,HTTPS,TRUE
+System D,External,System B,,OIDC,FALSE
+System E,Internal,,,,

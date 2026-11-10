@@ -12,4 +12,6 @@ For future architecture direction, see [docs/future-architecture.md](docs/future
 | CSV Import Flow | [docs/app/csv-import-flow.md](docs/app/csv-import-flow.md) |
 | Graph Chat Flow | [docs/app/graph-chat-flow.md](docs/app/graph-chat-flow.md) |
 | Memory Flow | [docs/app/memory-flow.md](docs/app/memory-flow.md) |
+| OpenSearch Evidence Search | [docs/app/opensearch-trial.md](docs/app/opensearch-trial.md) |
+| Parent/Child Evidence Context | [docs/app/parent-child-chunks.md](docs/app/parent-child-chunks.md) |
 | Chat-Ops Adapter Flow | [docs/architecture/chat-ops.md](docs/architecture/chat-ops.md) |

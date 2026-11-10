@@ -1,5 +1,87 @@
 # Current company code reference
 
+## November 6: explanation for non-simple investigations
+
+R38 requests evidence-based aiExplanation for non-simple investigation/explanatory
+answers, beyond recommendations; simple lookups keep it empty. Requested recovery
+steps remain in answer. UI heading is AI explanation. Local/company prompts and
+V5 docs synchronized, preserving company-specific context/provider behavior.
+No V6, new validator or tests; syntax, local TypeScript and package checks passed.
+Live compliance/deployment unverified. R38 carries R37 prompts plus the UI label.
+
+
+## November 6: question-specific answer-layout prompts
+
+Evidence R37 aligns the tool-agent brief, writer and verifier instructions for
+outage-impact and next-step/recovery questions. Requested actions remain in answer;
+ordinary lookups stay concise. Only the two prompt constants files change.
+No universal schema/validator or V6 behavior added. Local/company sources and V5
+documentation are synchronized. No new tests or test runs, per user instruction;
+syntax/provider/package checks passed. Live output/deployment remains unverified.
+
+
+## Latest Markdown-only delivery — R6
+
+The earlier R4 archive was stale relative to the current rollback/template docs.
+R6 now includes its 104 original Markdown destinations at current source bytes,
+plus the three related R36 additions. All 14 R36 Markdown updates and the R5
+configuration explanations are present. Code remains V5; V6 is suggestion-only.
+R6 supersedes R4 for Markdown delivery; R5 environment templates and evidence
+R36 runtime rollback remain separate. See [the ledger](../transfers/versions.md#company_handover_md_r6_2026-11-06).
+
+
+## November 6: V5 restored; V6 is a suggestion
+
+The current company candidate has no V6 runtime implementation. All seven V5
+production files match the separately prepared R35 V5 baseline after line-ending
+normalization, including the historical-incident prompt amendment. The earlier
+answer verifier, company provider clients, JSON handling and semantic session
+context remain. Minimal env examples and unrelated handbook/CSV/interview work
+are preserved. R34 is withdrawn; R36 is the focused rollback handoff, not proof
+of live deployment. See the ledger and current operator rollback instructions.
+
+
+## November 6 minimal-template follow-up
+
+Current company setup examples and handbook copies are synchronized to handover
+R5, using actual Compose/generated/default ownership and the user's reported
+model routes/non-default limits. This changes examples and explanation only;
+private settings, runtime source and prior archives remain unchanged. R4 remains
+the other Markdown handover; the cancelled R3/V5-R35 delivery is not reinstated.
+See [R5 provenance](../transfers/versions.md#company_handover_env_examples_r5_2026-11-06).
+
+
+## November 6 delivery correction: Markdown only
+
+The user confirmed V5 was already moved over and requested only .md changes.
+The combined R3/V5-R35 handoff is cancelled for this request. Use
+[Markdown-only R4](../transfers/company_handover_md_r4_2026-11-06/README.md)
+([ZIP](../transfers/company_handover_md_r4_2026-11-06.zip)) instead. It excludes
+application code, CSV, settings/templates, interview and RAG V6 material. No
+rebuild is needed. Snapshot code is unchanged; the existing documentation sync
+is retained. V5 transfer is user-reported; its exact artifact, prompt amendment
+and live deployment are not verified. R4 sending/installation remain unconfirmed.
+
+
+## November 6 portable handbook and V5-only handoff
+
+The snapshot-bundled handover is refreshed, superseding the older-copy warning
+in the historical audit below. All 110 destination documentation/sample files
+match the R3 handoff, including six previously missing app guides, seven new
+handbook/sample paths, portable source links and the name-only CSV sample.
+Interview material and RAG V6 sections are excluded from this delivery.
+
+Evidence R35 packages the complete seven-file V5/R33 overlay plus the later
+historical-incident prompt amendment, using verified pre-V6 source for the six
+files that then contained V6. At that preparation date the main snapshot still
+retained V6; the November 6 rollback now restores those files to V5. constants.py
+and its later V5 prompt amendment remain shared exactly. This intentional baseline distinction is recorded in the
+[ledger](../transfers/versions.md#company_handover_r3_v5_r35_2026-11-06).
+118 focused tests passed in an isolated pre-V6 company checkout. Other reviewed
+runtime differences were company adaptations or excluded V6 work. No live
+checkout was available and no sending/deployment is established.
+
+
 ## November 4 evidence R33 candidate
 
 The snapshot now merges V5 into seven production files over its November 3

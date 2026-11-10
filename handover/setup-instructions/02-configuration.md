@@ -30,62 +30,50 @@ Compose maps the Neo4j password into graph/app consumers and the OpenSearch init
 The company application uses:
 
 ```dotenv
-POSTGRES_USER=postgres
-POSTGRES_DB=postgres
 POSTGRES_PASSWORD=REPLACE_WITH_THE_PRIVATE_STORED_POSTGRES_PASSWORD
 ```
 
-The service listens on 5434. The retained volume is PostgreSQL 18. Its entrypoint reuses that cluster instead of initializing another one. Root `.env` and this SQL env file have separate purposes; defining a password in one does not necessarily populate the other.
+Compose supplies `POSTGRES_USER=postgres`, `POSTGRES_DB=postgres` and port 5434;
+only the private password needs to be in this file. The service listens on 5434. The retained volume is PostgreSQL 18. Its entrypoint reuses that cluster instead of initializing another one. Root `.env` and this SQL env file have separate purposes; defining a password in one does not necessarily populate the other.
 
-## 4. Configure database connections and company AI in `backend/.env`
+## 4. Configure company backend inputs
 
-Use the company settings/client pair and the current approved gateway. Representative field layout:
+Use [the minimal backend example](../environment-examples/backend/.env.example).
+It contains the Postgres DSN, shared main/verifier/embedding gateway, separate
+tool-agent gateway, embedding model/dimensions and the user's chosen non-default
+limits. Keep existing approved keys, model routes and budgets when copying code.
+The examples retain `kimi-k2-6`, `deepseek-v4-flash`, `qwen3-5-122b` and
+`qwen3-embedding-4b` exactly as reported; confirm routes only when configuring a
+different environment. Writer/verifier token budgets remain 16,384, request
+timeout 120 seconds, memory source limit 120,000 characters and candidate pool 40.
 
-```dotenv
-NEO4J_URI=bolt://127.0.0.1:7687
-NEO4J_USER=neo4j
-NEO4J_PASSWORD=REPLACE_WITH_PRIVATE_STORED_NEO4J_PASSWORD
-POSTGRES_DSN=postgresql://postgres:URL_ENCODED_PRIVATE_PASSWORD@127.0.0.1:5434/postgres
-AI_MODEL_API_KEY=REPLACE_PRIVATELY
-AI_MODEL_BASE_URL=https://APPROVED_COMPANY_GATEWAY/v1
-AI_MODEL_NAME=APPROVED_MAIN_MODEL_ID
-AI_VERIFIER_MODEL=APPROVED_VERIFIER_MODEL_ID
-AI_AGENT=APPROVED_TOOL_AGENT_MODEL_ID
-AI_AGENT_API_KEY=REPLACE_PRIVATELY
-AI_AGENT_BASE_URL=https://APPROVED_AGENT_GATEWAY/v1
-AI_REQUEST_TIMEOUT_SECONDS=90
-AI_MODEL_MAX_OUTPUT_TOKENS=4096
-AI_VERIFIER_MAX_OUTPUT_TOKENS=4096
-AI_EMBEDDING_MODEL=Qwen/Qwen3-Embedding-4B
-AI_EMBEDDING_DIMENSIONS=2560
-EVIDENCE_SEARCH_BACKEND=postgres
-OPENSEARCH_EVIDENCE_INDEX=evidence-chunks-v1
-OPENSEARCH_MEMORY_INDEX=memory-chunks-v1
-EVIDENCE_CHUNK_TOKEN_TARGET=150
-EVIDENCE_CHUNK_TOKEN_OVERLAP=20
-```
+URL-encode DSN passwords and match the retained Postgres role/database. The model
+API key/base URL also serve embeddings; confirm that the selected route returns
+2560 values matching existing Postgres and search vectors. Do not change model
+identity or dimensions merely to match a generic template.
 
-These are placeholders, not live gateway addresses/model assignments. Preserve existing main/verifier roles; dated logs showed DeepSeek main and Qwen verifier. Confirm the tool agent route's exact approved spelling. The company client uses the configured compatible gateway for embeddings; check that it supports the Qwen route and returns exactly 2560 values. Do not infer embeddings from a successful text-model request.
+The main company Compose file supplies Neo4j and OpenSearch connection values
+from its explicit environment entries and private root inputs. Generated Docling
+configuration comes from the runtime file described below. They do not need to
+be repeated in `backend/.env`. Backend and both workers share the same files.
+For direct host Python runs without Compose, supply those service connections
+separately; this template targets the company Compose setup.
 
-URL-encode special characters in a DSN password. Do not print a DSN or pass it in an incident screenshot. Initialization and migration commands in later chapters select the same `postgres` database; if the live deployment intentionally uses another database/role, adapt all consumers and commands together.
+OpenSearch is selected in the example because it is the user's current setup.
+For a genuinely new environment, configure and verify its server/CA/projections
+before choosing that backend. A baseline or rollback can deliberately use
+`EVIDENCE_SEARCH_BACKEND=postgres`; do not change a working OpenSearch deployment
+because an older example used that baseline.
 
-Company Compose overrides some backend env values, including Neo4j settings and OpenSearch connection credentials/CA path. OpenSearch configuration leaves search-backend selection in `backend/.env`; start with `postgres` while establishing the baseline, populate/verify projections, then switch to `opensearch` or `auto`. The memory worker receives the same search settings and CA mount.
+Other omitted fields use code defaults. See [which values are supplied where](../environment-examples/README.md).
 
 ### Keep optional search ranking settings off for the baseline
 
-Leave experiments at their defaults while establishing acceptance:
-
-```dotenv
-EVIDENCE_RANKING_METHOD=legacy
-EVIDENCE_EXACT_MATCH_BOOST_ENABLED=false
-EVIDENCE_RERANKER_ENABLED=false
-EVIDENCE_RERANKER_URL=
-EVIDENCE_RERANKER_API_KEY=
-EVIDENCE_RERANKER_MODEL=
-EVIDENCE_RERANKER_CANDIDATE_LIMIT=40
-EVIDENCE_RERANKER_MAX_CHARS=4000
-EVIDENCE_RERANKER_TIMEOUT_SECONDS=3
-```
+These settings need no lines in your private file while disabled. The code
+defaults to `EVIDENCE_RANKING_METHOD=legacy`,
+`EVIDENCE_EXACT_MATCH_BOOST_ENABLED=false` and `EVIDENCE_RERANKER_ENABLED=false`.
+Add an override only when deliberately testing that experiment; configure a
+reranker endpoint/key/model only when enabling a reranker.
 
 The ranking-method switch is Postgres-only; OpenSearch already uses RRF.
 An enabled reranker needs a separately approved endpoint matching the adapter

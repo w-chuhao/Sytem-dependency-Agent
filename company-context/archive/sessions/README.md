@@ -1,6 +1,42 @@
 # Company session history
 
-Latest prepared code handoff: [November 4 V5 / evidence R33](current-session-2026-11-04.md).
+Latest Markdown-only handoff: [November 6 R6 refresh](current-session-2026-11-06.md#later-follow-up-refresh-the-markdown-only-handoff-with-rollback-docs).
+Includes all current withdrawal/suggestion-only and configuration explanations;
+107 destination Markdown files match the company candidate. R4 superseded for
+Markdown delivery; R5 templates and R36 code rollback remain separate. Prepared,
+not confirmed sent/installed. No rebuild for copying Markdown alone.
+
+
+Latest decision: [November 6 V6 withdrawn / R36 V5 restore](current-session-2026-11-06.md#later-decision-withdraw-v6-implementation-and-restore-v5).
+Both source trees restored to V5; V6 is a suggestion only. Runtime, docs and
+snapshot agree; R34 artifacts retired. R36 prepared with replacement/deletion
+instructions. Backend/frontend checks passed; sending/live rollback unverified.
+Earlier prepared-delivery summaries below describe their historical scope.
+
+
+Latest template follow-up: [November 6 minimal examples R5](current-session-2026-11-06.md#later-request-minimal-environment-examples-across-the-repository).
+17 maintained examples simplified against actual consumers; user-reported model
+routes and budgets preserved. R5 carries examples/explanation only; R4 remains
+valid for other Markdown. Private env/runtime code unchanged; no restart or
+backfill. Sending/installation unconfirmed.
+
+
+Latest scope correction: [November 6 Markdown-only R4](current-session-2026-11-06.md#later-user-correction-v5-already-moved-markdown-only).
+V5 already copied per user; combined R3/V5 delivery cancelled. Use the R4 Markdown-only ZIP.
+
+Latest prepared delivery: [November 6 handbook R3 and V5-only R35](current-session-2026-11-06.md).
+Full handbook and supporting docs synchronized; V5 included at explicit user request.
+Interview and RAG V6 excluded. 118 focused pre-V6 company tests passed. Main
+snapshot retains V6; delivery and live deployment remain unconfirmed.
+
+Latest prepared code handoff: [November 5 V6 / evidence R34](current-session-2026-11-05.md).
+Strict claim grounding, response feedback and a separate investigation evaluator
+are synchronized into the company candidate and narrow R34 files. Local/company
+backend and frontend checks passed. Sending, migration execution, deployment and
+live quality remain unverified. R33 prerequisites and its pending artifacts remain.
+
+
+Previous prepared code handoff: [November 4 V5 / evidence R33](current-session-2026-11-04.md).
 The company snapshot and seven-file ZIP are synchronized; 156 offline tests
 passed. Sending, Coder installation and live quality remain unverified. Earlier
 delivery reports below retain their original status.

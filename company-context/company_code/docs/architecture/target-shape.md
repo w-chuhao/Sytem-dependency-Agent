@@ -7,7 +7,11 @@ React frontend
       -> Graph data layer
       -> Observability query layer
       -> Detection and incident layer
-      -> AI orchestration layer
+      -> LangGraph AI orchestration layer
+           -> incident supervisor
+           -> bounded specialist nodes/subgraphs
+           -> reasoning and verification
+           -> human-approved remediation proposals
       -> Memory and audit layer
 
 Kubernetes and other runtime systems
@@ -17,7 +21,13 @@ Kubernetes and other runtime systems
 Logs, metrics, events, traces
   -> Telemetry collectors
   -> Observability stores
-  -> Detection and incident layer
+  -> Deterministic detection and incident layer
+  -> LangGraph investigation only for abnormal or requested cases
+
+Uploaded and imported documents
+  -> Native parser or backend-owned Docling conversion
+  -> Bronze/Silver/Gold ingestion and enrichment
+  -> current OpenSearch evidence index with Postgres/pgvector fallback
 
 Postgres and pgvector
   -> Session memory, user preferences, long-term memories, audit records
@@ -31,3 +41,8 @@ OpenSearch
   -> Optional rebuildable search/vector projections of selected long-term memories
   -> Hybrid keyword/vector retrieval, filtering, and aggregations
 ```
+
+This is a roadmap target. The current application implements uploaded-document
+conversion and OpenSearch evidence retrieval, while the multi-agent
+investigation, broader operational-source indexing, remote Docling service, and
+live MELT data plane remain future work.

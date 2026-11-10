@@ -1,5 +1,17 @@
 # Coder environment and safe operations
 
+## Minimal configuration ownership
+
+The maintained examples separate root Compose password/project inputs,
+backend gateway/DSN choices, SQL password and optional public frontend API base.
+Main company Compose supplies backend/worker Neo4j/OpenSearch connections and
+loads manager-owned Docling runtime configuration after backend/.env. Do not
+repeat those values merely because an older broad template did. The standalone
+root postgres.env example belongs to docker-compose.database.yml, not the main
+company deployment. [Examples and destinations](../../handover/environment-examples/README.md).
+No live configuration or service was changed during this template cleanup.
+
+
 ## November 3 CI runner feasibility checks
 
 The user reported `/usr/bin/podman` at version 4.9.3, Node at

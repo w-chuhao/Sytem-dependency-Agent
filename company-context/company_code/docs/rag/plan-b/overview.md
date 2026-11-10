@@ -1,7 +1,8 @@
 # Overview
 
-This document describes a fallback RAG and incident-investigation architecture
-if OpenSearch is not approved, not available, or not worth operating yet. It is
+This document describes the fallback RAG and incident-investigation architecture
+when the current OpenSearch evidence service is unavailable, or for future source
+families that are not yet indexed there. It is
 a roadmap design, not a claim that all components exist in the current codebase.
 
 The goal is to preserve the important capabilities:
@@ -11,7 +12,7 @@ The goal is to preserve the important capabilities:
 - logs and metrics evidence for root-cause analysis
 - typed AI tools with backend-owned queries
 - citations and evidence references
-- a path to add OpenSearch later without rewriting the agent
+- a backend-neutral boundary already used to select OpenSearch or Postgres
 
 ## Summary Recommendation
 
@@ -46,8 +47,8 @@ LangGraph
   typed investigation workflow and evidence ranking
 ```
 
-This is a valid architecture for the current project scale. It is simpler than
-operating OpenSearch and avoids duplicating memory into another search system.
+This remains a valid outage and rollback architecture. It also keeps durable
+memory in Postgres instead of duplicating memory into another search system.
 The tradeoff is that Postgres should not become the long-term raw-log store or
 large-scale document search engine.
 

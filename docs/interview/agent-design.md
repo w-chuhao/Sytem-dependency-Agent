@@ -137,6 +137,84 @@ return StructuredTool.from_function(function, **kwargs)
 
 The model selects a capability and its arguments. Services and repositories own the database operation. A typed schema checks input shape; the execution guard and domain services enforce which operations and values are permitted.
 
+### Shared state, Pydantic validation, and routing: three different jobs
+
+Think of the investigation as several workers updating the same investigation
+folder. The folder contains the question, collected evidence, source references,
+tool history, draft answer, reviewer feedback, and remaining execution budget.
+Each node reads what it needs and returns updates for the next stage.
+
+In the current implementation, these responsibilities are separate:
+
+| Mechanism | Intuitive role | Implementation responsibility |
+| --- | --- | --- |
+| Python `TypedDict` | Describes how the shared folder is organised | `AgentState` declares the expected state fields and types for static checking; it does not validate values at runtime. |
+| Pydantic `BaseModel` | Checks forms submitted at defined boundaries | API request models, tool argument schemas, and `AgentFinalAnswer` validate data when it is parsed or instantiated through those models. |
+| Conditional routing functions | Decide who works on the folder next | Read state values and execution limits, then select a transition registered in LangGraph. |
+
+The shared state itself is **not a Pydantic model**. Both `AgentState` and
+`AgentFinalAnswer` are defined in
+[workflow_state.py](../../backend/app/services/ai_agent/workflow_state.py),
+but only the latter inherits from Pydantic's `BaseModel`.
+The workflow is constructed with `StateGraph(AgentState)`.
+
+Pydantic is primarily a data modelling and runtime validation library here.
+For example, the document-search tool declares the following fields in
+[SearchEvidenceArgs](../../backend/app/services/ai_agent/tools/evidence_search.py)
+(other fields omitted):
+
+```python
+class SearchEvidenceArgs(BaseModel):
+    query: str = Field(min_length=1, max_length=2000)
+    systemIds: list[str] = Field(default_factory=list)
+    limit: int = Field(default=5, ge=1, le=10)
+```
+
+This requires a nonempty query, declares a list of string system IDs, and
+restricts the result limit to 1-10. Depending on the field and configuration,
+Pydantic can also convert compatible inputs, such as `"5"` into integer `5`.
+It checks structure and declared constraints, not factual correctness: a
+well-formed system ID can still be unknown, and a valid query can still be
+irrelevant. Backend guards and services enforce domain rules and scope;
+evidence checks assess whether results support the answer. A schema also does
+not automatically validate every dictionary passed between nodes.
+
+Routing is a separate step. The model proposes an action, node code updates the
+state, and Python routing functions inspect it. For example:
+
+```text
+agent status = tool_call
+    -> tools validate and execute the requested operation
+    -> return to the agent to assess the observation, if limits permit
+
+agent status = answer_draft
+    -> reasoning writes the answer
+    -> verifier checks eligible answers
+
+verifier requests more evidence, with execution and review budget remaining
+    -> return to the agent
+
+approved or revised answer
+    -> completion path
+```
+
+These are simplified transitions; guards and grounding checks can finish or
+reject a run through other registered paths. Neither the state schema nor
+Pydantic independently chooses the next node. The actual transitions are in
+[edges.py](../../backend/app/services/ai_agent/langgraph_workflow/edges.py).
+
+Interview-ready explanation:
+
+> The nodes share an investigation state containing the question, evidence,
+> tool history, draft answer, and review results. Each node updates that state,
+> and conditional routing functions inspect it to decide the next step. I use
+> TypedDict to describe the shared state and Pydantic to define and validate
+> structured API payloads, tool arguments, and the final-answer model. For
+> example, Pydantic checks that a document-search request has a nonempty query
+> and a result limit within the allowed range, while backend services enforce
+> domain rules. The shared state carries the context, validation checks the
+> submitted data, and routing controls the workflow.
+
 ### 2. Create nodes and connect the investigation workflow
 
 Source: [backend/app/services/ai_agent/langgraph_workflow/workflow.py](../../backend/app/services/ai_agent/langgraph_workflow/workflow.py). Excerpt from the surrounding class or function.
@@ -195,6 +273,92 @@ return workflow.compile()
 The agent can request `tools`, pass an answer draft to `reasoning`, or stop safely. Tools normally loop back to the agent so it can observe results and choose the next action. The reasoning node writes the answer; the verifier can request another evidence pass. The routing label `finalize` first maps to `normalize_evidence`, which prepares evidence before the actual `finalize` node. `END` terminates execution, and `compile()` produces the runnable workflow.
 
 These edges represent **workflow transitions**, separate from the Neo4j `AFFECTS` relationships that represent service dependencies.
+
+### How the AI agent, structured output, conditional edges, and loops fit together
+
+**The AI agent is itself a node.** More precisely, `ai_agent` is a Python
+handler that calls the configured `AI_AGENT` model, such as Kimi. A node is a
+unit of work, not necessarily a model: `tools` executes backend functions,
+while `reasoning` and `verifier` call their separately configured model roles.
+
+The agent receives the question, investigation context, evidence, and available
+tool descriptions and argument schemas. It returns structured output using an
+expected action format. The format defines the structure; the model chooses
+the action and values. For example, after resolving the system reference:
+
+```json
+{
+  "type": "tool_call",
+  "tool": "listAffectedSystems",
+  "args": {"systemId": "SYS-A"},
+  "reason": "Find the systems potentially affected by this failure."
+}
+```
+
+The [agent node](../../backend/app/services/ai_agent/langgraph_workflow/nodes.py)
+parses the model response, stores it in `nextAction`, and sets
+`status = "tool_call"`. It then returns. The conditional-edge function reads
+that status and returns `"tools"`. For an accepted answer draft, the node sets
+`status = "answer_draft"`, and the edge routes to `reasoning`. Backend
+evidence-sufficiency checks can schedule another lookup before allowing that
+draft to reach the writer. Malformed or unsupported output is not permission
+to execute an arbitrary action.
+
+**The conditional edge does not call Kimi in this implementation.** The model
+makes the semantic decision inside the node; the edge maps the resulting state
+to an allowed next node. AI therefore influences the path, while Python owns
+the permitted transitions, tool validation, and stopping limits. A model could
+be called inside a routing function, but that would be a different design.
+Here, asking another model to choose `tools` versus `reasoning` would usually
+repeat the decision already expressed by the agent's structured output. A
+separate model-powered routing node can be useful when another semantic
+classification is needed, while keeping its call visible in the workflow.
+
+The `tools` node looks up the requested name in `tool_map`, applies execution
+guards, and invokes the registered LangChain `StructuredTool` with
+`tool.invoke(args)`. The tool validates its argument schema and delegates to
+backend services and repositories. The model requests the operation; backend
+code executes it and records the result. See the tool execution walkthrough
+below for the implementation.
+
+**The investigation loop runs between nodes, not inside one long-running
+agent node.** Each node completes and returns state before LangGraph follows
+the next edge:
+
+```text
+ai_agent -> tools -> ai_agent -> tools -> ai_agent
+                                            |
+                                  accepted draft ready
+                                            v
+                                        reasoning
+                                            |
+                                            v
+                                         verifier
+                         more evidence /           \ approved or revised
+                                     v             v
+                                  ai_agent    normalize_evidence
+                                                   |
+                                                   v
+                                                finalize -> END
+```
+
+At the phase level, the workflow keeps investigating before moving on to
+answer writing. Technically, it takes edges throughout that phase, and each
+return to `ai_agent` calls the model again with accumulated context. If the
+verifier returns `needs_more_evidence`, it stores the evidence requests and
+routes back to the agent only when the tool and review budgets permit another
+round. This continues the same investigation rather than restarting with an
+empty state. The agent's pre-writing sufficiency check can also request the
+bounded additional lookups described above. Missing evidence does not guarantee
+another successful lookup or an eventual complete answer; exhausted or unsafe
+paths terminate through `unsupported` and applicable fallback handling.
+
+**Interview answer:** "My AI agent is a LangGraph node that returns a structured
+action. Python converts that output into state, and conditional edges select
+the next allowed node. Tool requests go through a guarded execution node and
+then back to the agent with results. Once a draft is ready, the workflow moves
+to writing and verification; the verifier can reopen evidence gathering within
+fixed budgets."
 
 ### 3. Route using explicit state and bound the tool loop
 

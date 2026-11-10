@@ -14,7 +14,8 @@ The backend should own stable APIs for:
 - operational document ingestion and retrieval
 - Plan B Postgres/pgvector RAG retrieval over curated evidence summaries when
   OpenSearch is not available
-- OpenSearch index, pipeline, and mapping management once that backend is added
+- current OpenSearch evidence retrieval and future index, pipeline, alias, and
+  mapping lifecycle management
 
 Near-term changes should continue using the existing FastAPI backend.
 Additional workers or services should be introduced only when they provide a

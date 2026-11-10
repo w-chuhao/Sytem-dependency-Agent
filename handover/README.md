@@ -47,6 +47,7 @@ sources, memories, review, jobs, and audit; OpenSearch indexes are rebuildable.
 | [How the components work together](architecture/system-design.md) | Data ownership, components, and request flows |
 | [Change frontend code](development/frontend.md) / [Change backend code](development/backend.md) | Source layout and extension points |
 | [Dependency graph in Neo4j](data/neo4j.md) / [Application data in Postgres](data/postgres.md) | Graph semantics and durable data |
+| [CSV import guide and sample](csv-import/README.md) | File format, name resolution, validation, preview/apply behavior, and a sample dependency CSV |
 | [Document processing and search](data/document-processing-and-search.md) | Conversion, retrieval, citations, and refresh |
 | [AI chat workflow](ai/investigation-workflow.md) / [Conversation history and long-term memory](ai/memory-and-review.md) | Orchestration, context, review, and evidence rules |
 | [Company services and storage](company/environment.md) / [Troubleshooting and operations](company/operations.md) | Coder, Podman, TLS, storage, diagnostics, and maintenance |

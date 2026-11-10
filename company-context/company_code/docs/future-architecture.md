@@ -2,7 +2,11 @@
 
 This is a routing index for the long-term platform roadmap. Read only the chapter that matches the task; do not load every chapter by default.
 
-Current implementation details live in [structure.md](../structure.md). AI and memory details are routed through [docs/ai-agent-architecture.md](ai-agent-architecture.md). Plan B RAG details are routed through [docs/rag-plan-b-without-opensearch.md](rag-plan-b-without-opensearch.md).
+Current implementation details live in [structure.md](../structure.md). AI and
+memory details are routed through [docs/ai-agent-architecture.md](ai-agent-architecture.md).
+OpenSearch uploaded-evidence search is current; its broader operational-data
+use remains roadmap work. Postgres fallback details are routed through
+[docs/rag-plan-b-without-opensearch.md](rag/plan-b/overview.md).
 
 Preserve the distinction between current implementation and roadmap features when editing these chapters.
 
@@ -10,6 +14,7 @@ Preserve the distinction between current implementation and roadmap features whe
 | --- | --- |
 | Current vs Future | [docs/architecture/current-vs-future.md](architecture/current-vs-future.md) |
 | Target Shape | [docs/architecture/target-shape.md](architecture/target-shape.md) |
+| Reliability And Day-2 Operations | [Testing and evaluation](../handover/quality/testing-and-search-evaluation.md) |
 | Frontend Roadmap | [docs/architecture/frontend-roadmap.md](architecture/frontend-roadmap.md) |
 | Backend Roadmap | [docs/architecture/backend-roadmap.md](architecture/backend-roadmap.md) |
 | Chat-Ops Channel Roadmap | [docs/architecture/chat-ops.md](architecture/chat-ops.md) |

@@ -5,15 +5,22 @@ Start here when a task needs project documentation. Open the smallest matching r
 | Task | Read |
 | --- | --- |
 | Setup, current features, and API overview | [README.md](../README.md) |
+| Step-by-step company/local setup, CA, temporary Docling, recovery and tests | [Handover setup instructions](../handover/setup-instructions/README.md) |
 | Current app request flow and source layout | [structure.md](../structure.md) |
+| OpenSearch evidence/memory workflow and backfills | [docs/app/opensearch-trial.md](app/opensearch-trial.md) |
+| Parent/child evidence chunks and migration | [docs/app/parent-child-chunks.md](app/parent-child-chunks.md) |
+| Document subtypes, reviewed fields/summaries and document review | [Document review](app/document-review.md) |
+| Heading noise, grouped document chunks and retrieval filtering | [Evidence content quality](app/evidence-content-quality.md) |
 | Backend/frontend implementation chapters | [docs/app/current-flow.md](app/current-flow.md) |
 | AI workflow, tools, and memory | [docs/ai-agent-architecture.md](ai-agent-architecture.md) |
+| Document-retrieval benchmark, optional AI precision and report settings | [Evaluator guide](../backend/app/evaluation_test/evidence_rag/README.md) |
 | Future platform roadmap | [docs/future-architecture.md](future-architecture.md) |
+| Company stored-document refresh without another upload | [Stored-document refresh operations](../handover/company/operations.md#understand-stored-document-refresh-and-handle-failures) |
 | Deployment rollout plan | [docs/deployment-plan.md](deployment-plan.md) |
 | Database and storage responsibilities | [docs/database.md](database.md) |
 | Neo4j graph schema | [docs/graph-schema.md](graph-schema.md) |
-| Plan B RAG without OpenSearch | [docs/rag-plan-b-without-opensearch.md](rag-plan-b-without-opensearch.md) |
-| Company/Linux Coder context and source snapshot | [docs/company-context/README.md](company-context/README.md) |
+| Postgres fallback when OpenSearch is unavailable | [Postgres fallback design](rag/plan-b/overview.md) |
+| Company/Linux Coder context, transfers and source snapshot | [Company environment](../handover/company/environment.md) |
 | User-facing chatbot behavior | [docs/chatbot.md](chatbot.md) |
 
 ## Editing Rules
@@ -22,3 +29,5 @@ Start here when a task needs project documentation. Open the smallest matching r
 - Keep index files short and route to focused chapters.
 - Do not update `docs/rag-architecture.md` or `docs/unused.md` unless their owning guidance changes.
 - Keep raw logs in Loki and raw metrics in Prometheus in future observability designs; store only compact summaries and references in memory/RAG stores.
+
+V6 is a suggestion only, not current functionality: [grounding proposal](ai/claim-grounding.md).

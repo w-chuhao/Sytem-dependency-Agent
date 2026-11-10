@@ -144,3 +144,12 @@ def test_modified_graph_query_is_not_suppressed_as_duplicate():
     nodes = LangGraphWorkflowNodeMixin()
     assert not nodes._is_duplicate_successful_graph_tool_call(context, "queryDependencyGraph", {"startSystemId": "ABC", "maxDepth": 2})
     assert nodes._is_duplicate_successful_graph_tool_call(context, "queryDependencyGraph", {"startSystemId": "ABC", "maxDepth": 1})
+
+
+@pytest.fixture(autouse=True)
+def isolate_shared_search_preparation(monkeypatch):
+    """Tool-schema units isolate shared preparation, covered by shared-search tests."""
+    monkeypatch.setattr(
+        "backend.app.services.ai_agent.langgraph_workflow.nodes.requires_knowledge_search",
+        lambda question: False,
+    )

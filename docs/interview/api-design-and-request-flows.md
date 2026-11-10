@@ -25,7 +25,7 @@ reranking are configurable; normalized identifier indexing is a future extension
 adds active memory; parent expansion is an explicit separate operation.
 
 The company stored-document refresh maintenance entrypoint is `python -m app.rag_refresh`, not a
-public HTTP or chat write API. See [refresh behavior](rag-design.md#content-quality-and-stored-document-refresh)
+public HTTP or chat write API. See [refresh behavior](../../handover/company/operations.md#understand-stored-document-refresh-and-handle-failures)
 and [the separate document evaluator](rag-evaluator.md). The code excerpts below distinguish local SDK calls from
 the company's OpenAI-compatible provider boundary.
 
@@ -66,11 +66,16 @@ need trusted authentication/authorization for production isolation.
 - [Current route additions and source-specific differences](#current-route-additions-and-source-specific-differences)
 
 - [Browser routing, Nginx, API requests, and middleware](#browser-routing-nginx-api-requests-and-middleware)
+  - [Company Coder incident: why local API requests worked but remote requests failed](#company-coder-incident-why-local-api-requests-worked-but-remote-requests-failed)
 - [API design: stable contracts over clever endpoints](#api-design-stable-contracts-over-clever-endpoints)
 - [API design interview questions](#api-design-interview-questions)
 - [How the API calls Neo4j](#how-the-api-calls-neo4j)
 - [How the API calls Postgres](#how-the-api-calls-postgres)
 - [The four main API paths and their CRUD scenarios](#the-four-main-api-paths-and-their-crud-scenarios)
+  - [HTTP methods through a simple notes scenario](#http-methods-through-a-simple-notes-scenario)
+  - [PUT versus PATCH: replacement versus partial update](#put-versus-patch-replacement-versus-partial-update)
+  - [Idempotency: what happens when a request is repeated?](#idempotency-what-happens-when-a-request-is-repeated)
+  - [Why an AI message uses POST rather than GET or PUT](#why-an-ai-message-uses-post-rather-than-get-or-put)
 - [Path 1: direct graph API](#path-1-direct-graph-api)
   - [API design example: trace one real graph endpoint](#api-design-example-trace-one-real-graph-endpoint)
 - [Path 2: Graph Chat, session, and memory API](#path-2-graph-chat-session-and-memory-api)
@@ -247,6 +252,213 @@ current FastAPI graph route. Query parameters are also forwarded in this
 configuration.
 
 See the [Nginx proxy_pass reference](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_pass).
+
+### Company Coder incident: why local API requests worked but remote requests failed
+
+**First separate the browser from the frontend server.** React executes in
+the user's browser. The frontend server supplies HTML, JavaScript and CSS to
+that browser. A proxy rule gives the server an additional job: receive an API
+request, pass it to the backend, and relay the backend's response.
+Think of the frontend server as a receptionist: it supplies the application
+files itself and passes data requests to the backend counter.
+
+#### Why it worked on the local machine
+
+The local development default in
+[graphOptions.ts](../../frontend/src/constants/graphOptions.ts) is:
+
+```ts
+export const API_ROOT = import.meta.env.VITE_API_ROOT || "http://localhost:8000/api";
+```
+
+With the browser and backend on the same computer, a browser request to
+`localhost:8000` reaches that computer's backend directly. The frontend dev
+server does not need to forward it; the different ports still require the
+backend's CORS handling described below.
+
+```text
+Local development, all on your computer:
+  Browser loads React from Vite:5173
+  Browser fetches data directly from localhost:8000/api/...
+
+Local Compose:
+  Browser -> localhost:8080/api/... -> Nginx -> backend:8000/api/...
+```
+
+The local Compose path already has a forwarding rule in
+[nginx.conf](../../frontend/nginx.conf):
+
+```nginx
+location /api/ {
+    proxy_pass http://backend:8000;
+    # Other proxy headers omitted.
+}
+```
+
+#### Why the Coder address needed different routing
+
+In Coder, the browser runs on the user's computer while the frontend and
+backend run remotely. The browser reaches the frontend through a Coder-forwarded
+URL. A browser request to `localhost:8000` would still target the user's
+computer, not the remote backend. Here, localhost means the host visible to
+the process making the connection; those hosts differ.
+
+The failing company build instead used:
+
+```text
+VITE_API_ROOT=../8000/api
+VITE_AI_API_BASE=../8000/api/ai
+```
+
+The browser interprets `../8000/api` as a relative URL path: move up a path
+level, then use a path segment named `8000`. It does not switch network ports.
+These simplified addresses show the distinction; the actual Coder URL may
+include a forwarding prefix or a separate hostname:
+
+```text
+http://example.test:8080/8000/api   -> port 8080, path /8000/api
+http://example.test:8000/api        -> port 8000, path /api
+```
+
+The recorded request stayed on the frontend side and received the SPA's HTML
+fallback instead of FastAPI's JSON. The client reported:
+
+```text
+Expected JSON from ../8000/api/evidence/uploads/preview, but received text/html
+```
+
+An HTML response here is a routing clue: the request received webpage content
+where API data was expected. It does not by itself show a backend JSON bug.
+
+#### Local versus company: the same endpoint side by side
+
+The example below uses `POST /api/evidence/uploads/preview`. The hostname
+`coder-frontend.example.test` is illustrative, not a real company address.
+The failed URL assumes the frontend document is served at `/`; a forwarding
+prefix can change the resolved path, but `../8000` still cannot select a port.
+
+| Detail | Local development, direct API | Company before, failed | Company after, proxy fix |
+| --- | --- | --- | --- |
+| Browser runs on | User's laptop | User's laptop | User's laptop |
+| Backend runs in | Same laptop | Remote Coder environment | Remote Coder environment |
+| API root | Default `http://localhost:8000/api` | `../8000/api` | `/api` |
+| Full browser request URL | `http://localhost:8000/api/evidence/uploads/preview` | `https://coder-frontend.example.test/8000/api/evidence/uploads/preview` | `https://coder-frontend.example.test/api/evidence/uploads/preview` |
+| Who connects to FastAPI? | Browser directly | Request stays on frontend; does not reach FastAPI | Vite forwards to `http://127.0.0.1:8000/api/evidence/uploads/preview` |
+| Result | Backend response, with CORS configured | Frontend HTML instead of expected JSON | Backend response relayed through Vite |
+
+These are different configurations. The literal `../8000/api` setting would
+not normally work locally either. Local success is explained by the direct
+localhost default or the separate local Compose/Nginx path above; the source
+default does not establish every historical local environment override.
+In `localhost:8000`, the colon selects a port. In `/8000/api`, `8000` is only
+a path segment.
+
+#### The recorded fix and where its code belongs
+
+The correction used these frontend build values:
+
+```text
+VITE_API_ROOT=/api
+VITE_AI_API_BASE=/api/ai
+```
+
+The browser then requests `/api/...` on the same public origin as the frontend.
+The historical company `frontend/vite.config.ts` added a shared forwarding rule:
+
+```ts
+const backendProxy = {
+  "/api": {
+    target: "http://127.0.0.1:8000",
+    changeOrigin: true,
+  },
+};
+
+// Relevant settings only; merge with the existing company configuration.
+export default defineConfig({
+  server: { proxy: backendProxy },
+  preview: { proxy: backendProxy },
+});
+```
+
+`/api` selects which requests to forward; `target` selects their destination.
+With no path rewrite, `/api/evidence/uploads/preview` reaches the same backend
+path. `changeOrigin` adjusts the upstream Host header; the proxy target is
+what chooses port 8000. This is server-side forwarding, not a browser redirect.
+
+#### Why the fixed request has two different full URLs
+
+The public HTTPS URL and internal HTTP URL are two connections in the same
+API round trip. The browser makes the first connection; Vite makes the second.
+
+| Step | Browser to frontend | Vite to backend |
+| --- | --- | --- |
+| Caller | Browser on the user's laptop | Vite process inside Coder |
+| Full destination URL | `https://coder-frontend.example.test/api/evidence/uploads/preview` | `http://127.0.0.1:8000/api/evidence/uploads/preview` |
+| How the destination is chosen | React requests `/api/...`; the browser adds the current frontend origin | Vite matches `/api` and uses the configured proxy target |
+| Request data | Browser sends the POST and multipart upload | Vite forwards the POST, body and path |
+| Response | Browser receives the response from the frontend origin | FastAPI responds to Vite, which relays it to the browser |
+
+The browser does not connect to the internal URL or navigate to another page.
+Its network request remains addressed to the public frontend URL. The HTTPS
+entry connection and internal HTTP connection are separate; the internal URL
+does not instruct the browser to make an HTTP request.
+
+`127.0.0.1` means the network environment of the caller: in browser code it
+would mean the user's laptop, while in this proxy target it means the network
+environment visible to Vite. The recorded host-networking setup let Vite reach
+the backend there. This does not imply that loopback reaches a different
+container under ordinary isolated container networking.
+
+```text
+User's laptop                      Remote Coder environment
+Browser -- HTTPS /api/... --------> Vite Preview
+                                      |
+                                      | HTTP /api/... to 127.0.0.1:8000
+                                      v
+                                   FastAPI
+                                      |
+Browser <---- response ------------ Vite <---- backend response
+```
+
+The proxy's connection originates inside Coder. Company host networking made
+`127.0.0.1:8000` reachable from that Vite process. In a normal isolated Compose
+network, an upstream may instead be the service hostname `backend:8000`, as in
+the local Nginx configuration.
+
+The historical company settings also retained `base: "./"`, listening on
+`0.0.0.0`, port 8080, strict-port mode and the Coder allowed-host entry.
+`base` controls frontend asset URLs; it does not replace the API proxy.
+The public `/api` path must also be routed to the frontend by the outer Coder
+gateway; verify the actual browser URL before reusing this historical fix.
+
+#### Why both npm run dev and npm run preview can work
+
+| Command in this Vite project | Purpose | Proxy configuration |
+| --- | --- | --- |
+| `npm run dev` | Serve source for development with automatic updates | `server.proxy` |
+| `npm run build` | Compile the frontend into `dist`; does not start a server | None |
+| `npm run preview` | Serve the compiled `dist` for preview | `preview.proxy` |
+
+`npm run` alone lists package scripts. Coder does not inherently require Preview;
+the historical container happened to use it. A dev server can also work when
+its proxy, listening address, allowed host and forwarded port are configured.
+Serving with Preview requires a fresh build to include source or build-time
+`VITE_*` changes. Production web serving is a separate deployment choice;
+the local container uses Nginx.
+
+The [original incident record](../../company-context/archive/raw/other_machine_environment.md#frontend-proxy-correction-for-coder-deployment-2026-08-21)
+documents the fix. The current stored company snapshot's
+[Vite configuration](../../company-context/company_code/frontend/vite.config.ts)
+does not contain that proxy, and its Dockerfile is a generic Nginx build.
+Do not present the historical snippet as verified current source or deployment.
+
+**Interview answer:** "Locally, my browser could reach the backend through
+localhost, or through the local Nginx proxy. In remote Coder, the browser and
+backend were on different machines. A relative API value containing 8000 was
+interpreted as a URL path, so requests received frontend HTML instead of JSON.
+The recorded fix used /api and a Vite proxy to forward requests to the remote
+backend. Both dev and preview can support that flow, but each has its own
+proxy configuration."
 
 ### Forwarded headers and the health endpoint
 
@@ -566,6 +778,102 @@ so removal belongs to controlled lifecycle workflows with authorization,
 audit history, citation-impact checks, retention policy, and confirmation.
 Completeness of the architecture does not mean exposing a destructive endpoint
 for every resource.
+
+### HTTP methods through a simple notes scenario
+
+The following notes endpoints are teaching examples, not implemented project
+routes. CRUD describes data operations; HTTP methods describe the request's
+meaning. Neither automatically determines which SQL or Cypher is executed.
+
+| Action | Example request | Intended behavior |
+| --- | --- | --- |
+| Create | `POST /notes` | Submit a new note; the server assigns an ID such as 42 |
+| Read | `GET /notes/42` | Retrieve the saved note |
+| Replace | `PUT /notes/42` | Set all of note 42's editable contents |
+| Partially update | `PATCH /notes/42` | Change selected fields or apply specified edits |
+| Delete | `DELETE /notes/42` | Remove the note |
+
+POST means "process this submission" and also fits actions beyond creating
+records. PUT means "make the resource at this address match this representation."
+PUT can create a resource at that address if the API permits it. Both can write
+to a database; their difference is the contract, not whether a write occurs.
+
+### PUT versus PATCH: replacement versus partial update
+
+Suppose note 42 currently contains:
+
+```json
+{"title": "Shopping", "text": "Buy milk"}
+```
+
+A partial update can change only its title:
+
+```http
+PATCH /notes/42
+Content-Type: application/json
+
+{"title": "Groceries"}
+```
+
+For this example's partial-field contract, the resulting note is
+`{"title": "Groceries", "text": "Buy milk"}`. The omitted text stays unchanged.
+PATCH formats vary: an API can instead accept an explicit list of edit operations.
+
+A replacement supplies the complete editable representation:
+
+```http
+PUT /notes/42
+Content-Type: application/json
+
+{"title": "Groceries", "text": "Buy milk and eggs"}
+```
+
+If `text` is omitted from a PUT, the API may reject the request or remove/reset
+that field according to its contract. Do not assume an omitted editable field
+retains its previous value. Server-managed fields such as IDs and creation
+timestamps need not be supplied as editable fields.
+
+Interview answer: "PUT submits a complete replacement of a resource's editable
+representation; PATCH applies a partial change. I use PATCH for changing one
+field and PUT when the client owns the complete replacement representation."
+
+### Idempotency: what happens when a request is repeated?
+
+Idempotent means repeating an identical request has the same intended effect
+on the server as sending it once. Responses, timestamps in logs, and incidental
+request bookkeeping can differ.
+
+| Method | Idempotent by HTTP semantics? | Example |
+| --- | --- | --- |
+| GET, HEAD, OPTIONS | Yes | Read data, retrieve headers, or inspect communication options |
+| PUT | Yes | Repeatedly set note 42 to the same contents |
+| DELETE | Yes | Repeatedly remove note 42; it remains absent |
+| POST | Not guaranteed | Repeated submissions might create multiple notes |
+| PATCH | Not guaranteed | Setting a value can be idempotent; incrementing it is not |
+
+The first DELETE might return `204` and a later one `404`; the intended effect
+is still the same. GET, HEAD, and OPTIONS are also safe: their requested behavior
+does not change application data. PUT and DELETE deliberately change data while
+remaining idempotent. POST can support safe retries through an explicit
+idempotency-key contract; the method alone does not provide that guarantee.
+
+### Why an AI message uses POST rather than GET or PUT
+
+The project's `POST /api/ai/query-graph` submits a message for processing. The
+backend can call models and tools and persist conversation events. Repeating a
+submission can perform the work again and add another conversation turn.
+
+- GET fits retrieving saved conversation history, rather than submitting a
+  message that generates and saves a new answer.
+- PUT fits replacing a known resource with a client-specified representation.
+  An AI message does not specify the chat's complete final representation.
+- POST fits submitting the message and asking the backend to process it.
+
+POST does not inherently start a new chat. Multiple message submissions can
+continue the same conversation using its session ID. A persistent chat session
+is also separate from the short-lived database session or connection used to
+execute repository commands. "Read-only graph chat" limits the AI's graph
+permissions; it does not mean chat processing cannot save conversation history.
 
 ## Path 1: direct graph API
 

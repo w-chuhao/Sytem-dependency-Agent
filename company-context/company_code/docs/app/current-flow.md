@@ -13,7 +13,7 @@ React page
 -> FastAPI route
 -> backend service
 -> repository
--> Neo4j or Postgres
+-> Neo4j, Postgres, or OpenSearch evidence search
 -> structured JSON response
 -> React graph/chat/import state update
 ```
@@ -37,8 +37,8 @@ The browser and model do not run database queries directly. The frontend calls
 FastAPI, the model chooses from approved tools, and backend services own query
 construction and execution.
 
-Future OpenSearch, Postgres/pgvector RAG, log, metric, incident, ticket,
-runbook, or long-term-memory retrieval should preserve this same request shape:
+Current OpenSearch uploaded-evidence retrieval and future log, metric, incident,
+ticket, runbook, or long-term-memory retrieval preserve this request shape:
 frontend requests go through FastAPI, LangGraph chooses approved typed tools,
 backend services validate parameters, repositories or clients build the actual
 queries, and responses return structured evidence references for the UI.
@@ -103,7 +103,7 @@ docs/database.md                 Neo4j/Postgres responsibilities and table docs
 docs/future-architecture.md      long-term platform roadmap
 docs/graph-schema.md             Neo4j graph model and query semantics
 docs/architecture/opensearch-evidence.md
-                                  future OpenSearch evidence direction
+                                  current evidence search and future operational expansion
 docs/rag-plan-b-without-opensearch.md
                                   fallback Postgres/pgvector RAG direction when OpenSearch is unavailable
 ```
@@ -128,5 +128,12 @@ Postgres:
 - Shared long-term operational memory.
 - Memory proposal review state, ingestion jobs, chunks, embeddings, and
   pipeline evaluations.
+
+OpenSearch:
+
+- Rebuildable index of active uploaded-evidence child chunks.
+- BM25 keyword and filtered vector candidate search with backend RRF.
+- Never owns source lifecycle, access scope, citation text, or durable memory.
+- Falls back to Postgres search on request errors.
 
 See `docs/graph-schema.md` and `docs/database.md` for schema-level details.

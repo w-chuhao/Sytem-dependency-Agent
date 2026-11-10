@@ -1,5 +1,31 @@
 # Company transfers
 
+Latest answer-presentation handoff: [R38 AI explanation](company_evidence_ai_explanation_r38_2026-11-06/README.md).
+Non-simple investigations request explanation; simple lookups remain concise.
+Includes R37 prompt layout plus UI heading. Backend and frontend rebuild needed;
+no env/data change. Prepared, live output/installation unverified.
+
+
+Previous prompt-only handoff: [R37 answer layout](company_evidence_answer_layout_r37_2026-11-06/README.md).
+Two prompt files align writer/verifier placement for outage/next-step questions;
+no universal format check or V6 implementation. R36 code rollback remains separate
+if V6 is still installed. Prepared; live deployment/quality unverified.
+
+
+Current Markdown-only handoff: [R6](company_handover_md_r6_2026-11-06/README.md).
+It refreshes R4's documentation with the latest V6 withdrawal/suggestion-only
+and minimal-configuration explanations, including all R36 Markdown changes.
+R5 non-Markdown examples and R36 runtime rollback remain separate. Copying
+Markdown alone requires no rebuild or data operation. Prepared, not confirmed sent.
+
+
+Current evidence handoff: [R36 V5 restore](company_evidence_v5_restore_r36_2026-11-06/README.md).
+V6/R34 is withdrawn and its temporary artifacts retired. V6 remains a suggestion
+only. R36 includes reviewed replacement files and explicit source-removal steps;
+no database deletion/backfill is required. Minimal environment examples R5 and
+other handover files remain separate. Prepared/sent/live rollback are distinct.
+
+
 This is temporary delivery space. The latest company source lives in
 [company_code/](../company_code/README.md); the single maintained version ledger
 is [versions.md](versions.md).
@@ -42,6 +68,10 @@ Tests stay in the snapshot and are excluded from delivery unless requested.
 [Retirement audit](../archive/maintenance/transfer-retirement-2026-11-03.md) |
 [Diagnostic exceptions](../archive/diagnostics/README.md) |
 [Company context hub](../README.md)
+
+Latest prepared delivery: [Markdown-only handover R4](company_handover_md_r4_2026-11-06/README.md).
+V5 was already copied per user; the combined R3/V5 handoff is cancelled for this
+request. R4 excludes all non-Markdown files, interview and RAG V6. No rebuild.
 
 ## Latest-sent retention
 

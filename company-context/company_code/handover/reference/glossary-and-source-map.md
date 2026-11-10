@@ -1,8 +1,8 @@
-# Glossary and maintained source map
+# Project terms and links to detailed documentation
 
 [Back to handbook](../README.md)
 
-## Terminology
+## Understand the project terms
 
 | Term | Meaning in this project |
 | --- | --- |
@@ -15,13 +15,16 @@
 | pgvector / halfvec | Postgres vector extension and the selected half-precision storage type |
 | BM25 | Lexical text ranking used for exact terms/names |
 | RRF | Reciprocal rank fusion; combines candidate ranking positions |
-| Cross-encoder | A proposed question/passage reranker; not currently configured |
+| Reranker | Optional bounded HTTP question/passage scoring adapter; disabled by default; approved endpoint/model remains to be qualified |
+| Document review | Subtype and source-backed proposal decisions retained in source metadata |
+| Session context selector | Company session context model decision to load bounded prior context only when required |
+| Bounded reachability | Edge-snapshot traversal with timeout/size safeguards, replacing path enumeration |
 | Child chunk | Small embedded, searchable, citeable evidence unit |
 | Parent passage | Bounded surrounding text for context; not a separate search hit |
 | Projection | Rebuildable search copy of authoritative records |
 | Backfill | Populate/repair derived records from existing authoritative data |
 | Reingestion | Rerun source processing when extraction/chunks/embeddings must change |
-| Stored-document refresh | R30 operator command that processes retained originals/caches without another upload; guards citations and checkpoints projection |
+| Stored-document refresh | Operator command that processes retained originals/caches without another upload; guards citations and checkpoints projection |
 | Retrieval evaluator | Document-only report-v22 benchmark; distinct from live chat answer verification |
 | Answer MRR | Mean reciprocal first prefix rank covering all reviewed literal expected phrases |
 | Scope | Team/workspace visibility association; requires trusted authorization for production use |
@@ -34,12 +37,11 @@
 | Coder | Company Linux development/runtime workspace |
 | Podman Compose | Company implementation behind the `docker compose` wrapper |
 | Nexus | Approved company artifact/package/image infrastructure |
-| R revision | Revision within a specific transfer family, not a global release number |
 | MELT | Metrics, events, logs and traces; broad live integration remains roadmap |
 
-## Current application documentation
+## Find setup and current application documentation
 
-- [Step-by-step setup](../setup-instructions/README.md): CA trust, company containers/databases, temporary Docling, OpenSearch, testing, recovery, personal local development and setup history.
+- [Step-by-step setup](../setup-instructions/README.md): CA trust, company containers/databases, temporary Docling, OpenSearch, testing, recovery, personal local development, and feature setup checklists.
 - [Project README](../../README.md): local setup, current capabilities and prerequisites.
 - [Documentation index](../../docs/index.md) and [source-flow router](../../structure.md): navigation.
 - [Frontend flow](../../docs/app/frontend-flow.md), [backend graph flow](../../docs/app/backend-graph-flow.md), [CSV flow](../../docs/app/csv-import-flow.md).
@@ -47,32 +49,29 @@
 - [Graph schema](../../docs/graph-schema.md) and [database router](../../docs/database.md).
 - [Docling guide](../../docs/app/docling-trial.md), [parent/child guide](../../docs/app/parent-child-chunks.md), [OpenSearch/backfill runbook](../../docs/app/opensearch-trial.md). The historical `trial` filenames do not imply these implementations are absent.
 
-## AI, memory and retrieval design
+## Find AI, memory, and document search documentation
 
 - [AI architecture router](../../docs/ai-agent-architecture.md).
 - [Current workflow](../../docs/ai/current-graph-chat.md), [tool safety](../../docs/ai/tool-safety.md), [current memory](../../docs/ai/current-memory.md).
 - [Agent roadmap](../../docs/ai/agent-roadmap.md), [bounded evidence](../../docs/ai/bounded-evidence-gathering.md), [retrieval evaluation](../../docs/ai/retrieval-evaluation.md).
-- [Future RAG improvements](../../docs/future-rag-improvements.md) and [Postgres fallback router](../../docs/rag-plan-b-without-opensearch.md).
-- [Company report-v22 evaluator contract](../../company_code/backend/app/evaluation_test/evidence_rag/README.md), [interview evaluator walkthrough](../../docs/interview/rag-evaluator.md), and [handover evaluation runbook](../quality/verification-and-evaluation.md).
-- [Stored-document refresh operations](../company/operations.md#stored-document-refresh-r30) and [R30 transfer instructions](../../output/transfers/company_evidence_rag_refresh_r30_2026-10-27/README.md).
+- [Future RAG improvements](../../docs/future-rag-improvements.md) and [Postgres fallback design](../../docs/rag/plan-b/overview.md).
+- [Company report-v22 evaluator contract](../../backend/app/evaluation_test/evidence_rag/README.md), [Testing and evaluation](../quality/testing-and-search-evaluation.md), and [handover evaluation runbook](../quality/testing-and-search-evaluation.md).
+- [Stored-document refresh commands](../code-changes.md#reprocess-existing-documents-after-processing-or-review-changes) and [refresh safeguards](../company/operations.md#understand-stored-document-refresh-and-handle-failures).
 
-## Company context
+## Find company operations and development guides
 
-- [Company context index](../../docs/company-context/README.md): current interpretation and authority order.
-- [Snapshot README](../../company_code/README.md) and [current-company-code notes](../../docs/company-context/current-company-code.md): provenance and limits.
-- [Coder environment](../../docs/company-context/coder-environment.md), [AI provider rules](../../docs/company-context/ai-provider-and-models.md), [RAG findings](../../docs/company-context/rag-and-evaluation.md).
-- [Revision ledger](../../docs/company-context/transfer-revisions.md) and [transfer archive index](../../output/transfers/README.md): dependency selection.
-- [October 27 refresh checkpoint](../../docs/company-context/current-session-2026-10-27.md), [October 22 evaluator/quality evidence](../../docs/company-context/current-session-2026-10-22.md), and [October 20 successful shared search](../../docs/company-context/current-session-2026-10-20.md).
-- Earlier: [October 19 runtime evidence](../../docs/company-context/current-session-2026-10-19.md), [October 16 rollout](../../docs/company-context/current-session-2026-10-16.md), [October 14 diagnosis](../../docs/company-context/current-session-2026-10-14.md).
-- [October 12 PostgreSQL correction](../../docs/company-context/current-session-2026-10-12.md), [October 9 setup](../../docs/company-context/current-session-2026-10-09.md), [September 28 persistence/auth](../../docs/company-context/current-session-2026-09-28.md).
+- [Company environment](../company/environment.md): Coder, Podman, Nexus, TLS, and storage.
+- [Source code and update process](../company/source-code-and-update-process.md): source boundaries and future updates.
+- [Operations](../company/operations.md): startup, diagnostics, refresh, and repair.
+- [Backend](../development/backend.md), [Neo4j](../data/neo4j.md),
+  [AI workflow](../ai/investigation-workflow.md), and
+  [local setup](../setup-instructions/08-local-development.md): implementation details.
 
-Raw context under `docs/company-context/raw/` is historical preservation, not a current runbook. Newer focused chapters supersede old MXBai, PostgreSQL 16, combined-worker and reset commands where explicitly documented.
-
-## Future architecture
+## Find planned architecture and feature work
 
 - [Roadmap router](../../docs/future-architecture.md), [target shape](../../docs/architecture/target-shape.md), [current versus future](../../docs/architecture/current-vs-future.md).
 - [Observability](../../docs/architecture/observability.md), [discovery](../../docs/architecture/kubernetes-discovery.md), [detection/incidents](../../docs/architecture/detection-incidents.md).
 - [Frontend roadmap](../../docs/architecture/frontend-roadmap.md), [backend roadmap](../../docs/architecture/backend-roadmap.md), [chat-ops](../../docs/architecture/chat-ops.md).
-- [Reliability follow-ups](../../docs/interview/reliability-and-day-2-operations.md).
+- [Testing and evaluation](../quality/testing-and-search-evaluation.md).
 
 If sources disagree, inspect current code and dated company evidence before changing a claim. Report uncertainty explicitly, preserve company safeguards, and update the focused owner document alongside this onboarding guide when a future implementation changes behavior.

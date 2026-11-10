@@ -210,3 +210,11 @@ Ingestion and live recall quality checks should guide default chunk size,
 overlap, source-specific pipelines, and whether a retrieval answer should fetch
 the full source document or a wider source window after finding a relevant
 chunk.
+
+## Suggested future answer evaluation
+
+A separate full-investigation benchmark is a suggestion, not an implemented
+runner. The existing document-retrieval evaluator and V5 scripted workflow tests
+remain. Future semantic support/completeness evaluation should include correct
+paraphrases and report verifier errors separately from answer-quality misses.
+See [the V6 suggestion](claim-grounding.md).

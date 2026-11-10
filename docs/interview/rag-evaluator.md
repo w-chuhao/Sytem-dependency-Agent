@@ -103,6 +103,96 @@ Optional chunk/citation IDs and `relevanceJudgments` add separate checks. A
 judgment identifies a **source/chunk pair**, not just a filename. Invalid dates,
 duplicate labels, empty phrases and unfinished placeholders are rejected.
 
+## Coverage versus precision: completeness versus noise
+
+**Coverage means: did we find all the information needed?**
+**Precision means: how much of what we found is useful?**
+
+Suppose the question is “How was Payment API fixed?” and the expected answer has two facts:
+
+1. Increase the connection-pool limit.
+2. Restart the workers.
+
+You retrieve five chunks:
+
+| Retrieved evidence | Coverage | Precision |
+| --- | --- | --- |
+| Two useful chunks contain both facts; three are irrelevant | 100% — both facts found | 40% — 2 of 5 chunks useful |
+| All five discuss the pool-limit change; none mentions restarting | 50% — one fact missing | 100% — all five are relevant |
+
+So **high coverage can still include lots of noise**, while **high precision can still miss an essential fact**.
+
+In this evaluator, coverage specifically checks for reviewed expected phrases.
+Precision uses human relevance labels, or separate optional AI labels, for the
+retrieved chunks.
+
+## Common scores for judging a RAG system
+
+Use separate retrieval, answer, and operational measurements. A high retrieval
+score does not prove that the generated answer is correct. Here, **K** means the
+evaluated result cutoff; it is unrelated to the smoothing constant in RRF.
+“Current” below refers to this document-retrieval evaluator, not every other test
+or verifier in the application.
+
+### Retrieval quality
+
+| Metric | What it tells you / definition | Current evaluator |
+| --- | --- | --- |
+| Phrase Coverage@K | Fraction of distinct expected phrases found in the top K child texts | Yes; literal matching |
+| Answer Hit@K / answer hit rate | Per case: 1 if all required phrases appear by K, otherwise 0; average across cases for a hit rate | Yes |
+| Precision@K | Relevant returned items / K; higher means fewer irrelevant result slots | Yes; human labels, plus separate optional AI labels |
+| Recall@K | Relevant items retrieved / all relevant items in the defined reference set | No corpus-wide recall; needs sufficiently complete relevance labels |
+| Passage MRR | Mean of 1 / rank of the first relevant passage; miss = 0 | Yes, when human labels permit scoring |
+| Answer MRR | Mean of 1 / first prefix rank covering every expected phrase; miss = 0 | Yes; project-specific complete-answer definition |
+| nDCG@K | Rank-discounted graded relevance, normalized by the ideal ordering | No; useful when relevance has multiple grades |
+| MAP | Mean average precision: average Precision@rank at relevant hits, then average across queries | No; requires a defined relevant-item reference set |
+| Source / Chunk / Citation Hit@K | Whether any reviewed expected identity occurs in the top K | Yes when the corresponding expected IDs are supplied |
+
+Standard retrieval definitions are covered in [Introduction to Information
+Retrieval, evaluation chapter](https://nlp.stanford.edu/IR-book/pdf/08eval.pdf).
+The project's phrase coverage and complete-answer MRR are its own explicit
+contracts, rather than interchangeable names for recall or ordinary passage MRR.
+Ragas “Context Precision” variants can use rank-aware scoring; do not assume they
+equal this project's relevant-count/K calculation. Compare the actual formula and
+labels before comparing scores from different tools.
+
+### Generated-answer quality
+
+These require running answer generation and evaluating the resulting answer;
+they are not scores produced by the current document-only benchmark.
+
+| Metric | What it tells you / definition | Current evaluator |
+| --- | --- | --- |
+| Faithfulness / groundedness | Whether answer claims are supported by supplied evidence; a common claim-level form is supported claims / checked claims | No |
+| Answer correctness | Whether the answer agrees with a reviewed reference or domain judgment | No |
+| Answer relevance | Whether the answer addresses the user's actual question | No |
+| Answer completeness | Whether the generated answer includes the required supported facts | No; distinct from retrieved phrase coverage |
+| Citation precision / completeness | Precision: share of checked citations that support their associated claim; completeness: share of claims requiring evidence that have supporting citations | No; citation-ID hits do not measure entailment |
+| Abstention precision / recall | Precision: share of abstentions justified by insufficient evidence; recall: share of insufficient-evidence cases correctly abstained on | No; negative retrieval cases alone do not test abstention |
+
+Faithfulness and answer relevance address different failures: an answer may
+faithfully repeat the wrong passage, or directly address the question with
+unsupported claims. See the primary [Ragas faithfulness
+definition](https://docs.ragas.io/en/latest/concepts/metrics/available_metrics/faithfulness/)
+and [response-relevance definition](https://docs.ragas.io/en/latest/concepts/metrics/available_metrics/answer_relevance/).
+Exact match and token-level F1 can supplement structured or short-answer checks,
+but wording overlap alone does not prove factual support.
+
+### Operational quality
+
+| Metric | What it tells you | Current evaluator |
+| --- | --- | --- |
+| Latency p50 / p95 | Median and 95th-percentile elapsed time; distinguish retrieval from end-to-end answer latency | Search p50/p95 are reported; optional judge timing is separate |
+| Failure rate and scored-case count | How often execution fails and how many cases actually contribute to each average | Errors and scored/unscored denominators are reported; keep them visible alongside scores |
+| Cost per query / token usage | Resource cost of embedding, retrieval, reranking, generation, verification, and judging | No complete end-to-end cost score |
+
+There is no universal “good RAG score.” Compare the same reviewed cases, K,
+filters, labels, and judge rubric against a fixed baseline. Report quality
+alongside failures, latency, and cost instead of collapsing everything into one
+number. The current coverage, precision, and rank implementations are in
+[`metrics.py`](../../backend/app/evaluation_test/evidence_rag/metrics.py) and
+[`scoring.py`](../../backend/app/evaluation_test/evidence_rag/scoring.py).
+
 ## Metrics with one example
 
 Suppose rank 1 is a general incident overview, rank 2 contains

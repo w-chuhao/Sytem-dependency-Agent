@@ -50,15 +50,17 @@ The current graph-chat path is:
 2. `GraphChatService.answer_graph_query()` loads session state, recent history,
    and saved user preferences when `userId` is present.
 3. Destructive graph write requests are blocked before tool execution.
-4. Deterministic routing handles obvious generic or graph prompts; ambiguous
-   prompts can use configured AI-model classification.
+4. The configured classifier model owns confident normal routing decisions.
+   Deterministic intent patterns recover low-confidence or failed classifications,
+   while backend safety and memory rules remain authoritative.
 5. Graph prompts enter `LangGraphInvestigationAgentRunner`.
-6. The LangGraph workflow lets the configured AI model choose a registered tool or produce a
-   final answer.
+6. `AI_AGENT` chooses registered tools until it can produce an evidence-grounded draft.
 7. Backend guards validate each tool call before execution.
 8. Tool results are summarized into `toolTrace`, evidence, and references.
-9. Higher-risk graph answers can be verified before returning.
-10. The memory coordinator persists user/assistant messages, tool events, and
+9. `AI_MODEL_NAME` writes the final answer without receiving tools.
+10. `AI_VERIFIER_MODEL` verifies every normal agent answer and can request
+    another bounded evidence-gathering cycle.
+11. The memory coordinator persists user/assistant messages, tool events, and
     updated session state.
 
 If the workflow cannot complete safely, the backend returns a concise safe
@@ -69,21 +71,23 @@ fallback rather than exposing raw errors or allowing arbitrary database access.
 The investigation agent lives in:
 
 ```text
-backend/app/services/ai_agent/graph_chat_workflow.py
+backend/app/services/ai_agent/langgraph_workflow/
 ```
 
 It uses these LangGraph nodes:
 
 ```text
 prepare_request
-agent
+ai_agent
 tools
+reasoning
+verifier
 normalize_evidence
 finalize
 unsupported
 ```
 
-The model must return JSON in one of two shapes:
+`AI_AGENT` must return JSON in one of two shapes:
 
 ```json
 {
@@ -98,7 +102,7 @@ or:
 
 ```json
 {
-  "type": "final_answer",
+  "type": "answer_draft",
   "status": "ok",
   "message": "...",
   "answer": "...",
@@ -107,15 +111,29 @@ or:
 }
 ```
 
-The model never executes database work directly. It can only request registered
-tools, and the loop is capped by `AGENT_MAX_STEPS`.
+The AI agent never executes database work directly. It can only request
+registered tools. The reasoning model cannot request tools. The verifier can
+approve, revise, or return structured evidence requests to the AI agent. The
+workflow permits at most ten tool executions and three reasoning/verifier
+passes before safe deterministic fallback.
 
-Future OpenSearch, log, metric, incident, ticket, runbook, and memory tools
-should follow the same contract. The model may select a tool and provide
+The current OpenSearch-backed uploaded-evidence tool and future log, metric,
+incident, ticket, runbook, and memory tools follow the same contract. The model may select a tool and provide
 validated structured arguments, but backend services must build the actual
 Cypher, SQL, OpenSearch DSL, PromQL, or log-store query.
 
 ## Current Tools
+
+Uploaded-evidence tools keep their existing public contract while the backend
+uses OpenSearch for candidate retrieval and Postgres for authorization,
+lifecycle, citation text, parent context, and fallback. The model never emits
+or executes OpenSearch DSL directly.
+
+OpenSearch is used only when the workflow calls `searchUploadedEvidence` (or a
+client calls the evidence-search API directly). A successful graph-chat request
+may instead use Neo4j tools, `recallLongTermMemory`, or both without performing
+document search. Questions that require both prior-memory context and uploaded
+reports may call both tools; neither path implicitly replaces the other.
 
 Dependency graph tools:
 
@@ -196,7 +214,7 @@ references, and evidence.
 ## Safety Boundaries
 
 - Graph chat is read-only for Neo4j dependency data.
-- The configured AI model can invoke only backend-registered tools.
+- Only the configured `AI_AGENT` role can request backend-registered tools.
 - Database reads go through `GraphService` and repository/query modules.
 - CSV import and manual graph creation remain separate explicit write flows.
 - Model-generated Cypher, SQL, log queries, or metric queries are not executed.

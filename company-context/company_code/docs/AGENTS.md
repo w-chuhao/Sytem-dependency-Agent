@@ -16,15 +16,14 @@ Follow the scoped `AGENTS.md` inside a chapter folder for its shortest map.
   shipped features.
 - `database.md` and `database/` explain Postgres, Neo4j and OpenSearch roles;
   `graph-schema.md` records graph semantics.
-- `company-context/` contains dated company Coder notes and revision history.
-  These are evidence and history, not proof of the current live checkout.
-- `interview/`, `rag/` and other focused guides serve their named topics.
+- `../handover/company/` contains company environment and source/update guidance.
+- `rag/` and other focused guides serve their named topics.
 
 ## Editing rules
 
 - Keep router files short, update the owning chapter and repair links when
   moving a page. Prefer source-backed statements over repeating old notes.
-- Distinguish local code, the `../company_code/` snapshot, prepared transfers
+- Distinguish local code, prepared transfer files
   and verified live behavior. Route operator commands to `../handover/`.
 - Preserve historical notes as dated evidence; add a current correction in an
   appropriate maintained page when an old note is superseded.

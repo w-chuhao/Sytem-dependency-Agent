@@ -1,496 +1,59 @@
-# RAG design: ingestion, extraction, chunking, indexing, and retrieval
-
-[Interview index](README.md)
-
-This guide consolidates the original in-depth RAG material with the newer implementation examples. It keeps the conceptual explanations, sample records, detailed design choices, and end-to-end operational pipeline. The implemented document path combines Docling conversion or an explicitly selected native parser, normalized artifacts, OpenSearch hybrid retrieval, and authoritative Postgres/pgvector storage. The extended pipeline below adds generalized Silver/Gold lineage and live observability evidence as design work. For HTTP handlers and subsequent database/model calls, see the [evidence API scenarios](api-design-and-request-flows.md#path-4-evidence-upload-ingestion-and-retrieval-api).
-
-## Application design
-
-The current retrieval path is **OpenSearch-first when configured**, with BM25
-and filtered Faiss HNSW vectors combined by backend RRF. Postgres rechecks
-visibility, lifecycle, filters and citation text, and supplies the error-fallback
-or explicitly selected comparison path. A successful empty OpenSearch search
-does not trigger another engine. Optional exact-term boosts, Postgres RRF and
-a bounded HTTP reranker adapter are implemented but default off. A dedicated
-normalized identifier index and a qualified cross-encoder model are separate extensions.
-
-`/api/evidence/search` is document-only. Shared `/api/knowledge/search` and
-`searchKnowledge` add an independent active-memory projection. Direct
-`recallLongTermMemory` still uses governed Postgres/pgvector recall. Child
-passages are searchable/citeable; `getEvidenceContext` separately expands
-bounded Postgres parent/neighbor context. Parents are not separate search hits.
-
-The implementation has three distinct retained forms: original uploads,
-normalized `.conversion.json` review artifacts, and authoritative Postgres
-chunks/vectors with an OpenSearch projection. Older conversion artifacts are
-not raw Docling documents. Bronze/Silver/Gold is a useful lifecycle model;
-general extraction-run records, universal enriched representations, exact-term
-indexes and live telemetry below remain extended architecture examples.
-
-Company Docling runs under `/tmp` on Coder with persistent runtime records;
-local Compose uses a converter service. Company MD/HTML/DOCX conversion was
-demonstrated, while general PDF/OCR acceptance still needs approved models and
-format-specific checks. Neither path trains Docling on uploaded documents.
-Native extraction is a tested explicit engine alternative, not a silent fallback
-after a failed Docling conversion.
-
-The current [evaluator](rag-evaluator.md) is retrieval-only report v22, default
-and maximum K=10, with literal coverage/answer rank and separate human/optional
-AI precision. It does not generate an answer, search memory or expand parents.
-Evaluate quality improvements on reviewed cases and inspect actual citations;
-retrieval scores and full chat-answer correctness remain separate measures.
-
-## Reviewed representations, ranking controls, and conversational retrieval
-
-[Document review](../../backend/app/services/evidence/document_review.py) is now a
-concrete ingestion feature. Supported subtypes include incident reports, FAQs,
-runbooks, manuals, architecture documents and general documents. Optional model
-proposals sample at most 12 passages across three batches, report coverage, and
-require explicit accept/reject decisions. Checksums, passage digests and exact
-quotations reject stale or unsupported reviews. Model failure leaves ordinary
-source indexing usable; the proposals do not replace evidence or create memory.
-
-Accepted fields/summaries embed their reviewed text while preserving source
-quotations. FAQ pairs can embed the question and return both question and answer;
-runbook/manual chunks preserve bounded procedure context. Original chunks remain.
-This distinction matters in code: `metadata.get("embeddingText", text)` can differ
-from the stored/cited source text. Saving an active-source review updates metadata;
-company stored-document refresh regenerates indexed representations separately.
-It adds no new SQL schema or OpenSearch mapping.
-
-The [retrieval service](../../backend/app/services/evidence/retrieval.py) supports:
-
-| Control | Actual behavior |
-| --- | --- |
-| Default Postgres ranking | Normalized semantic/full-text scoring with minimum-relevance checks |
-| Optional Postgres RRF | Fuse semantic and lexical ranks; OpenSearch already uses its own RRF path |
-| Optional exact boost | Match explicit technical/quoted identifiers and supplied system IDs against answer-bearing text; no inferred access filters |
-| Optional HTTP reranker | Score hydrated, authorized, content-filtered and deduplicated candidates; retain deterministic order/backend on error |
-
-[Defaults](../../backend/app/core/config.py) keep experiments off. The
-[HTTP adapter](../../backend/app/services/evidence/reranking.py) bounds candidate
-count, text size, response size and timeout, requires finite scores covering all
-submitted passages, and requires HTTPS for credentials. It does not provision a
-model or prove an improvement. Inspect `reranker=disabled/applied/fallback`,
-latency and score margins, and compare one setting at a time.
-
-[Conversation-aware retrieval](agent-design.md#how-follow-up-retrieval-and-evidence-coverage-work-today)
-adds bounded query hints and structured source coverage inside the LangGraph
-agent. The helper uses explicit follow-up/topic-change wording and nearest user
-history; it is not a general multilingual model rewriter. The agent may select a
-better standalone query. Coverage recovery chooses a registered missing-source
-lookup under existing guards, not a mandatory parent-first sequence. Retrieval
-and coverage hints never become evidence by themselves.
-
-Report v22 can compare the configured ranking path for a reviewed standalone
-query. It does not exercise the live conversation helper, `evidenceSufficiency`,
-parent expansion, or the writer/verifier; see the
-[evaluator boundary](rag-evaluator.md#testing-conversational-retrieval-and-coverage-separately).
-
-## Content quality and stored-document refresh
-
-Content processing improves two stages independently:
-
-| Stage | Processing behavior | Existing documents |
-| --- | --- | --- |
-| Preparation/chunking | Group neighboring prose within section/page/slide boundaries; recover conventional headings; retain contributing references; keep labelled table rows; prefer sentence splits and whole-word overlap | Requires processing stored originals with the new pipeline |
-| Retrieval | Filter heading/title/context-only fragments after recognized prefixes; retain short facts and explicit date/time answers; collapse exact same-location duplicates before final limit | Works on existing chunks after deploying the code |
-
-Search text uses at most a local heading while full heading paths remain in
-metadata. Grouping is bounded and conservative, not guaranteed semantic
-coherence. Filtering uses the existing bounded candidate pool; it cannot repair
-bad old embeddings or guarantee K valid passages. No schema/index mapping,
-model-provider or reranker change is required for content quality.
-
-Stored-document refresh adds the company operator entrypoint `python -m app.rag_refresh`. After its
-one-time installation and backend/worker rebuild, routine commands are:
-
-```bash
-docker compose exec -T backend python -m app.rag_refresh --dry-run
-docker compose exec -T backend python -m app.rag_refresh --apply
-```
-
-`--source-id` and `--scope-id` narrow selection. `--reindex --apply` only
-reconciles the document search projection from existing Postgres chunks/vectors.
-The command does not operate on the memory index or restart containers.
-
-Refresh fingerprints extraction code/options, chunking code/budgets and embedding
-model/endpoint/dimensions. The first run establishes a baseline per active
-document; later identical completed sources skip. Chunk changes reuse stored-document refresh's raw
-conversion cache when present; a first run may reconvert the saved original
-because the earlier review artifact lacks raw Docling structure. Embedding-only
-changes reuse chunk text. Cached successful vectors allow interrupted runs to
-resume without repeating completed model calls.
-
-Source IDs and confirmed associations remain. Exact unchanged text/location
-retains chunk IDs and citation labels; changed chunks get new IDs. Ambiguous
-reviewed sections and changed chunks with durable memory/promotion references
-stop for review. Original review artifacts remain intact; this command does
-not regenerate existing memory drafts. Private old-chunk snapshots are for
-inspection, not an automatic database-restore mechanism.
-
-Postgres replacement is transactional per source. Search reconciliation follows
-a committed pending-projection checkpoint; errors remain retryable by rerunning
-the same command. This is not atomic across Postgres and OpenSearch. Changed
-vector dimensions still require a separate compatible schema/index migration.
-An endpoint/model alias changed behind the same name cannot be detected from
-configuration alone. See [Document refresh operations](../../handover/company/operations.md#understand-stored-document-refresh-and-handle-failures).
-
-Re-uploading identical bytes while the source exists reuses the old source.
-Projection/parent backfill does not re-chunk it. Routine refresh therefore uses
-stored-source processing instead of clearing databases or repeatedly uploading.
-
-## Repository code walkthrough: preparing and retrieving evidence
-
-These examples show Docling preparation, authoritative Postgres evidence storage,
-the configured OpenSearch path, and an explicitly labelled Postgres fallback.
-Code excerpts omit surrounding setup where indicated. For
-deployment and conversion limits, see the [Docling trial guide](../app/docling-trial.md).
-
-### 0. Prepare PDF and DOCX uploads with Docling and the application normalizer
-
-**DoclingNormalizer is custom application code**, defined in
-[conversion/normalizer.py](../../backend/app/services/evidence/conversion/normalizer.py).
-It is an ordinary Python class that adapts Docling's structured output into
-the application's text, sections, chunks, and citation metadata. It is not an
-additional Docling dependency or a trained model.
-
-The current local Compose path uses Docling Serve in a separate CPU container.
-The backend calls its conversion API through `DoclingClient`; the Docling
-library and its pretrained conversion models run inside that service. Uploading
-a document runs conversion, rather than training models on the uploaded file.
-
-#### Upload, queue, and convert
-
-In [EvidenceService.preview_upload](../../backend/app/services/evidence/service.py),
-the backend validates the upload's size, nonempty content, and allowed format,
-then checks its checksum for an existing reusable source. A new document using
-the Docling engine is passed to `DocumentPreparationService.enqueue()`, which
-saves the original file, creates a source and preparation job in Postgres, and
-returns a `preparing` status. The UI polls while the evidence worker processes
-the job.
-
-The worker's preparation code makes these calls in
-[conversion/preparation.py](../../backend/app/services/evidence/conversion/preparation.py):
-
-```python
-raw = DoclingClient(settings).convert(path, source["original_filename"])
-document = DoclingNormalizer(service.document_processor).normalize(
-    raw, source["original_filename"]
-)
-```
-
-The first call converts the document. The second translates the result for
-the application. Inside
-[conversion/client.py](../../backend/app/services/evidence/conversion/client.py),
-the request options are:
-
-```python
-options = {
-    "from_formats": DOCUMENT_FORMATS[Path(filename).suffix.lower()],
-    "to_formats": "json",
-    "image_export_mode": "placeholder",
-    "do_ocr": "true", "do_table_structure": "true",
-    "abort_on_error": "true",
-}
-```
-
-With the file opened as a binary stream, the HTTP client sends it to the service:
-
-```python
-response = client.post(
-    "/v1/convert/file", data=options,
-    files={"files": (filename, stream)}, headers=headers,
-)
-```
-
-The client's base URL comes from `DOCLING_URL`, set to
-`http://docling:5001` in local Compose. The extension allowlist maps `.pdf` to
-`pdf` and `.docx` to `docx`; both use the same endpoint. The client requires a
-successful conversion and a structured `document.json_content` response.
-Partial conversion fails explicitly instead of becoming complete evidence.
-
-| Format | Conversion and application handling |
-| --- | --- |
-| PDF | Docling extracts embedded text, analyzes page layout and tables, and can use OCR for scanned content. The normalizer retains available PDF page numbers and element provenance for citations. |
-| DOCX | Docling reads the Word document's existing paragraphs, headings, and tables. The normalizer builds sections and retains heading and element references; it does not assign PDF-style page citations. |
-
-OCR is enabled in the request, but ordinary DOCX text is read from the document's
-structure. This configuration does not enable a vision-language model or imply
-reliable interpretation of charts and diagrams.
-
-#### Normalize and save a reviewable result
-
-`DoclingNormalizer.normalize()` follows the document body's references in
-reading order, skips page headers and footers, and tracks heading hierarchy.
-It creates section identifiers, converts tables into header-labelled row text,
-and calls the application's `_conservative_chunks()` helper shown below.
-Chunks retain the filename, section ID, headings, available page numbers,
-table numbers, and element provenance.
-
-For example, a table with columns `System` and `Owner` can become:
-
-```text
-Table 1, row 2: System: Payment API; Owner: Team A
-```
-
-Retaining the column names makes the row meaningful when retrieved separately
-from the rest of the table. Heading context is likewise included in chunk text.
-Preparation also reads explicit DOCX or PDF document properties to enrich a
-document-profile chunk; these reads do not perform a second text extraction.
-
-The application saves the normalized result beside the original upload as a
-`.conversion.json` artifact. It then proposes a category, related system IDs,
-and reviewable sections, and finishes preparation with the source in `draft`
-status. **Prepared documents remain unsearchable until confirmation and
-successful indexing.**
-
-#### Confirm, embed, index, and retrieve
-
-```text
-Upload and validate
--> save original file and queue preparation
--> Docling conversion
--> custom normalization into text, sections, and chunks
--> save conversion artifact and show review preview
--> user confirms systems and, where applicable, DOCX section selections
--> queue indexing and reuse saved conversion
--> embed included chunks and store text, vectors, metadata, and citations
--> mark source active for scoped hybrid retrieval
-```
-
-Confirmation records the user's choices and creates the indexing job. The
-worker reads the saved artifact through `ConversionArtifacts.extract()`;
-selected-section sources include only the selected sections' content chunks.
-It does not reconvert the document for indexing. The embedding and storage
-calls are shown in step 2 below, and retrieval is shown in step 3. Memory
-drafting and promotion are separate, optional operations and can also reuse
-the saved conversion.
-
-The responsibility split is: **Docling extracts document content and structure;
-the custom normalizer prepares application evidence; the backend owns review,
-classification, embedding, storage, and retrieval.** Current OpenSearch and
-parent/child behavior follows the implementation checkpoint above; later
-observability/enrichment sections describe extended design. Native conversion is an explicit configuration
-alternative, not a silent fallback after a failed Docling conversion.
-
-### 1. Split extracted text into bounded, overlapping chunks
-
-Source: [document_processor.py](../../backend/app/services/evidence/document_processor.py).
-This is the current content quality splitter; the earlier word-boundary-only excerpt is superseded.
-
-```python
-def _conservative_chunks(self, text: str, filename: str, metadata: dict[str, Any]) -> list[EvidenceChunk]:
-    """Bound chunks conservatively without a local tokenizer or model download."""
-    if EvidenceContentQuality.is_structural_only(text, metadata):
-        return []
-    normalized = " ".join(str(text or "").split())
-    if not normalized:
-        return []
-    target_chars = self.token_target * 3
-    overlap_chars = self.token_overlap * 3
-    chunks: list[EvidenceChunk] = []
-    start = 0
-    while start < len(normalized):
-        end = min(len(normalized), start + target_chars)
-        if end < len(normalized):
-            # Prefer a complete sentence when it occupies at least half of
-            # the available budget. Oversized sentences still split on words.
-            sentences = list(re.finditer(r"[.!?][\"')\]]*\s+", normalized[start:end + 1]))
-            boundary = start + sentences[-1].end() if sentences else 0
-            if boundary - start >= target_chars // 2:
-                end = min(boundary, end)
-            else:
-                boundary = normalized.rfind(" ", start, end + 1)
-                if boundary > start:
-                    end = boundary
-        text_chunk = normalized[start:end].strip()
-        if text_chunk:
-            chunks.append(EvidenceChunk(text_chunk, self._approximate_token_count(text_chunk), {
-                **metadata,
-                "filename": filename,
-            }))
-        if end >= len(normalized):
-            break
-        next_start = max(start + 1, end - overlap_chars)
-        # An overlap is context, not permission to start in the middle of a
-        # word (for example "rvice was restored"). Retain the whole word.
-        if next_start < end and next_start > 0 and not normalized[next_start - 1].isspace():
-            word_start = normalized.rfind(" ", start, next_start) + 1
-            if word_start > start:
-                next_start = word_start
-            else:
-                word_end = normalized.find(" ", next_start, end + 1)
-                next_start = word_end + 1 if word_end >= 0 else end
-        start = next_start
-    return chunks
-```
-
-The target is 150 approximate tokens with 20 overlap by default. Character
-budgets use a factor of three rather than a model tokenizer. The splitter
-prefers a sentence ending when it uses at least half the available budget,
-otherwise splits on a word boundary; overlap is aligned to whole words.
-Overlong sentences/tokens still need bounded splitting. The Docling normalizer
-first groups neighboring prose within known section/page/slide boundaries,
-then feeds this splitter. It retains every contributing element reference and
-keeps labelled table rows separate. Parent/child construction is a later step,
-not a synonym for overlapping chunks.
-
-### 2. Embed chunks and preserve their source and citation
-
-Source: [backend/app/services/evidence/service.py](../../backend/app/services/evidence/service.py). Excerpt from the surrounding class or function.
-
-```python
-embedding = self.embedding_client.embed_text(metadata.get("embeddingText", text), "evidence chunk embedding")
-expected_dimensions = int(getattr(self.settings, "ai_embedding_dimensions", 768))
-if len(embedding) != expected_dimensions:
-    raise RuntimeError(f"Evidence embedding must contain {expected_dimensions} dimensions; received {len(embedding)}.")
-citation = self._citation_label(source["original_filename"], index, metadata)
-chunks.append({"id": uuid4(), "source_id": source["id"], "chunk_index": index, "chunk_text": text, "citation_label": citation, "token_count": token_count, "metadata": metadata, "embedding_provider": "configured", "embedding_model": self.settings.ai_embedding_model, "embedding": embedding})
-```
-
-After the loop, the same service stores the batch and completes the job:
-
-```python
-parents = EvidenceChunkHierarchy().build(UUID(str(source["id"])), chunks)
-self.repository.insert_chunk_parents(parents)
-self.repository.insert_chunks(chunks)
-self.repository.finish_indexing(source["id"], job["id"], len(extracted["rows"]), len(chunks))
-try_index_completed_source(self.repository, self.settings, source["id"])
-```
-
-This excerpt sits inside the ingestion job's loop over extracted chunks. An **embedding** is the numerical representation used for semantic matching. The service checks its dimension before storage so vectors match the configured database schema. Each record stores the original text, source ID, metadata, embedding model, and citation label; the vector supplements the evidence rather than replacing it.
-
-After inserting chunks, the service marks the job completed and the source active. Retrieval restricts candidates to active sources. Keeping source identity and citation data beside the vector lets the eventual answer point back to inspectable evidence.
-
-### 3. Retrieve semantic and lexical candidates within a bounded scope
-
-**Configured primary path:** `EvidenceRetrievalService._search_opensearch()`
-asks `OpenSearchEvidenceIndex.search_candidates()` for BM25/vector candidates,
-hydrates their IDs through `repository.active_chunks_by_ids(...)`, then applies
-RRF-order mapping and content-quality filters. The candidate pool is bounded
-with `max(20, limit * 4)`. See [retrieval.py](../../backend/app/services/evidence/retrieval.py)
-and [opensearch_trial.py](../../backend/app/services/evidence/opensearch_trial.py).
-
-**Postgres fallback/comparison path:** the SQL and weighted-ranking excerpt
-below applies when Postgres is explicitly selected or OpenSearch requests fail.
-It is not the BM25/RRF implementation.
-
-Source: [backend/app/services/evidence/retrieval.py](../../backend/app/services/evidence/retrieval.py). Excerpt from the surrounding class or function.
-
-```python
-normalized_filters = self._normalize_filters(filters)
-intent = EvidenceRetrievalIntent.build(normalized_query, system_ids or [], normalized_filters, source_id)
-bounded_limit = max(1, min(20, int(limit or self.default_limit)))
-embedding = self.embedding_client.embed_text(normalized_query, "evidence retrieval query")
-if len(embedding) != self.embedding_dimensions:
-    raise RuntimeError(f"Evidence retrieval requires {self.embedding_dimensions}-dimension embeddings; received {len(embedding)}.")
-settings = get_settings()
-use_opensearch = settings.evidence_search_backend == "opensearch" or (
-    settings.evidence_search_backend == "auto" and bool(settings.opensearch_url)
-)
-if use_opensearch:
-    try:
-        results = self._search_opensearch(
-            normalized_query, embedding, scope_id, list(intent.system_ids), source_id,
-            normalized_filters, bounded_limit,
-        )
-        self.last_search_backend = "opensearch"
-        return self._finish_ranking(results, intent, bounded_limit)
-    except Exception:
-        logger.exception("OpenSearch evidence search failed; using Postgres fallback")
-self.last_search_backend = "postgres"
-candidates = self.repository.search_hybrid_chunks(
-    scope_id=scope_id,
-    query=normalized_query,
-    embedding=embedding,
-    system_ids=list(intent.system_ids),
-    source_id=source_id,
-    filters=normalized_filters,
-    candidate_limit=self._candidate_limit(bounded_limit),
-)
-use_rrf = getattr(settings, "evidence_ranking_method", "legacy") == "rrf"
-if use_rrf:
-    candidates = self._fuse_candidates(candidates)
-ranked = self._rank(candidates, normalized_query, fusion=use_rrf, minimum_relevance=True)
-return self._finish_ranking(ranked, intent, bounded_limit)
-```
-
-The query is embedded with the same configured vector dimension. `scope_id`, system IDs, optional source ID, and allowlisted metadata filters narrow the search. The service requests more candidates than it will return, then ranks and truncates them to a limit capped at 20.
-
-The repository owns parameterized SQL. Its semantic branch uses pgvector cosine distance (`<=>` on stored `halfvec` embeddings); its lexical branch uses Postgres full-text search (`websearch_to_tsquery` and `ts_rank_cd`). It merges candidates from both branches before service ranking; see [evidence_repository.py](../../backend/app/repositories/evidence_repository.py).
-
-**Semantic retrieval** helps with paraphrases; **lexical retrieval** helps with exact names and error strings. The default Postgres branch normalizes scores within its candidate set and
-weights semantic score at 0.6 and lexical score at 0.4, with a profile bonus for
-explicit profile questions. The optional Postgres RRF and OpenSearch fusion
-branches use fused ranks instead; final exact boosts and reranking are separate. These are ranking heuristics, not probabilities that an answer is correct.
-
-### 4. Reject weak matches and return citeable evidence
-
-Source: [backend/app/services/evidence/retrieval.py](../../backend/app/services/evidence/retrieval.py). Excerpt from the surrounding class or function.
-
-```python
-def _has_minimum_relevance(self, semantic: float, lexical: float) -> bool:
-    """Reject candidates with neither an exact-term match nor a usable semantic match."""
-    return lexical > 0 or semantic >= self.MINIMUM_SEMANTIC_SCORE
-```
-
-The Postgres minimum-relevance gate uses semantic score `0.30`; a positive
-lexical score also passes it. The OpenSearch fusion branch does not apply this
-Postgres-only threshold. Ranking additionally excludes structural-only chunks and profile chunks when the question does not ask for profile facts. These checks reduce irrelevant context, but they do not establish that a passage fully answers the question.
-
-Results contain text, `chunkId`, `sourceId`, citation, filename, page/section metadata, and score diagnostics. The agent's evidence-search tool can collect them for the writer and verifier. Retrieval supplies candidate support; generation and verification must still keep claims within that support.
-
-**How to explain it in an interview:** "I preserve extracted text and provenance, split it into bounded overlapping chunks, embed it, and store both vectors and citations. At question time I combine scoped semantic and full-text retrieval, filter weak matches, and give the agent evidence it can cite and verify."
-
 ## Contents
 
-- [Application design](#application-design)
-- [Reviewed representations, ranking controls, and conversational retrieval](#reviewed-representations-ranking-controls-and-conversational-retrieval)
-- [Content quality and stored-document refresh](#content-quality-and-stored-document-refresh)
 - [RAG evaluator](rag-evaluator.md)
-
-- [Repository code walkthrough: preparing and retrieving evidence](#repository-code-walkthrough-preparing-and-retrieving-evidence)
 - [RAG explained from first principles](#rag-explained-from-first-principles)
   - [Interview lens: RAG is a knowledge lifecycle, not a vector database](#interview-lens-rag-is-a-knowledge-lifecycle-not-a-vector-database)
   - [What RAG is](#what-rag-is)
   - [RAG is more than embeddings](#rag-is-more-than-embeddings)
   - [Two knowledge paths in the product](#two-knowledge-paths-in-the-product)
+- [Interview walkthrough: RAG accuracy from source to answer](#interview-walkthrough-rag-accuracy-from-source-to-answer)
 - [RAG pipeline at a glance](#rag-pipeline-at-a-glance)
+- [The complete operational RAG pipeline](#the-complete-operational-rag-pipeline)
+- [Step 1: collect trustworthy sources](#step-1-collect-trustworthy-sources)
   - [Ingestion strategy](#ingestion-strategy)
+- [Step 2: preserve Bronze evidence](#step-2-preserve-bronze-evidence)
   - [Bronze, Silver, and Gold](#bronze-silver-and-gold)
+  - [Bronze: raw, original, reproducible](#bronze-raw-original-reproducible)
+  - [Sample records for one incident report](#sample-records-for-one-incident-report)
+- [Step 3: create Silver evidence](#step-3-create-silver-evidence)
+  - [Silver: extracted, normalized, traceable](#silver-extracted-normalized-traceable)
+  - [Silver record for the same incident report](#silver-record-for-the-same-incident-report)
   - [Extraction strategy: create faithful Silver evidence](#extraction-strategy-create-faithful-silver-evidence)
     - [Docling conversion layer](#docling-conversion-layer)
-      - [Native parser limitations](#why-the-earlier-native-converters-were-not-enough)
-      - [What Docling is](#what-docling-actually-is)
-      - [How it addresses extraction problems](#how-docling-addresses-the-extraction-problems)
-      - [Python library example](#option-a-call-docling-as-a-python-library)
-      - [Hugging Face: weights versus remote inference](#how-hugging-face-fits-model-storage-is-not-remote-inference)
-      - [Offline model bundle](#option-b-prefetch-weights-and-run-the-library-offline)
-      - [Self-hosted Docling Serve and HTTP client](#option-c-self-host-docling-serve-and-call-its-http-api)
-      - [Deployment choice and interview answer](#choosing-the-deployment-boundary-and-explaining-it-in-an-interview)
+- [Step 4: create Gold retrieval knowledge](#step-4-create-gold-retrieval-knowledge)
+  - [Gold: retrieval-ready knowledge](#gold-retrieval-ready-knowledge)
+- [Step 5: enrich extracted evidence without losing trust](#step-5-enrich-extracted-evidence-without-losing-trust)
   - [Enrichment strategy: create retrieval-ready Gold knowledge](#enrichment-strategy-create-retrieval-ready-gold-knowledge)
+- [Step 6: use source-aware chunking](#step-6-use-source-aware-chunking)
   - [Chunking strategy](#chunking-strategy)
+  - [Building the parent-child hierarchy](#building-the-parent-child-hierarchy)
+  - [How the layers fan out](#how-the-layers-fan-out)
+- [Step 7: generate embeddings and indexes](#step-7-generate-embeddings-and-indexes)
   - [Embedding strategy](#embedding-strategy)
+  - [Backend embedding and Postgres persistence example](#backend-embedding-and-postgres-persistence-example)
+  - [Gold record for the same incident report](#gold-record-for-the-same-incident-report)
   - [Indexing strategy](#indexing-strategy)
+- [Step 8: retrieve evidence with graph-scoped hybrid search](#step-8-retrieve-evidence-with-graph-scoped-hybrid-search)
+  - [Why graph scope comes first](#why-graph-scope-comes-first)
   - [Hybrid retrieval strategy](#hybrid-retrieval-strategy)
+  - [Why hybrid search](#why-hybrid-search)
+  - [Why hybrid retrieval is stronger than one method](#why-hybrid-retrieval-is-stronger-than-one-method)
+  - [What “Postgres fetches authoritative chunks” means](#what-postgres-fetches-authoritative-chunks-means)
+  - [Postgres fallback and full evidence retrieval flow](#postgres-fallback-and-full-evidence-retrieval-flow)
+  - [Conversation-aware retrieval and sufficiency checking](#conversation-aware-retrieval-and-sufficiency-checking)
+  - [Rewrite, retrieve, inspect, expand](#rewrite-retrieve-inspect-expand)
+  - [Adaptive retrieval: use the right amount of context for the question](#adaptive-retrieval-use-the-right-amount-of-context-for-the-question)
+  - [Parent-child chunking and context expansion](#parent-child-chunking-and-context-expansion)
+  - [Parent-child context expansion](#parent-child-context-expansion)
+- [Step 9: let the agent gather evidence, not guess](#step-9-let-the-agent-gather-evidence-not-guess)
+- [Step 10: compose a grounded answer](#step-10-compose-a-grounded-answer)
   - [Answer generation, citations, and verification](#answer-generation-citations-and-verification)
+- [Step 11: promote durable learning carefully](#step-11-promote-durable-learning-carefully)
+  - [Keep temporary context and durable knowledge separate](#keep-temporary-context-and-durable-knowledge-separate)
   - [From evidence to long-term memory](#from-evidence-to-long-term-memory)
-- [The complete operational RAG pipeline](#the-complete-operational-rag-pipeline)
-  - [Step 1: collect trustworthy sources](#step-1-collect-trustworthy-sources)
-  - [Step 2: preserve Bronze evidence](#step-2-preserve-bronze-evidence)
-  - [Step 3: create Silver evidence](#step-3-create-silver-evidence)
-  - [Step 4: create Gold retrieval knowledge](#step-4-create-gold-retrieval-knowledge)
-  - [Step 5: extract and enrich without losing trust](#step-5-extract-and-enrich-without-losing-trust)
-  - [Step 6: use source-aware chunking](#step-6-use-source-aware-chunking)
-  - [Step 7: generate embeddings and indexes](#step-7-generate-embeddings-and-indexes)
-  - [Step 8: retrieve evidence with graph-scoped hybrid search](#step-8-retrieve-evidence-with-graph-scoped-hybrid-search)
-  - [Step 9: let the agent gather evidence, not guess](#step-9-let-the-agent-gather-evidence-not-guess)
-  - [Step 10: compose a grounded answer](#step-10-compose-a-grounded-answer)
-  - [Step 11: promote durable learning carefully](#step-11-promote-durable-learning-carefully)
-  - [Step 12: evaluate, monitor, and improve the whole pipeline](#step-12-evaluate-monitor-and-improve-the-whole-pipeline)
-  - [Step 13: use current observability signals responsibly](#step-13-use-current-observability-signals-responsibly)
-  - [The core RAG philosophy](#the-core-rag-philosophy)
+- [Step 12: evaluate, monitor, and improve the whole pipeline](#step-12-evaluate-monitor-and-improve-the-whole-pipeline)
+- [Step 13: use current observability signals responsibly](#step-13-use-current-observability-signals-responsibly)
+- [The core RAG philosophy](#the-core-rag-philosophy)
 - [Interview-ready explanations and glossary](#interview-ready-explanations-and-glossary)
   - [Why use RAG instead of only model memory?](#why-use-rag-instead-of-only-model-memory)
   - [What is hybrid retrieval?](#what-is-hybrid-retrieval)
@@ -570,10 +133,124 @@ Long-term memory stores compact, reviewed lessons such as a failure pattern, res
 
 The distinction prevents an accidental shortcut: a compact memory can guide the investigation, while original evidence remains available for verification.
 
+## Interview walkthrough: RAG accuracy from source to answer
+
+This spoken walkthrough focuses on the current local implementation. Bronze,
+Silver, and Gold describe logical preparation stages, not three deployed
+databases or a claim that every extended schema below is implemented. Optional
+enrichment is omitted from this walkthrough. Use personal ownership statements
+only for work actually performed; source code does not establish live company
+deployment or measured accuracy gains.
+
+> One important challenge was improving RAG accuracy. Accurate answers depend on
+> the whole pipeline: extracting information correctly, preparing useful
+> passages, finding the right evidence, and checking how the model uses it.
+>
+> I explain the document pipeline through Bronze, Silver, and Gold.
+>
+> Bronze is the original uploaded document. I preserve it so there is an original
+> source to inspect and a starting point for controlled reprocessing if extraction
+> or chunking changes.
+>
+> Silver is the extracted, structured content. I used Docling because headings,
+> tables, and layout can affect meaning. For example, losing a table's column
+> relationships could associate a recovery action with the wrong system. Docling
+> provides structured conversion, including table and OCR capabilities where
+> configured, and the backend retains useful structure and source locations.
+>
+> The backend then prepares passages using conservative grouping and splitting.
+> It respects section, page, and slide boundaries where practical, retains table
+> labels, and prefers sentence boundaries when possible. Retrieval filters
+> structural noise and deduplicates equal passages within the same source
+> location, so headings and duplicates do not waste the limited result slots.
+>
+> Gold is the retrieval-ready representation: searchable passages, embeddings,
+> metadata, and citation references. Smaller child passages support focused
+> retrieval. If a passage needs more context, the agent can fetch bounded parent
+> and neighbouring content while retaining precise child citations.
+>
+> PostgreSQL stores the authoritative evidence records, while OpenSearch holds a
+> rebuildable search projection. Application indexing code maintains the copies;
+> the databases do not synchronise automatically.
+>
+> I chose OpenSearch because it provides established lexical search, vector
+> indexing, and metadata filtering through its search APIs. BM25 lexical search
+> is useful for matching system names, error codes, and technical terms. Vector
+> search helps when the question and passage use different wording for a related
+> concept. These are complementary retrieval signals.
+>
+> For vector retrieval, the index mapping uses HNSW with the Faiss engine and
+> cosine similarity. The embedding is the stored numerical representation; HNSW
+> is the index that makes approximate nearest-neighbour search efficient; cosine
+> similarity is the comparison measure. Vectors are not stored using cosine
+> similarity.
+>
+> HNSW builds a layered graph connecting nearby vectors. Search navigates from
+> coarse layers to more detailed neighbourhoods to find promising candidates
+> without exhaustively comparing the question with every passage. It trades
+> some nearest-neighbour recall for speed. This internal search graph is
+> separate from the system dependency graph in Neo4j.
+>
+> At question time, the backend embeds the query using the compatible embedding
+> model and requests keyword and vector candidates from OpenSearch. It combines
+> their rankings using reciprocal rank fusion, so it does not have to compare
+> raw BM25 scores directly with vector scores.
+>
+> OpenSearch provides retrieval primitives; backend code owns query construction,
+> ranking coordination, and application rules. System, source, and metadata
+> filters can narrow the search where appropriate. Overly narrow filtering can
+> also exclude useful evidence, so graph scoping is chosen for the question.
+>
+> The backend then fetches the candidate passage IDs from PostgreSQL and rechecks
+> active-source status, scope, and filters. PostgreSQL supplies authoritative text
+> and citations. This is a record lookup and validation step, not a second
+> semantic search. It can exclude a stale OpenSearch hit whose source has been
+> deactivated, although that stale hit still occupied a candidate slot.
+>
+> If an OpenSearch request fails, PostgreSQL provides fallback hybrid retrieval.
+> A successful OpenSearch search with zero results stays empty. PostgreSQL also
+> supports text and vector retrieval; the OpenSearch choice provides a dedicated
+> search layer but adds operational and projection-maintenance responsibilities.
+>
+> The agent can combine document evidence with dependency relationships from
+> Neo4j. It retains evidence and missing parts in workflow state, can use recent
+> user context for explicit follow-up questions, and can request additional
+> approved lookups or passage context within execution limits.
+>
+> Finally, the answer is checked against collected evidence. The current local
+> strict-grounding path removes unsupported claims and can return supported
+> partial answers with citations and limitations. Verification is an additional
+> safeguard, not a guarantee of correctness.
+>
+> I also built retrieval evaluation tooling to check whether expected answer
+> phrases appear in the returned results, their coverage, and how early they
+> appear. This separates retrieval quality from answer quality: finding evidence
+> does not establish that the model interpreted it correctly. Agent behaviour,
+> context expansion, and final answers require separate workflow evaluation.
+>
+> My approach was to address accuracy at each stage rather than expecting the
+> language model to compensate for missing evidence or weak retrieval.
+
+Source checks for follow-up questions:
+
+- [OpenSearch mapping and queries](../../backend/app/services/evidence/opensearch_trial.py):
+  `knn_vector`, `hnsw`, `faiss`, and `cosinesimil`; keyword/vector candidate fusion.
+- [Retrieval coordination](../../backend/app/services/evidence/retrieval.py):
+  query embeddings, Postgres hydration, ranking, and request-error fallback.
+- [Evidence schema](../../backend/migrations/company_frontend_evidence_schema_2560.sql):
+  Postgres also declares an HNSW index using `halfvec_cosine_ops`. A declared
+  index does not prove a particular SQL execution plan uses it.
+- [Content quality](../app/evidence-content-quality.md) and
+  [parent/child context](../app/parent-child-chunks.md): implemented preparation/context.
+- [V6 grounding suggestion](../ai/claim-grounding.md): proposed answer verification
+  and feedback, withdrawn from implementation; no demonstrated retrieval improvement.
+- [Retrieval evaluator](../../backend/app/evaluation_test/evidence_rag/README.md):
+  literal answer coverage/rank, separate relevance scoring, and evaluation limits.
+
 ## RAG pipeline at a glance
 
 This section introduces the extended design before explaining each stage. The
-implemented subset is described above. General extraction-run lineage, automated
+implemented subset is described in the [current parent/child flow](../app/parent-child-chunks.md) and [conversational retrieval](../ai/conversational-retrieval.md). General extraction-run lineage, automated
 quality-based parser escalation, live telemetry and production authorization are
 not implied by the diagrams below. Reviewed document representations, bounded
 query hints and coverage recovery are implemented subsets of that broader design.
@@ -590,6 +267,47 @@ Operational documents, incident reports, tickets, logs, metrics, deployments
 -> claim verification, citations, review, and feedback
 -> approved long-term memory for future investigations
 ```
+
+## The complete operational RAG pipeline
+
+This section is an extended design walkthrough. The implemented document and
+memory paths are distinguished from extensions within the stages below. General live telemetry, extraction-run
+schemas, exact-term channels, broad freshness/version rules, semantic enrichment
+and cross-encoder reranking are design extensions, not a company rollout claim.
+
+This section explains the full, production-ready RAG design as one connected system. It combines document and observability evidence, governed ingestion, hybrid retrieval, evaluation, and the architectural lessons adapted from the IPOS Final Sharing into a single workflow for dependency investigations.
+
+```text
+Documents, incident reports, runbooks, deployment notes, logs, metrics, and tickets
+-> controlled ingestion and source ownership
+-> Bronze raw source
+-> Silver extracted and normalized evidence
+-> Gold retrieval-ready knowledge
+-> graph-scoped hybrid retrieval
+-> LangGraph evidence gathering
+-> grounded answer, citations, and verification
+-> reviewed long-term memory
+-> continuous evaluation and operational feedback
+```
+
+## Step 1: collect trustworthy sources
+
+The pipeline begins with an evidence source, not with a model prompt. Sources can include runbooks, incident reports, deployment notes, ticket exports, architecture documents, uploaded evidence, bounded log findings, and metric summaries.
+
+Every source needs an identity before it becomes searchable. The system records where it came from, who can access it, which systems it relates to, its time range, environment, version, lifecycle status, and whether it is active or superseded. This is important because the most semantically similar document is not necessarily the right one. An old runbook, a production incident from another environment, or an expired policy should not quietly become the basis of an answer.
+
+The user-facing workflow remains reviewable:
+
+```text
+submit source
+-> validate type and scope
+-> preview extracted content
+-> confirm relevant systems and category
+-> queue ingestion
+-> expose progress, errors, and citations
+```
+
+This creates traceability from the first interaction. The source is never reduced to an anonymous vector with no owner or origin.
 
 ### Ingestion strategy
 
@@ -615,7 +333,7 @@ A failed Docling/OCR request is not silently retried as incomplete native text. 
 
 Large documents are processed asynchronously. The user receives a job ID and sees progress rather than waiting for OCR, embeddings, or summaries in a single HTTP request.
 
-#### Ingestion workflow and storage code
+#### Ingestion workflow
 
 The ingestion job coordinates document conversion, traceable extraction, retrieval preparation, and search projection. Native extraction is a lightweight branch of the same pipeline, not a separate evidence lifecycle.
 
@@ -634,31 +352,19 @@ upload + source metadata
 -> active source available to graph-scoped hybrid retrieval
 ```
 
-The following repository excerpt from `backend/app/services/evidence/service.py` illustrates the chunk embedding and Postgres persistence branch. Conversion and enrichment adapters retain Silver elements, parent-child links, and the rebuildable OpenSearch projection; this excerpt focuses on the embedding and storage boundary:
+## Step 2: preserve Bronze evidence
 
-```python
-extracted = self._extract(category, suffix, content, filename, selected_sections)
-self.repository.update_job(job["id"], "embedding")
+Bronze is the raw, immutable starting point. It preserves the original uploaded document or a stable reference to an external source such as a log query, metric query, or ticket export.
 
-for index, record in enumerate(extracted["chunks"]):
-    embedding = self.embedding_client.embed_text(
-        record["text"],
-        "evidence chunk embedding",
-    )
-    chunks.append({
-        "source_id": source["id"],
-        "chunk_index": index,
-        "chunk_text": record["text"],
-        "metadata": record["metadata"],
-        "embedding": embedding,
-    })
+Bronze records preserve:
 
-self.repository.insert_chunks(chunks)
-self.repository.update_job(job["id"], "indexing", status="completed")
-self.repository.set_source_status(source["id"], "active")
-```
+- original content or immutable source reference;
+- source ID, checksum, filename, and collection time;
+- source owner, scope, access rules, and retention state;
+- source URI or query plus the original time window;
+- parser and ingestion version when relevant.
 
-The ingestion service validates vector dimensions, builds citation labels, records counts, and moves failures into explicit failed job/source states. That is the production lesson: ingestion is not just “split text and call an embedding model”; it is a governed state machine with lineage and failure handling.
+Bronze exists so the system can reprocess evidence when extraction improves, audit an answer later, and prove what the original source said. A model summary can change. The raw source must remain available.
 
 ### Bronze, Silver, and Gold
 
@@ -678,7 +384,7 @@ Suppose someone uploads `payment-outage.pdf`:
 | Silver | Extracted text such as “Payment API returned 504 errors,” with page 3, the heading `Root Cause`, incident time, and system ID `payment-api`. |
 | Gold | A searchable chunk such as “The outage was caused by database connection-pool exhaustion,” with lexical and vector representations and a citation back to page 3 of the PDF. |
 
-#### Bronze: raw, original, reproducible
+### Bronze: raw, original, reproducible
 
 Bronze stores the original source or an immutable reference to it. Examples include an uploaded runbook, incident export, deployment note, log-query reference, or metrics-query reference.
 
@@ -692,30 +398,7 @@ Bronze should preserve:
 
 Why it matters: if extraction improves later, the system can reprocess the source. If an answer is challenged, the team can inspect what the source originally said. If a parser fails, the raw source has not been lost.
 
-#### Silver: extracted, normalized, traceable
-
-Silver converts raw input into consistent, model-independent information. It may contain extracted text, headings, pages, tables, timestamps, system IDs, document type, environment, severity, and source references.
-
-For a PDF, Silver can preserve page numbers and layout structure. For a DOCX, it can preserve heading paths and tables. For an incident report, it can identify summary, symptoms, impact, root cause, resolution, and affected systems. For logs and metrics, it should preserve compact findings and the query/time window rather than copying a raw firehose into the application database.
-
-Why it matters: Silver creates stable provenance. Later enrichment can change, but the extracted evidence remains inspectable.
-
-#### Gold: retrieval-ready knowledge
-
-Gold contains records optimized for finding and using information:
-
-- source-aware chunks;
-- vector embeddings;
-- lexical search representations;
-- short summaries and labels;
-- normalized system associations;
-- citations and source pointers;
-- parent-child chunk relationships;
-- authority, freshness, version, and lifecycle metadata.
-
-Gold is where retrieval becomes fast and precise. However, Gold should never sever its link to Bronze and Silver. A retrieved chunk must still lead the user back to a source and location.
-
-#### Sample records for one incident report
+### Sample records for one incident report
 
 These shortened records show the conceptual data shape. Production records may use different field names, and an embedding contains many more numbers than the abbreviated example.
 
@@ -736,6 +419,24 @@ Bronze preserves the original file and the metadata needed to identify, govern, 
 }
 ```
 
+## Step 3: create Silver evidence
+
+Silver is the clean, normalized, traceable representation of Bronze. It turns a document or operational result into structured evidence while retaining provenance.
+
+For documents, Silver can preserve extracted text, headings, sections, page numbers, tables, figure references, timestamps, document type, system mentions, environment, version, severity, and author or owner metadata. For incident reports, it can identify the summary, symptoms, impact, root cause, resolution, affected systems, and incident time. For logs and metrics, Silver should contain compact bounded findings and the original query reference instead of copying raw high-volume telemetry into the knowledge store.
+
+Silver is deliberately model-independent. It captures what the source contains before optional AI enrichment. This matters because an enrichment model may be changed, retried, or corrected without losing the original extraction and provenance.
+
+### Silver: extracted, normalized, traceable
+
+Silver converts raw input into consistent, model-independent information. It may contain extracted text, headings, pages, tables, timestamps, system IDs, document type, environment, severity, and source references.
+
+For a PDF, Silver can preserve page numbers and layout structure. For a DOCX, it can preserve heading paths and tables. For an incident report, it can identify summary, symptoms, impact, root cause, resolution, and affected systems. For logs and metrics, it should preserve compact findings and the query/time window rather than copying a raw firehose into the application database.
+
+Why it matters: Silver creates stable provenance. Later enrichment can change, but the extracted evidence remains inspectable.
+
+### Silver record for the same incident report
+
 Silver preserves a stable, model-independent extraction with its location and normalized identifiers:
 
 ```json
@@ -752,104 +453,7 @@ Silver preserves a stable, model-independent extraction with its location and no
 }
 ```
 
-Gold turns that traceable extraction into a retrieval unit optimized for search and citation:
-
-```json
-{
-  "chunkId": "chunk-789",
-  "sourceId": "source-123",
-  "extractionId": "extraction-456",
-  "chunkText": "The outage was caused by database connection-pool exhaustion.",
-  "systemIds": ["payment-api"],
-  "labels": ["504", "connection-pool", "root-cause"],
-  "embeddingModel": "configured-embedding-model",
-  "embedding": [0.021, -0.184, 0.337],
-  "citation": {
-    "filename": "payment-outage.pdf",
-    "pageNumber": 3,
-    "heading": "Root Cause"
-  },
-  "status": "active"
-}
-```
-
-#### How the layers fan out
-
-The complete RAG pipeline uses one-to-many lineage. One Bronze source can produce several Silver extraction records, and each Silver page or section can produce several Gold retrieval chunks:
-
-```text
-1 Bronze source
-    ├── Silver page or section 1
-    │      ├── Gold chunk 1
-    │      └── Gold chunk 2
-    └── Silver page or section 2
-           ├── Gold chunk 3
-           └── Gold chunk 4
-```
-
-The same lineage can be shown with the document structure and the Gold
-parent-child retrieval hierarchy made explicit:
-
-```text
-Bronze source
-payment-outage.pdf
-│
-├── immutable original bytes
-├── checksum
-└── source identity
-    │
-    ▼
-Silver extraction
-│
-├── document
-│   ├── section
-│   │   ├── paragraph
-│   │   ├── list
-│   │   └── table
-│   └── section
-│       ├── paragraph
-│       └── figure
-│
-└── faithful source locations
-    │
-    ▼
-Gold retrieval hierarchy
-│
-├── document summary chunk
-│
-├── section parent chunk
-│   ├── focused child chunk
-│   ├── focused child chunk
-│   └── table-row child chunk
-│
-└── section parent chunk
-    ├── procedure-step child chunk
-    └── procedure-step child chunk
-```
-
-Parent-child chunking belongs to Gold. A Silver section may provide the source
-material for a Gold parent chunk, but the two records have different jobs:
-Silver preserves the faithful extracted structure, while the Gold parent and
-child chunks add retrieval-specific text, indexes, embeddings, metadata, and
-links for context expansion. Every Gold chunk still points back to the Silver
-elements and ultimately to the Bronze source.
-
-This is primarily **row fan-out**, not column fan-out:
-
-```text
-Bronze: one governed source record
-Silver: potentially many extracted page, section, table, or signal records
-Gold: potentially many retrieval chunks and enrichment records
-```
-
-The number of records does not have to increase at every layer. The pipeline may discard empty extractions, merge related Silver units, or create parent and child Gold chunks according to the source-specific chunking strategy. The important property is traceable lineage, not a guaranteed record count: every Silver record keeps its Bronze `sourceId`, and every Gold record keeps both its source identity and the Silver extraction or source location from which it was derived.
-
-Gold also does not need more database columns than Silver. The layers keep different fields because they serve different purposes:
-
-- **Silver emphasizes faithful extraction:** text, pages, headings, tables, timestamps, system IDs, and source locations.
-- **Gold emphasizes retrieval:** chunks, lexical indexes, embeddings, labels, summaries, system associations, parent-child context, and citations.
-
-Gold is therefore not automatically more accurate than Silver. Silver stays closer to the extracted evidence, while Gold is more focused and optimized for finding that evidence. A Gold chunk is trustworthy only when it can be traced back through Silver to the Bronze source.
+The extraction strategy begins with the simplest reliable technique for the source. Text-first PDFs and DOCX documents can provide paragraphs, headings, tables, and pages. When the evidence corpus contains scanned reports, complex visual tables, screenshots, or architecture diagrams, the pipeline adds OCR, layout analysis, and figure/table understanding.
 
 ### Extraction strategy: create faithful Silver evidence
 
@@ -1338,6 +942,55 @@ using answer-span coverage, table fidelity, reading order, citations, latency an
 failure rates. This is an evaluation method, not an implemented automatic
 quality-based engine selector.
 
+## Step 4: create Gold retrieval knowledge
+
+Gold is the retrieval-ready layer. It transforms Silver evidence into units that can be searched, ranked, cited, and used in answers.
+
+Gold contains:
+
+- focused chunks with precise source locations;
+- embeddings for semantic similarity;
+- lexical search representations for exact matching;
+- summaries, labels, and normalized system associations;
+- source version, freshness, authority, and lifecycle fields;
+- parent-child context relationships;
+- citations back to the original source and the Silver location.
+
+Gold does not replace Bronze or Silver. A returned chunk must still lead back through its transformation history to the original document, report, log query, or metric window. That lineage makes the answer auditable.
+
+### Gold: retrieval-ready knowledge
+
+Gold contains records optimized for finding and using information:
+
+- source-aware chunks;
+- vector embeddings;
+- lexical search representations;
+- short summaries and labels;
+- normalized system associations;
+- citations and source pointers;
+- parent-child chunk relationships;
+- authority, freshness, version, and lifecycle metadata.
+
+Gold is where retrieval becomes fast and precise. However, Gold should never sever its link to Bronze and Silver. A retrieved chunk must still lead the user back to a source and location.
+
+The following stages prepare and enrich Gold records, build their chunks, and then generate their embeddings and indexes. The layer describes the resulting knowledge, rather than a single operation that embeds content immediately.
+
+## Step 5: enrich extracted evidence without losing trust
+
+Figure enrichment follows a controlled pattern:
+
+```text
+figure or table
+-> retain page and surrounding section context
+-> generate a structured caption or explanation
+-> attach the caption to the original figure reference
+-> make it searchable without losing provenance
+```
+
+The goal is not to ask a model to invent a description. The goal is to make visual operational information retrievable while retaining the page, figure, and source that support it.
+
+Extraction and enrichment run as durable background jobs. Large reports may contain hundreds of chunks or many figures. A queue and bounded concurrency keep processing predictable: work can happen in parallel, but the system caps simultaneous model and embedding calls to avoid rate limits, runaway cost, or opaque failures. Each task records its status, count, errors, and retry path.
+
 ### Enrichment strategy: create retrieval-ready Gold knowledge
 
 This section describes the extended enrichment design. The implemented path
@@ -1446,6 +1099,10 @@ Gold is optimized for retrieval, not automatically more truthful than Silver. Be
 
 The final trust rule is simple: every Gold record must identify the Bronze source and the Silver element or location that supports it. If an enrichment cannot provide that lineage, it should not be used as evidence in a generated answer.
 
+## Step 6: use source-aware chunking
+
+Chunking determines the unit that retrieval returns. The goal is to return enough context to answer a question, while keeping the citation focused enough for a human to inspect.
+
 ### Chunking strategy
 
 #### Why chunk documents
@@ -1462,6 +1119,16 @@ Overlap helps preserve meaning near boundaries. If one chunk ends halfway throug
 
 The correct chunk size is therefore an evaluation decision, not a universal rule.
 
+#### Coverage and precision
+
+Chunking has a real trade-off:
+
+- Short chunks usually give precise, low-noise citations.
+- Long chunks preserve broader context and reduce the chance that an answer is split across a boundary.
+- Overlap repeats a small amount of neighboring text so a procedure or answer that crosses a boundary remains retrievable.
+
+There is no universal ideal chunk size. The system measures the trade-off on real questions. It compares whether the expected answer is fully represented in a chunk, how much unrelated text surrounds it, whether the right source appears near the top, and whether users can follow the citation.
+
 #### Source-specific chunking
 
 Different source types need different structures.
@@ -1474,17 +1141,19 @@ Different source types need different structures.
 | Long architecture document | Document and chapter summaries with detailed child chunks | Supports broad orientation and precise citations |
 | Logs and metrics | Store compact time-bounded findings, not raw streams | Keeps retrieval useful and avoids treating telemetry as prose |
 
-#### Adaptive retrieval: use the right amount of context for the question
+#### Chunk by document meaning, not only by token count
 
-“Dynamic chunking” is often used loosely. The useful idea is not to randomly re-split a document for every question. It is to store a sensible hierarchy during ingestion, then retrieve different levels of that hierarchy according to the question.
+The pipeline uses different chunking strategies for different sources.
 
-- A broad question such as “What does this service do?” benefits from a document or chapter summary and a larger parent section.
-- A precise question such as “Which timeout setting is recommended?” benefits from a small, focused child chunk and a narrow citation.
-- A procedure that crosses a boundary benefits from adjacent chunks or a parent-section expansion.
+| Source | Chunking strategy | Retrieval benefit |
+| --- | --- | --- |
+| Runbook or manual | Heading-aware parent sections with focused child chunks | Finds the exact instruction and can expand to the complete procedure |
+| FAQ | Keep each question and answer paired; embed the question too | Matches how users ask questions while preserving the answer |
+| Incident report | Separate summary, symptoms, impact, root cause, resolution, and affected systems | Lets the agent retrieve the exact incident aspect needed |
+| Architecture document | Document and chapter summaries plus detailed child chunks | Supports broad orientation and precise technical citations |
+| Logs and metrics | Compact time-bounded findings with representative evidence | Avoids treating raw streams as prose while preserving current signal context |
 
-This gives the system both global meaning and local precision without putting an entire document into every prompt. Chunk size and overlap remain tunable evaluation parameters: increase context when answer coverage is poor; reduce it when retrieval becomes noisy.
-
-#### Parent-child chunking and context expansion
+### Building the parent-child hierarchy
 
 The chunking strategy is **hierarchical retrieval**: store a document at more than one useful level of detail, then retrieve the smallest useful piece first and expand only when the answer needs broader context.
 
@@ -1501,28 +1170,103 @@ document
 
 Think of the parent as the full section of a runbook, such as “Recovering from Payment API timeouts.” Its children are smaller passages within that section: the symptom, the first diagnostic step, the configuration check, and the rollback procedure. Each child retains a link to its parent, its position in the document, and its source citation.
 
-The retrieval flow is deliberately two-stage:
+### How the layers fan out
+
+The complete RAG pipeline uses one-to-many lineage. One Bronze source can produce several Silver extraction records, and each Silver page or section can produce several Gold retrieval chunks:
 
 ```text
-user asks a specific question
--> retrieve the best-matching child chunk
--> inspect whether that child contains enough evidence
--> if yes: answer with its focused citation
--> if no: retrieve its parent section and/or immediate neighbouring children
--> answer with the precise claim and the necessary surrounding context
+1 Bronze source
+    ├── Silver page or section 1
+    │      ├── Gold chunk 1
+    │      └── Gold chunk 2
+    └── Silver page or section 2
+           ├── Gold chunk 3
+           └── Gold chunk 4
 ```
 
-For example, a search for “Which setting should I check when Payment API times out?” may first find a small child chunk containing the exact connection-pool setting. That is excellent for precision. If the setting has an important warning two paragraphs earlier, or the next recovery step immediately after it, the system expands to the parent procedure or adjacent chunks before answering. The final answer can cite the specific step while still giving the user enough context to use it safely.
+The same lineage can be shown with the document structure and the Gold
+parent-child retrieval hierarchy made explicit:
 
-This solves the main chunking trade-off:
+```text
+Bronze source
+payment-outage.pdf
+│
+├── immutable original bytes
+├── checksum
+└── source identity
+    │
+    ▼
+Silver extraction
+│
+├── document
+│   ├── section
+│   │   ├── paragraph
+│   │   ├── list
+│   │   └── table
+│   └── section
+│       ├── paragraph
+│       └── figure
+│
+└── faithful source locations
+    │
+    ▼
+Gold retrieval hierarchy
+│
+├── document summary chunk
+│
+├── section parent chunk
+│   ├── focused child chunk
+│   ├── focused child chunk
+│   └── table-row child chunk
+│
+└── section parent chunk
+    ├── procedure-step child chunk
+    └── procedure-step child chunk
+```
 
-- **Small child chunks** improve retrieval precision. They contain less unrelated text, embed a clearer idea, and give the user a specific citation.
-- **Larger parent sections** preserve meaning. They keep prerequisites, warnings, exceptions, and multi-step procedures together.
-- **Selective expansion** controls prompt size and noise. The system brings in more text only when the first result is incomplete, ambiguous, or requires explanation.
+Parent-child chunking belongs to Gold. A Silver section may provide the source
+material for a Gold parent chunk, but the two records have different jobs:
+Silver preserves the faithful extracted structure, while the Gold parent and
+child chunks add retrieval-specific text, indexes, embeddings, metadata, and
+links for context expansion. Every Gold chunk still points back to the Silver
+elements and ultimately to the Bronze source.
 
-It is better than indexing only very large chunks, where a good sentence can be diluted by unrelated content, or only very small chunks, where the model may see an instruction without the conditions that make it safe. In an interview, describe it as: *“Retrieve for precision, then expand for completeness.”*
+This is primarily **row fan-out**, not column fan-out:
 
-The design still needs guardrails. Expansion should remain bounded: fetch the direct parent and a small adjacent window, not an entire document by default. The evaluation set should test whether the answer span is found, whether required context is preserved, whether citations remain easy to inspect, and whether expansion improves answer quality enough to justify the extra latency and token cost.
+```text
+Bronze: one governed source record
+Silver: potentially many extracted page, section, table, or signal records
+Gold: potentially many retrieval chunks and enrichment records
+```
+
+The number of records does not have to increase at every layer. The pipeline may discard empty extractions, merge related Silver units, or create parent and child Gold chunks according to the source-specific chunking strategy. The important property is traceable lineage, not a guaranteed record count: every Silver record keeps its Bronze `sourceId`, and every Gold record keeps both its source identity and the Silver extraction or source location from which it was derived.
+
+Gold also does not need more database columns than Silver. The layers keep different fields because they serve different purposes:
+
+- **Silver emphasizes faithful extraction:** text, pages, headings, tables, timestamps, system IDs, and source locations.
+- **Gold emphasizes retrieval:** chunks, lexical indexes, embeddings, labels, summaries, system associations, parent-child context, and citations.
+
+Gold is therefore not automatically more accurate than Silver. Silver stays closer to the extracted evidence, while Gold is more focused and optimized for finding that evidence. A Gold chunk is trustworthy only when it can be traced back through Silver to the Bronze source.
+
+At query time, the agent uses these stored relationships for [parent-child context expansion](#parent-child-chunking-and-context-expansion); construction and retrieval are separate phases.
+
+## Step 7: generate embeddings and indexes
+
+An embedding turns a piece of text into a vector that represents meaning. This lets the system connect related language even when exact words differ. A query about “connection exhaustion” can retrieve evidence that uses the phrase “database pool saturation.”
+
+Embedding generation stays in backend services so the application can validate vector dimensions, record the model and provider, batch work, retry failures, and re-embed the corpus deliberately when the model changes.
+
+The pipeline stores more than embeddings:
+
+| Retrieval representation | Best at finding |
+| --- | --- |
+| Exact-term index | Canonical system IDs, exception names, error codes, ticket IDs, configuration keys, commands, and Kubernetes object names without analyzer ambiguity |
+| Full-text or lexical index | Words, phrases, headings and surrounding operational language, ranked through Postgres full-text search or OpenSearch BM25 |
+| Vector index | Similar concepts, paraphrases, symptoms, and historical patterns found through HNSW approximate search using cosine distance |
+| Metadata indexes and filters | Correct scope, system, environment, time range, source type, version, lifecycle, visibility, freshness and authority |
+| Lineage keys and source pointers | The Silver elements, page or region, extraction run and Bronze source needed for an inspectable citation |
+
+The system indexes the source and its chunks with their relationship to the graph. This means a question can search “timeout” within the systems related to Payment API rather than across every document in the organisation.
 
 ### Embedding strategy
 
@@ -1543,6 +1287,57 @@ This makes later model changes manageable. If the embedding model changes, the s
 Embedding text should be meaningful and compact. For an incident record, it can include the summary, symptoms, affected systems, cause status, and resolution notes. For a raw log stream, it should use a backend-generated finding instead of embedding thousands of repetitive lines.
 
 In the Postgres/pgvector storage branch, the configured embedding model must return exactly the configured dimension—2560 in the active schema. Postgres stores it as `halfvec(2560)`, which reduces storage compared with full-precision vectors and permits the configured HNSW index. The model name and provider are stored with each chunk so a re-embedding migration can identify incompatible vectors instead of silently mixing them.
+
+### Backend embedding and Postgres persistence example
+
+The following repository excerpt from `backend/app/services/evidence/service.py` illustrates the chunk embedding and Postgres persistence branch. Conversion and enrichment adapters retain Silver elements, parent-child links, and the rebuildable OpenSearch projection; this excerpt focuses on the embedding and storage boundary:
+
+```python
+extracted = self._extract(category, suffix, content, filename, selected_sections)
+self.repository.update_job(job["id"], "embedding")
+
+for index, record in enumerate(extracted["chunks"]):
+    embedding = self.embedding_client.embed_text(
+        record["text"],
+        "evidence chunk embedding",
+    )
+    chunks.append({
+        "source_id": source["id"],
+        "chunk_index": index,
+        "chunk_text": record["text"],
+        "metadata": record["metadata"],
+        "embedding": embedding,
+    })
+
+self.repository.insert_chunks(chunks)
+self.repository.update_job(job["id"], "indexing", status="completed")
+self.repository.set_source_status(source["id"], "active")
+```
+
+The ingestion service validates vector dimensions, builds citation labels, records counts, and moves failures into explicit failed job/source states. That is the production lesson: ingestion is not just “split text and call an embedding model”; it is a governed state machine with lineage and failure handling.
+
+### Gold record for the same incident report
+
+Gold turns that traceable extraction into a retrieval unit optimized for search and citation:
+
+```json
+{
+  "chunkId": "chunk-789",
+  "sourceId": "source-123",
+  "extractionId": "extraction-456",
+  "chunkText": "The outage was caused by database connection-pool exhaustion.",
+  "systemIds": ["payment-api"],
+  "labels": ["504", "connection-pool", "root-cause"],
+  "embeddingModel": "configured-embedding-model",
+  "embedding": [0.021, -0.184, 0.337],
+  "citation": {
+    "filename": "payment-outage.pdf",
+    "pageNumber": 3,
+    "heading": "Root Cause"
+  },
+  "status": "active"
+}
+```
 
 ### Indexing strategy
 
@@ -1673,6 +1468,31 @@ The Gold retrieval layout can be summarized as follows:
 
 GIN, HNSW and BM25 are therefore not competing choices. GIN accelerates token or array membership lookups in Postgres, HNSW accelerates approximate vector-neighbour search, and BM25 ranks lexical matches in the OpenSearch path. They solve different parts of the retrieval problem.
 
+## Step 8: retrieve evidence with graph-scoped hybrid search
+
+Retrieval is a controlled decision process, not a single vector lookup.
+
+```text
+question and session context
+-> rewrite conversational references into a standalone retrieval intent
+-> resolve systems and graph scope where relevant
+-> apply access, lifecycle, version, environment, and time filters
+-> retrieve exact operational identifiers
+-> retrieve BM25 lexical candidates
+-> retrieve HNSW semantic candidates using cosine distance
+-> combine independent rankings with reciprocal-rank fusion
+-> apply explicit exact-term, authority, version, and freshness rules
+-> rerank a bounded candidate set with a cross-encoder when useful
+-> check whether the evidence is sufficient
+-> expand parent or adjacent context when needed
+```
+
+### Why graph scope comes first
+
+Dependency questions often contain vague words such as “timeout,” “slow,” or “failure.” Searching a whole corpus for those terms creates noise. The graph provides the structural scope: the system itself, nearby dependencies, possible upstream causes, and possible downstream impact.
+
+That scope improves both retrieval quality and cost. It reduces irrelevant candidates before vector search or document expansion. It also creates a better answer because the agent can distinguish a document about a similar symptom in an unrelated service from evidence about the relevant dependency neighborhood.
+
 ### Hybrid retrieval strategy
 
 The actual OpenSearch path has two candidate channels, BM25 and vectors, with
@@ -1685,6 +1505,79 @@ expansion is a separate approved tool call, not an automatic search stage. The
 Postgres path defaults to weighted scoring and optionally uses RRF. Exact boosts
 and a bounded HTTP reranker are implemented, default-off experiments; a particular
 cross-encoder model and its benefit still require qualification.
+
+### Why hybrid search
+
+Keyword retrieval and semantic retrieval fail differently.
+
+- Keyword retrieval is excellent for `ERR_CONNECTION_RESET` or `PAYMENT-API`, but weak when the user uses different wording.
+- Vector retrieval understands broader meaning, but can return a plausible yet irrelevant semantic match.
+
+Hybrid retrieval combines them without pretending their raw scores are directly comparable. The retriever independently obtains exact-term, BM25 lexical and vector candidate lists after applying the required filters. **Reciprocal-rank fusion (RRF)** then combines their positions rather than their raw scores:
+
+```text
+RRF(document) = sum(1 / (k + rank_in_result_list))
+```
+
+Here, `k` is a smoothing constant, commonly around `60`, and each retrieval list in which the document appears contributes to its fused score. For example, a chunk ranked first by lexical search and third by vector search receives `1 / (60 + 1) + 1 / (60 + 3)`. This rewards evidence that ranks highly through more than one retrieval route without requiring a BM25 score and a cosine-similarity score to share the same numeric scale. A strong result from only one route can still rank well, while agreement between routes gives a result an additional boost.
+
+Deterministic boosts can then favour exact identifier matches, authoritative sources, applicable versions and fresh evidence, provided every boost is visible in retrieval diagnostics. A **cross-encoder reranker** receives the complete question and each of only the best fused candidates together, scores their relevance more carefully than independent embeddings can, and returns a smaller final set. Because cross-encoding is more expensive, it reranks tens of candidates rather than searching the entire corpus. If no reranker is used, the RRF score determines the final retrieval order; when a reranker is used, RRF is the candidate-fusion score and the reranker determines the final ordering.
+
+```text
+authorized and metadata-filtered search space
+-> exact-term candidates
+-> BM25 lexical candidates
+-> HNSW semantic candidates
+-> reciprocal-rank fusion
+-> explicit authority, version and freshness rules
+-> cross-encoder reranking of a bounded candidate set
+-> parent or adjacent context expansion
+-> cited evidence for generation
+```
+
+The exact fusion constants, candidate counts, HNSW search breadth, boosts and reranker threshold are evaluation parameters rather than permanent truths. They should be selected using representative questions and measured with retrieval hit rate, identifier accuracy, citation usefulness, latency and answer-grounding results.
+
+### Why hybrid retrieval is stronger than one method
+
+Lexical search, commonly implemented with **BM25**, is excellent when a user names `PAYMENT-API`, an exact error code, or an incident ID. BM25 scores documents by the distinctive query terms they contain while avoiding a simple bias toward very long documents. Vector search is excellent when the user describes a symptom in different words from the document. Neither is enough alone.
+
+Hybrid retrieval obtains candidates from exact-term, BM25 and vector channels, filters them by metadata, and combines their rankings with reciprocal-rank fusion. Fusion is useful because BM25 and cosine scores are not naturally on the same scale: it combines result positions rather than assuming that one raw score is directly comparable to the other. A cross-encoder can then compare the complete question against each item in a small fused candidate set more carefully. The system uses it only when evaluation shows that it improves accuracy enough to justify its latency and cost.
+
+### What “Postgres fetches authoritative chunks” means
+
+OpenSearch finds likely matches; Postgres supplies the actual evidence used in
+the answer. Although OpenSearch stores chunk text, embeddings, and filtering
+metadata, the current candidate searches request IDs and scores rather than the
+stored document body (`_source: false`). The backend then loads those chunk IDs
+through `active_chunks_by_ids(...)` in Postgres.
+
+For example:
+
+```text
+OpenSearch: chunk abc123 matches the question; return its ID and search scores
+Postgres: fetch abc123 only if its source is active and its scope/filters match
+Backend: combine the current passage and citation details with the search scores
+Agent: review the returned evidence and request parent context if needed
+```
+
+“Authoritative” means Postgres is the source of truth when the copies disagree.
+An outdated OpenSearch entry may still point to a deleted or inaccessible source;
+the Postgres lookup excludes that hit. This ID-to-record loading is sometimes
+called *hydration*. It happens during normal successful OpenSearch retrieval, not
+only during an outage. Parent and neighboring-passage expansion also reads
+Postgres directly.
+
+Distinguish that normal lookup from **fallback search**: when the OpenSearch
+retrieval path raises an error, the backend searches Postgres using its own
+full-text and vector indexes. A successful OpenSearch query with zero results
+does not automatically trigger fallback. Postgres can also be explicitly selected
+as the primary search backend.
+
+An interview-friendly explanation is: *“OpenSearch locates and ranks candidate
+chunk IDs. Postgres checks that those chunks are still valid and permitted, then
+returns the source text and citations. Postgres also provides fallback search.”*
+
+### Postgres fallback and full evidence retrieval flow
 
 Postgres fallback flow:
 
@@ -1744,38 +1637,7 @@ question + session context
 -> generate answer with citations
 ```
 
-#### Why hybrid search
-
-Keyword retrieval and semantic retrieval fail differently.
-
-- Keyword retrieval is excellent for `ERR_CONNECTION_RESET` or `PAYMENT-API`, but weak when the user uses different wording.
-- Vector retrieval understands broader meaning, but can return a plausible yet irrelevant semantic match.
-
-Hybrid retrieval combines them without pretending their raw scores are directly comparable. The retriever independently obtains exact-term, BM25 lexical and vector candidate lists after applying the required filters. **Reciprocal-rank fusion (RRF)** then combines their positions rather than their raw scores:
-
-```text
-RRF(document) = sum(1 / (k + rank_in_result_list))
-```
-
-Here, `k` is a smoothing constant, commonly around `60`, and each retrieval list in which the document appears contributes to its fused score. For example, a chunk ranked first by lexical search and third by vector search receives `1 / (60 + 1) + 1 / (60 + 3)`. This rewards evidence that ranks highly through more than one retrieval route without requiring a BM25 score and a cosine-similarity score to share the same numeric scale. A strong result from only one route can still rank well, while agreement between routes gives a result an additional boost.
-
-Deterministic boosts can then favour exact identifier matches, authoritative sources, applicable versions and fresh evidence, provided every boost is visible in retrieval diagnostics. A **cross-encoder reranker** receives the complete question and each of only the best fused candidates together, scores their relevance more carefully than independent embeddings can, and returns a smaller final set. Because cross-encoding is more expensive, it reranks tens of candidates rather than searching the entire corpus. If no reranker is used, the RRF score determines the final retrieval order; when a reranker is used, RRF is the candidate-fusion score and the reranker determines the final ordering.
-
-```text
-authorized and metadata-filtered search space
--> exact-term candidates
--> BM25 lexical candidates
--> HNSW semantic candidates
--> reciprocal-rank fusion
--> explicit authority, version and freshness rules
--> cross-encoder reranking of a bounded candidate set
--> parent or adjacent context expansion
--> cited evidence for generation
-```
-
-The exact fusion constants, candidate counts, HNSW search breadth, boosts and reranker threshold are evaluation parameters rather than permanent truths. They should be selected using representative questions and measured with retrieval hit rate, identifier accuracy, citation usefulness, latency and answer-grounding results.
-
-#### Conversation-aware retrieval and sufficiency checking
+### Conversation-aware retrieval and sufficiency checking
 
 Users often ask follow-up questions such as “What about the one before that?”
 The current helper prepares bounded context for explicitly signaled follow-ups;
@@ -1792,160 +1654,95 @@ recent conversation + current question
 
 After retrieval, the system asks a narrow question: *Do these results contain enough evidence to answer this request?* If not, it can expand deliberately: retrieve a parent section, adjacent chunks, another permitted source type, or ask the user for the missing scope. This is more reliable than silently generating from incomplete top-k results.
 
-### Answer generation, citations, and verification
+### Rewrite, retrieve, inspect, expand
 
-The retrieval system should not stop at “top five chunks.” It must decide what can safely be said from them.
+For multi-turn conversations, the pipeline first resolves references such as “that service,” “the previous incident,” or “the one before it” into a standalone retrieval query. It records both the original question and the rewritten search intent so the process remains inspectable.
 
-The answer workflow should:
+The implemented agent can validate a structured sufficiency assessment and
+schedule up to two missing-source lookups. Their order is model-proposed and
+backend-guarded; a fixed parent-first strategy would be a separate policy. The
+writer receives remaining gaps instead of permission to fill them with speculation. This is the retrieval equivalent of an agent loop: obtain evidence, assess whether it is enough, and take the smallest justified next action.
 
-1. distinguish graph facts, current telemetry, document evidence, and historical memory;
-2. attach citations to factual document claims;
-3. label hypotheses and gaps clearly;
-4. ask for more evidence or abstain when the retrieved context is insufficient;
-5. verify important claims against the supporting chunk, graph result, or signal;
-6. avoid turning an old incident into a claim about the current incident.
+### Adaptive retrieval: use the right amount of context for the question
 
-For higher-stakes operational modes, the grounding policy fails closed: if a factual claim lacks support, remove it or return “insufficient evidence.” Lower-risk modes can preserve an unverified advisory response, but they should label it clearly.
+“Dynamic chunking” is often used loosely. The useful idea is not to randomly re-split a document for every question. It is to store a sensible hierarchy during ingestion, then retrieve different levels of that hierarchy according to the question.
 
-### From evidence to long-term memory
+- A broad question such as “What does this service do?” benefits from a document or chapter summary and a larger parent section.
+- A precise question such as “Which timeout setting is recommended?” benefits from a small, focused child chunk and a narrow citation.
+- A procedure that crosses a boundary benefits from adjacent chunks or a parent-section expansion.
 
-Not every document should become permanent memory. The useful pattern is:
+This gives the system both global meaning and local precision without putting an entire document into every prompt. Chunk size and overlap remain tunable evaluation parameters: increase context when answer coverage is poor; reduce it when retrieval becomes noisy.
 
-```text
-source evidence
--> retrieved or reviewed finding
--> proposed summary, resolution note, or failure pattern
--> validation and grounding checks
--> human approval
--> durable long-term memory
-```
+### Parent-child chunking and context expansion
 
-Long-term memory should keep its source references, scope, lifecycle status, confidence, and expiration or review rules. The goal is to build institutional learning without allowing raw model summaries to rewrite operational truth.
-
-## The complete operational RAG pipeline
-
-This section is an extended design walkthrough. The implemented document and
-memory paths are identified above. General live telemetry, extraction-run
-schemas, exact-term channels, broad freshness/version rules, semantic enrichment
-and cross-encoder reranking are design extensions, not a company rollout claim.
-
-This section explains the full, production-ready RAG design as one connected system. It combines document and observability evidence, governed ingestion, hybrid retrieval, evaluation, and the architectural lessons adapted from the IPOS Final Sharing into a single workflow for dependency investigations.
+The retrieval flow is deliberately two-stage:
 
 ```text
-Documents, incident reports, runbooks, deployment notes, logs, metrics, and tickets
--> controlled ingestion and source ownership
--> Bronze raw source
--> Silver extracted and normalized evidence
--> Gold retrieval-ready knowledge
--> graph-scoped hybrid retrieval
--> LangGraph evidence gathering
--> grounded answer, citations, and verification
--> reviewed long-term memory
--> continuous evaluation and operational feedback
+user asks a specific question
+-> retrieve the best-matching child chunk
+-> inspect whether that child contains enough evidence
+-> if yes: answer with its focused citation
+-> if no: retrieve its parent section and/or immediate neighbouring children
+-> answer with the precise claim and the necessary surrounding context
 ```
 
-### Step 1: collect trustworthy sources
+For example, a search for “Which setting should I check when Payment API times out?” may first find a small child chunk containing the exact connection-pool setting. That is excellent for precision. If the agent recognizes that surrounding instructions are needed, it can expand to the parent procedure or adjacent chunks to find a warning two paragraphs earlier or the next recovery step. The final answer can cite the specific step while still giving the user enough context to use it safely. Expansion is a model decision, so discovering an unseen warning is not guaranteed.
 
-The pipeline begins with an evidence source, not with a model prompt. Sources can include runbooks, incident reports, deployment notes, ticket exports, architecture documents, uploaded evidence, bounded log findings, and metric summaries.
+**How the current system decides to expand:** the tool-selection model configured
+as `AI_AGENT` reviews the returned evidence and decides whether another lookup
+would resolve a gap. If a deployment configures DeepSeek in that role, DeepSeek
+makes the decision. Qwen, when configured as `AI_EMBEDDING_MODEL`, produces search
+vectors; the embedding model does not choose tools or decide whether context is
+sufficient. These are configuration roles, not a claim about the live deployment's
+current model names.
 
-Every source needs an identity before it becomes searchable. The system records where it came from, who can access it, which systems it relates to, its time range, environment, version, lifecycle status, and whether it is active or superseded. This is important because the most semantically similar document is not necessarily the right one. An old runbook, a production incident from another environment, or an expired policy should not quietly become the basis of an answer.
-
-The user-facing workflow remains reviewable:
+Child search and parent expansion are separate tool calls within the same
+LangGraph tool-calling loop:
 
 ```text
-submit source
--> validate type and scope
--> preview extracted content
--> confirm relevant systems and category
--> queue ingestion
--> expose progress, errors, and citations
+AI_AGENT -> searchUploadedEvidence(query) -> matching child chunks
+AI_AGENT reviews results -> getEvidenceContext(chunkId, window)
+backend -> fetch bounded parent and neighboring children from Postgres
+AI_AGENT reviews expanded evidence -> draft answer or another useful search
+answer writer -> verifier -> possible further evidence gathering
 ```
 
-This creates traceability from the first interaction. The source is never reduced to an anonymous vector with no owner or origin.
+The decision is based on the model's assessment of missing evidence, not a fixed
+similarity-score threshold. The agent can call `getEvidenceContext` directly
+during the loop. Before drafting, it also reports `evidenceSufficiency`, identifying
+supported facts, missing facts, and at most one proposed next tool. The backend
+validates evidence provenance and tool permissions, prevents identical repeated
+calls in this recovery path, and allows at most two extra sufficiency lookups
+within the overall tool budget. The verifier separately checks answer support and
+can request further evidence within the workflow's limits.
 
-### Step 2: preserve Bronze evidence
+Parent expansion follows an existing link; it is not another vector search. The
+current implementation has two passage levels: searchable child chunks and
+unembedded parents capped at 2,400 characters, which may cover only part of a long
+section. `getEvidenceContext` requires a chunk retrieved in the current run and
+returns its bounded parent plus a neighboring window, defaulting to one child on
+each side and allowing up to two within the same parent, active source, and team
+scope. Legacy chunks without parents use the neighboring-window fallback. This
+does not recursively climb through chapter and full-document levels; evidence
+outside the available context needs another search. Factual citations remain
+attached to child passages.
 
-Bronze is the raw, immutable starting point. It preserves the original uploaded document or a stable reference to an external source such as a log query, metric query, or ticket export.
+Parent-child chunking therefore supplies the structure for expansion; adaptive
+retrieval is the policy that decides when to expand or search again. For current
+implementation details, see [parent/child context](../app/parent-child-chunks.md)
+and [evidence sufficiency](../ai/conversational-retrieval.md).
 
-Bronze records preserve:
+This solves the main chunking trade-off:
 
-- original content or immutable source reference;
-- source ID, checksum, filename, and collection time;
-- source owner, scope, access rules, and retention state;
-- source URI or query plus the original time window;
-- parser and ingestion version when relevant.
+- **Small child chunks** improve retrieval precision. They contain less unrelated text, embed a clearer idea, and give the user a specific citation.
+- **Larger parent sections** preserve meaning. They keep prerequisites, warnings, exceptions, and multi-step procedures together.
+- **Selective expansion** controls prompt size and noise. The system brings in more text only when the first result is incomplete, ambiguous, or requires explanation.
 
-Bronze exists so the system can reprocess evidence when extraction improves, audit an answer later, and prove what the original source said. A model summary can change. The raw source must remain available.
+It is better than indexing only very large chunks, where a good sentence can be diluted by unrelated content, or only very small chunks, where the model may see an instruction without the conditions that make it safe. In an interview, describe it as: *“Retrieve for precision, then expand for completeness.”*
 
-### Step 3: create Silver evidence
+The design still needs guardrails. Expansion should remain bounded: fetch the direct parent and a small adjacent window, not an entire document by default. The evaluation set should test whether the answer span is found, whether required context is preserved, whether citations remain easy to inspect, and whether expansion improves answer quality enough to justify the extra latency and token cost.
 
-Silver is the clean, normalized, traceable representation of Bronze. It turns a document or operational result into structured evidence while retaining provenance.
-
-For documents, Silver can preserve extracted text, headings, sections, page numbers, tables, figure references, timestamps, document type, system mentions, environment, version, severity, and author or owner metadata. For incident reports, it can identify the summary, symptoms, impact, root cause, resolution, affected systems, and incident time. For logs and metrics, Silver should contain compact bounded findings and the original query reference instead of copying raw high-volume telemetry into the knowledge store.
-
-Silver is deliberately model-independent. It captures what the source contains before optional AI enrichment. This matters because an enrichment model may be changed, retried, or corrected without losing the original extraction and provenance.
-
-### Step 4: create Gold retrieval knowledge
-
-Gold is the retrieval-ready layer. It transforms Silver evidence into units that can be searched, ranked, cited, and used in answers.
-
-Gold contains:
-
-- focused chunks with precise source locations;
-- embeddings for semantic similarity;
-- lexical search representations for exact matching;
-- summaries, labels, and normalized system associations;
-- source version, freshness, authority, and lifecycle fields;
-- parent-child context relationships;
-- citations back to the original source and the Silver location.
-
-Gold does not replace Bronze or Silver. A returned chunk must still lead back through its transformation history to the original document, report, log query, or metric window. That lineage makes the answer auditable.
-
-### Step 5: extract and enrich without losing trust
-
-The extraction strategy begins with the simplest reliable technique for the source. Text-first PDFs and DOCX documents can provide paragraphs, headings, tables, and pages. When the evidence corpus contains scanned reports, complex visual tables, screenshots, or architecture diagrams, the pipeline adds OCR, layout analysis, and figure/table understanding.
-
-Figure enrichment follows a controlled pattern:
-
-```text
-figure or table
--> retain page and surrounding section context
--> generate a structured caption or explanation
--> attach the caption to the original figure reference
--> make it searchable without losing provenance
-```
-
-The goal is not to ask a model to invent a description. The goal is to make visual operational information retrievable while retaining the page, figure, and source that support it.
-
-Extraction and enrichment run as durable background jobs. Large reports may contain hundreds of chunks or many figures. A queue and bounded concurrency keep processing predictable: work can happen in parallel, but the system caps simultaneous model and embedding calls to avoid rate limits, runaway cost, or opaque failures. Each task records its status, count, errors, and retry path.
-
-### Step 6: use source-aware chunking
-
-Chunking determines the unit that retrieval returns. The goal is to return enough context to answer a question, while keeping the citation focused enough for a human to inspect.
-
-#### Coverage and precision
-
-Chunking has a real trade-off:
-
-- Short chunks usually give precise, low-noise citations.
-- Long chunks preserve broader context and reduce the chance that an answer is split across a boundary.
-- Overlap repeats a small amount of neighboring text so a procedure or answer that crosses a boundary remains retrievable.
-
-There is no universal ideal chunk size. The system measures the trade-off on real questions. It compares whether the expected answer is fully represented in a chunk, how much unrelated text surrounds it, whether the right source appears near the top, and whether users can follow the citation.
-
-#### Chunk by document meaning, not only by token count
-
-The pipeline uses different chunking strategies for different sources.
-
-| Source | Chunking strategy | Retrieval benefit |
-| --- | --- | --- |
-| Runbook or manual | Heading-aware parent sections with focused child chunks | Finds the exact instruction and can expand to the complete procedure |
-| FAQ | Keep each question and answer paired; embed the question too | Matches how users ask questions while preserving the answer |
-| Incident report | Separate summary, symptoms, impact, root cause, resolution, and affected systems | Lets the agent retrieve the exact incident aspect needed |
-| Architecture document | Document and chapter summaries plus detailed child chunks | Supports broad orientation and precise technical citations |
-| Logs and metrics | Compact time-bounded findings with representative evidence | Avoids treating raw streams as prose while preserving current signal context |
-
-#### Parent-child context expansion
+### Parent-child context expansion
 
 The strongest design uses hierarchical chunks:
 
@@ -1958,65 +1755,7 @@ source document
 
 The retriever first finds the small child chunk because it is precise. If the answer requires more context, it retrieves the parent section or neighboring chunks. This is better than making every chunk large, which would reduce citation quality and introduce unnecessary noise.
 
-### Step 7: generate embeddings and indexes
-
-An embedding turns a piece of text into a vector that represents meaning. This lets the system connect related language even when exact words differ. A query about “connection exhaustion” can retrieve evidence that uses the phrase “database pool saturation.”
-
-Embedding generation stays in backend services so the application can validate vector dimensions, record the model and provider, batch work, retry failures, and re-embed the corpus deliberately when the model changes.
-
-The pipeline stores more than embeddings:
-
-| Retrieval representation | Best at finding |
-| --- | --- |
-| Exact-term index | Canonical system IDs, exception names, error codes, ticket IDs, configuration keys, commands, and Kubernetes object names without analyzer ambiguity |
-| Full-text or lexical index | Words, phrases, headings and surrounding operational language, ranked through Postgres full-text search or OpenSearch BM25 |
-| Vector index | Similar concepts, paraphrases, symptoms, and historical patterns found through HNSW approximate search using cosine distance |
-| Metadata indexes and filters | Correct scope, system, environment, time range, source type, version, lifecycle, visibility, freshness and authority |
-| Lineage keys and source pointers | The Silver elements, page or region, extraction run and Bronze source needed for an inspectable citation |
-
-The system indexes the source and its chunks with their relationship to the graph. This means a question can search “timeout” within the systems related to Payment API rather than across every document in the organisation.
-
-### Step 8: retrieve evidence with graph-scoped hybrid search
-
-Retrieval is a controlled decision process, not a single vector lookup.
-
-```text
-question and session context
--> rewrite conversational references into a standalone retrieval intent
--> resolve systems and graph scope where relevant
--> apply access, lifecycle, version, environment, and time filters
--> retrieve exact operational identifiers
--> retrieve BM25 lexical candidates
--> retrieve HNSW semantic candidates using cosine distance
--> combine independent rankings with reciprocal-rank fusion
--> apply explicit exact-term, authority, version, and freshness rules
--> rerank a bounded candidate set with a cross-encoder when useful
--> check whether the evidence is sufficient
--> expand parent or adjacent context when needed
-```
-
-#### Why graph scope comes first
-
-Dependency questions often contain vague words such as “timeout,” “slow,” or “failure.” Searching a whole corpus for those terms creates noise. The graph provides the structural scope: the system itself, nearby dependencies, possible upstream causes, and possible downstream impact.
-
-That scope improves both retrieval quality and cost. It reduces irrelevant candidates before vector search or document expansion. It also creates a better answer because the agent can distinguish a document about a similar symptom in an unrelated service from evidence about the relevant dependency neighborhood.
-
-#### Why hybrid retrieval is stronger than one method
-
-Lexical search, commonly implemented with **BM25**, is excellent when a user names `PAYMENT-API`, an exact error code, or an incident ID. BM25 scores documents by the distinctive query terms they contain while avoiding a simple bias toward very long documents. Vector search is excellent when the user describes a symptom in different words from the document. Neither is enough alone.
-
-Hybrid retrieval obtains candidates from exact-term, BM25 and vector channels, filters them by metadata, and combines their rankings with reciprocal-rank fusion. Fusion is useful because BM25 and cosine scores are not naturally on the same scale: it combines result positions rather than assuming that one raw score is directly comparable to the other. A cross-encoder can then compare the complete question against each item in a small fused candidate set more carefully. The system uses it only when evaluation shows that it improves accuracy enough to justify its latency and cost.
-
-#### Rewrite, retrieve, inspect, expand
-
-For multi-turn conversations, the pipeline first resolves references such as “that service,” “the previous incident,” or “the one before it” into a standalone retrieval query. It records both the original question and the rewritten search intent so the process remains inspectable.
-
-The implemented agent can validate a structured sufficiency assessment and
-schedule up to two missing-source lookups. Their order is model-proposed and
-backend-guarded; a fixed parent-first strategy would be a separate policy. The
-writer receives remaining gaps instead of permission to fill them with speculation. This is the retrieval equivalent of an agent loop: obtain evidence, assess whether it is enough, and take the smallest justified next action.
-
-### Step 9: let the agent gather evidence, not guess
+## Step 9: let the agent gather evidence, not guess
 
 The LangGraph workflow uses the RAG pipeline through approved tools. It does not simply dump every retrieved chunk into a prompt.
 
@@ -2033,7 +1772,7 @@ The agent chooses the smallest sufficient set of tools. It does not fan out acro
 backend and model provider is an extended design; the current registered tool
 loop executes one selected tool action at a time.
 
-### Step 10: compose a grounded answer
+## Step 10: compose a grounded answer
 
 The reasoning model receives a bounded evidence packet. Its job is to answer in a way an operator can use:
 
@@ -2048,7 +1787,22 @@ The verifier then checks that factual claims map back to the evidence packet. It
 
 This prevents a common RAG failure: retrieving a relevant passage, then allowing the model to add plausible but uncited details around it.
 
-### Step 11: promote durable learning carefully
+### Answer generation, citations, and verification
+
+The retrieval system should not stop at “top five chunks.” It must decide what can safely be said from them.
+
+The answer workflow should:
+
+1. distinguish graph facts, current telemetry, document evidence, and historical memory;
+2. attach citations to factual document claims;
+3. label hypotheses and gaps clearly;
+4. ask for more evidence or abstain when the retrieved context is insufficient;
+5. verify important claims against the supporting chunk, graph result, or signal;
+6. avoid turning an old incident into a claim about the current incident.
+
+For higher-stakes operational modes, the grounding policy fails closed: if a factual claim lacks support, remove it or return “insufficient evidence.” Lower-risk modes can preserve an unverified advisory response, but they should label it clearly.
+
+## Step 11: promote durable learning carefully
 
 An investigation can produce a valuable reusable lesson. For example, a confirmed incident may show that a database connection-pool setting caused a specific timeout pattern after deployment.
 
@@ -2065,7 +1819,7 @@ cited evidence and investigation result
 
 Long-term memory makes future investigations faster, but it remains historical context. It never overrides a current graph result or a current telemetry signal.
 
-#### Keep temporary context and durable knowledge separate
+### Keep temporary context and durable knowledge separate
 
 A mature knowledge design separates three lifetimes:
 
@@ -2077,7 +1831,22 @@ A mature knowledge design separates three lifetimes:
 
 This separation prevents a common failure mode: treating a transient chat message or an unreviewed model summary as institutional truth.
 
-### Step 12: evaluate, monitor, and improve the whole pipeline
+### From evidence to long-term memory
+
+Not every document should become permanent memory. The useful pattern is:
+
+```text
+source evidence
+-> retrieved or reviewed finding
+-> proposed summary, resolution note, or failure pattern
+-> validation and grounding checks
+-> human approval
+-> durable long-term memory
+```
+
+Long-term memory should keep its source references, scope, lifecycle status, confidence, and expiration or review rules. The goal is to build institutional learning without allowing raw model summaries to rewrite operational truth.
+
+## Step 12: evaluate, monitor, and improve the whole pipeline
 
 A full RAG pipeline must prove that it works. The evaluation set contains real questions, expected source IDs, expected answer spans, graph associations, source constraints, and true no-answer cases.
 
@@ -2098,7 +1867,7 @@ The evaluation set can be bootstrapped from real questions and carefully reviewe
 
 The team changes one strategy at a time: chunk size, overlap, embedding model, metadata filters, lexical/vector fusion, reranking, query rewriting, or context expansion. The new strategy is adopted only when it improves the same reviewed evaluation cases without unacceptable cost or latency. Usage feedback and correction patterns then close the loop: they show not only whether a source was retrieved, but whether the answer was actually useful and trustworthy.
 
-### Step 13: use current observability signals responsibly
+## Step 13: use current observability signals responsibly
 
 The complete pipeline also supports ongoing detection and investigation.
 
@@ -2116,7 +1885,7 @@ The system starts with cheap deterministic checks such as rising error rate, lat
 
 The final output should describe risk and supporting evidence, not promise a future outage. For example: “Checkout is at elevated risk because Payment API timeout counts are rising, Payment API is upstream of Checkout in the graph, and a previous reviewed incident had a similar pattern.” The first two are current evidence. The last is historical context.
 
-### The core RAG philosophy
+## The core RAG philosophy
 
 The complete design follows one rule:
 

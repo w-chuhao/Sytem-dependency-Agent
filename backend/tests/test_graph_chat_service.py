@@ -1,5 +1,7 @@
 """Tests for graph chat service behavior."""
 
+import pytest
+
 from backend.app.services.graph_chat import GraphChatService, GraphIntentClassifier, GraphToolRoutingPolicy
 from backend.app.services.graph import GraphChatAnswerVerifier
 from backend.app.services.memory import GraphChatMemoryCoordinator
@@ -2290,3 +2292,23 @@ def test_evidence_search_trace_uses_knowledge_base_source():
 
     metadata = type("Metadata", (), {"domain": "evidence", "mode": "read_only", "risk": "low"})()
     assert EvidenceTraceSource()._tool_trace_source("searchUploadedEvidence", metadata) == "evidence"
+
+
+@pytest.fixture(autouse=True)
+def isolate_shared_search_preparation(monkeypatch):
+    """Tool-loop units isolate shared preparation, covered by the knowledge-search suites."""
+    monkeypatch.setattr(
+        "backend.app.services.ai_agent.langgraph_workflow.nodes.requires_knowledge_search",
+        lambda question: False,
+    )
+
+
+@pytest.fixture(autouse=True)
+def offline_default_router(monkeypatch):
+    """Keep default collaborators from reaching live models in routing unit tests."""
+    from backend.app.services.ai_model import AITextClient
+    def generate(_self, _prompt, purpose="generation"):
+        if purpose == "graph intent classification":
+            return '{"route":"graph_query","confidence":1,"reason":"Offline route"}'
+        return ""
+    monkeypatch.setattr(AITextClient, "generate_text", generate)

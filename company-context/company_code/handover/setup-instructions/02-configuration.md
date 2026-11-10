@@ -1,16 +1,17 @@
-# 02. Configure private files and model roles
+# 02. Configure private environment files and company AI models
 
 [Setup index](README.md) | [Next: containers and databases](03-company-containers-and-databases.md)
 
-## 1. Preserve existing configuration
+## 1. Keep working private settings and create only missing files
 
-Copy-ready, placeholder-only templates are maintained under [company environment examples](../environment-examples/README.md). Their subfolders mirror the company checkout. The handover ZIP places them directly at repository-relative paths; keep the generated Docling example separate from its manager-owned live file.
+Copy-ready, placeholder-only templates are maintained under [company environment examples](../environment-examples/README.md). Their subfolders mirror the company checkout. An earlier handover package placed them directly at repository-relative paths;
+when using this tree, copy only the selected template with its documented destination; keep the generated Docling example separate from its manager-owned live file.
 
 For an existing company deployment, retain its root `.env`, `backend/.env`, `infra/sql/postgres.env`, approved CA/Nexus configuration and runtime records. Back up through the approved private process before changing them. Do not replace them with the Windows development examples.
 
 For a genuinely new company test environment, create missing private files with an editor and mode 0600. Use chapter 01's local excludes first. Copy `infra/sql/postgres.env.example` to `infra/sql/postgres.env` only when the destination does not already exist. Its password must match the intended stored database role.
 
-## 2. Root `.env`: Compose interpolation
+## 2. Configure the root `.env` for Compose
 
 Create/edit privately with these **field names**, replacing all placeholders:
 
@@ -24,53 +25,65 @@ Keep the working `NGINE_ROOT_CA_CERT` source/export from chapter 01. Prefer the 
 
 Compose maps the Neo4j password into graph/app consumers and the OpenSearch initial password into search/app consumers. Existing database authentication and existing search security data are not reset by changing initialization environment variables. Use the approved rotation procedure when credentials actually need rotation.
 
-## 3. `infra/sql/postgres.env`: SQL service
+## 3. Configure Postgres credentials in `infra/sql/postgres.env`
 
-The current company candidate uses:
+The company application uses:
 
 ```dotenv
-POSTGRES_USER=postgres
-POSTGRES_DB=postgres
 POSTGRES_PASSWORD=REPLACE_WITH_THE_PRIVATE_STORED_POSTGRES_PASSWORD
 ```
 
-The service listens on 5434. The retained volume is PostgreSQL 18. Its entrypoint reuses that cluster instead of initializing another one. Root `.env` and this SQL env file have separate purposes; defining a password in one does not necessarily populate the other.
+Compose supplies `POSTGRES_USER=postgres`, `POSTGRES_DB=postgres` and port 5434;
+only the private password needs to be in this file. The service listens on 5434. The retained volume is PostgreSQL 18. Its entrypoint reuses that cluster instead of initializing another one. Root `.env` and this SQL env file have separate purposes; defining a password in one does not necessarily populate the other.
 
-## 4. `backend/.env`: database and company AI
+## 4. Configure company backend inputs
 
-Use the company settings/client pair and the current approved gateway. Representative field layout:
+Use [the minimal backend example](../environment-examples/backend/.env.example).
+It contains the Postgres DSN, shared main/verifier/embedding gateway, separate
+tool-agent gateway, embedding model/dimensions and the user's chosen non-default
+limits. Keep existing approved keys, model routes and budgets when copying code.
+The examples retain `kimi-k2-6`, `deepseek-v4-flash`, `qwen3-5-122b` and
+`qwen3-embedding-4b` exactly as reported; confirm routes only when configuring a
+different environment. Writer/verifier token budgets remain 16,384, request
+timeout 120 seconds, memory source limit 120,000 characters and candidate pool 40.
 
-```dotenv
-NEO4J_URI=bolt://127.0.0.1:7687
-NEO4J_USER=neo4j
-NEO4J_PASSWORD=REPLACE_WITH_PRIVATE_STORED_NEO4J_PASSWORD
-POSTGRES_DSN=postgresql://postgres:URL_ENCODED_PRIVATE_PASSWORD@127.0.0.1:5434/postgres
-AI_MODEL_API_KEY=REPLACE_PRIVATELY
-AI_MODEL_BASE_URL=https://APPROVED_COMPANY_GATEWAY/v1
-AI_MODEL_NAME=APPROVED_MAIN_MODEL_ID
-AI_VERIFIER_MODEL=APPROVED_VERIFIER_MODEL_ID
-AI_AGENT=APPROVED_TOOL_AGENT_MODEL_ID
-AI_AGENT_API_KEY=REPLACE_PRIVATELY
-AI_AGENT_BASE_URL=https://APPROVED_AGENT_GATEWAY/v1
-AI_REQUEST_TIMEOUT_SECONDS=90
-AI_MODEL_MAX_OUTPUT_TOKENS=4096
-AI_VERIFIER_MAX_OUTPUT_TOKENS=4096
-AI_EMBEDDING_MODEL=Qwen/Qwen3-Embedding-4B
-AI_EMBEDDING_DIMENSIONS=2560
-EVIDENCE_SEARCH_BACKEND=postgres
-OPENSEARCH_EVIDENCE_INDEX=evidence-chunks-v1
-OPENSEARCH_MEMORY_INDEX=memory-chunks-v1
-EVIDENCE_CHUNK_TOKEN_TARGET=150
-EVIDENCE_CHUNK_TOKEN_OVERLAP=20
-```
+URL-encode DSN passwords and match the retained Postgres role/database. The model
+API key/base URL also serve embeddings; confirm that the selected route returns
+2560 values matching existing Postgres and search vectors. Do not change model
+identity or dimensions merely to match a generic template.
 
-These are placeholders, not live gateway addresses/model assignments. Preserve existing main/verifier roles; dated logs showed DeepSeek main and Qwen verifier. Confirm the tool agent route's exact approved spelling. The company client uses the configured compatible gateway for embeddings; check that it supports the Qwen route and returns exactly 2560 values. Do not infer embeddings from a successful text-model request.
+The main company Compose file supplies Neo4j and OpenSearch connection values
+from its explicit environment entries and private root inputs. Generated Docling
+configuration comes from the runtime file described below. They do not need to
+be repeated in `backend/.env`. Backend and both workers share the same files.
+For direct host Python runs without Compose, supply those service connections
+separately; this template targets the company Compose setup.
 
-URL-encode special characters in a DSN password. Do not print a DSN or pass it in an incident screenshot. Initialization and migration commands in later chapters select the same `postgres` database; if the live deployment intentionally uses another database/role, adapt all consumers and commands together.
+OpenSearch is selected in the example because it is the user's current setup.
+For a genuinely new environment, configure and verify its server/CA/projections
+before choosing that backend. A baseline or rollback can deliberately use
+`EVIDENCE_SEARCH_BACKEND=postgres`; do not change a working OpenSearch deployment
+because an older example used that baseline.
 
-Company Compose overrides some backend env values, including Neo4j settings and OpenSearch connection credentials/CA path. R22 leaves search-backend selection in `backend/.env`; start with `postgres` while establishing the baseline, populate/verify projections, then switch to `opensearch` or `auto`. R24 adds the same search environment/mount to memory-worker.
+Other omitted fields use code defaults. See [which values are supplied where](../environment-examples/README.md).
 
-## 5. Generated Docling configuration
+### Keep optional search ranking settings off for the baseline
+
+These settings need no lines in your private file while disabled. The code
+defaults to `EVIDENCE_RANKING_METHOD=legacy`,
+`EVIDENCE_EXACT_MATCH_BOOST_ENABLED=false` and `EVIDENCE_RERANKER_ENABLED=false`.
+Add an override only when deliberately testing that experiment; configure a
+reranker endpoint/key/model only when enabling a reranker.
+
+The ranking-method switch is Postgres-only; OpenSearch already uses RRF.
+An enabled reranker needs a separately approved endpoint matching the adapter
+contract; credentials require HTTPS. An environment-only change requires
+consumer recreation, without reingestion or a schema migration. Compare one
+option at a time using the [quality guide](../quality/testing-and-search-evaluation.md).
+The placeholder templates may omit newer optional settings; backend defaults
+apply when they are absent. Do not overwrite private files to add a switch.
+
+## 5. Let the Docling manager generate its runtime configuration
 
 Run the temporary manager in chapter 04 to generate:
 
@@ -82,9 +95,9 @@ It contains `EVIDENCE_CONVERSION_ENGINE=docling`, `DOCLING_BACKEND=http`, loopba
 
 Company Compose loads that file after `backend/.env` into backend and workers. The converter runs on host loopback because the consumers use host networking. A new token or runtime URL requires affected consumers to be recreated; stopping/starting the host process with unchanged records does not.
 
-## 6. Private benchmark fixture
+## 6. Provide the private document search test cases
 
-The company candidate bind-mounts:
+The company application bind-mounts:
 
 ```text
 backend/app/evaluation_test/evidence_rag/evaluation_cases.json
@@ -92,7 +105,7 @@ backend/app/evaluation_test/evidence_rag/evaluation_cases.json
 
 Obtain the approved existing private file. For an isolated trial, copy the placeholder sample to this exact filename and fill it with approved test data before evaluation. Add it to local excludes and verify it is a regular file before starting backend. Otherwise a missing bind source can become a directory. The placeholder sample is not a usable quality benchmark until reviewed and populated.
 
-## 7. Validate without disclosing settings
+## 7. Validate configuration without printing secrets
 
 ```sh
 test -f .env

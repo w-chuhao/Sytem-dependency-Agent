@@ -106,7 +106,7 @@ An env-only change needs recreation of affected stateless consumers, not an
 image build. An SQL change needs a reviewed backup and migration; rebuilding
 cannot create missing tables. The historical
 `bash scripts/company/docling-deploy.sh --reclaim-app-images` helper has
-identity/mount guards but also applies the v6 migration; it is **not** a
+identity/mount guards but also applies the Docling preparation migration; it is **not** a
 general-purpose code update command.
 
 ## 2. Document processing and search changes

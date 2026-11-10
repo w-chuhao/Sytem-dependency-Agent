@@ -8,7 +8,7 @@ by purpose; dated notes and packages do not establish what is deployed live.
 | `environment/` | Company host, containers, TLS, storage, providers and model configuration | [Environment guide](environment/README.md) |
 | `references/` | Snapshot provenance, retrieval/evaluation guidance and transfer dependencies | [Reference guide](references/README.md) |
 | `transfers/` | Version ledger and temporary delivery packages | [Transfer index](transfers/README.md) |
-| `company_code/` | November 3 company baseline plus November 4 evidence R33 candidate | [Snapshot status](company_code/README.md) |
+| `company_code/` | V5 restored; V6 suggestion only; November 6 rollback and handbook updates | [Snapshot status](company_code/README.md) |
 | `archive/` | Dated sessions, original evidence, earlier plans, legacy artifacts and cleanup records | [Archive guide](archive/README.md) |
 
 For setup and recovery commands, use the [handover handbook](../handover/README.md)
@@ -30,13 +30,18 @@ for required commands/setup and no transfer extras. Extract locally, then
 copy/paste files into remote NGINe Coder; ZIP upload is unavailable. Context and
 source snapshots are not bundled. Installing a skill deploys no app code.
 
+Latest requested delivery: [Markdown-only handbook R4](transfers/company_handover_md_r4_2026-11-06/README.md).
+V5 is user-reported already copied; the earlier combined R3/V5 package is cancelled
+for this request. No application code is included in R4.
+
 ## Current company handover
 
 The [maintained handbook](../handover/README.md) was audited on November 3
 against the reconciled company source and revision ledger. Start there for
 setup, recovery, source contracts and pending company acceptance. The handbook
-bundled inside `company_code/handover/` is an older reference copy; it is not
-the current operator entry point in this workspace.
+bundled inside `company_code/handover/` was refreshed on November 6 for the
+company R3/V5-R35 transfer, excluding interview and RAG V6 upgrade content.
+The maintained top-level handbook remains the local editing entry point.
 
 The [audit and source boundaries](references/current-company-code.md#handover-audit-and-current-entry-points)
 record the company-specific features and verification limits. The

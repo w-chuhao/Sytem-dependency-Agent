@@ -1,6 +1,6 @@
 # Document Conversion
 
-## Current v6 Trial
+## Current Docling Trial
 
 Docling Serve is the primary backend-owned converter for PDF, DOCX, PPTX,
 Markdown, uploaded HTML, and PNG/JPEG documents. It runs in a separate pinned

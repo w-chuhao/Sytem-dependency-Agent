@@ -1,12 +1,12 @@
-# 03. Company containers, retained stores, and schemas
+# 03. Build company images and prepare existing or empty test databases
 
-[Setup index](README.md) | [Docling prerequisite](04-temporary-docling.md) | [Next: OpenSearch](05-opensearch.md)
+[Setup index](README.md) | [Docling prerequisite](04-docling-installation-and-recovery.md) | [Next: OpenSearch](05-opensearch.md)
 
-## 1. Complete the files needed by Compose
+## 1. Prepare configuration and Docling before using Compose
 
 Check the verified company source, approved Dockerfiles/CA, private env files and benchmark bind source from chapters 01-02. **Before any Compose build/start, complete chapter 04's `start` and `smoke` steps** so the generated `runtime.env` referenced by Compose exists. This installs the converter only and does not depend on the application databases.
 
-The R22/R24 candidate has seven services: postgres, neo4j, opensearch, backend, memory-worker, evidence-worker and frontend. It has no Compose Docling service. Use the single main `compose.yaml`; older `compose.docling.yaml` workflows are superseded.
+The company application has seven services: postgres, neo4j, opensearch, backend, memory-worker, evidence-worker and frontend. It has no Compose Docling service. Use the single main `compose.yaml`; older `compose.docling.yaml` workflows are superseded.
 
 ```sh
 docker compose config >/dev/null
@@ -16,7 +16,7 @@ podman volume ls
 
 Do not start all services yet: OpenSearch's CA must be copied before backend/worker containers mount it.
 
-## 2. Choose retained data or a genuinely empty test installation
+## 2. Choose existing data volumes or isolated empty test volumes
 
 **Retained-data path is the default for company handover.** Inspect these exact names:
 
@@ -40,7 +40,7 @@ podman volume create cs-innovation_evidence_uploads
 
 These commands are not part of resuming a retained installation. Separate workspaces/Podman stores avoid collisions with the company's exact fixed container/volume names. Do not initialize test databases under those names on the existing shared host.
 
-## 3. Build the database and application images
+## 3. Build the approved database and application images
 
 With the company CA build argument exported and approved Nexus configuration present:
 
@@ -52,9 +52,9 @@ Backend and both workers use `localhost/system-dependency-backend:local`; there 
 
 Routine builds reuse cache. A targeted `--no-cache backend` build is available when freshness/cached layers are suspect and is required by some transfer procedures; allow extra disk space for it. Preserve the working company build files instead of replacing them with snapshot defaults.
 
-## 4A. Retained PostgreSQL 18: inspect, then start
+## 4A. Inspect and start an existing PostgreSQL 18 database
 
-Before a retained store is started, the R10 entrypoint can check it read-only:
+Before a retained store is started, the Postgres entrypoint can check it read-only:
 
 ```sh
 podman run --rm \
@@ -72,9 +72,9 @@ podman exec postgres psql -p 5434 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 
 
 Retry readiness after checking logs if startup is still in progress. The database in these examples is `postgres`; match any deliberate live alternative consistently.
 
-## 4B. Empty PostgreSQL test volume: initialize explicitly once
+## 4B. Initialize an empty PostgreSQL test volume once
 
-The company R10 wrapper deliberately refuses empty stores. Do not expect ordinary `compose up` or the retained-store setup helper to initialize a new database. The following manual **fresh-test-only** recipe bypasses that wrapper once by selecting the upstream entrypoint already used by the company image. It is derived from the inspected image/entrypoint contract and was not exercised on a live company host in this documentation task.
+The company Postgres wrapper deliberately refuses empty stores. Do not expect ordinary `compose up` or the retained-store setup helper to initialize a new database. The following manual **fresh-test-only** recipe bypasses that wrapper once by selecting the upstream entrypoint already used by the company image. Use this branch only for a genuinely empty test store.
 
 First require no normal/previous bootstrap container and a truly empty volume:
 
@@ -113,7 +113,7 @@ podman exec postgres pg_isready -p 5434 -U postgres -d postgres
 
 The ordinary company service now sees the retained initialized PostgreSQL 18 cluster and uses its guarded entrypoint. Future starts use path 4A. A backup restore into the original store is the appropriate alternative when prior data is expected.
 
-## 5. Start or initialize Neo4j
+## 5. Start existing Neo4j data or initialize an empty test graph
 
 For an existing initialized volume:
 
@@ -129,7 +129,7 @@ bash infra/neo4j/bootstrap-fresh-volume.sh
 docker compose up -d --no-deps neo4j
 ```
 
-It starts a temporary direct-Java server, asks for a new password interactively through Cypher Shell, and stops that temporary server. Enter the same private password configured for the test stack. The direct-Java approach avoids the rootless-Podman `neo4j-admin` launcher issue. Do not use the superseded R1 initialization command.
+It starts a temporary direct-Java server, asks for a new password interactively through Cypher Shell, and stops that temporary server. Enter the same private password configured for the test stack. The direct-Java approach avoids the rootless-Podman `neo4j-admin` launcher issue.
 
 Once running, authenticate interactively and check a harmless query:
 
@@ -139,7 +139,7 @@ podman exec -it neo4j cypher-shell -a bolt://127.0.0.1:7687 -u neo4j
 
 Enter the password at the prompt, run `RETURN 1;`, then `:exit`. A working Bolt port alone does not prove credentials or graph data are correct. Changing root `.env` does not change a stored Neo4j password.
 
-## 6. Apply the appropriate SQL schemas/migrations
+## 6. Initialize fresh tables or apply reviewed SQL migrations
 
 For a fresh test application database, apply the two consolidated schemas in order, using the **matched company checkout** files:
 
@@ -150,6 +150,9 @@ podman exec -i postgres psql -p 5434 -U postgres -d postgres -v ON_ERROR_STOP=1 
   < backend/migrations/company_frontend_evidence_schema_2560.sql
 ```
 
+The first schema owns sessions/memory and the second owns evidence. The historical
+word `frontend` in the second filename does not imply a frontend SQL step.
+
 For an existing installation, take an approved backup, inspect applied schema and review the required additive changes. The relevant upgrade files include:
 
 ```sh
@@ -159,7 +162,8 @@ podman exec -i postgres psql -p 5434 -U postgres -d postgres -v ON_ERROR_STOP=1 
   < backend/migrations/20261014_evidence_chunk_parents.sql
 ```
 
-Run only the reviewed migrations needed by the selected schema/revision. The updated local fresh schema includes parent support; the company snapshot/overlay may need the additive file. Do not rerun historical 1024-vector conversions or clear records to solve a missing-table error.
+Run only the reviewed migrations needed by the selected schema. The company fresh evidence schema and local fresh schema include
+parent support; an older retained live database may still need the additive file. Do not rerun historical 1024-vector conversions or clear records to solve a missing-table error.
 
 Check extension/table state:
 
@@ -170,6 +174,12 @@ podman exec postgres psql -p 5434 -U postgres -d postgres -c "SELECT to_regclass
 
 Embeddings/schema target Qwen3 2560 and `halfvec(2560)`. Confirm actual column definitions before deploying embedding changes.
 
-## 7. Leave the app stopped until its remaining dependencies exist
+### Check whether a feature change actually needs SQL
+
+Document review and optional ranking use the existing schema. Follow the
+[review and ranking update rules](../company/operations.md#apply-document-review-changes-or-adjust-search-ranking)
+instead of initializing retained stores to enable these features.
+
+## 7. Configure OpenSearch before starting app consumers
 
 Continue to chapter 05 to start OpenSearch and create a **regular** CA file. Chapter 06 then starts backend, both workers and frontend. The historical `fresh-setup.sh` is a retained-store rebuild helper with optional destructive clearing; its name does not make it a universal empty-machine installer. Do not run `--clear-databases` or old `--reset-project` as part of this guide.

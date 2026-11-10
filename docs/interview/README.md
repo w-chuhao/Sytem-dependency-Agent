@@ -3,9 +3,10 @@
 These guides explain the application design, implementation choices, and
 future extensions through detailed examples and interview questions.
 
-The interview material is consolidated into six topic guides. Read them in
-this order for the overall story, then use each guide's contents to jump to a
-specific interview question.
+The interview material includes six application-design guides and a companion
+guide to AI-assisted development. Read the application guides in order for the
+overall story, then use the development guide to prepare the resume discussion
+about Codex, custom skills, and project context.
 
 | Order | Guide | What it contains |
 | --- | --- | --- |
@@ -15,6 +16,7 @@ specific interview question.
 | 4 | [RAG design](rag-design.md) | Ingestion, Bronze/Silver/Gold, extraction and Docling, enrichment, source-aware chunking, embeddings, lexical/vector/metadata indexes, hybrid retrieval, citations, memory, evaluation, and the implemented versus extended operational pipeline |
 | 5 | [RAG evaluator](rag-evaluator.md) | How report v22 searches once, scores literal answer coverage/rank, separates human and AI precision, caches judgments, reports failures, and distinguishes retrieval tests from conversational-agent tests |
 | 6 | [Reliability and day-2 operations](reliability-and-day-2-operations.md) | Deployment versus document refresh, projection repair, retries, recovery, and broader production reliability design |
+| 7 | [AI-assisted development](ai-assisted-development.md) | Codex collaboration, five custom skills, layered project context, developer responsibility, validation, and interview examples |
 
 ## What is implemented, company-specific, or still a design exercise
 

@@ -12,6 +12,7 @@ Start here when a task needs project documentation. Open the smallest matching r
 | Document subtypes, reviewed fields/summaries and document review | [Document review](app/document-review.md) |
 | Heading noise, grouped document chunks and retrieval filtering | [Evidence content quality](app/evidence-content-quality.md) |
 | Backend/frontend implementation chapters | [docs/app/current-flow.md](app/current-flow.md) |
+| V6 suggestion only: future answer verification/feedback | [Grounding proposal](ai/claim-grounding.md) |
 | AI workflow, tools, and memory | [docs/ai-agent-architecture.md](ai-agent-architecture.md) |
 | Document-retrieval benchmark, optional AI precision and report settings | [Evaluator guide](../backend/app/evaluation_test/evidence_rag/README.md) |
 | Future platform roadmap | [docs/future-architecture.md](future-architecture.md) |

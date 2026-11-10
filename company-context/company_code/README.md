@@ -1,79 +1,92 @@
-# Company code reference — November 3 baseline plus November 4 R33
+# Company source reference — V5 restored; V6 is a suggestion
 
-This is the company-targeted source candidate reconstructed from the existing
-user-designated snapshot and available transfer history through November 3.
-It is not a fresh export of the live Coder checkout, and does not prove rollout
-or production acceptance. Compare live files and private configuration before
-deployment; do not replace a company checkout wholesale from this folder.
+## November 6: explanation for non-simple investigations
 
-## November 4 V5 candidate
+R38 requests evidence-based aiExplanation for non-simple investigation/explanatory
+answers, beyond recommendations; simple lookups keep it empty. Requested recovery
+steps remain in answer. UI heading is AI explanation. Local/company prompts and
+V5 docs synchronized, preserving company-specific context/provider behavior.
+No V6, new validator or tests; syntax, local TypeScript and package checks passed.
+Live compliance/deployment unverified. R38 carries R37 prompts plus the UI label.
 
-Evidence R33 merges conversational retrieval and structured evidence sufficiency
-into seven production files, preserving company JSON parsing, diagnostics and
-chat-continuity R3's model-selected session context. Focused tests and
-[V5 documentation](docs/ai/conversational-retrieval.md) are synchronized.
-156 offline tests passed across the changed workflow and adjacent graph/chat,
-shared-search, session-context and V4 retrieval paths. This result is separate
-from the earlier full-snapshot validation below.
 
-The narrow [R33 transfer](../transfers/versions.md#company_evidence_v5_conversational_r33_2026-11-04)
-requires R32's merged baseline plus chat-continuity R1/R3. It contains seven
-production files and a README, without tests. No model/provider configuration,
-schema, dependency or data change was made. Prepared locally; delivery and live
-deployment/quality remain unverified. The dated
-[November 4 handover](../archive/sessions/current-session-2026-11-04.md) records
-the merge and verification; the November 3 hash inventory remains historical.
+## November 6: question-specific answer-layout prompts
 
-## Included source baseline
+Evidence R37 aligns the tool-agent brief, writer and verifier instructions for
+outage-impact and next-step/recovery questions. Requested actions remain in answer;
+ordinary lookups stay concise. Only the two prompt constants files change.
+No universal schema/validator or V6 behavior added. Local/company sources and V5
+documentation are synchronized. No new tests or test runs, per user instruction;
+syntax/provider/package checks passed. Live output/deployment remains unverified.
 
-- Evidence-first R5 and subsequent memory/evaluator overlays; evidence R20–R24
-  OpenSearch, parent passages and shared active-memory/document search.
-- Evidence R25–R28 evaluator, R29 content quality, R30 stored-document refresh,
-  R31 document review and R32 optional retrieval ranking (experiments default off).
-- AI-agent R1–R6, session JSON R1, chat-continuity R1/R3, graph-workspace R1/R2/R4,
-  independent reachability R1, and CSV preview pagination R1.
-- Docling R9 cumulative baseline plus PostgreSQL 18 correction R10 and operator
-  layout R11; persistent-volume R2 and handover/operator bundle R2.
 
-All 101 available transfer package references were inventoried and reviewed.
-Earlier revisions establish dependencies and history; later cumulative or
-superseding files supply the applicable production paths. Diagnostic kits and
-historical alternatives are not installed as application code. Files outside
-the selected overlays remain from the original snapshot. Newer evaluator
-documentation and its compatible sample were retained rather than replaced
-with older packaged copies.
+This is a company-targeted source candidate, not a fresh export or proof of the
+live NGINe Coder checkout. Compare live files and private configuration before
+copying changes. The company provider-neutral clients, gateway/TLS conventions,
+model assignments, stored data and named volumes remain authoritative in Coder.
 
-The distinct R11/R30 loose folders match their ZIPs after line-ending
-normalization. Linux shell wrappers and Docling requirements use LF here;
-the original archives are unchanged. No package was generated or deployed.
+## Current status — November 6, 2026
 
-## Verification and boundaries
+The user requested removal of every RAG V6 implementation change. Local and
+company source now use V5 conversational retrieval/evidence sufficiency and the
+earlier answer verifier. Claim-block enforcement, verification/advisory labels,
+feedback UI/API, feedback migration source, and the separate full-investigation
+evaluator are removed. **V6 is only an optional suggestion, not implemented.**
+See [the proposal](docs/ai/claim-grounding.md).
 
-The assembled candidate passed 615 backend tests (9 skipped), 25 frontend
-tests, TypeScript checking, a Vite production build, Python compilation and R32
-installed-source preflight. Existing tool-loop units isolate the R23 preparation
-step, covered independently by the shared-search tests. A pre-existing pipeline
-fixture now injects a fake evidence repository so tests do not reach a database.
-Prompt assertions follow the transferred R5/R6 browser presentation contract.
+At R36 restoration, all seven company V5 files matched the independently prepared R35/R33 baseline
+(after line-ending normalization), including the later historical-incident and
+recovery-advice prompt amendment. Company JSON parsing, diagnostics, semantic
+session-context selection, graph tool guards and original citations are retained.
+The evidence-family rollback is [R36](../transfers/versions.md#company_evidence_v5_restore_r36_2026-11-06);
+R34 is withdrawn and its temporary artifacts retired. V5 transfer was previously
+user-reported; exact live source and deployment acceptance remain unverified.
 
-Live database, model/gateway, Podman, Docling recovery and browser acceptance
-remain unverified. No migrations, record clearing, re-embedding, index rebuilds
-or container operations were executed. Private `.env`, credentials, certificates,
-volumes, dependencies and generated build outputs are not supplied by this refresh.
+The minimal environment examples from handbook R5 are preserved: current reported
+model routes/budgets, vector contract and selected non-default limits, with
+Compose/Docling values supplied by their owning layers. Keep existing private env
+files. `RAG_GROUNDING_MODE` is obsolete in the restored code and may be removed;
+a leftover value is ignored. The later handbook/CSV/interview work is preserved.
+
+## Latest Markdown-only handoff
+
+[Handbook R6](../transfers/company_handover_md_r6_2026-11-06/README.md) refreshes
+R4 with current Markdown, including all R36 withdrawal/proposal updates and R5
+configuration explanations. Its 107 destination Markdown files match this
+candidate. It includes no runtime code or environment examples; copying docs
+alone does not perform the separate R36 application rollback. Sending and live
+installation remain unverified. R5 still owns the minimal non-Markdown templates.
+
+## Baseline retained
+
+- Evidence R5 through R32 merged behavior: uploaded documents, Docling conversion,
+  OpenSearch/parent-child search, shared memory search, document review,
+  source refresh and optional ranking controls.
+- Retrieval evaluator R25–R28/report v22, unchanged by the V6 removal.
+- V5/R33 plus the later prompt amendment; AI-agent R1–R6, chat-continuity R1/R3,
+  session JSON R1, graph workspace R4 and independent reachability/CSV features.
+- Docling R9/R10/R11, retained PostgreSQL 18/storage configuration and operator
+  scripts. Historical Docling version numbering is unrelated to RAG V6.
+
+## Validation and rollback boundaries
+
+Local backend: 545 passed, 2 skipped. Company backend: 639 passed, 9 skipped.
+Both frontends: 25 tests, TypeScript checks and production builds passed.
+Independent offline test isolation is retained; no remote model/database calls
+or deployment operations were performed. Prior R34 test counts describe the
+withdrawn candidate, not the current feature set or measured retrieval benefit.
+
+For an installed R34, use [the rollback procedure](handover/code-changes.md#return-to-v5-after-the-withdrawn-v6-candidate)
+after live comparison. Remove only the identified V6 files, rebuild shared
+backend consumers and frontend, and keep all data. An existing feedback table
+can remain unused. No SQL rollback, index backfill, refresh or re-embedding is
+required. Existing saved sessions need not be rewritten.
 
 ## Navigation
 
-- [Company context hub](../README.md), [revision ledger](../transfers/versions.md)
-  and [transfer index](../transfers/README.md).
-- [Refresh provenance and file hashes](../archive/maintenance/snapshot-refresh-2026-11-03.json)
-  and [dated handover](../archive/sessions/current-session-2026-11-03.md).
-- [Maintained company setup handbook](../../handover/README.md), [agent guidance](AGENTS.md),
-  [backend map](backend/AGENTS.md) and [frontend map](frontend/AGENTS.md).
-
-### Handbook authority in this workspace
-
-The maintained operator documentation is [the top-level handbook](../../handover/README.md),
-audited against this candidate on November 3. The bundled `handover/` copy
-predates that audit and is retained for provenance. Follow the maintained guide
-for current source composition, transfer retirement and feature acceptance.
-This navigation correction changes no application source or deployment status.
+- [Company context](../README.md), [source provenance](../references/current-company-code.md)
+  and [revision ledger](../transfers/versions.md).
+- [Handbook](handover/README.md), [configuration examples](handover/environment-examples/README.md),
+  [documentation index](docs/index.md) and [V5 workflow](docs/ai/conversational-retrieval.md).
+- Historical preparation, provenance and source hashes remain in dated session
+  records and the ledger. Prepared, sent and live-deployed states are separate.

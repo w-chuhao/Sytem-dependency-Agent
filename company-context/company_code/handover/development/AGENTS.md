@@ -8,3 +8,6 @@ with the changed side, then inspect source in `../../backend/` or
 These chapters help a new owner find code. Current source and focused tests
 decide behavior; company deployment still requires comparison with the live
 checkout.
+
+Inspect the current company source for the refresh CLI, bounded reachability
+and model-selected session context before changing those contracts.

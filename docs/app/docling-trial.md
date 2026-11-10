@@ -1,4 +1,4 @@
-# Docling trial on v6
+# Docling conversion trial
 
 For the current candidate's grouping, heading filtering and preparation-version
 behavior, see [evidence content quality](evidence-content-quality.md).
@@ -84,7 +84,7 @@ existing evidence.
 For restricted native-only operation, set the engine to `native`, build the app,
 and start only application services with
 `docker compose up -d --no-deps backend memory-worker evidence-worker frontend`.
-This avoids pulling or starting Docling. The v6 database migration is still needed.
+This avoids pulling or starting Docling. The `20261008_docling_preparation.sql` database migration is still needed.
 
 ## Verification
 

@@ -6,13 +6,20 @@ Current stores:
 
 - Neo4j owns dependency graph truth: `System` nodes and directed `AFFECTS` relationships.
 - Postgres owns AI chat sessions, session events, session state, user preferences, long-term memory, memory pipeline jobs, and audit-oriented metadata.
+- Postgres also owns evidence sources, jobs, active child chunks, bounded parent
+  passages, embeddings, access scope, lifecycle, and current citation text.
+- OpenSearch holds separate rebuildable indexes for active evidence children
+  and active long-term memory chunks. Search results are rechecked in Postgres.
+- Postgres plus `pgvector` also supports direct semantic recall of long-term
+  memories, investigation summaries, resolution notes, and failure patterns.
 
 Roadmap stores:
 
-- Postgres plus `pgvector` supports semantic recall over compact long-term memories, investigation summaries, resolution notes, and failure patterns.
 - Loki should remain the raw log source when used.
 - Prometheus should remain the raw metric/time-series source when used.
-- OpenSearch may later store searchable operational evidence and rebuildable search projections, but it should not become the authority for graph, metric, or memory lifecycle truth.
+- OpenSearch may later add incidents, tickets, logs, and operational summaries,
+  but it must not become graph, metric, evidence-lifecycle, or memory-lifecycle
+  authority.
 
 Routing:
 
@@ -20,5 +27,5 @@ Routing:
 - [Postgres session memory](postgres-session-memory.md)
 - [Postgres long-term memory](postgres-long-term-memory.md)
 - [Memory pipeline](memory-pipeline.md)
-- [Future RAG and OpenSearch](future-rag-opensearch.md)
+- [Evidence RAG and OpenSearch](future-rag-opensearch.md)
 - [Inspection queries](inspection-queries.md)

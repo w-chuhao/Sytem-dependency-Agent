@@ -1,4 +1,10 @@
-# Migration To OpenSearch
+# OpenSearch Migration Status And Expansion
+
+Uploaded evidence has now crossed this migration boundary: the retrieval
+service can use OpenSearch BM25 and vector candidates behind the existing API
+and tool contracts, while Postgres remains authoritative and provides fallback.
+The broader Plan B material remains useful for outages and for future source
+families that have not yet been indexed in OpenSearch.
 
 ## Limits Of Plan B
 
@@ -18,22 +24,23 @@ Plan B becomes weaker when:
 - raw logs need to be searched with document-style analytics
 - the system needs OpenSearch-style dashboards or search operations
 
-If those needs appear, OpenSearch can be added later as a rebuildable search
-projection while keeping Postgres as the app-owned source of truth.
+For uploaded evidence, OpenSearch is now the rebuildable search projection and
+Postgres remains the app-owned source of truth. The same pattern can be extended
+later to additional operational sources.
 
 
-## Migration Path To OpenSearch Later
+## Implemented uploaded-evidence migration
 
-Design the Plan B service boundary so OpenSearch can be added without changing
-LangGraph tools or frontend response shapes.
+The service boundary allowed OpenSearch to be added without changing LangGraph
+tool or frontend response shapes.
 
 Good boundary:
 
 ```text
 LangGraph tool: searchOperationalEvidence(...)
   -> RetrievalService
-      -> PostgresRagRepository today
-      -> OpenSearchEvidenceRepository later
+      -> OpenSearch evidence candidates today
+      -> Postgres validation and fallback
 ```
 
 The agent should depend on normalized evidence records, not on where search was
@@ -57,12 +64,12 @@ when recall and latency matter more than write/index cost. Consider
 `pgvector-scale` or StreamingDiskANN only after measuring that normal
 `pgvector` indexes do not meet filtered-search latency or recall targets.
 
-When OpenSearch becomes available later:
+The current uploaded-evidence implementation follows this sequence:
 
 1. Keep Postgres authoritative for memory, ingestion jobs, and source metadata.
 2. Backfill OpenSearch indexes from Postgres `rag_sources`, `rag_chunks`, and
    `long_term_memories`.
-3. Switch selected retrieval paths behind the same `RetrievalService`.
+3. Switch selected retrieval paths behind the same `EvidenceRetrievalService`.
 4. Keep Loki and Prometheus as log and metric truth unless the deployment
    deliberately chooses OpenSearch for raw logs.
 5. Keep `pgvector` as fallback memory retrieval even if OpenSearch projection

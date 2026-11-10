@@ -4,6 +4,14 @@ Stores governed cross-session investigation memory and failure patterns. This
 is the richer long-term memory table used by `recallLongTermMemory` and
 `proposeLongTermMemory`.
 
+Postgres is the authoritative memory store. Shared search may copy active,
+unexpired memory chunks into OpenSearch `memory-chunks-v1`, but lifecycle and
+validity remain here. After an OpenSearch projection failure, rerun the memory
+[backfill](../app/opensearch-trial.md#backfill-reingestion-and-postgres-repair)
+from these rows. There is no routine reverse backfill from OpenSearch to
+Postgres; missing authoritative rows require source reprocessing or a verified
+database restore.
+
 Main purpose:
 
 - Persist compact investigation summaries, resolution notes, team-wide durable

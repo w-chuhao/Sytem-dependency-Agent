@@ -1,113 +1,70 @@
-# System Dependency Platform: company handover
+# Project handover: start here
 
-> Retained snapshot handbook copy. In this workspace, use the
-> [maintained company handbook](../../../handover/README.md) and
-> [current company source context](../../references/current-company-code.md#handover-audit-and-current-entry-points).
-> This copy predates the November 3 documentation audit; its older source and
-> transfer-storage statements do not describe the reconciled candidate.
+The platform combines an interactive dependency graph, controlled CSV import,
+AI-assisted investigation, uploaded-document retrieval, and reviewed operational
+memory. This handbook explains the application, its operation, and what to build next.
 
-Updated: **27 October 2026**. Latest supplied evaluator evidence: **22 October 2026**;
-shared document/memory OpenSearch search observed **20 October 2026**.
+## What the application does today
 
-This handbook is for the person taking ownership of the application in the company Linux/Coder environment. It explains the product, infrastructure, implemented behavior, source code, operational constraints, unfinished work, and intended direction. It is documentation in the current repository; it is not a deployment bundle, database backup, or new transfer revision.
+- Explore dependencies, inspect systems, and highlight upstream/downstream relationships.
+- Preview CSV rows, correct validation issues, and explicitly apply the intended batch.
+- Investigate graph, document, and historical questions through approved AI tools,
+  with citations, verification, saved chats, and bounded session context.
+- Convert documents with Docling, review source-backed proposals, and index
+  searchable passages with parent context and precise citations.
+- Search documents and active memories through OpenSearch, with Postgres
+  validation and fallback. Retain memory lifecycle and review in Postgres.
+- Refresh stored documents without uploading again, repair search projections,
+  and measure retrieval quality with the document evaluator.
 
-## What the project does
+Graph relationships describe potential dependency impact. Metrics, logs,
+traces, discovery, and incident detection are the next platform additions.
 
-The project began as a system dependency viewer. It now combines an interactive dependency graph, controlled CSV import, AI-assisted investigation, uploaded-document retrieval, and reviewed operational memory. Its intended destination is an observability and dependency intelligence platform: understand what depends on a system, gather evidence about a problem, explain likely causes, and retain reviewed lessons for later investigations.
+## How the application fits together
 
-The dependency graph remains central. Today, the app can explain *potential dependency impact* from graph relationships. It cannot establish a live outage simply because a user asks whether a system is down. Kubernetes discovery, live metrics/log queries, continuous detection, and a full incident supervisor are future work.
-
-## Infrastructure at a glance
-
-```mermaid
-flowchart LR
-    User[Browser] --> UI[React / Vite / Cytoscape]
-    UI --> API[FastAPI]
-    API --> Graph[(Neo4j: dependencies)]
-    API --> SQL[(Postgres + pgvector: authoritative application state)]
-    API --> Search[(OpenSearch: rebuildable search indexes)]
-    API --> AI[Approved company AI gateway]
-    EW[Evidence worker] --> SQL
-    EW --> Search
-    EW --> Convert[Company host Docling runtime]
-    EW --> AI
-    MW[Memory worker] --> SQL
-    MW --> Search
-    MW --> AI
-    API --- Files[Shared evidence upload volume]
-    EW --- Files
+```text
+React / Vite / Cytoscape -> FastAPI -> services and repositories
+                                      |-- Neo4j: dependency graph
+                                      |-- Postgres + pgvector: durable state
+                                      |-- OpenSearch: search projections
+                                      |-- Company AI gateway: models/embeddings
+Evidence worker -> Docling -> shared upload storage and evidence indexing
+Memory worker -> memory lifecycle jobs and search projection
 ```
 
-This diagram describes implemented code and prepared company overlays. October
-20 evidence shows one successful shared search using OpenSearch for documents
-and active memory without fallback. Corpus completeness, exact live revision
-composition and broader quality still need acceptance. R29 quality changes and
-R30 refresh are prepared candidates; their company deployment is unconfirmed.
+Backend services own query construction and model access. Postgres owns sessions,
+sources, memories, review, jobs, and audit; OpenSearch indexes are rebuildable.
 
-## Read in this order
+## Find the guide for your task
 
-For installation and testing, start with [step-by-step setup instructions](setup-instructions/README.md). They cover company Coder prerequisites, CA trust, private configuration, retained or empty test databases, temporary Docling and recovery, OpenSearch, functional tests, and a separate personal local-development path.
-
-| Chapter | What it gives the new owner |
+| Guide | Purpose |
 | --- | --- |
-| [Setup instructions](setup-instructions/README.md) | Ordered installation, startup, testing, recovery, and setup history |
-| [Initial setup commands](initial-setup.md) | Retained or empty test stores, schema order, Docling and first search population |
-| [Future changes and recovery](future-changes.md) | Low-disk rebuild, RAG changes, search repair, workspace refresh and clearing |
-| [Company environment examples](environment-examples/README.md) | Repository-shaped templates, private destinations, and generated Docling settings |
-| [Product and implementation status](architecture/product-and-status.md) | Features, user journeys, completed work, and deployment uncertainty |
-| [System architecture](architecture/system-design.md) | Components, storage ownership, request flows, and trust boundaries |
-| [Frontend](development/frontend.md) | Pages, hooks, API clients, graph state, and UI contracts |
-| [Backend](development/backend.md) | Routes, service domains, repositories, workers, and extension patterns |
-| [Neo4j](data/neo4j.md) | Dependency direction, traversal rules, IDs, CSV, and company schema differences |
-| [Postgres](data/postgres.md) | Sessions, evidence, memory, embeddings, schemas, and recovery boundaries |
-| [RAG and OpenSearch](data/rag-and-opensearch.md) | Ingestion, parent/child passages, hybrid search, citations, and backfills |
-| [AI investigation](ai/investigation-workflow.md) | LangGraph, model roles, tools, verifier, budgets, and response shape |
-| [Memory](ai/memory-and-review.md) | Session continuity, durable knowledge, review, and evidence precedence |
-| [Company environment](company/environment.md) | Coder, Podman, Nexus, TLS, configuration, ports, and data volumes |
-| [Company operations](company/operations.md) | Safe update, restart, projection repair, and troubleshooting procedures |
-| [Company source and revisions](company/source-and-revisions.md) | Snapshot provenance, R-series dependencies, and latest live evidence |
-| [Verification and evaluation](quality/verification-and-evaluation.md) | Report-v22 retrieval metrics, optional AI precision, failures and live acceptance |
-| [Future plan](roadmap/future-platform.md) | Ordered roadmap, design choices, non-goals, and acceptance criteria |
-| [Glossary and source map](reference/glossary-and-source-map.md) | Terminology and links into maintained documentation |
+| [Setup instructions](setup-instructions/README.md) | Ordered company setup, local development, and first-use checks |
+| [Initial setup checklist](initial-setup.md) | Databases, converter startup, and search population |
+| [Apply code changes and recover the application](code-changes.md) | Builds, processing changes, search repair, and recovery |
+| [Company configuration templates](environment-examples/README.md) | Configuration templates and private destinations |
+| [Application features and workflows](architecture/features-and-user-workflows.md) | Features and user journeys |
+| [How the components work together](architecture/system-design.md) | Data ownership, components, and request flows |
+| [Change frontend code](development/frontend.md) / [Change backend code](development/backend.md) | Source layout and extension points |
+| [Dependency graph in Neo4j](data/neo4j.md) / [Application data in Postgres](data/postgres.md) | Graph semantics and durable data |
+| [CSV import guide and sample](csv-import/README.md) | File format, name resolution, validation, preview/apply behavior, and a sample dependency CSV |
+| [Document processing and search](data/document-processing-and-search.md) | Conversion, retrieval, citations, and refresh |
+| [AI chat workflow](ai/investigation-workflow.md) / [Conversation history and long-term memory](ai/memory-and-review.md) | Orchestration, context, review, and evidence rules |
+| [Company services and storage](company/environment.md) / [Troubleshooting and operations](company/operations.md) | Coder, Podman, TLS, storage, diagnostics, and maintenance |
+| [Source code and update process](company/source-code-and-update-process.md) | Local/company boundaries and future updates |
+| [Testing and search evaluation](quality/testing-and-search-evaluation.md) | Functional checks and retrieval metrics |
+| [Planned platform features](roadmap/future-platform.md) | Next capabilities and completion criteria |
+| [Project terms and documentation links](reference/glossary-and-source-map.md) | Terminology and focused references |
 
-## The most important handover distinction
+## What to build next
 
-There are three different references:
+1. Extend evaluation with semantic fact coverage, citation checks, and full chat workflows.
+2. Add bounded integrations for live metrics, logs, events, and traces.
+3. Discover Kubernetes resources deterministically and link them to stable system IDs.
+4. Detect abnormalities and create evidence-backed incident candidates.
+5. Coordinate investigations through a bounded LangGraph supervisor.
+6. Add timelines, incident views, controlled notifications, and reviewed remediation proposals.
 
-1. **Top-level `backend/` and `frontend/`:** current local development source. This environment can use provider code and deployment settings that must not go to the company machine.
-2. **`company_code/`:** the company source reference, based on the September 1 snapshot with selected later updates. Its heading records October 13, with later explanatory notes. It has not been refreshed from the live checkout and predates the R22-R24 search overlays.
-3. **The live company checkout and running containers:** the authority for what is actually deployed. It is not accessible or verified by this documentation task.
-
-Transfers under `output/transfers/` bridge some of those gaps. A prepared ZIP is evidence of a candidate change, not proof it was copied, rebuilt, configured, or accepted. Read [source and revisions](company/source-and-revisions.md) before selecting code.
-
-## Immediate priorities for the incoming owner
-
-- Establish the actual company checkout, source revision, image versions, and named-volume mounts.
-- Establish the exact R22-R30 merged state; a successful search trace does not prove every transfer was applied.
-- Verify both search projections, direct search diagnostics, citations, and worker configuration.
-- Reproduce a document question through browser chat and check the actual tool trace.
-- Keep the R28/report-v22 evaluator baseline, investigate the separate full-run judge/cache error, and retain a small human-reviewed passage set.
-- Compare R29 filtering on unchanged data, then trial R30 refresh on one stored source and review affected chunk/citation labels.
-- Establish an approved backup/restore procedure; refresh and projection repair do not require clearing application data.
-
-## Latest changes for the incoming owner
-
-- **R25-R28:** document-only report v22, default/maximum ten passages, literal
-  answer coverage/rank and separate human/optional AI precision. R28 judges in
-  batches of five with compact labels and inherits the verifier output budget.
-  One smoke succeeded; a later full run failed in judging/cache handling.
-- **R29:** grouped document prose, recovered headings, sentence/word splitting,
-  body-aware noise filtering and conservative same-location duplicate removal.
-- **R30:** opt-in stored-document refresh with version tracking, cached work,
-  transactional source replacement and retryable search reconciliation. Routine
-  runs do not restart containers; installing new code still needs rebuilding
-  and recreating the API and both workers. Citation/section ambiguity can block
-  a source for review. See [company operations](company/operations.md#stored-document-refresh-r30).
-- **Other retained changes:** CSV preview pagination is a separate frontend
-  transfer; session UUID/date serialization and company field/provider contracts
-  remain independent prerequisites. Preview/apply and memory review boundaries stay.
-- **Transfer storage:** only the latest R30 ZIP remains. Older extracted transfer
-  folders were retained after content/hash verification; use the [transfer index](../../transfers/README.md).
-
-
-For ongoing engineering, [AGENTS.md](../AGENTS.md), [the project README](../README.md), [documentation index](../docs/index.md), and current source remain the maintained references. This handbook provides an onboarding path through them.
+The [future plan](roadmap/future-platform.md) explains the delivery sequence.
+Use the [project README](../README.md) for local startup and the
+[documentation index](../docs/index.md) for technical chapters.

@@ -2,7 +2,7 @@
 
 [Interview index](README.md)
 
-This is a teaching guide for explaining the system in an interview. It focuses on the ideas, workflows, and design choices behind the product rather than on individual files or implementation minutiae.
+This is a teaching guide for explaining the system in an interview. It starts with the product problem, frontend/backend choices, and data ownership, then follows user workflows into implementation details, code examples, and interview answers.
 
 The product starts as a dependency-graph application and grows into an evidence-based investigation platform. Its purpose is to help an operator answer questions such as:
 
@@ -11,6 +11,116 @@ The product starts as a dependency-graph application and grows into an evidence-
 - What does the available operational evidence say?
 - Does this resemble a previous incident, and what was learned then?
 - Which claim is supported by graph facts, current evidence, or historical memory?
+
+## Contents
+
+- [The product idea and mental model](#the-product-idea-and-mental-model)
+  - [The problem](#the-problem)
+  - [The product in one minute](#the-product-in-one-minute)
+  - [Information versus authority](#information-versus-authority)
+- [Frontend and backend choices](#frontend-and-backend-choices)
+  - [Frontend: React, TypeScript, Vite, and Cytoscape](#frontend-react-typescript-vite-and-cytoscape)
+  - [Backend: FastAPI as the application boundary](#backend-fastapi-as-the-application-boundary)
+- [Application design](#application-design)
+- [Why two authoritative databases and a search projection](#why-two-authoritative-databases-and-a-search-projection)
+  - [Neo4j: dependency truth](#neo4j-dependency-truth)
+  - [Postgres: application state, evidence, and memory](#postgres-application-state-evidence-and-memory)
+- [Search and observability responsibilities](#search-and-observability-responsibilities)
+- [The storage boundary in one sentence](#the-storage-boundary-in-one-sentence)
+- [How an investigation flows through the application](#how-an-investigation-flows-through-the-application)
+  - [Workflow A: explore a dependency graph](#workflow-a-explore-a-dependency-graph)
+  - [Workflow B: import dependency data safely](#workflow-b-import-dependency-data-safely)
+  - [Workflow C: ask an investigation question](#workflow-c-ask-an-investigation-question)
+  - [Workflow D: upload operational evidence and turn it into reusable knowledge](#workflow-d-upload-operational-evidence-and-turn-it-into-reusable-knowledge)
+- [Current implementation details worth explaining](#current-implementation-details-worth-explaining)
+- [Repository code walkthrough: frontend requests and backend boundaries](#repository-code-walkthrough-frontend-requests-and-backend-boundaries)
+- [System-design interview format](#system-design-interview-format)
+  - [Interviewer: “Walk me through the system you designed.”](#interviewer-walk-me-through-the-system-you-designed)
+  - [Interviewer: “Why is this a modular monolith rather than microservices?”](#interviewer-why-is-this-a-modular-monolith-rather-than-microservices)
+  - [Interviewer: “What are the most important non-functional requirements?”](#interviewer-what-are-the-most-important-non-functional-requirements)
+  - [Interviewer: “What trade-offs did you accept?”](#interviewer-what-trade-offs-did-you-accept)
+- [Interview-ready explanations and project narrative](#interview-ready-explanations-and-project-narrative)
+  - [Why did you use a graph database?](#why-did-you-use-a-graph-database)
+  - [Final project narrative](#final-project-narrative)
+  - [How to use this guide in an interview](#how-to-use-this-guide-in-an-interview)
+- [Source material for this study guide](#source-material-for-this-study-guide)
+- [Continue reading](#continue-reading)
+
+## The product idea and mental model
+
+### The problem
+
+When a service degrades, useful information is normally fragmented. One engineer knows the dependency map. Another knows a runbook. A previous incident report may contain the real fix. Logs and metrics may show the current symptom, but they do not automatically explain which systems are affected or what previous incidents teach us.
+
+This platform brings those forms of knowledge together without pretending they are the same kind of truth.
+
+```text
+Dependency graph     -> current structural truth
+Operational evidence -> documents, incident reports, runbooks, and signals
+Long-term memory     -> reviewed lessons from earlier investigations
+AI workflow          -> controlled way to gather, compare, explain, and verify
+```
+
+The key design principle is that each source has a different job.
+
+| Source | What it answers best | What it must not be used to prove |
+| --- | --- | --- |
+| Neo4j dependency graph | Current topology, blast radius, upstream candidates | Historical cause or live operational health by itself |
+| Current logs and metrics | What is happening now in a bounded time window | The whole dependency impact without graph context |
+| Documents and RAG evidence | Runbook procedure, incident facts, deployment context, system documentation | A current outage unless current evidence supports it |
+| Long-term memory | Reusable lessons, failure patterns, prior resolutions | Current state or current dependency topology |
+| AI model | Tool selection, synthesis, ranking, explanation | Database truth or unrestricted query execution |
+
+That separation is the difference between a useful operational assistant and a chatbot that sounds confident but mixes unrelated evidence.
+
+### The product in one minute
+
+> I built a dependency-intelligence platform for investigating service problems. The user sees a live dependency graph, can import and inspect systems, and can ask a governed AI assistant questions about impact, root-cause candidates, uploaded evidence, and previously reviewed incident knowledge. Neo4j owns dependency facts, Postgres owns sessions, evidence, memory, and audit state, and LangGraph coordinates a bounded tool-using workflow. The implemented evidence layer combines asynchronous Docling preparation, parent/child chunks, OpenSearch hybrid retrieval and document-retrieval evaluation. Live Prometheus/Loki/Kubernetes integration is the next platform direction, not a completed integration.
+
+### Information versus authority
+
+The system treats the graph, documents, memories, and models as evidence with different levels of authority.
+
+For example, a previous incident memory can say, “Payment API timeouts were previously caused by a connection-pool exhaustion after a deployment.” That may be extremely useful. It should guide the investigation, suggest a check, and explain a possible pattern. It cannot prove that the current Payment API timeout has the same cause. The system still needs current graph, log, metric, deployment, or incident evidence.
+
+This is why the platform is designed around grounded answers and citations instead of asking one model to “know everything.”
+
+## Frontend and backend choices
+
+### Frontend: React, TypeScript, Vite, and Cytoscape
+
+The frontend is an interactive workspace rather than a static dashboard.
+
+React was chosen because the product has several connected but independently changing views: graph exploration, selected-node inspection, CSV import, AI chat, evidence upload, and memory review. React lets each feature remain a focused component while state changes can update the rest of the interface predictably.
+
+TypeScript provides static type checking, which is especially important for graph data. It helps ensure that nodes, edges, system IDs, evidence references, and chat responses match the expected frontend contracts, reducing errors caused by missing or incorrectly shaped data.
+
+Vite keeps development and production builds fast. It is a practical choice for a React application that benefits from rapid feedback while the graph and AI workflow evolve.
+
+Cytoscape is used because service dependencies are naturally a graph problem. A graph library gives the user abilities that a table cannot provide: follow directed edges, select a system, highlight an impact path, inspect relationships, and see the shape of a dependency cluster.
+
+The frontend is deliberately thin in its authority. It renders data and sends user intent to the API. It does not contain database credentials, construct Cypher, generate embeddings, or call model providers directly.
+
+### Backend: FastAPI as the application boundary
+
+FastAPI is a good fit because this product needs typed HTTP contracts, validation,
+dependency injection, and clear API documentation. Asynchronous evidence jobs run
+in workers; most current domain request handlers use synchronous service calls. It also works naturally with Pydantic models, which helps make payloads predictable.
+
+The backend is organized conceptually into three layers:
+
+```text
+Route layer
+  Receives HTTP requests and returns HTTP responses.
+
+Service layer
+  Applies product rules and coordinates workflows.
+
+Repository layer
+  Owns database-specific reads and writes.
+```
+
+This separation is useful because an API route should not contain graph traversal logic, and an AI prompt should not contain database queries. It also makes the system easier to test: a service can be tested with controlled repositories and model clients, while a repository can be tested with known database results.
 
 ## Application design
 
@@ -31,11 +141,111 @@ Content processing improves grouped prose, sentence/overlap boundaries, heading/
 and duplicate suppression. Stored-document refresh is a company command that refreshes
 stored documents selectively and repairs their search projection. Code deployment
 still needs the image rebuild/recreation; routine refresh does not restart
-containers or require manual re-upload. See [RAG design](rag-design.md#content-quality-and-stored-document-refresh)
+containers or require manual re-upload. See [evidence content quality](../app/evidence-content-quality.md)
 and the [evaluator guide](rag-evaluator.md).
 
 Prometheus/Loki/Kubernetes, trained prediction, and supervisor/specialist
 investigations are future extensions described later in this guide.
+
+## Why two authoritative databases and a search projection
+
+The project deliberately uses different stores for different data shapes.
+
+### Neo4j: dependency truth
+
+A dependency network is a graph. A `System` node represents an application or infrastructure component. A directed `AFFECTS` relationship describes failure-impact direction: if the source degrades, the target may be affected.
+
+Neo4j is useful because graph traversal is its natural workload. It can efficiently answer questions like “what is downstream of this system?” and “which upstream systems could contribute to this failure?”
+
+### Postgres: application state, evidence, and memory
+
+Postgres stores durable application information:
+
+- chat sessions and session state;
+- user and audit information;
+- reviewed long-term memory;
+- evidence source metadata and ingestion jobs;
+- extracted chunks, full-text indexes, and embeddings;
+- review status, lifecycle, and ownership rules.
+
+Postgres is a strong fit because those records need transactions, explicit lifecycle states, relational links, filtering, and auditability. With pgvector and full-text search, it also supports durable-memory retrieval and the evidence-search fallback. OpenSearch holds a rebuildable Gold evidence projection for large-scale lexical/vector retrieval; it does not own source validity or memory lifecycle.
+
+## Search and observability responsibilities
+
+OpenSearch is the scalable search engine for rebuildable Gold evidence projections. The current uploaded-evidence path combines BM25 and vector candidates with metadata filters and reciprocal rank fusion. Postgres still owns source identity, access scope, lifecycle, ingestion jobs, citation text, and reviewed memories. An optional bounded HTTP reranker adapter is implemented and defaults off;
+no installed cross-encoder model or measured gain is established by that adapter.
+
+In the extended observability design, Prometheus owns raw metrics and the selected log backend (Loki or OpenSearch) owns raw logs. Backend tools will query bounded windows; Kubernetes discovery will supply workload identity. These integrations remain roadmap work. Uploaded event/metric queries do not implement them, and a text mention must not automatically become a graph dependency.
+
+The frontend displays the graph, document citations, telemetry findings, job progress, and reviewed memory together. It accesses all of them through backend APIs, never through browser-held database or provider credentials.
+
+## The storage boundary in one sentence
+
+> Neo4j answers how systems relate. Postgres records what the application knows, what evidence it has processed, and what humans have approved. AI models can reason over bounded results but do not become the source of truth.
+
+## How an investigation flows through the application
+
+This section teaches the workflow as an operator experiences it.
+
+### Workflow A: explore a dependency graph
+
+1. The user opens the graph workspace.
+2. The frontend asks the backend for systems and directed dependency relationships.
+3. The backend reads the graph from Neo4j and returns stable nodes and edges.
+4. Cytoscape renders the topology.
+5. The user selects a system, sees its properties, and can focus on downstream impact or upstream root-cause candidates.
+
+The point is not merely visualization. The graph creates a shared operational model. It makes dependency direction explicit and prevents the assistant from treating a list of service names as if it were an impact analysis.
+
+### Workflow B: import dependency data safely
+
+Dependency data changes can alter investigations, so import is intentionally a preview-first workflow.
+
+```text
+CSV file
+-> parse and validate each row
+-> show systems, relationships, and row-level issues
+-> user explicitly applies the valid result
+-> graph is updated
+```
+
+This design avoids a common operational mistake: allowing an uploaded spreadsheet to silently rewrite the system of record. The user sees what will happen before the graph changes.
+
+### Workflow C: ask an investigation question
+
+Consider the question: “If Payment API is failing, what could be affected, and do we have any relevant previous evidence?”
+
+The system handles it as a structured investigation:
+
+```text
+question
+-> resolve “Payment API” to a real system ID
+-> retrieve relevant dependency facts
+-> retrieve relevant uploaded evidence or reviewed memory
+-> build an evidence brief
+-> write a readable answer
+-> verify the answer against the evidence brief
+-> return answer, citations, graph actions, and limitations
+```
+
+The answer can drive UI behavior: highlight the returned systems, fit the relevant graph region, and display evidence references. This is better than an answer that exists only as text.
+
+### Workflow D: upload operational evidence and turn it into reusable knowledge
+
+Uploaded documents are handled as evidence first, not as automatic truth.
+
+```text
+upload document
+-> preview and classify it
+-> review possible system associations
+-> confirm the intended associations
+-> process it into searchable evidence
+-> retrieve it with citations when relevant
+-> optionally draft a reusable memory
+-> human reviews the memory before it becomes trusted long-term context
+```
+
+The review step matters. An uploaded report can be incomplete, outdated, or wrong. A model-generated summary can also omit important caveats. The product therefore keeps the original source and asks for human confirmation before promoting a lesson into durable memory.
 
 ## Current implementation details worth explaining
 
@@ -166,117 +376,6 @@ For a selected system `PAYMENT_API`, the hook asks its loader for affected syste
 
 **How to explain it in an interview:** "The frontend sends user intent through typed API clients, and hooks manage asynchronous state. FastAPI handles the HTTP boundary, services own application behavior, and repositories own database access. Stable IDs connect the backend result to selection and highlighting in the graph UI."
 
-## Contents
-
-- [Application design](#application-design)
-
-- [Current implementation details worth explaining](#current-implementation-details-worth-explaining)
-- [Repository code walkthrough: frontend requests and backend boundaries](#repository-code-walkthrough-frontend-requests-and-backend-boundaries)
-- [The product idea and mental model](#the-product-idea-and-mental-model)
-  - [The problem](#the-problem)
-  - [The product in one minute](#the-product-in-one-minute)
-  - [Information versus authority](#information-versus-authority)
-- [Frontend and backend choices](#frontend-and-backend-choices)
-  - [Frontend: React, TypeScript, Vite, and Cytoscape](#frontend-react-typescript-vite-and-cytoscape)
-  - [Backend: FastAPI as the application boundary](#backend-fastapi-as-the-application-boundary)
-- [System-design interview format](#system-design-interview-format)
-  - [Interviewer: “Walk me through the system you designed.”](#interviewer-walk-me-through-the-system-you-designed)
-  - [Interviewer: “Why is this a modular monolith rather than microservices?”](#interviewer-why-is-this-a-modular-monolith-rather-than-microservices)
-  - [Interviewer: “What are the most important non-functional requirements?”](#interviewer-what-are-the-most-important-non-functional-requirements)
-  - [Interviewer: “What trade-offs did you accept?”](#interviewer-what-trade-offs-did-you-accept)
-- [Why two authoritative databases and a search projection](#why-two-authoritative-databases-and-a-search-projection)
-  - [Neo4j: dependency truth](#neo4j-dependency-truth)
-  - [Postgres: application state, evidence, and memory](#postgres-application-state-evidence-and-memory)
-- [Search and observability responsibilities](#search-and-observability-responsibilities)
-- [The storage boundary in one sentence](#the-storage-boundary-in-one-sentence)
-- [How an investigation flows through the application](#how-an-investigation-flows-through-the-application)
-  - [Workflow A: explore a dependency graph](#workflow-a-explore-a-dependency-graph)
-  - [Workflow B: import dependency data safely](#workflow-b-import-dependency-data-safely)
-  - [Workflow C: ask an investigation question](#workflow-c-ask-an-investigation-question)
-  - [Workflow D: upload operational evidence and turn it into reusable knowledge](#workflow-d-upload-operational-evidence-and-turn-it-into-reusable-knowledge)
-- [Interview-ready explanations and project narrative](#interview-ready-explanations-and-project-narrative)
-  - [Why did you use a graph database?](#why-did-you-use-a-graph-database)
-  - [Final project narrative](#final-project-narrative)
-  - [How to use this guide in an interview](#how-to-use-this-guide-in-an-interview)
-- [Source material for this study guide](#source-material-for-this-study-guide)
-- [Continue reading](#continue-reading)
-
-## The product idea and mental model
-
-### The problem
-
-When a service degrades, useful information is normally fragmented. One engineer knows the dependency map. Another knows a runbook. A previous incident report may contain the real fix. Logs and metrics may show the current symptom, but they do not automatically explain which systems are affected or what previous incidents teach us.
-
-This platform brings those forms of knowledge together without pretending they are the same kind of truth.
-
-```text
-Dependency graph     -> current structural truth
-Operational evidence -> documents, incident reports, runbooks, and signals
-Long-term memory     -> reviewed lessons from earlier investigations
-AI workflow          -> controlled way to gather, compare, explain, and verify
-```
-
-The key design principle is that each source has a different job.
-
-| Source | What it answers best | What it must not be used to prove |
-| --- | --- | --- |
-| Neo4j dependency graph | Current topology, blast radius, upstream candidates | Historical cause or live operational health by itself |
-| Current logs and metrics | What is happening now in a bounded time window | The whole dependency impact without graph context |
-| Documents and RAG evidence | Runbook procedure, incident facts, deployment context, system documentation | A current outage unless current evidence supports it |
-| Long-term memory | Reusable lessons, failure patterns, prior resolutions | Current state or current dependency topology |
-| AI model | Tool selection, synthesis, ranking, explanation | Database truth or unrestricted query execution |
-
-That separation is the difference between a useful operational assistant and a chatbot that sounds confident but mixes unrelated evidence.
-
-### The product in one minute
-
-> I built a dependency-intelligence platform for investigating service problems. The user sees a live dependency graph, can import and inspect systems, and can ask a governed AI assistant questions about impact, root-cause candidates, uploaded evidence, and previously reviewed incident knowledge. Neo4j owns dependency facts, Postgres owns sessions, evidence, memory, and audit state, and LangGraph coordinates a bounded tool-using workflow. The implemented evidence layer combines asynchronous Docling preparation, parent/child chunks, OpenSearch hybrid retrieval and document-retrieval evaluation. Live Prometheus/Loki/Kubernetes integration is the next platform direction, not a completed integration.
-
-### Information versus authority
-
-The system treats the graph, documents, memories, and models as evidence with different levels of authority.
-
-For example, a previous incident memory can say, “Payment API timeouts were previously caused by a connection-pool exhaustion after a deployment.” That may be extremely useful. It should guide the investigation, suggest a check, and explain a possible pattern. It cannot prove that the current Payment API timeout has the same cause. The system still needs current graph, log, metric, deployment, or incident evidence.
-
-This is why the platform is designed around grounded answers and citations instead of asking one model to “know everything.”
-
-## Frontend and backend choices
-
-### Frontend: React, TypeScript, Vite, and Cytoscape
-
-The frontend is an interactive workspace rather than a static dashboard.
-
-React was chosen because the product has several connected but independently changing views: graph exploration, selected-node inspection, CSV import, AI chat, evidence upload, and memory review. React lets each feature remain a focused component while state changes can update the rest of the interface predictably.
-
-TypeScript provides static type checking, which is especially important for graph data. It helps ensure that nodes, edges, system IDs, evidence references, and chat responses match the expected frontend contracts, reducing errors caused by missing or incorrectly shaped data.
-
-Vite keeps development and production builds fast. It is a practical choice for a React application that benefits from rapid feedback while the graph and AI workflow evolve.
-
-Cytoscape is used because service dependencies are naturally a graph problem. A graph library gives the user abilities that a table cannot provide: follow directed edges, select a system, highlight an impact path, inspect relationships, and see the shape of a dependency cluster.
-
-The frontend is deliberately thin in its authority. It renders data and sends user intent to the API. It does not contain database credentials, construct Cypher, generate embeddings, or call model providers directly.
-
-### Backend: FastAPI as the application boundary
-
-FastAPI is a good fit because this product needs typed HTTP contracts, validation,
-dependency injection, and clear API documentation. Asynchronous evidence jobs run
-in workers; most current domain request handlers use synchronous service calls. It also works naturally with Pydantic models, which helps make payloads predictable.
-
-The backend is organized conceptually into three layers:
-
-```text
-Route layer
-  Receives HTTP requests and returns HTTP responses.
-
-Service layer
-  Applies product rules and coordinates workflows.
-
-Repository layer
-  Owns database-specific reads and writes.
-```
-
-This separation is useful because an API route should not contain graph traversal logic, and an AI prompt should not contain database queries. It also makes the system easier to test: a service can be tested with controlled repositories and model clients, while a repository can be tested with known database results.
-
 ## System-design interview format
 
 ### Interviewer: “Walk me through the system you designed.”
@@ -352,106 +451,6 @@ The asynchronous memory/evidence worker is the first natural independent workloa
 - A verifier adds latency and model cost, but is valuable for operational claims where fluent unsupported text is dangerous.
 - OpenSearch provides scalable hybrid evidence retrieval, while Postgres retains authoritative source, lifecycle, memory, and audit records. Rebuildable search projections add synchronization and operational work, so Postgres full-text/pgvector retrieval remains a fallback.
 - Docling handles supported OCR/layout/table conversion, while native PDF/DOCX parsers remain an explicitly selected lightweight alternative, not an automatic downgrade after failed OCR. Rich conversion improves evidence coverage but adds model-artifact, CPU/GPU, timeout, and deployment requirements.
-
-## Why two authoritative databases and a search projection
-
-The project deliberately uses different stores for different data shapes.
-
-### Neo4j: dependency truth
-
-A dependency network is a graph. A `System` node represents an application or infrastructure component. A directed `AFFECTS` relationship describes failure-impact direction: if the source degrades, the target may be affected.
-
-Neo4j is useful because graph traversal is its natural workload. It can efficiently answer questions like “what is downstream of this system?” and “which upstream systems could contribute to this failure?”
-
-### Postgres: application state, evidence, and memory
-
-Postgres stores durable application information:
-
-- chat sessions and session state;
-- user and audit information;
-- reviewed long-term memory;
-- evidence source metadata and ingestion jobs;
-- extracted chunks, full-text indexes, and embeddings;
-- review status, lifecycle, and ownership rules.
-
-Postgres is a strong fit because those records need transactions, explicit lifecycle states, relational links, filtering, and auditability. With pgvector and full-text search, it also supports durable-memory retrieval and the evidence-search fallback. OpenSearch holds a rebuildable Gold evidence projection for large-scale lexical/vector retrieval; it does not own source validity or memory lifecycle.
-
-## Search and observability responsibilities
-
-OpenSearch is the scalable search engine for rebuildable Gold evidence projections. The current uploaded-evidence path combines BM25 and vector candidates with metadata filters and reciprocal rank fusion. Postgres still owns source identity, access scope, lifecycle, ingestion jobs, citation text, and reviewed memories. An optional bounded HTTP reranker adapter is implemented and defaults off;
-no installed cross-encoder model or measured gain is established by that adapter.
-
-In the extended observability design, Prometheus owns raw metrics and the selected log backend (Loki or OpenSearch) owns raw logs. Backend tools will query bounded windows; Kubernetes discovery will supply workload identity. These integrations remain roadmap work. Uploaded event/metric queries do not implement them, and a text mention must not automatically become a graph dependency.
-
-The frontend displays the graph, document citations, telemetry findings, job progress, and reviewed memory together. It accesses all of them through backend APIs, never through browser-held database or provider credentials.
-
-## The storage boundary in one sentence
-
-> Neo4j answers how systems relate. Postgres records what the application knows, what evidence it has processed, and what humans have approved. AI models can reason over bounded results but do not become the source of truth.
-
-## How an investigation flows through the application
-
-This section teaches the workflow as an operator experiences it.
-
-### Workflow A: explore a dependency graph
-
-1. The user opens the graph workspace.
-2. The frontend asks the backend for systems and directed dependency relationships.
-3. The backend reads the graph from Neo4j and returns stable nodes and edges.
-4. Cytoscape renders the topology.
-5. The user selects a system, sees its properties, and can focus on downstream impact or upstream root-cause candidates.
-
-The point is not merely visualization. The graph creates a shared operational model. It makes dependency direction explicit and prevents the assistant from treating a list of service names as if it were an impact analysis.
-
-### Workflow B: import dependency data safely
-
-Dependency data changes can alter investigations, so import is intentionally a preview-first workflow.
-
-```text
-CSV file
--> parse and validate each row
--> show systems, relationships, and row-level issues
--> user explicitly applies the valid result
--> graph is updated
-```
-
-This design avoids a common operational mistake: allowing an uploaded spreadsheet to silently rewrite the system of record. The user sees what will happen before the graph changes.
-
-### Workflow C: ask an investigation question
-
-Consider the question: “If Payment API is failing, what could be affected, and do we have any relevant previous evidence?”
-
-The system handles it as a structured investigation:
-
-```text
-question
--> resolve “Payment API” to a real system ID
--> retrieve relevant dependency facts
--> retrieve relevant uploaded evidence or reviewed memory
--> build an evidence brief
--> write a readable answer
--> verify the answer against the evidence brief
--> return answer, citations, graph actions, and limitations
-```
-
-The answer can drive UI behavior: highlight the returned systems, fit the relevant graph region, and display evidence references. This is better than an answer that exists only as text.
-
-### Workflow D: upload operational evidence and turn it into reusable knowledge
-
-Uploaded documents are handled as evidence first, not as automatic truth.
-
-```text
-upload document
--> preview and classify it
--> review possible system associations
--> confirm the intended associations
--> process it into searchable evidence
--> retrieve it with citations when relevant
--> optionally draft a reusable memory
--> human reviews the memory before it becomes trusted long-term context
-```
-
-The review step matters. An uploaded report can be incomplete, outdated, or wrong. A model-generated summary can also omit important caveats. The product therefore keeps the original source and asks for human confirmation before promoting a lesson into durable memory.
 
 ## Interview-ready explanations and project narrative
 

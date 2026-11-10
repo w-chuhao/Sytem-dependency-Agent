@@ -1,5 +1,17 @@
 # Future RAG improvements
 
+## V6 — suggestion only: answer grounding and reviewed feedback
+
+V6 is not part of the current application. Its initial implementation was
+withdrawn at the user's request; the V5 retrieval/answer flow and existing
+verifier remain. Claim-level verification, advisory/status labels, inline
+feedback and a separate full-investigation evaluator are optional suggestions
+for future consideration, not deployed capabilities or required upgrade steps.
+They do not themselves improve document retrieval or ranking. Reconsider them
+only after reviewed evaluation shows better supported answers without rejecting
+correct paraphrases or losing useful explanations. See the
+[V6 suggestion](ai/claim-grounding.md) for acceptance considerations.
+
 ## Baseline to extend
 
 The application supports asynchronous Docling conversion, native extraction for
