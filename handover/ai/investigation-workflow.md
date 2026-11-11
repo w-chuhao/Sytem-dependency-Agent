@@ -46,7 +46,7 @@ separate tool decision, not a side effect of session-context selection.
 | Verifier | `AI_VERIFIER_MODEL` | Check material claims, omissions, evidence and historical wording |
 | Embeddings | `AI_EMBEDDING_MODEL`, `AI_EMBEDDING_DIMENSIONS` | Encode stored/query text through backend services |
 
-Use the [company AI configuration](../setup-instructions/02-configuration.md#4-configure-database-connections-and-company-ai-in-backendenv)
+Use the [company AI configuration](../setup-instructions/02-configuration.md#4-configure-company-backend-inputs)
 for gateway/model assignments and the [local/company client distinction](../setup-instructions/08-local-development.md#6-match-local-ai-clients-models-and-embedding-dimensions)
 before changing clients. JSON-mode support, fenced-JSON handling, repair retries,
 and gateway output limits are compatibility concerns, not reasons to rename model
@@ -92,6 +92,20 @@ the evidence reaching tools and document refresh processes stored sources throug
 operator CLI; neither changes chat's read-only boundary. See [evaluation](../quality/testing-and-search-evaluation.md).
 
 The response includes narrative `answer`, structured `data`, `aiExplanation`, references, memory references, tool trace, suggestions and verification metadata. The UI needs stable IDs for selection and highlight. Keep prose separate from authoritative structured results.
+
+The UI labels `aiExplanation` as **AI explanation**. Writer and verifier prompts
+request a concise evidence-based explanation for non-simple investigations:
+implications, useful context or evidence limitations. Simple fact/count/system/
+direct-dependency lookups leave it empty. This is prompt guidance; live model
+compliance still needs verification.
+
+For outage-impact questions, the answer presents potential graph impact, relevant
+cited incident history when retrieved, then recovery/check suggestions in the final
+paragraph. Next-step or troubleshooting requests lead with actions in `answer`.
+Requested actions must remain there even when an AI explanation is also shown.
+Missing historical support must be explicit; a past fix does not establish the
+current cause or prove that repeating it will work. See the
+[answer presentation contract](../../docs/ai/conversational-retrieval.md#question-specific-answer-presentation).
 
 Tool traces should preserve tool name, summarized arguments, status, duration, selection reason and result/error summary. Model diagnostics can record role/model, attempt, finish reason, output size and error class/status without full prompts, answers or secrets. A `finish_reason=stop` response can still be invalid JSON or schema-invalid.
 

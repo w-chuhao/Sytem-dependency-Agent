@@ -1,10 +1,13 @@
 # Company session history
 
-Latest Markdown-only handoff: [November 6 R6 refresh](current-session-2026-11-06.md#later-follow-up-refresh-the-markdown-only-handoff-with-rollback-docs).
-Includes all current withdrawal/suggestion-only and configuration explanations;
-107 destination Markdown files match the company candidate. R4 superseded for
-Markdown delivery; R5 templates and R36 code rollback remain separate. Prepared,
-not confirmed sent/installed. No rebuild for copying Markdown alone.
+Latest addition: [November 11 command shortcuts](current-session-2026-11-11.md#later-request-single-file-command-shortcuts).
+Handbook R8 is one Markdown file supplementing R7; local/company copies match.
+Commands source-checked only; sending/live execution unconfirmed.
+
+Latest Markdown-only handoff: [November 11 R7 audit](current-session-2026-11-11.md).
+Refreshes all 107 R6 destinations with the latest R37/R38 answer-presentation
+contract and live acceptance checks. Prepared, sending/installation unconfirmed.
+No rebuild for docs; runtime updates and R5 templates remain separate.
 
 
 Latest decision: [November 6 V6 withdrawn / R36 V5 restore](current-session-2026-11-06.md#later-decision-withdraw-v6-implementation-and-restore-v5).

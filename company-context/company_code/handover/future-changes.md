@@ -96,7 +96,7 @@ Check `podman volume ls` and `podman ps -a` before the reset. `--remove-orphans`
 also removes old containers belonging to this Compose project but absent from
 the current file. The all/force Podman commands affect every workload in the
 same Podman store. If `up` fails or starts consumers before their dependencies
-are ready, use the [ordered restart](setup-instructions/07-recovery-and-maintenance.md#ordinary-workspace-restart)
+are ready, use the [ordered restart](setup-instructions/07-recovery-and-maintenance.md#stop-and-restart-the-workspace-without-deleting-data)
 to bring up stores, backend, workers and frontend in sequence. Verify mounts,
 image identities, health and one feature request after startup. Do not add
 `down -v`, `podman system prune --volumes`, volume prune or `podman system
@@ -201,7 +201,7 @@ docker compose exec -T backend python -m app.services.memory.long_term.opensearc
 These index commands copy existing Postgres text and vectors into OpenSearch;
 they do not fix missing Postgres records or a changed embedding dimension.
 Afterward, try a scoped search and check its citations and `searchBackend`
-diagnostic. See the [search operations guide](company/operations.md#6-direct-functional-search)
+diagnostic. See the [search operations guide](company/operations.md#6-test-document-and-memory-search-directly)
 for detailed checks.
 
 ## 3. Workspace refresh: restore Docling
@@ -230,7 +230,7 @@ bash scripts/company/docling-runtime.sh status
 ```
 
 Then start the database/search services, backend, workers and frontend in the
-[workspace restart order](setup-instructions/07-recovery-and-maintenance.md#ordinary-workspace-restart).
+[workspace restart order](setup-instructions/07-recovery-and-maintenance.md#stop-and-restart-the-workspace-without-deleting-data).
 If the converter's token or settings changed, recreate the backend and both
 workers to load them. If a named volume is missing, restore that volume from
 the approved backup; restarting Docling cannot recreate its data. Use

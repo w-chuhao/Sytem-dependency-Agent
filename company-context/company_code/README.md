@@ -48,14 +48,22 @@ Compose/Docling values supplied by their owning layers. Keep existing private en
 files. `RAG_GROUNDING_MODE` is obsolete in the restored code and may be removed;
 a leftover value is ignored. The later handbook/CSV/interview work is preserved.
 
+## Operator shortcuts - November 11
+
+[Shortcut commands](handover/shortcut-command.md) is the single-file handbook R8
+addition: whole-application rebuild, RAG refresh and host Docling stop/start.
+The parent local handbook and this snapshot are synchronized. No runtime code
+changed or commands executed against Coder. R7 remains the full docs bundle.
+
 ## Latest Markdown-only handoff
 
-[Handbook R6](../transfers/company_handover_md_r6_2026-11-06/README.md) refreshes
-R4 with current Markdown, including all R36 withdrawal/proposal updates and R5
-configuration explanations. Its 107 destination Markdown files match this
-candidate. It includes no runtime code or environment examples; copying docs
-alone does not perform the separate R36 application rollback. Sending and live
-installation remain unverified. R5 still owns the minimal non-Markdown templates.
+[Handbook R7](../transfers/company_handover_md_r7_2026-11-11/README.md), prepared
+November 11, refreshes all 107 R6 Markdown destinations against this candidate.
+It includes the R37/R38 answer-presentation contract and clearer AI handover/
+first-use checks, retaining the V6 proposal and minimal-config explanations.
+No runtime code or environment templates are included. Copying docs requires no
+rebuild and does not install R38 or roll back V6. R5 owns non-Markdown templates;
+R36 rollback and R38 runtime remain separate. Sending/live installation unverified.
 
 ## Baseline retained
 

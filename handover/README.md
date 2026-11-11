@@ -4,6 +4,8 @@ The platform combines an interactive dependency graph, controlled CSV import,
 AI-assisted investigation, uploaded-document retrieval, and reviewed operational
 memory. This handbook explains the application, its operation, and what to build next.
 
+[Shortcut commands](shortcut-command.md): whole-workspace rebuild, RAG refresh and Docling restart.
+
 ## What the application does today
 
 - Explore dependencies, inspect systems, and highlight upstream/downstream relationships.

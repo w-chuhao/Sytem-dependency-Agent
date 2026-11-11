@@ -115,6 +115,12 @@ and [observed evidence and pending checks](../archive/sessions/current-session-2
 
 ## Image rebuilds, container recreation and disk usage
 
+Use the [three-command shortcut sheet](../../handover/shortcut-command.md) for
+whole-application rebuilds, stored-document refresh and host Docling restart.
+It retains stateful services/volumes, recreates each shared-image consumer
+individually and keeps converter lifecycle separate from Compose.
+
+
 Source copied into the backend image requires a build followed by recreation;
 copying files into the checkout or restarting an existing container does not
 replace its image. Backend and both workers share the image. In the documented

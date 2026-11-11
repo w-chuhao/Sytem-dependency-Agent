@@ -1,5 +1,74 @@
 # Company transfer versions
 
+## Handover R8 - single-file operator shortcuts - November 11, 2026
+
+<a id="company_handover_shortcuts_r8_2026-11-11"></a>
+
+- User requested only a Markdown shortcut file for whole-workspace rebuild,
+  RAG refresh and Docling restart, with local/company context updated. Additive
+  supplement to R7, not a cumulative replacement; earlier R1-R7 files unchanged.
+- Exact delivery/destination: [handover/shortcut-command.md](../../handover/shortcut-command.md).
+  Local handbook and company snapshot copies match. No ZIP or transport README
+  requested/created; send this file and preserve its handbook-relative path.
+  1922 bytes; SHA-256 `d4c60ee410a2a12ec989617eadc150bc09c8ad1c25569544226ecbfb3424dc19`.
+- Requires the configured company Compose baseline with backend, frontend,
+  memory-worker, evidence-worker, postgres, neo4j and opensearch; host Docling
+  R9/R10/R11/equivalent and R30/equivalent app.rag_refresh must already exist.
+  These prerequisites are preserved by the R7 documented V5 company baseline;
+  no runtime update or earlier docs delivery is installed by this file.
+- Rebuild retains stores/volumes and recreates image consumers separately for
+  Podman Compose 1.0.6. Refresh targets eligible active default-team documents
+  (scope override documented); Docling uses stop/start/status/smoke.
+- Verified command names/services against current company Compose, refresh CLI
+  and runtime-manager source, local/snapshot byte equality, Markdown scope and
+  handbook links. Application tests/builds not rerun for docs. No live commands
+  executed. Existing HEAD 9166299 plus current documentation edits; no new commit.
+- Local/company handbook indexes, environment/source reference, snapshot status
+  and dated session synchronized. Prepared only; sending/live execution unknown.
+  R7 ZIP remains unchanged as the full docs bundle. Next handbook R9; evidence R39.
+
+
+## Handover Markdown-only R7 - refreshed November 11, 2026
+
+<a id="company_handover_md_r7_2026-11-11"></a>
+
+- User requested a docs ZIP audit/update before porting. Reviewed R6, the full
+  recorded handbook family R1-R6, current company candidate and evidence R37/R38.
+  R6 CRC passed; its 107 destination file links resolved against the snapshot.
+  One packaged page was stale: docs/ai/conversational-retrieval.md lacked the
+  later answer-layout/explanation contract. Local/company differences remain
+  intentional company portability/provider adaptations.
+- R7 is cumulative for the same 107 Markdown destinations as R6; incorporates
+  R4/R1-R3 and CSV guide R1 Markdown scope, R36 proposal/withdrawal docs and R5
+  configuration explanations. No prior docs ZIP is needed for these paths.
+  Exact destination inventory is in the transport README and is identical to
+  the R6 inventory below. No application revision created.
+- Updated three owning pages in local and company documentation:
+  docs/ai/conversational-retrieval.md, handover/ai/investigation-workflow.md and
+  handover/setup-instructions/06-testing-and-first-use.md. They explain AI
+  explanation for non-simple answers, concise lookups, outage/recovery placement
+  and live acceptance examples. Four outdated heading links in the AI/legacy
+  handover are repaired, also changing company handover/future-changes.md.
+  V6 remains suggestion-only. No runtime change.
+- [ZIP](company_handover_md_r7_2026-11-11.zip),
+  [individual Markdown files](company_handover_md_r7_2026-11-11/),
+  [instructions and exact paths](company_handover_md_r7_2026-11-11/README.md).
+  108 members: 107 destination Markdown files plus local README; 235725 bytes;
+  SHA-256 `b6c68ff00faa6f87c70b36d1703e7bdc32a00b4664001e288ae3a5551fb41911`.
+- CRC, exact inventory, Markdown-only scope, source/staging/member equality and
+  destination file/heading links checked. Existing company-specific content
+  preserved; no code, SQL, settings/templates, CSV, tests, interview or private
+  files shipped. Documentation-only work; application tests/builds not rerun.
+  Source baseline: existing Git HEAD 9166299 plus this documented Markdown edit;
+  no new commit/tag created. No live checkout or running service was accessed.
+- Prepared; sending/installation unconfirmed. Unzip locally outside checkouts,
+  compare/merge and copy individual files into remote Coder. No rebuild/data
+  operation for docs. Evidence R38 or equivalent runtime is needed for the
+  latest described prompt/UI behavior; it includes R37. R36 rollback, if needed,
+  and R5 non-Markdown examples remain separate. R7 supersedes R6 for docs delivery;
+  older artifacts retained. Next handbook R8; next evidence R39.
+
+
 ## Evidence R38 — AI explanation for non-simple answers — November 6, 2026
 
 <a id="company_evidence_ai_explanation_r38_2026-11-06"></a>
@@ -747,7 +816,7 @@ handbook edits have not been sent merely because they exist in this workspace.
 | CSV preview pagination | R1 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
 | Session JSON | R1 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
 | Persistent volumes/Neo4j auth | R2 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
-| Handover/environment examples | R6 Markdown-only + R5 examples | Unknown | R6 prepared; replaces R4 Markdown; R5 templates retained | `company_handover_md_r6_2026-11-06.zip` and `company_handover_env_examples_r5_2026-11-06.zip` (pending) |
+| Handover/environment examples | R8 shortcut file + R7 full Markdown + R5 examples | Unknown | R8 single-file addition prepared; R7/R5 retained | `handover/shortcut-command.md`; R7/R5 ZIPs (pending) |
 | Standalone Docling smoke | R2 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
 | Workflow / OpenCode export | Accepted final skill-only export; R1/R2 history retained | Final `workflow-opencode.zip`; user report November 3, exact send date unknown | User-reported sent; installation unverified | `workflow-opencode.zip` |
 
@@ -1034,7 +1103,7 @@ Read the relevant family there before generating its next revision.
 | CSV preview pagination | R1 | Existing editable CSV flow; independent family |
 | Session JSON | R1 | Existing session repository/API |
 | Persistent volumes/Neo4j auth | R2 | Cumulative replacement of R1 |
-| Handover/environment examples | R6 Markdown + R5 examples (R2 scripts retained) | R6 cumulative for Markdown; R5 template subset separate; runtime/application changes remain separate |
+| Handover/environment examples | R8 shortcuts + R7 Markdown + R5 examples (R2 scripts retained) | R8 additive single file; R7 cumulative docs; R5 templates separate; runtime changes separate |
 | Standalone Docling smoke | R2 | Diagnostic kit only; archived, not deployed application source |
 
 Snapshot validation at retirement: 615 backend tests passed, 9 skipped; 25

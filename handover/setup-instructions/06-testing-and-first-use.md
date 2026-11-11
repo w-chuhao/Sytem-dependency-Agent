@@ -108,6 +108,21 @@ Generate an editable memory draft from the test source. Inspect title, summary, 
 
 Ask an ambiguous system question and a request to delete/change the graph through chat. Expect clarification or unsupported/write-blocking behavior, not execution. Replay a session. Inspect normal loading/error states and verify narrative, structured results, citations and graph actions all render.
 
+Check answer presentation with the deployed models:
+
+- Ask a simple owner/count/direct-dependency lookup: expect a concise answer and
+  no AI explanation section.
+- Ask "What could happen if Handover Database is down?": expect potential impact,
+  relevant cited history if found, then a final paragraph of supported recovery
+  checks. Expect a separate AI explanation of the evidence or its limits.
+- Follow with "What should I do next?": expect actions directly in the answer,
+  with citations for retrieved procedures or historical fixes. Verify missing
+  history is disclosed and no current outage, cause or recovery is invented.
+
+Inspect the tool trace, citations and verifier result together. The
+[answer presentation contract](../../docs/ai/conversational-retrieval.md#question-specific-answer-presentation)
+is prompt guidance; copying documentation does not change model behavior.
+
 For a blank response, capture response status/body shape, browser exception, tool trace and image identity together. Do not assume converter failure from a memory-only trace.
 
 ### Run additional feature-specific checks

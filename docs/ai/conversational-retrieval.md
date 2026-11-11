@@ -91,5 +91,6 @@ the main answer. It may include supported advice but is not limited to it. Only
 simple fact/count/system/direct-dependency lookups leave it empty. The UI labels
 this section AI explanation; requested actions remain directly in answer. Plain lookups/counts stay concise.
 This is conditional prompt guidance, not a new schema or code format validator.
-No new tests were added/run for this prompt-only update at the user's request;
-live output still needs checking against retrieved evidence and verifier revisions.
+Check live output against retrieved evidence and verifier revisions using the
+[first-use examples](../../handover/setup-instructions/06-testing-and-first-use.md#6-test-ai-answers-memory-review-and-saved-conversations).
+Offline retrieval tests do not establish live-model compliance with this layout.
