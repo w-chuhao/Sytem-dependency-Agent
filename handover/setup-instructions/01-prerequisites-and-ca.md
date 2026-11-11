@@ -1,70 +1,75 @@
-# 01. Get company access, verify the checkout, and configure certificates
+# 01. Take over the shared repository and check workspace storage
 
 [Setup index](README.md) | [Next: configuration](02-configuration.md)
 
-## 1. Obtain access, approved build files, and existing configuration
+This guide assumes you already have company Coder, repository, Nexus, model
+gateway and certificate access. Start with the shared **company repository**
+in Coder. The steps below prepare that checkout for setup or takeover.
 
-Ask the outgoing owner/company administrators for authorized access to the Coder workspace, live repository and branch, Nexus package/image repositories, model gateway, CA distribution, retained data/backup location and approved evaluation documents. Record owners/access references rather than copying credentials into documentation.
+## 1. Open the shared company repository
 
-Obtain the **company-approved** backend/frontend Dockerfiles and their supporting configuration. Recorded backend build inputs include `backend/config/pip.conf` and `backend/config/debian.sources`; confirm their actual live locations and contents with the owner. Frontend package manifests/lockfile and registry/CA configuration must match the live company build. The local snapshot is not a complete reproducible record of those infrastructure files.
-
-For a new checkout use the company's repository URL and approved revision. For an existing checkout do not clone over it or overwrite it with
-`company-context/company_code/`. From that actual checkout:
+Open the project folder containing `compose.yaml`, `backend/`, `frontend/`,
+`scripts/company/` and `handover/`. Run the following chapters' commands from
+that folder, not from `handover/` or a local extracted transfer folder:
 
 ```sh
 pwd
-git rev-parse --show-toplevel
-git branch --show-current
-git rev-parse HEAD
-git status --short
+ls compose.yaml backend frontend scripts/company handover
 ```
 
-Verify it is the intended project. Notes mention both `~/projects/cs-innovation` and `~/projects/systems`; the directory name alone does not identify the right checkout. Commands in the following company chapters run from this root, not from the
-Windows repository or its `company-context/company_code/` snapshot.
+If this is a Git checkout, record its branch/revision and inspect `git status
+--short` before changing files. For an existing running deployment, use its
+current checkout and merge shared changes with any newer edits.
 
-## 2. Work from the verified company checkout
+Keep the company-approved Dockerfiles, Nexus package configuration and registry
+trust already used by that checkout. The reference snapshot still contains
+generic Dockerfiles; it does not reproduce the live company build configuration.
+Preserve the approved build files when applying shared application source.
 
-Use the company checkout with its PostgreSQL 18 configuration, approved model
-clients, host Docling runtime, shared search, and workers. See
-[source code and update process](../company/source-code-and-update-process.md) for source boundaries.
-
-For future updates, stage selected files, compare them with the checkout, and
-merge intended changes before rebuilding. Copy/paste files or contents into
-matching Coder paths; ZIP upload is unavailable. Preserve private settings and
-approved build configuration.
-
-## 3. Check installed tools, service ports, and disk space
+## 2. Check persistent and temporary disk space
 
 ```sh
-python3 --version
-python3 -m pip --version
-podman --version
-docker compose version
-git --version
-openssl version
-df -h . /tmp
-free -h
 podman info --format '{{.Store.GraphRoot}}'
-ss -ltn
+df -h . /home/coder /tmp "$(podman info --format '{{.Store.GraphRoot}}')"
+podman system df
 ```
 
-The company baseline uses Python 3.13 and Podman Compose 1.0.6 behind `docker compose`. The converter installer accepts Python >=3.10 with `venv`, but its saved dependency lock includes the exact Python/architecture. Use the agreed company version instead of changing interpreter under an existing lock.
+The converter installer requires at least **12 GiB reported free on its temporary
+filesystem** for the tested Torch distribution; actual workspace quota can be
+lower. Persistent Podman storage separately needs space for retained databases,
+images, builds and OpenSearch. Free space under `/tmp` does not increase
+persistent build capacity.
 
-The converter installer requires at least **12 GiB reported free on its temporary filesystem** for the tested Torch distribution; real workspace quota can be lower. Persistent Podman storage separately needs room for databases, images, builds and OpenSearch. A large-looking `/tmp` does not create persistent build capacity.
-
-If persistent storage is constrained, ask NGINE to increase the filesystem or
+If persistent storage is constrained, request an increase to the filesystem or
 workspace quota backing `/home/coder` and the Podman graphroot. Allow room for
-retained named volumes, required images, and rebuild headroom. Supply current
-`podman info`, `df -h`, and `podman system df` output. See the
-[capacity request](../code-changes.md#check-persistent-disk-space-and-request-more-from-ngine).
+retained named volumes, required images and rebuild headroom. Supply the output
+above; see the [capacity request](../code-changes.md#check-persistent-disk-space-and-request-more-from-ngine).
 
-Podman graphroot must be persistent and outside `/tmp`. If it points under `/tmp`, involve the workspace owner to migrate/configure storage with a backup plan. Do not edit graphroot blindly: selecting another directory can make existing volumes appear missing without moving them.
+Keep graphroot on persistent storage outside `/tmp`. Changing its location does
+not migrate volumes and can make existing data appear missing; use a reviewed
+storage migration if required.
 
-Check host ports 5434 (Postgres), 7687 (Neo4j Bolt), 8000 (backend), 8080 (frontend), 5001 (Docling), and 9200 (OpenSearch). Do not kill an unfamiliar process to make a port available.
+## 3. Retain existing configuration before setup
 
-## 4. Obtain and verify the company CA certificate
+For takeover, keep the working root `.env`, `backend/.env`,
+`infra/sql/postgres.env`, approved certificates and both runtime-record directories
+under `scripts/company/docling_runtime/` and `scripts/company/opensearch_runtime/`.
+Do not replace them with examples. In a new workspace, restore the required
+private settings through the existing company process and fill only missing
+files using [chapter 02](02-configuration.md).
 
-Obtain the approved PEM-encoded company root/intermediate bundle from IT or the existing trusted setup. Verify its fingerprint through the approved channel. Do not download a server's presented certificate and assume it is a trusted root.
+Use the same host Python version as the saved Docling dependency lock; that
+lock includes the exact interpreter and architecture. The documented company
+baseline uses Python 3.13 and Podman Compose 1.0.6 behind `docker compose`.
+
+Continue with configuration, retained-volume inspection and the ordered startup
+in chapters 02-06. Existing data is the default: restore missing stores rather
+than initialize replacements. Certificate setup below is needed only when the
+workspace lacks working trust or the approved certificate has changed.
+
+## 4. Reuse or configure the company CA certificate
+
+Reuse the approved PEM-encoded company root/intermediate bundle and working trust configuration already present in Coder. If setup is missing or the certificate changed, use the approved distribution and verify its fingerprint. Do not use an arbitrary server certificate as a trusted root.
 
 The following paths are examples for a **private working file**, not committed project assets. Choose an existing approved destination and do not overwrite a working certificate:
 

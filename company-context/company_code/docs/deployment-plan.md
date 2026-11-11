@@ -1,5 +1,12 @@
 # Deployment Plan
 
+For takeover of the shared company repository, assume access is already arranged
+and use the [company setup sequence](../handover/setup-instructions/README.md).
+Retain working build configuration, CA trust and data volumes; configure missing
+inputs rather than replacing them. The general release checklist below does not
+require reprovisioning existing company infrastructure.
+
+
 Use this plan after the local Docker test passes. It describes the current
 application stack, including the current OpenSearch evidence service, and marks
 Docling Serve as an optional future component.

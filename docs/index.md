@@ -1,5 +1,10 @@
 # Documentation Index
 
+For company takeover, access is assumed. Start from the shared company checkout
+and follow the [setup instructions](../handover/setup-instructions/README.md)
+for storage, retained configuration/data and ordered service startup.
+
+
 Start here when a task needs project documentation. Open the smallest matching routing file or chapter instead of loading every doc.
 
 | Task | Read |

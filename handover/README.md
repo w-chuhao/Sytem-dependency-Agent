@@ -4,6 +4,11 @@ The platform combines an interactive dependency graph, controlled CSV import,
 AI-assisted investigation, uploaded-document retrieval, and reviewed operational
 memory. This handbook explains the application, its operation, and what to build next.
 
+For takeover, company access is assumed. Open the shared company repository in
+Coder and follow the [setup guide](setup-instructions/README.md): check storage,
+keep working configuration and data, fill missing inputs, then start and verify
+services in order. Existing certificate trust is reused.
+
 [Shortcut commands](shortcut-command.md): whole-workspace rebuild, RAG refresh and Docling restart.
 
 ## What the application does today

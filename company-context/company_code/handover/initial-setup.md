@@ -2,7 +2,8 @@
 
 ## Choose the setup step you need
 
-Run these from the verified company checkout root, in the order described below.
+Assume company access is already arranged. Open the shared company repository
+in Coder and run these steps from its root, in the order described below.
 The [code changes guide](code-changes.md) covers updates after installation.
 
 | When | Concrete example | Main commands |
@@ -15,7 +16,8 @@ The [code changes guide](code-changes.md) covers updates after installation.
 | Start the app | Databases, Docling and the OpenSearch CA are ready, but the API and UI have not been started. | Build `backend` and `frontend`, then start search, backend, workers and frontend in order. |
 | Existing records need search indexes | Uploaded document rows and reviewed memories exist in Postgres, but a new OpenSearch index has no results. | Preview then apply the evidence and memory `opensearch_backfill` commands. |
 
-Use this for the first installation on a company Coder workspace. Follow the
+Use this to take over an existing deployment or set up the shared repository
+on another company Coder workspace. Follow the
 [ordered setup guide](setup-instructions/README.md) for source authority,
 CA/Nexus setup, private settings, retained-volume inspection, PostgreSQL 18,
 and functional acceptance. The local Windows stack has a separate
@@ -28,7 +30,7 @@ See [source code and update process](company/source-code-and-update-process.md) 
 
 ## 1. Verify the checkout and existing data volumes
 
-Follow [source and access checks](setup-instructions/01-prerequisites-and-ca.md#1-obtain-access-approved-build-files-and-existing-configuration), then
+Follow [repository takeover and storage checks](setup-instructions/01-prerequisites-and-ca.md), then
 [inspect retained volumes or choose the isolated fresh-test path](setup-instructions/03-company-containers-and-databases.md#2-choose-existing-data-volumes-or-isolated-empty-test-volumes).
 If a retained store is missing, locate it or restore a verified backup before proceeding.
 

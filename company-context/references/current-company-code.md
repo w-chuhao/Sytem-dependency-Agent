@@ -1,5 +1,14 @@
 # Current company code reference
 
+## November 11: setup for taking over the shared repository
+
+Local/company prerequisite chapter, setup index/checklist and setup-folder
+agent guidance now assume company access is already arranged. Retained storage,
+private configuration and conditional CA setup remain explicit. Company build
+file limitations are unchanged; no runtime or deployment operation performed.
+Existing transfer artifacts are preserved and predate this documentation edit.
+
+
 ## November 6: explanation for non-simple investigations
 
 R38 requests evidence-based aiExplanation for non-simple investigation/explanatory
@@ -27,16 +36,16 @@ with matching bytes. Commands were checked against company Compose, the refresh
 CLI and Docling manager. This is a single-file supplement to R7, not a rebuilt
 full docs bundle; no live operation or delivery is confirmed.
 
-## Latest Markdown-only delivery - R7, November 11
+## Latest Markdown-only delivery - R9, November 11
 
-R6 passed archive/file-link checks but contained one stale answer-presentation
-page relative to R37/R38. R7 refreshes the same 107 destinations and updates
-three owning pages with the answer/explanation contract and live acceptance
-examples. Source-specific company adaptations are preserved. V6 stays a future
-proposal. R7 supersedes R6 for docs; R5 templates and R36 runtime rollback remain
-separate. Copying docs installs no code; R38 or equivalent runtime is required
-for its latest described behavior. Prepared, sending/live installation unverified.
-See [the ledger](../transfers/versions.md#company_handover_md_r7_2026-11-11).
+R9 includes the full 107-path R7 Markdown scope plus R8 shortcuts. The maintained
+handbook, environment/source guidance, docs routers/deployment guide and folder
+rules assume company access and focus on repository takeover, retained settings/
+data, storage and ordered setup. CA setup is conditional; current build-file
+limitations remain explicit. Full archive/link/source-equality checks passed.
+R9 replaces R7/R8 for Markdown delivery. R5 templates and R36/R38 runtime changes
+remain separate. Prepared; sending/live installation unverified.
+See [the ledger](../transfers/versions.md#company_handover_md_r9_2026-11-11).
 
 
 ## November 6: V5 restored; V6 is a suggestion

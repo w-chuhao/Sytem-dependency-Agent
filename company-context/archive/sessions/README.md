@@ -1,13 +1,18 @@
 # Company session history
 
+Latest setup clarification: [November 11 repository takeover](current-session-2026-11-11.md#later-request-focus-setup-on-repository-takeover).
+Access assumed; shared-checkout setup and disk-space checks retained. Local and
+company handbook synchronized; existing transfer artifacts unchanged.
+
+
 Latest addition: [November 11 command shortcuts](current-session-2026-11-11.md#later-request-single-file-command-shortcuts).
 Handbook R8 is one Markdown file supplementing R7; local/company copies match.
 Commands source-checked only; sending/live execution unconfirmed.
 
-Latest Markdown-only handoff: [November 11 R7 audit](current-session-2026-11-11.md).
-Refreshes all 107 R6 destinations with the latest R37/R38 answer-presentation
-contract and live acceptance checks. Prepared, sending/installation unconfirmed.
-No rebuild for docs; runtime updates and R5 templates remain separate.
+Latest Markdown-only handoff: [November 11 R9 audit](current-session-2026-11-11.md#later-request-audit-all-docs-and-package-takeover-guidance).
+Full 108-file bundle includes R7/R8 and the takeover rule across maintained docs.
+Access assumed; capacity/configuration/data checks retained. Prepared, sending/
+installation unconfirmed. No rebuild for copying docs; runtime changes separate.
 
 
 Latest decision: [November 6 V6 withdrawn / R36 V5 restore](current-session-2026-11-06.md#later-decision-withdraw-v6-implementation-and-restore-v5).

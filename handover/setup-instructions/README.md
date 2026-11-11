@@ -1,6 +1,10 @@
 # Install, start, and verify the application
 
-This folder takes an incoming developer from obtaining the checkout and CA trust to running containers, restoring temporary Docling, and testing the application. Follow the retained-data or fresh-test path appropriate to your environment.
+This guide assumes company access is already available and you are taking over
+the shared company repository in Coder. Start at its project root, preserve
+working private configuration and retained data, then configure missing inputs,
+prepare Docling, start services and verify the application. Use the fresh-test
+branch only for an intentionally empty test environment.
 
 Use the [initial setup checklist](../initial-setup.md) for a short route through
 these chapters. Use [code changes and recovery commands](../code-changes.md)
@@ -21,7 +25,7 @@ Here, **company local setup** means running the company stack on the Coder host 
 
 ## Follow the setup chapters
 
-1. [Get access, verify the checkout, and configure certificates](01-prerequisites-and-ca.md).
+1. [Open the shared repository, check storage, and retain configuration](01-prerequisites-and-ca.md).
 2. [Configure private environment files and AI models](02-configuration.md).
 3. [Build images and prepare existing or empty test databases](03-company-containers-and-databases.md).
 4. [Install Docling, add model files, and recover the converter](04-docling-installation-and-recovery.md).

@@ -4,9 +4,12 @@
 
 ## Company checkout, local development, and reference snapshot
 
-Use the company Linux Coder checkout for company builds, private configuration,
-and operations. Top-level `backend/` and `frontend/` support local development;
-`company-context/company_code/` is the company source reference.
+Company access is assumed. Open the shared company repository in Coder; its
+root contains `compose.yaml`, `backend/`, `frontend/` and `scripts/company/`.
+Use that checkout for builds and operations. For an existing deployment, preserve
+working private settings, company-approved Dockerfiles/Nexus/CA configuration
+and retained volumes while merging intended source updates. Start with the
+[takeover setup guide](../setup-instructions/README.md).
 
 Company integrations include host Docling, stored-document refresh, bounded
 session context, and graph reachability. Local provider clients and networking

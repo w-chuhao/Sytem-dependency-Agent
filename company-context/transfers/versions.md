@@ -1,5 +1,42 @@
 # Company transfer versions
 
+## Handover Markdown-only R9 - takeover rule across maintained docs - November 11, 2026
+
+<a id="company_handover_md_r9_2026-11-11"></a>
+
+- User requested checking all docs for the access-already-arranged takeover rule
+  and a new ZIP. Audited maintained local/company handbook and docs; preserved
+  historical/raw records and personal local-development prerequisites.
+- Cumulative replacement for R7's 107 Markdown destinations plus R8 shortcut file:
+  108 destination files, incorporating R1-R6 handbook/CSV-guide Markdown scope,
+  R36 proposal/withdrawal pages and R5 configuration explanations. Earlier docs
+  ZIPs not needed for these paths. Exact inventory in transport README.
+- Prerequisites/setup router/checklist and folder guidance were already updated
+  earlier this session. Rule now also covers handbook README/AGENTS, company
+  environment/source guide, docs index/AGENTS and deployment guide. Company source
+  guide correctly identifies its own backend/frontend as the company app.
+  Access assumed; focus on shared repository, capacity, retained configuration/
+  data and ordered setup; CA setup conditional. Generic snapshot build-file
+  limitations retained. Local/company owning docs and context synchronized.
+- [ZIP](company_handover_md_r9_2026-11-11.zip),
+  [individual files](company_handover_md_r9_2026-11-11/),
+  [copy instructions and exact paths](company_handover_md_r9_2026-11-11/README.md).
+  109 Markdown members: 108 destinations plus transport README; 237700 bytes;
+  SHA-256 `d5743b4719e53fbe4d404e6aedfa3674b31e44eb148619777b2e3b2144f52d2f`.
+- CRC, exact scope/inventory, source/staging/member byte equality and all
+  destination file/heading links passed; diff whitespace checked. No app tests/
+  builds rerun for docs. No code, SQL, settings/templates, CSV, tests, interview,
+  private material or unrelated source shipped. Existing HEAD 7455002 plus current
+  documentation edits; no new commit/tag or live checkout access.
+- No runtime prerequisite added: existing compatible V5 company baseline remains.
+  R38/equivalent required for latest described answer UI/prompts (includes R37);
+  R36 rollback if V6 installed and R5 non-Markdown examples remain separate.
+- Prepared; sending/installation unconfirmed. Extract locally, compare/merge and
+  copy individual files into remote Coder at their preserved paths. No rebuild,
+  restart, migration, backfill or refresh for docs. Older artifacts retained;
+  R9 supersedes R7/R8 for full Markdown delivery. Next handbook R10; evidence R39.
+
+
 ## Handover R8 - single-file operator shortcuts - November 11, 2026
 
 <a id="company_handover_shortcuts_r8_2026-11-11"></a>
@@ -816,7 +853,7 @@ handbook edits have not been sent merely because they exist in this workspace.
 | CSV preview pagination | R1 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
 | Session JSON | R1 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
 | Persistent volumes/Neo4j auth | R2 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
-| Handover/environment examples | R8 shortcut file + R7 full Markdown + R5 examples | Unknown | R8 single-file addition prepared; R7/R5 retained | `handover/shortcut-command.md`; R7/R5 ZIPs (pending) |
+| Handover/environment examples | R9 full Markdown + R5 examples | Unknown | R9 prepared; incorporates R7/R8; R5 separate | `company_handover_md_r9_2026-11-11.zip` and R5 ZIP (pending) |
 | Standalone Docling smoke | R2 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
 | Workflow / OpenCode export | Accepted final skill-only export; R1/R2 history retained | Final `workflow-opencode.zip`; user report November 3, exact send date unknown | User-reported sent; installation unverified | `workflow-opencode.zip` |
 
@@ -1103,7 +1140,7 @@ Read the relevant family there before generating its next revision.
 | CSV preview pagination | R1 | Existing editable CSV flow; independent family |
 | Session JSON | R1 | Existing session repository/API |
 | Persistent volumes/Neo4j auth | R2 | Cumulative replacement of R1 |
-| Handover/environment examples | R8 shortcuts + R7 Markdown + R5 examples (R2 scripts retained) | R8 additive single file; R7 cumulative docs; R5 templates separate; runtime changes separate |
+| Handover/environment examples | R9 Markdown + R5 examples (R2 scripts retained) | R9 cumulative docs including R8 shortcuts; R5 templates and runtime changes separate |
 | Standalone Docling smoke | R2 | Diagnostic kit only; archived, not deployed application source |
 
 Snapshot validation at retirement: 615 backend tests passed, 9 skipped; 25

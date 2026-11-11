@@ -35,3 +35,8 @@ capabilities, architecture, setup, operation, and future additions. Keep release
 labels, transfer chronology, and old rollout-status commentary in dated delivery
 records rather than repeating them in the handbook. Explain future work as
 concrete additions with completion criteria.
+
+Company takeover documentation assumes the operator already has company access.
+Start from the shared company repository and explain configuration, storage,
+retained data and ordered startup. Keep CA setup conditional on missing/changed
+trust; keep personal local development and historical evidence clearly separate.

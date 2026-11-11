@@ -13,3 +13,8 @@ temporary `/tmp` software distinct when documenting recovery.
 Chapter 02 owns optional ranking defaults. Chapter 06 links first-use checks to
 `../quality/testing-and-search-evaluation.md`, which owns detailed feature checks. Describe setup against the current
 application baseline and keep delivery history outside this guide.
+
+Assume the incoming operator already has company access. Focus setup on the
+shared company checkout, storage capacity, retained private configuration/data
+and ordered service startup. Keep certificate setup conditional on missing or
+changed trust; do not repeat access-request onboarding.

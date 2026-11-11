@@ -29,3 +29,8 @@ Follow the scoped `AGENTS.md` inside a chapter folder for its shortest map.
   appropriate maintained page when an old note is superseded.
 - Do not copy secrets, private evaluation cases or generated transfer files
   into documentation.
+
+Company takeover documentation assumes the operator already has company access.
+Start from the shared company repository and explain configuration, storage,
+retained data and ordered startup. Keep CA setup conditional on missing/changed
+trust; keep personal local development and historical evidence clearly separate.

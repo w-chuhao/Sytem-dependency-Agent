@@ -2,6 +2,10 @@
 
 [Back to handbook](../README.md)
 
+Company access is assumed for takeover. Work from the shared company repository;
+retain private settings, certificate trust and data volumes, and check storage
+before building. Configure trust only if missing or changed.
+
 For the ordered installation procedure, use [setup instructions](../setup-instructions/README.md), especially [CA prerequisites](../setup-instructions/01-prerequisites-and-ca.md) and [private configuration](../setup-instructions/02-configuration.md). This chapter explains the environment rather than replacing that procedure.
 
 ## Identify the company checkout and container tools
@@ -53,7 +57,7 @@ Backend and evidence-worker share `/app/data/evidence_uploads`; inspect all rele
 | OpenSearch `.runtime-records/root-ca.pem` | Host CA file mounted into consumers |
 | Company CA/Nexus configuration | Build/package trust and registry access |
 
-Do not copy contents of these files into handover docs, Git, snapshots or archives. Transfer access through the company's approved credential process. Compose `environment` overrides `env_file`, so inspect precedence when a setting appears ignored. OpenSearch configuration intentionally leaves `EVIDENCE_SEARCH_BACKEND` in private `backend/.env` rather than overriding it from root `.env`.
+Do not copy contents of these files into handover docs, Git, snapshots or archives. Restore missing private values through the existing company credential process. Compose `environment` overrides `env_file`, so inspect precedence when a setting appears ignored. OpenSearch configuration intentionally leaves `EVIDENCE_SEARCH_BACKEND` in private `backend/.env` rather than overriding it from root `.env`.
 
 Use the [private configuration chapter](../setup-instructions/02-configuration.md) for field names and defaults, and [OpenSearch consumer checks](../setup-instructions/05-opensearch.md#4-verify-backend-and-worker-certificate-mounts-and-settings) for worker compatibility.
 

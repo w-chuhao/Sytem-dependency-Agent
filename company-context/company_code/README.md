@@ -1,5 +1,14 @@
 # Company source reference — V5 restored; V6 is a suggestion
 
+## November 11: repository takeover instructions
+
+Setup prerequisites, setup index/checklist and folder guidance now assume the
+incoming operator already has access. They start from the shared company
+repository, retain disk-space/configuration/data checks and make CA setup
+conditional on missing or changed trust. Local handbook synchronized; no code
+or live services changed. Existing delivery archives are not regenerated.
+
+
 ## November 6: explanation for non-simple investigations
 
 R38 requests evidence-based aiExplanation for non-simple investigation/explanatory
@@ -57,13 +66,14 @@ changed or commands executed against Coder. R7 remains the full docs bundle.
 
 ## Latest Markdown-only handoff
 
-[Handbook R7](../transfers/company_handover_md_r7_2026-11-11/README.md), prepared
-November 11, refreshes all 107 R6 Markdown destinations against this candidate.
-It includes the R37/R38 answer-presentation contract and clearer AI handover/
-first-use checks, retaining the V6 proposal and minimal-config explanations.
-No runtime code or environment templates are included. Copying docs requires no
-rebuild and does not install R38 or roll back V6. R5 owns non-Markdown templates;
-R36 rollback and R38 runtime remain separate. Sending/live installation unverified.
+[Handbook R9](../transfers/company_handover_md_r9_2026-11-11/README.md) packages
+108 destination Markdown files: R7's full scope, R8 shortcuts and takeover-rule
+updates across the maintained handbook, docs routing and deployment guidance.
+Assume access, start from the shared company repository, preserve configuration/
+data, check storage and follow ordered startup. CA setup is conditional.
+Local handbook synchronized; no runtime source changed. R5 templates and R36/R38
+runtime work remain separate. No rebuild for docs; sending/installation unverified.
+Earlier November 11 maintenance preceded this new package; old archives retained.
 
 ## Baseline retained
 

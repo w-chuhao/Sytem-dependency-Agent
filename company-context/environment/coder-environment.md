@@ -1,5 +1,14 @@
 # Coder environment and safe operations
 
+## Repository takeover setup
+
+The setup handbook assumes the incoming operator already has company access.
+Start from the shared company checkout, check persistent/temporary capacity,
+retain working private settings and volumes, then follow the ordered setup.
+Existing CA trust is reused; configure it only if missing or changed. The
+reference snapshot's generic Dockerfiles still do not reproduce live approved
+company build inputs. See [takeover prerequisites](../../handover/setup-instructions/01-prerequisites-and-ca.md).
+
 ## Minimal configuration ownership
 
 The maintained examples separate root Compose password/project inputs,

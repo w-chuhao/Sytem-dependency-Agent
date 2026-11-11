@@ -30,10 +30,10 @@ for required commands/setup and no transfer extras. Extract locally, then
 copy/paste files into remote NGINe Coder; ZIP upload is unavailable. Context and
 source snapshots are not bundled. Installing a skill deploys no app code.
 
-Latest prepared docs delivery: [Markdown-only handbook R7](transfers/company_handover_md_r7_2026-11-11/README.md).
-Its 107 destination files include the latest answer-presentation contract and
-first-use checks. V5 was user-reported copied; R38 runtime installation remains
-unverified. Copying docs needs no rebuild and deploys no application code.
+Latest prepared docs delivery: [Markdown-only handbook R9](transfers/company_handover_md_r9_2026-11-11/README.md).
+108 destination files incorporate R7/R8 and the repository-takeover rule across
+maintained docs. Access is assumed; storage/configuration/data checks remain.
+No rebuild for copying docs. Sending/runtime installation remain unverified.
 
 ## Current company handover
 
