@@ -242,7 +242,7 @@ Source checks for follow-up questions:
   index does not prove a particular SQL execution plan uses it.
 - [Content quality](../app/evidence-content-quality.md) and
   [parent/child context](../app/parent-child-chunks.md): implemented preparation/context.
-- [V6 grounding suggestion](../ai/claim-grounding.md): proposed answer verification
+- [Claim-grounding proposal](../ai/claim-grounding.md): proposed answer verification
   and feedback, withdrawn from implementation; no demonstrated retrieval improvement.
 - [Retrieval evaluator](../../backend/app/evaluation_test/evidence_rag/README.md):
   literal answer coverage/rank, separate relevance scoring, and evaluation limits.

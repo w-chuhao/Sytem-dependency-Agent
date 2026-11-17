@@ -1,5 +1,59 @@
 # RAG improvements and evaluation
 
+## November 17: cleaner evaluator report
+
+Local and company candidates now share a concise overall summary in full/compact
+modes. Full cases show cutoff metrics then text/source/chunk IDs, with additional
+cited children deduplicated separately. Existing search and expansion scoring
+remain separate. Optional reviewed Recall/binary NDCG require complete positive
+references and explicit returned-prefix labels; missing labels remain null.
+No generated-answer metrics or additional model calls. Schema identifier 24.
+
+Company snapshot and coupled operator guides are synchronized. Local tests:
+173 passed, 2 skipped; company: 179 passed, 2 skipped. Private/live checks skipped.
+R41 is a narrow overlay on R39/R40; backend rebuild after manual file copy.
+Prepared only; live copy, sending, deployment and corpus quality unverified.
+
+
+## November 17: direct workspace report output
+
+The user's intended location is the Coder checkout folder, not /app inside a
+container. REPORT=- streams JSON; `> backend/app/data/evaluation-reports/...json`
+in the host shell creates the file directly. Logs/errors remain on stderr.
+Use VERBOSE=1 for full JSON and 0 for summary. Streaming rejects AI judging to
+avoid container-side artifacts. See the operator guide's ready commands.
+
+## November 17: concise evaluator operation
+
+Use the [operator guide](../company_code/handover/quality/document-retrieval-evaluator.md)
+for the full/summary print commands and variable table. VERBOSE=1 plus empty
+REPORT prints the full test; VERBOSE=0 plus empty REPORT prints the summary.
+Saved examples use `/app/data/evaluation-reports/`, outside the upload volume.
+Export reports before container recreation when needed. Detail selection changes
+reporting only, not retrieval settings. No evaluator behavior or app code changed.
+
+## November 17: retrieval evaluator report v23
+
+Operator instructions now live in the dedicated
+[handover evaluator guide](../company_code/handover/quality/document-retrieval-evaluator.md),
+covering detailed/compact reports, search-only/context comparisons, fields,
+metrics and failures. Handbook R10 packages only five changed documentation
+pages; R39 runtime remains separate. Both report modes explicitly disable AI
+judging in the documented focused commands.
+
+The local/company candidate now uses lightweight document-retrieval adapters
+and defaults to detailed reports. One top-ten search is followed by expansion
+of three distinct anchors (window=1), without agents or generation. Initial
+metrics remain separate from expanded cited-child coverage; parent-only matches
+are diagnostic. Query embeddings and configured reranking remain enabled.
+Use AI_JUDGE=0 for the focused run; optional legacy judging stays opt-in.
+See the [v23 contract and two-run comparison](../company_code/backend/app/evaluation_test/evidence_rag/context-evaluation.md).
+Expansion errors preserve baseline metrics, exclude partial expanded scores and
+return nonzero. The narrow [R39 evaluator transfer](../transfers/company_evidence_rag_context_evaluator_r39_2026-11-17/README.md) is prepared; sending and deployment
+remain unverified. No corpus refresh or migration occurred.
+Older v22 sections below describe their dated baseline. Live corpus freshness,
+model behavior and quality changes remain unverified.
+
 ## November 6: explanation for non-simple investigations
 
 R38 requests evidence-based aiExplanation for non-simple investigation/explanatory

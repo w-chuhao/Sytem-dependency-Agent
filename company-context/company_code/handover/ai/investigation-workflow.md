@@ -85,7 +85,7 @@ before relying on them. See the [behavior guide](../../docs/ai/conversational-re
 
 ## Understand answer fields, tool traces, and verification
 
-The report-v22 offline relevance judge is a separate evaluation workflow even
+The offline relevance judge is a separate evaluation workflow even
 when configured with `AI_VERIFIER_MODEL`. It labels returned document passages;
 it does not verify the live answer, run tools or replay LangGraph. Content processing improves
 the evidence reaching tools and document refresh processes stored sources through an

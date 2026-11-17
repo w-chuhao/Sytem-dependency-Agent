@@ -35,4 +35,4 @@ Start here when a task needs project documentation. Open the smallest matching r
 - Do not update `docs/rag-architecture.md` or `docs/unused.md` unless their owning guidance changes.
 - Keep raw logs in Loki and raw metrics in Prometheus in future observability designs; store only compact summaries and references in memory/RAG stores.
 
-V6 is a suggestion only, not current functionality: [grounding proposal](ai/claim-grounding.md).
+Claim-level grounding is future work: [grounding proposal](ai/claim-grounding.md).

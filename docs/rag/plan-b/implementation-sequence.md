@@ -6,8 +6,8 @@ Uploaded evidence has asynchronous ingestion, backend extraction and embedding,
 parent/child chunks, OpenSearch BM25 plus vector retrieval with backend RRF,
 Postgres validation/fallback, scoped citations, and the approved
 `searchUploadedEvidence` tool.
-The evidence-RAG baseline test harness is implemented, including Rank-1
-document-only answer evaluation and top-K source retrieval diagnostics.
+The document evaluator measures initial top-K retrieval and separate cited-child
+coverage after bounded context expansion; it does not generate answers.
 Document-type, lifecycle-status, and source-date filters exist against JSON
 metadata; reviewed metadata capture and version lifecycle enforcement remain
 incomplete.
@@ -17,7 +17,7 @@ for now. Preserve existing filters. The next priority is baseline-guided ranking
 improvement on existing chunks, which does not require re-ingestion. Prioritize
 document-aware chunking instead when misses show absent or fragmented answers.
 See [RAG progress and delivery roadmap](../../future-rag-improvements.md) for
-current progress and future acceptance ideas; V6 is a suggestion only. The platform sequence below remains a
+current behavior and future acceptance ideas. The platform sequence below remains a
 roadmap; it does not imply that telemetry tools or all named future tools exist.
 
 ## Recommended Implementation Sequence

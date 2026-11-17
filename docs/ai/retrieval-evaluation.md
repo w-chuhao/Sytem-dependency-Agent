@@ -3,8 +3,10 @@
 ## Offline document evaluator
 
 The separate [document benchmark](../../backend/app/evaluation_test/evidence_rag/README.md)
-now produces report v22. It measures one top-ten document search with compact
-hit ranks and macro hit rate, phrase coverage, answer MRR and optional reviewed
+measures one top-ten document search with detailed
+passage traces by default and expands the first three distinct anchors, window=1.
+Cited-child expansion coverage stays separate; parent text is diagnostic only.
+It retains initial hit ranks and macro hit rate, phrase coverage, answer MRR and optional reviewed
 precision. `EVIDENCE_RAG_EVALUATION_AI_JUDGE=1` enables separate AI-estimated
 passage precision using the configured verifier; it does not modify cases,
 human labels or the online recall gate. The passage judge returns labels only using
@@ -138,7 +140,7 @@ but ranks below the final context cutoff.
 
 ### Uploaded-evidence benchmark labeling
 
-The local uploaded-evidence benchmark is retrieval-only (report v22, the passage judge judge).
+The uploaded-evidence benchmark measures retrieval, with optional separate passage judging.
 It searches documents once per case, defaults/caps results at ten, and stops
 phrase checks once the complete answer prefix is found. Compact results show
 the hit rank or checked ranks/missing phrases. Verbose diagnostics are opt-in
@@ -214,7 +216,7 @@ chunk.
 ## Suggested future answer evaluation
 
 A separate full-investigation benchmark is a suggestion, not an implemented
-runner. The existing document-retrieval evaluator and V5 scripted workflow tests
+runner. The existing document-retrieval evaluator and scripted workflow tests
 remain. Future semantic support/completeness evaluation should include correct
 paraphrases and report verifier errors separately from answer-quality misses.
-See [the V6 suggestion](claim-grounding.md).
+See [the claim-grounding proposal](claim-grounding.md).

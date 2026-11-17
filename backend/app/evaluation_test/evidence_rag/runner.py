@@ -7,18 +7,28 @@ import math
 import os
 import sys
 from collections import Counter
+from contextlib import nullcontext, redirect_stdout
 from datetime import datetime, timezone
 from pathlib import Path
 from statistics import median
 from typing import Any
 
 from .cases import evaluate_case, load_cases
-from .metrics import METRIC_NAMES, summarize_metrics
+from .metrics import summarize_metrics
 from .scoring import summarize_answer_metrics
+from .expansion import compact_expansion, format_expansion, summarize_expansion, validate_policy
+from .report_context import run_settings
+from .presentation import additional_summary, detailed_result
 
 
 DEFAULT_CASES_PATH = Path(__file__).with_name("evaluation_cases.json")
 DEFAULT_SCOPE_ID = "default-team"
+
+
+def _create_retrieval_service() -> Any:
+    """Construct only the repository, embedding client and document retrieval."""
+    from .retrieval import create_document_retrieval_service
+    return create_document_retrieval_service()
 
 
 def run_evaluation(
@@ -27,32 +37,42 @@ def run_evaluation(
     scope_id: str | None = None,
     retrieval_limit: int = 10,
     retrieval_service: Any | None = None,
-    verbose: bool = False,
+    verbose: bool = True,
     relevance_judge: Any | None = None,
+    context_service: Any | None = None,
+    context_anchors: int = 3,
+    context_window: int = 1,
 ) -> dict[str, Any]:
     """Validate all cases before running one bounded evidence search per case."""
+    validate_policy(context_anchors, context_window)
     payload = load_cases(case_path, require_filled=True)
     retrieval_limit = max(1, min(10, int(retrieval_limit)))
     resolved_scope = str(scope_id or payload.get("scopeId") or DEFAULT_SCOPE_ID).strip()
     if not resolved_scope:
         raise ValueError("Evaluation scope must not be blank.")
     if retrieval_service is None:
-        from ...services.evidence import EvidenceService
-        retrieval_service = EvidenceService()
+        retrieval_service = _create_retrieval_service()
+    provenance = run_settings(retrieval_service, case_path, limit=retrieval_limit,
+                              anchors=context_anchors, window=context_window)
     results = [
-        evaluate_case(retrieval_service, case, scope_id=resolved_scope, limit=retrieval_limit, detailed=verbose, relevance_judge=relevance_judge)
+        evaluate_case(
+            retrieval_service, case, scope_id=resolved_scope, limit=retrieval_limit,
+            detailed=True, relevance_judge=relevance_judge, context_service=context_service,
+            context_anchors=context_anchors, context_window=context_window,
+        )
         for case in payload["cases"]
     ]
     return {
-        "reportVersion": 22, "evaluationMode": "document-retrieval",
+        "reportVersion": 24, "evaluationMode": "document-retrieval",
         "reportDetail": "detailed" if verbose else "compact",
         "matchMethod": "normalized_literal_phrase_match",
         "retrievalLimit": retrieval_limit,
+        "runContext": provenance,
         "datasetName": payload.get("datasetName", ""),
         "datasetVersion": payload.get("datasetVersion", ""),
         "scopeId": resolved_scope, "generatedAt": datetime.now(timezone.utc).isoformat(),
-        "summary": summarize_results(results) if verbose else summarize_compact_results(results),
-        "results": results if verbose else [compact_result(result) for result in results],
+        "summary": {**summarize_compact_results(results), **additional_summary(results)},
+        "results": [detailed_result(result) if verbose else compact_result(result) for result in results],
         **({"aiJudge": relevance_judge.metadata()} if relevance_judge is not None else {}),
     }
 
@@ -64,6 +84,8 @@ def compact_result(result: dict[str, Any]) -> dict[str, Any]:
         return {**compact, "status": "error", "error": result["error"]}
     if result["expectedOutcome"] == "insufficient_evidence":
         return {**compact, "status": "inspection", "returnedCount": result["returnedCount"]}
+    if "contextExpansion" in result:
+        compact["contextExpansion"] = compact_expansion(result["contextExpansion"])
     rank = result["firstCompleteAnswerRank"]
     if rank is not None:
         return {**compact, "status": "hit", "hitRank": rank}
@@ -81,6 +103,7 @@ def summarize_compact_results(results: list[dict[str, Any]]) -> dict[str, Any]:
     limit = min((row["retrievalLimit"] for row in results), default=10)
     cutoffs = sorted({k for k in (1, 3, 5, 10, limit) if k <= limit})
     return {
+        "contextExpansion": summarize_expansion(results),
         "totalCases": len(results), "hitCases": len(hits),
         "missCases": len(answers) - len(hits),
         "inspectionCases": len(completed) - len(answers),
@@ -123,6 +146,8 @@ def format_compact_report(report: dict[str, Any]) -> str:
             lines.append(f"{label}: {result['error']}")
         else:
             lines.append(f"{label}: {result['returnedCount']} passages returned; no abstention verdict")
+        if "contextExpansion" in result:
+            lines.extend(format_expansion(result["contextExpansion"]))
     return "\n".join(lines)
 
 
@@ -133,6 +158,7 @@ def summarize_results(results: list[dict[str, Any]]) -> dict[str, Any]:
     fallback = [result["fallbackUsed"] for result in completed if result["fallbackUsed"] is not None]
     latency = sorted(result["searchLatencyMs"] for result in results)
     return {
+        "contextExpansion": summarize_expansion(results),
         "totalCases": len(results), "completedCases": len(completed),
         "executionErrorCount": len(results) - len(completed),
         "answerCaseCount": sum(result["expectedOutcome"] != "insufficient_evidence" for result in completed),
@@ -159,60 +185,25 @@ def summarize_results(results: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def format_console_report(report: dict[str, Any]) -> str:
-    """Show all returned ranks once, including text, citations, and score diagnostics."""
+    """Use the same concise summary, then case metrics and minimal passages."""
     if report.get("reportDetail") == "compact":
         return format_compact_report(report)
-    summary = report["summary"]
-    lines = [
-        f"Document retrieval benchmark: {summary['completedCases']}/{summary['totalCases']} completed; "
-        f"{summary['executionErrorCount']} execution errors",
-        "Answer coverage is literal phrase matching, not semantic correctness.",
-        f"Backends: {summary['backendCounts']}; fallback rate={_format_metric(summary['fallback']['rate'])}",
-        f"Search latency ms: p50={_format_metric(summary['searchLatencyMs']['p50'])}, "
-        f"p95={_format_metric(summary['searchLatencyMs']['p95'])}",
-    ]
-    for k, group in summary["qualityMetrics"]["byK"].items():
-        lines.append(f"Metrics @{k} (macro averages):")
-        for name in METRIC_NAMES:
-            metric = group[name]
-            lines.append(
-                f"  {name}: {_format_metric(metric['score'])} "
-                f"({metric['scoredCaseCount']} scored, {metric['unscoredCaseCount']} unscored)"
-            )
+    lines = [json.dumps(report["summary"], indent=2)]
     for result in report["results"]:
-        lines.extend(["", f"{result['status'].upper()} {result['caseId']}", f"  Question: {result['question']}"])
+        lines.extend(["", f"{result.get('outcome', result['status']).upper()} {result['caseId']}",
+                      f"Question: {result['question']}"])
         if result["status"] == "error":
-            lines.append(f"  Error: {result['error']}")
+            lines.append(f"Error: {result['error']}")
             continue
-        lines.extend([
-            f"  Retrieval query: {result['retrievalQuery']}",
-            f"  Systems: {result['configuredSystemIds']}; filters: {result['appliedFilters']}",
-            f"  Expected phrases: {result['expectedAnswerSpans']}",
-            f"  Backend: {result['searchBackend'] or 'unknown'}; fallback: {result['fallbackUsed']}; "
-            f"search ms: {result['searchLatencyMs']}",
-            f"  First complete-answer prefix rank: {result['firstCompleteAnswerRank']}; "
-            f"first single full-answer passage: {result['firstFullAnswerRank']}",
-        ])
         for k, metrics in result["metricsByK"].items():
-            lines.append(
-                f"  @{k}: Answer Hit={_format_metric(metrics['answerHitAtK']['score'])}, "
-                f"phrase coverage={_format_metric(metrics['retrievedPhraseCoverageAtK']['score'])}, "
-                f"Precision={_format_metric(metrics['precisionAtK']['score'])} "
-                f"({metrics['precisionAtK']['status']})"
-            )
-        for item in result["retrievedTopK"]:
-            lines.extend([
-                f"  Rank {item['rank']}: answer={item['answerCoverage']} "
-                f"({item['matchedAnswerSpanCount']}/{item['expectedAnswerSpanCount']} phrases), "
-                f"source={item.get('sourceId')}, chunk={item.get('chunkId')}",
-                f"    Relevant: {item['relevant']}; duplicate: {item['duplicate']}",
-                f"    Scores: semantic={_format_metric(item.get('semanticScore'))}, "
-                f"lexical={_format_metric(item.get('lexicalScore'))}, "
-                f"hybrid={_format_metric(item.get('hybridScore'))}",
-                f"    Citation: {item.get('citation') or ''}",
-                f"    Missing: {item['missingAnswerSpans']}",
-                f"    Text: {item.get('text') or ''}",
-            ])
+            lines.append(f"Metrics @{k}: {json.dumps(metrics)}")
+        if "contextExpansion" in result:
+            lines.append(f"Context expansion: {json.dumps(result['contextExpansion'])}")
+        for rank, item in enumerate(result["retrievedTopK"], 1):
+            lines.append(f"Rank {rank}: {json.dumps(item, ensure_ascii=False)}")
+        if result["expandedPassages"]:
+            lines.append("Additional expanded passages:")
+            lines.extend(json.dumps(item, ensure_ascii=False) for item in result["expandedPassages"])
     return "\n".join(lines)
 
 
@@ -225,20 +216,35 @@ def write_report(report: dict[str, Any], path: Path | None) -> Path | None:
 
 
 def main() -> int:
+    """Stream clean JSON when requested; diagnostic prints stay on stderr."""
+    json_stdout = os.getenv("EVIDENCE_RAG_EVALUATION_REPORT", "").strip() == "-"
+    destination = sys.stdout if json_stdout else None
+    with redirect_stdout(sys.stderr) if json_stdout else nullcontext():
+        return _run_cli(json_output=destination)
+
+
+def _run_cli(*, json_output=None) -> int:
     try:
         case_path = Path(os.getenv("EVIDENCE_RAG_EVALUATION_CASES") or DEFAULT_CASES_PATH)
         report_path_text = os.getenv("EVIDENCE_RAG_EVALUATION_REPORT", "").strip()
-        report_path = Path(report_path_text) if report_path_text else None
+        report_path = Path(report_path_text) if report_path_text and report_path_text != "-" else None
+        context_anchors = int(os.getenv("EVIDENCE_RAG_EVALUATION_CONTEXT_ANCHORS", "3"))
+        context_window = int(os.getenv("EVIDENCE_RAG_EVALUATION_CONTEXT_WINDOW", "1"))
+        validate_policy(context_anchors, context_window)
         judge = None
         if os.getenv("EVIDENCE_RAG_EVALUATION_AI_JUDGE", "").strip().lower() in {"1", "true", "yes"}:
+            if json_output is not None:
+                raise ValueError("JSON stdout mode requires EVIDENCE_RAG_EVALUATION_AI_JUDGE=0.")
             from .relevance.runtime import create_relevance_judge
             judge = create_relevance_judge(report_path, os.getenv("EVIDENCE_RAG_EVALUATION_JUDGE_MODEL"))
         report = run_evaluation(
             case_path=case_path,
             scope_id=os.getenv("EVIDENCE_RAG_EVALUATION_SCOPE") or None,
             retrieval_limit=int(os.getenv("EVIDENCE_RAG_EVALUATION_LIMIT") or "10"),
-            verbose=os.getenv("EVIDENCE_RAG_EVALUATION_VERBOSE", "").strip().lower() in {"1", "true", "yes"},
+            verbose=os.getenv("EVIDENCE_RAG_EVALUATION_VERBOSE", "1").strip().lower() in {"1", "true", "yes"},
             relevance_judge=judge,
+            context_anchors=context_anchors,
+            context_window=context_window,
         )
         details_error = False
         if judge is not None:
@@ -250,16 +256,22 @@ def main() -> int:
                 details_error = True
                 report["aiJudge"]["detailsWriteError"] = True
                 print("ERROR: could not save private AI judge details.", file=sys.stderr)
-        write_report(report, report_path)
-        if not report_path:
-            print(format_console_report(report))
+        if json_output is not None:
+            print(json.dumps(report, indent=2), file=json_output)
+        else:
+            write_report(report, report_path)
+            if not report_path:
+                print(format_console_report(report))
         for result in report["results"]:
             if result["status"] == "error":
                 print(f"ERROR {result['caseId']}: {result['error']}", file=sys.stderr)
+        context_errors = report["summary"].get("contextExpansion", {}).get("executionErrorCount", 0)
+        if context_errors:
+            print(f"ERROR: {context_errors} context expansion steps failed; initial retrieval scores preserved.", file=sys.stderr)
         judge_errors = judge is not None and (judge.error_count or judge.cache_errors)
         if judge_errors:
             print("ERROR: AI judging or cache persistence failed; inspect AI judge diagnostics.", file=sys.stderr)
-        return 1 if report["summary"]["executionErrorCount"] or judge_errors or details_error else 0
+        return 1 if report["summary"]["executionErrorCount"] or context_errors or judge_errors or details_error else 0
     except Exception as error:
         print(f"Evidence retrieval evaluation failed: {error}", file=sys.stderr)
         return 1

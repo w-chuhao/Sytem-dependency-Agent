@@ -43,6 +43,6 @@ interruption. It does not re-extract, re-chunk, re-embed, or change child IDs.
 OpenSearch does not need a new index for this hierarchy because it still indexes
 the same child IDs and text; the backend hydrates `parentId` from Postgres.
 
-This implements the parent/child structure and bounded context part of V3.
+The parent/child structure supports bounded context expansion.
 Document-specific FAQ pairs, incident-field representations, and chapter
 summaries are separate future ingestion changes.

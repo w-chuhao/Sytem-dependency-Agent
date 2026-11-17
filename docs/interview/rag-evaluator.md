@@ -2,7 +2,7 @@
 
 [Interview index](README.md) | [RAG design](rag-design.md) | [Operator evaluation guide](../../handover/quality/testing-and-search-evaluation.md)
 
-The document-retrieval evaluator produces **report v22**, measuring retrieval
+The document-retrieval evaluator measures document retrieval
 independently of ingestion changes, document refresh, and the live chat workflow.
 
 ## The interview answer
@@ -28,7 +28,7 @@ independently of ingestion changes, document refresh, and the live chat workflow
 | Generated assistant answer or live verifier | No |
 | LangGraph routing/tool selection or conversation rewriting | No |
 | `searchKnowledge` and long-term memory retrieval | No |
-| Parent/neighbor context expansion | No; only the returned child text is scored |
+| Parent/neighbor context expansion | Yes: three distinct anchors, window=1; cited children score separately, parent text is diagnostic |
 | Graph correctness, browser rendering or abstention | No |
 | Optional model relevance labeling | Yes when enabled; a separate judging stage, not answer generation |
 
@@ -46,7 +46,10 @@ flowchart TD
     Search --> Literal[Check literal phrases in ranked child text]
     Search --> Human[Score available human source/chunk labels]
     Search --> Judge[Optional cached AI relevance judgments]
-    Literal --> Report[Compact or verbose report and separate error counts]
+    Search --> Context[Expand three anchors; window 1]
+    Context --> Expanded[Score cited children separately; parent diagnostic]
+    Expanded --> Report
+    Literal --> Report[Detailed default or explicit compact report; separate errors]
     Human --> Report
     Judge --> Report
 ```
@@ -55,14 +58,19 @@ The module entrypoint is `app.evaluation_test.evidence_rag.runner`. `load_cases`
 validates input before retrieval. The company factory in `retrieval.py`
 constructs provider-neutral embeddings and the existing
 `EvidenceRetrievalService`, rather than the ingestion service or chat agent.
-The local runner instead defaults to constructing `EvidenceService`, which delegates
-to the same retrieval class. That constructor also creates ingestion/text-client
-collaborators; constructing them does not mean the benchmark invokes conversion
-or answer generation. The company adapter isolates those dependencies.
+The local runner uses the same lightweight adapter pattern with its own embedding
+provider. Neither factory constructs text/ingestion/graph clients. Both expand
+bounded context through the production service and keep initial metrics separate.
 `evaluate_case` calls the selected retrieval service once. `metrics.py` owns detailed cutoff
 metrics; `scoring.py` owns compact summary scores; `relevance/` owns optional
 judging/cache behavior. See the [current company contract](../../company-context/company_code/backend/app/evaluation_test/evidence_rag/README.md)
 and [source runner](../../company-context/company_code/backend/app/evaluation_test/evidence_rag/runner.py).
+
+The report defaults to detailed output. Use `EVIDENCE_RAG_EVALUATION_CONTEXT_ANCHORS=0`
+to disable expansion and `EVIDENCE_RAG_EVALUATION_AI_JUDGE=0` for the focused
+benchmark. Embeddings and configured reranking remain allowed. Failed expansion
+is partial diagnostic data, excluded from expanded averages, and returns nonzero.
+See the evaluator README for the opt-in two-run comparison.
 
 ## What goes in the private case file
 
@@ -273,7 +281,7 @@ optional AI precision still checks the complete returned top K.
 
 | Artifact | Purpose |
 | --- | --- |
-| Main report | v22 compact result/summary by default; verbose mode retains passage/metric diagnostics |
+| Main report | Detailed passages/metrics and expansion by default; explicit compact output available |
 | `<report-stem>.judge-details.json` | Private passage identities/text, labels, scores and judge errors |
 | `.relevance-judge-cache.json` | Reusable validated model judgments |
 
@@ -297,9 +305,11 @@ From the company checkout, a deterministic baseline with verbose diagnostics:
 
 ```bash
 docker compose exec -T \
+  -e EVIDENCE_RAG_EVALUATION_AI_JUDGE=0 \
+  -e EVIDENCE_RAG_EVALUATION_CONTEXT_ANCHORS=3 \
   -e EVIDENCE_RAG_EVALUATION_LIMIT=10 \
   -e EVIDENCE_RAG_EVALUATION_VERBOSE=1 \
-  -e EVIDENCE_RAG_EVALUATION_REPORT=/app/data/evidence_uploads/evaluation-reports/retrieval-v22-baseline.json \
+  -e EVIDENCE_RAG_EVALUATION_REPORT=/app/data/evaluation-reports/retrieval-expanded.json \
   backend python -m app.evaluation_test.evidence_rag.runner
 ```
 
@@ -327,7 +337,7 @@ Use a clear question and explicit facts for meaningful passage judgments.
 
 | Experiment | What it establishes |
 | --- | --- |
-| Reviewed standalone query in report v22 | Whether the document retriever can find the required phrases for that query |
+| Reviewed standalone query in report | Whether the document retriever can find the required phrases for that query |
 | Unchanged ambiguous fragment such as "How was it fixed?" | Retrieval for that fragment only; it does not test the live follow-up helper |
 | Scripted conversational-retrieval tests | Query substitution, preserved explicit filters, coverage provenance, duplicate prevention and lookup budgets |
 | Real multi-turn chat with actual model and stores | Whether the live route, query, tools, coverage decisions and final supported answer work together |
@@ -356,7 +366,7 @@ path. Local text/embedding clients must support the chosen models and stored
 vector dimensions; a company Qwen setting alone does not adapt the local SDK.
 
 **Interview answer:** "I separate retriever quality from orchestration quality.
-The v22 benchmark searches documents once and measures literal fact coverage,
+The document benchmark searches documents once and measures literal fact coverage,
 rank, and passage precision. I test conversation-aware queries and bounded
 coverage recovery through the agent path separately. Neither an AI relevance
 label nor a successful source lookup proves that the final claim is entailed."

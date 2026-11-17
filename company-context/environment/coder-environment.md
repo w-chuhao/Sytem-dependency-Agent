@@ -1,5 +1,16 @@
 # Coder environment and safe operations
 
+## Evaluator report storage
+
+Normal evaluator commands now use REPORT=- and host-shell redirection to
+`backend/app/data/evaluation-reports/` in the Coder checkout. mkdir and redirection
+create the folder/file in one command; no report is stored in the container.
+Python diagnostic prints go to stderr, keeping the streamed JSON clean. The
+workspace directory is Git-ignored. Empty REPORT still prints readable text;
+an explicit REPORT path still refers to container storage as an optional mode.
+See [operator commands](../../handover/quality/document-retrieval-evaluator.md).
+No mounts, Dockerfiles or volume settings were changed.
+
 ## Repository takeover setup
 
 The setup handbook assumes the incoming operator already has company access.

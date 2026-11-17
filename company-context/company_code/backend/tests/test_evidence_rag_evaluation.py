@@ -143,11 +143,11 @@ def test_runner_preserves_partial_results_and_excludes_errors_from_quality(tmp_p
                 raise RuntimeError("search unavailable")
             return super().search(**kwargs)
 
-    report = runner.run_evaluation(case_path=path, retrieval_service=SometimesFails([]), retrieval_limit=10, verbose=True)
-    assert report["reportVersion"] == 22
+    report = runner.run_evaluation(context_anchors=0, case_path=path, retrieval_service=SometimesFails([]), retrieval_limit=10, verbose=True)
+    assert report["reportVersion"] == 24
     assert report["evaluationMode"] == "document-retrieval"
     assert report["summary"]["executionErrorCount"] == 1
-    assert report["summary"]["qualityMetrics"]["byK"]["10"]["caseCount"] == 1
+    assert report["summary"]["scoredAnswerCases"] == 1
     assert report["results"][1]["metricsByK"] == {}
     assert report["results"][1]["error"] == "search unavailable"
 
@@ -177,15 +177,15 @@ def test_json_and_console_show_all_passages_once_without_generation(tmp_path):
     rows = [passage(f"c{i}", f"Unique passage {i}") for i in range(10)]
     path = tmp_path / "cases.json"
     path.write_text(json.dumps({"cases": [make_case()]}))
-    report = runner.run_evaluation(case_path=path, retrieval_limit=10, retrieval_service=Retrieval(rows), verbose=True)
+    report = runner.run_evaluation(context_anchors=0, case_path=path, retrieval_limit=10, retrieval_service=Retrieval(rows), verbose=True)
     destination = tmp_path / "reports" / "run.json"
     runner.write_report(report, destination)
     loaded = json.loads(destination.read_text())
     output = runner.format_console_report(loaded)
     assert "Metrics @10" in output
     assert "Rank 10:" in output
-    assert "hybrid=0.700" in output
-    assert loaded["results"][0]["retrievedTopK"][0]["parentId"] == "parent-1"
+    assert "hybrid=" not in output
+    assert set(loaded["results"][0]["retrievedTopK"][0]) == {"sourceId", "chunkId", "text"}
     for row in rows:
         assert destination.read_text().count(row["text"]) == 1
         assert output.count(row["text"]) == 1
@@ -231,7 +231,7 @@ def test_invalid_case_file_never_calls_search(tmp_path):
     path.write_text(json.dumps({"cases": [make_case(expectedAnswerSpans=[" "])]}))
     service = Retrieval([])
     with pytest.raises(ValueError):
-        runner.run_evaluation(case_path=path, retrieval_service=service)
+        runner.run_evaluation(context_anchors=0, case_path=path, retrieval_service=service)
     assert service.calls == []
 
 

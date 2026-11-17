@@ -1,5 +1,6 @@
 """Reviewed passage precision and literal coverage, independent of retrieval scores."""
 
+from math import log2
 from typing import Any
 
 from .diagnostics import phrase_coverage
@@ -7,6 +8,8 @@ from .diagnostics import phrase_coverage
 
 def validate_relevance_judgments(case: dict[str, Any]) -> None:
     """Missing labels are allowed; ambiguous or conflicting labels are not."""
+    if not isinstance(case.get("relevanceJudgmentsComplete", False), bool):
+        raise ValueError("relevanceJudgmentsComplete must be a boolean.")
     if "relevanceJudgments" not in case:
         return
     judgments = case["relevanceJudgments"]
@@ -46,8 +49,27 @@ def passage_judgments(case: dict[str, Any], evidence: list[dict[str, Any]]) -> l
 METRIC_NAMES = (
     "precisionAtK", "retrievedPhraseCoverageAtK", "answerHitAtK",
     "answerReciprocalRankAtK", "sourceHitAtK", "chunkHitAtK",
-    "citationHitAtK", "passageReciprocalRankAtK",
+    "citationHitAtK", "passageReciprocalRankAtK", "recallAtK", "ndcgAtK",
 )
+
+
+def reference_metrics(case: dict[str, Any], labels: list[dict[str, Any]], k: int) -> dict[str, Any]:
+    """Conservative binary recall/NDCG require a complete reviewed reference set."""
+    positives = sum(item["relevant"] for item in case.get("relevanceJudgments", []))
+    status = (
+        "not_applicable" if case.get("expectedOutcome") == "insufficient_evidence" else
+        "incomplete_reference_set" if not case.get("relevanceJudgmentsComplete", False) else
+        "no_relevant_reference" if not positives else
+        "incomplete_labels" if any(row["relevant"] is None for row in labels) else "scored"
+    )
+    recall = ndcg = None
+    if status == "scored":
+        ranks = [rank for rank, row in enumerate(labels, 1) if row["relevant"] and not row["duplicate"]]
+        recall = round(len(ranks) / positives, 4)
+        ideal = sum(1 / log2(rank + 1) for rank in range(1, min(k, positives) + 1))
+        ndcg = round(sum(1 / log2(rank + 1) for rank in ranks) / ideal, 4)
+    return {"recallAtK": {"score": recall, "status": status},
+            "ndcgAtK": {"score": ndcg, "status": status}}
 
 
 def reviewed_precision(case: dict[str, Any], evidence: list[dict[str, Any]], k: int) -> dict[str, Any]:
@@ -96,6 +118,7 @@ def evaluate_metrics(case: dict[str, Any], evidence: list[dict[str, Any]], k: in
     }
     return {
         "precisionAtK": precision,
+        **reference_metrics(case, labels, k),
         "retrievedPhraseCoverageAtK": {"k": k, **coverage},
         "answerHitAtK": {"score": int(coverage["score"] == 1) if coverage["score"] is not None else None},
         "firstCompleteAnswerRank": first_complete,

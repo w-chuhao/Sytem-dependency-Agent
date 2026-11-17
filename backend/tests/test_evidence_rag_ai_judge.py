@@ -70,7 +70,7 @@ def run(tmp_path, rows, *, relevance_judge=None, query_case=None, verbose=False)
     path = tmp_path / "cases.json"
     path.write_text(json.dumps({"cases": [query_case or case()]}))
     service = Retrieval(rows)
-    report = runner.run_evaluation(case_path=path, retrieval_service=service,
+    report = runner.run_evaluation(context_anchors=0, case_path=path, retrieval_service=service,
                                    relevance_judge=relevance_judge, verbose=verbose)
     assert len(service.calls) == 1
     return report
@@ -235,6 +235,8 @@ def test_cli_ai_flag_saves_compact_report_and_separate_details_silently(tmp_path
     monkeypatch.setenv("EVIDENCE_RAG_EVALUATION_CASES", str(path))
     monkeypatch.setenv("EVIDENCE_RAG_EVALUATION_REPORT", str(report_path))
     monkeypatch.setenv("EVIDENCE_RAG_EVALUATION_AI_JUDGE", "1")
+    monkeypatch.setenv("EVIDENCE_RAG_EVALUATION_CONTEXT_ANCHORS", "0")
+    monkeypatch.setenv("EVIDENCE_RAG_EVALUATION_VERBOSE", "0")
     assert runner.main() == 0
     captured = capsys.readouterr()
     assert captured.out == captured.err == ""
@@ -304,6 +306,8 @@ def test_cli_failure_saves_report_and_emits_only_sanitized_stderr(tmp_path, monk
     monkeypatch.setenv("EVIDENCE_RAG_EVALUATION_CASES", str(path))
     monkeypatch.setenv("EVIDENCE_RAG_EVALUATION_REPORT", str(destination))
     monkeypatch.setenv("EVIDENCE_RAG_EVALUATION_AI_JUDGE", "1")
+    monkeypatch.setenv("EVIDENCE_RAG_EVALUATION_CONTEXT_ANCHORS", "0")
+    monkeypatch.setenv("EVIDENCE_RAG_EVALUATION_VERBOSE", "0")
     assert runner.main() == 1
     captured = capsys.readouterr()
     assert captured.out == "" and "ERROR" in captured.err and "private" not in captured.err.replace("private AI judge details", "")

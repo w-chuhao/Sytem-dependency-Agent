@@ -10,6 +10,7 @@ from time import perf_counter
 from typing import Any
 
 from .diagnostics import answer_coverage, first_answer_hit
+from .expansion import expand_context, validate_policy
 from .metrics import evaluate_metrics, passage_judgments, reviewed_precision, validate_relevance_judgments
 
 
@@ -102,9 +103,13 @@ def evaluate_case(
     limit: int = 10,
     detailed: bool = True,
     relevance_judge: Any | None = None,
+    context_service: Any | None = None,
+    context_anchors: int = 0,
+    context_window: int = 1,
 ) -> dict[str, Any]:
     """Measure one document search, with no answer generation or second search."""
     validate_cases({"cases": [case]})
+    validate_policy(context_anchors, context_window)
     limit = max(1, min(10, int(limit)))
     system_ids = [str(item).strip() for item in case.get("systemIds") or [] if str(item).strip()]
     query = str(case.get("standaloneRetrievalQuery") or case["question"]).strip()
@@ -113,7 +118,7 @@ def evaluate_case(
         if str(value or "").strip()
     }
     result = {
-        "caseId": case["caseId"], "question": case["question"],
+        "caseId": case["caseId"], "question": case["question"], "scopeId": scope_id,
         "retrievalQuery": query, "expectedOutcome": case["expectedOutcome"],
         "conversationHistory": case.get("conversationHistory") or [],
         "configuredSystemIds": system_ids, "appliedFilters": filters,
@@ -163,6 +168,14 @@ def evaluate_case(
     result["reviewedPrecision"] = reviewed_precision(case, rows, limit)
     if relevance_judge is not None:
         result["aiPrecision"] = relevance_judge.judge_case(case, rows, scope_id=scope_id, limit=limit)
+    if context_anchors and case["expectedOutcome"] != "insufficient_evidence":
+        if context_service is None and rows:
+            from ...services.evidence.context import EvidenceContextService
+            context_service = EvidenceContextService()
+        result["contextExpansion"] = expand_context(
+            rows, spans, scope_id=scope_id, service=context_service,
+            anchors=context_anchors, window=context_window,
+        )
     if not detailed:
         return result
     labels = passage_judgments(case, rows)

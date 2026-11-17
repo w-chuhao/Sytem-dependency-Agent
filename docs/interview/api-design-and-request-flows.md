@@ -52,7 +52,7 @@ Review save and memory approval are distinct writes. A saved active review does
 not replace indexed passages; the company refresh command does that explicitly.
 The local tree does not contain that CLI automatically.
 
-Document search has an ordinary result limit up to 20; report-v22 evaluation
+Document search has an ordinary result limit up to 20; report evaluation
 clamps its own K to ten. `searchKnowledge` also bounds its merged results to 20.
 The typed agent `searchKnowledge` tool separately caps its limit at ten. These
 are different contracts, not a single global top-K constant.
@@ -446,7 +446,7 @@ Serving with Preview requires a fresh build to include source or build-time
 `VITE_*` changes. Production web serving is a separate deployment choice;
 the local container uses Nginx.
 
-The [original incident record](../../company-context/archive/raw/other_machine_environment.md#frontend-proxy-correction-for-coder-deployment-2026-08-21)
+The [original incident record](../../company-context/archive/raw/other_machine_environment.md)
 documents the fix. The current stored company snapshot's
 [Vite configuration](../../company-context/company_code/frontend/vite.config.ts)
 does not contain that proxy, and its Dockerfile is a generic Nginx build.

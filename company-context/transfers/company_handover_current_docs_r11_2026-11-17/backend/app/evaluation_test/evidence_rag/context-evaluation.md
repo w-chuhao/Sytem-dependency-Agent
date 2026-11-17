@@ -1,0 +1,85 @@
+# Retrieval and context expansion
+
+The default report is detailed. Each answer case makes one document search
+(K=10 by default), then expands the first three distinct retrieved source/chunk
+pairs with the production context service, window=1. Expansion runs even when
+initial retrieval already hits. This is a fixed benchmark policy, not an
+agent decision or another search. No recursive expansion or evaluator retry occurs.
+Production active-source/team checks, parent boundaries, limits and truncation
+remain in effect. No refresh, re-ingestion, index rebuild or migration is needed.
+
+`retrievedTopK` and `metricsByK` remain the initial ranked search only.
+`contextExpansion.steps` contains each anchor's original rank/ID, window,
+status, latency, returned child text/citations/truncation, parent payload,
+per-passage matches and cumulative coverage. Cumulative coverage starts with
+**all initial top-K passages** and adds distinct cited children after each step.
+Whole phrases must occur in individual passages; fragments are never joined.
+Parent text and `parentOnlyAnswerSpans` are diagnostic only and never score.
+`firstCompleteExpansionStep` is null when the initial search already hits or
+expansion never completes the answer. Expansion steps are not search ranks
+and have no MRR.
+
+Per-case `expandedCoverage`, `expandedHit`, and `coverageGain` live inside
+`contextExpansion`. `summary.contextExpansion` macro-averages only completed
+answer expansions and exposes scored/unscored counts, completed steps,
+execution errors and total expansion latency. Empty retrieval scores a
+completed expanded miss without context calls. Negatives remain inspection-only.
+Anchors=0 omits per-case expansion and leaves aggregate expanded quality unscored.
+Failures preserve initial metrics and continue later steps/cases, marking
+expansion `partial`. Partial scores are diagnostic, excluded from expanded
+averages, and produce a nonzero CLI exit. Low quality scores alone still exit 0.
+
+`runContext` records the case-file SHA256 and non-secret settings: embedding
+model/dimensions, configured backend/ranking/boost/reranker settings, K and
+expansion policy. URLs and keys are excluded. Corpus freshness is explicitly
+not verified. Per-passage `retrievalDiagnostics` distinguishes actual ranking,
+reranker applied/fallback/disabled state and score margins. Search latency
+includes reranking but excludes context and judging.
+
+- `EVIDENCE_RAG_EVALUATION_CONTEXT_ANCHORS`: integer 0-10, default **3**.
+- `EVIDENCE_RAG_EVALUATION_CONTEXT_WINDOW`: integer 0-2, default **1**.
+- `EVIDENCE_RAG_EVALUATION_VERBOSE`: unset or `1` selects detailed output;
+  explicit `0` selects compact output with a small expansion outcome per case.
+- Set `EVIDENCE_RAG_EVALUATION_AI_JUDGE=0` for the focused benchmark. Embeddings
+  and the configured retrieval reranker are allowed; no agent, answer writer,
+  judge, memory search or conversational rewriting runs. The older explicitly
+  opt-in passage judge remains available separately.
+
+## Explicit opt-in live comparison
+
+Run from the **live company checkout root**, with matching evaluator files
+installed after live comparison. These commands query private evidence; offline
+pytest does not run them. Keep the same private cases, corpus, scope and settings.
+Preserve existing model routes, TLS and credentials.
+
+```bash
+docker compose exec -T \
+  -e EVIDENCE_RAG_EVALUATION_AI_JUDGE=0 \
+  -e EVIDENCE_RAG_EVALUATION_CONTEXT_ANCHORS=0 \
+  -e EVIDENCE_RAG_EVALUATION_VERBOSE=1 \
+  -e EVIDENCE_RAG_EVALUATION_LIMIT=10 \
+  -e EVIDENCE_RAG_EVALUATION_REPORT=/app/data/evaluation-reports/retrieval-baseline.json \
+  backend python -m app.evaluation_test.evidence_rag.runner
+
+docker compose exec -T \
+  -e EVIDENCE_RAG_EVALUATION_AI_JUDGE=0 \
+  -e EVIDENCE_RAG_EVALUATION_CONTEXT_ANCHORS=3 \
+  -e EVIDENCE_RAG_EVALUATION_CONTEXT_WINDOW=1 \
+  -e EVIDENCE_RAG_EVALUATION_VERBOSE=1 \
+  -e EVIDENCE_RAG_EVALUATION_LIMIT=10 \
+  -e EVIDENCE_RAG_EVALUATION_REPORT=/app/data/evaluation-reports/retrieval-expanded.json \
+  backend python -m app.evaluation_test.evidence_rag.runner
+```
+
+Add existing `EVIDENCE_RAG_EVALUATION_CASES` and
+`EVIDENCE_RAG_EVALUATION_SCOPE` overrides to **both** commands when needed.
+Inspect errors, hashes and settings before comparing baseline metrics and
+expanded coverage. Repeated searches may differ if data or services change.
+No corpus snapshot or quality gain is established by this implementation.
+Private case files and reports stay outside Git and transfers.
+
+For local PowerShell, run from the selected source root with its configured
+Python environment, set the same variables and a Git-ignored report destination,
+then run `python -m backend.app.evaluation_test.evidence_rag.runner`.
+Use distinct destinations for the two anchor settings. Local embedding provider
+behavior remains separate from the company adapter's provider-neutral clients.

@@ -25,7 +25,7 @@
 | Backfill | Populate/repair derived records from existing authoritative data |
 | Reingestion | Rerun source processing when extraction/chunks/embeddings must change |
 | Stored-document refresh | Operator command that processes retained originals/caches without another upload; guards citations and checkpoints projection |
-| Retrieval evaluator | Document-only report-v22 benchmark; distinct from live chat answer verification |
+| Retrieval evaluator | [Document-only report benchmark](../quality/document-retrieval-evaluator.md); separate initial-search and expanded cited-child scores, distinct from live chat answer verification |
 | Answer MRR | Mean reciprocal first prefix rank covering all reviewed literal expected phrases |
 | Scope | Team/workspace visibility association; requires trusted authorization for production use |
 | Session memory | Compact state and history for one conversation |
@@ -55,7 +55,7 @@
 - [Current workflow](../../docs/ai/current-graph-chat.md), [tool safety](../../docs/ai/tool-safety.md), [current memory](../../docs/ai/current-memory.md).
 - [Agent roadmap](../../docs/ai/agent-roadmap.md), [bounded evidence](../../docs/ai/bounded-evidence-gathering.md), [retrieval evaluation](../../docs/ai/retrieval-evaluation.md).
 - [Future RAG improvements](../../docs/future-rag-improvements.md) and [Postgres fallback design](../../docs/rag/plan-b/overview.md).
-- [Company report-v22 evaluator contract](../../company-context/company_code/backend/app/evaluation_test/evidence_rag/README.md), [interview evaluator walkthrough](../../docs/interview/rag-evaluator.md), and [handover evaluation runbook](../quality/testing-and-search-evaluation.md).
+- [Company report evaluator contract](../../company-context/company_code/backend/app/evaluation_test/evidence_rag/README.md), [interview evaluator walkthrough](../../docs/interview/rag-evaluator.md), and [dedicated evaluator guide](../quality/document-retrieval-evaluator.md).
 - [Stored-document refresh commands](../code-changes.md#reprocess-existing-documents-after-processing-or-review-changes) and [refresh safeguards](../company/operations.md#understand-stored-document-refresh-and-handle-failures).
 
 ## Find company operations and development guides

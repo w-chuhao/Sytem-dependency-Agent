@@ -7,8 +7,8 @@ For current request flow, start with [structure.md](../structure.md). For future
 | Topic | Read |
 | --- | --- |
 | Current Graph Chat | [docs/ai/current-graph-chat.md](ai/current-graph-chat.md) |
-| V5 follow-up retrieval and evidence sufficiency | [Conversational retrieval](ai/conversational-retrieval.md) |
-| V6 suggestion only; not implemented | [Grounding proposal](ai/claim-grounding.md) |
+| Follow-up retrieval and evidence sufficiency | [Conversational retrieval](ai/conversational-retrieval.md) |
+| Future claim grounding | [Grounding proposal](ai/claim-grounding.md) |
 | Tool Safety | [docs/ai/tool-safety.md](ai/tool-safety.md) |
 | Current Memory | [docs/ai/current-memory.md](ai/current-memory.md) |
 | Memory Roadmap | [docs/ai/memory-roadmap.md](ai/memory-roadmap.md) |

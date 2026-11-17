@@ -1,4 +1,4 @@
-# Document-aware ingestion and review (V3)
+# Document-aware ingestion and review
 
 Document review adds subtype choices and explicitly accepted source-backed
 representations to ordinary upload and indexing.

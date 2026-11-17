@@ -1,5 +1,223 @@
 # Company transfer versions
 
+## Evidence R41 - clean retrieval reports and reviewed reference metrics - November 17, 2026
+
+- Additive/non-cumulative on R39 and R40 or verified equivalents, retaining their
+  R25-R28/R32 evaluator/application prerequisites. Incorporates the R40 runner
+  streaming behavior and replaces only the files listed below. Company adapters
+  remain unchanged; coupled handbook pages update R11/R40, not a full handbook.
+- Full and compact share the compact overall summary. Full cases show flat
+  per-cutoff scores before minimal initial passages and deduplicated additional
+  cited children. Schema identifier 24; no verbose parent/step payloads in output.
+  Original search metrics and separate expansion scoring are preserved.
+- Optional boolean relevanceJudgmentsComplete defaults false. Reviewed complete
+  positive references plus explicit prefix labels enable Recall and binary NDCG;
+  otherwise null with reasons. No AI-derived labels or generated-answer metrics.
+- Exact seven destination files:
+  - `backend/app/evaluation_test/evidence_rag/runner.py`
+  - `backend/app/evaluation_test/evidence_rag/metrics.py`
+  - `backend/app/evaluation_test/evidence_rag/presentation.py`
+  - `backend/app/evaluation_test/evidence_rag/README.md`
+  - `backend/app/evaluation_test/evidence_rag/context-evaluation.md`
+  - `handover/shortcut-command.md`
+  - `handover/quality/document-retrieval-evaluator.md`
+
+- Verification: local **173 passed, 2 skipped**; company **179 passed, 2 skipped**.
+  Evaluator and V4 regression suites include no-text-client/clean-stdout tests.
+  18 links and 20 shell blocks validated; active company app/provider scan clean.
+  Source/staging/ZIP bytes, inventory and CRC verified. Tests kept in snapshot,
+  excluded from ZIP along with private data and JSON files.
+- Artifact `company_evidence_rag_clean_report_r41_2026-11-17.zip`, 24341 bytes, SHA-256 `64952ed564466a15d9b5129b5996fee2acb56786a02ca0ef660b1dcf34f3ef8d`.
+  Loose directory `company_evidence_rag_clean_report_r41_2026-11-17/`; eight members including local-only root README.
+- Source: reconciled company snapshot; reference HEAD
+  `6872b5a1242c92ed8cc843924d20f5a9babbf843`. Candidate changes uncommitted;
+  no exact candidate commit/tag recorded. Prepared, not confirmed sent/deployed.
+  Earlier pending packages retained unchanged. No live calls or deployment.
+  Backend rebuild required after copy; no data/configuration/index changes.
+  Next evidence revision R42; next handbook remains R12.
+
+
+## Evidence R40 - stream evaluator JSON to the Coder workspace - November 17, 2026
+
+<a id="company_evidence_rag_workspace_output_r40_2026-11-17"></a>
+
+- User clarified that reports must appear directly in the Coder checkout, not
+  be stored in Docker and copied out. The selected screenshot folder is
+  `backend/app/data/evaluation-reports/`. Added REPORT=- for clean JSON stdout;
+  shell redirection creates the host file in the same mkdir && exec command.
+  Diagnostic prints go to stderr; streaming skips the container report writer.
+  AI_JUDGE=1 is rejected before clients/retrieval to avoid sidecar/cache artifacts.
+- Additive/non-cumulative on R39/equivalent evaluator and its R25-R28/R32 baseline.
+  Only runner behavior changes; earlier helper/metrics/provider code remains.
+  Included docs replace corresponding R11/equivalent pages, not the full bundle.
+  Added private workspace output to local/company .gitignore. No Compose/volume,
+  provider, schema, frontend or model setting change. Source requires shared
+  backend rebuild/recreation; no refresh/reindex/migration.
+- Exact seven destination paths:
+  - `.gitignore`
+  - `backend/app/evaluation_test/evidence_rag/runner.py`
+  - `backend/app/evaluation_test/evidence_rag/README.md`
+  - `backend/app/evaluation_test/evidence_rag/context-evaluation.md`
+  - `handover/shortcut-command.md`
+  - `handover/quality/document-retrieval-evaluator.md`
+  - `handover/quality/testing-and-search-evaluation.md`
+
+- Verification: local 155 passed/2 skipped; company 161 passed/2 skipped; private/
+  live skips. Tests verify clean JSON with noisy clients, full/summary behavior,
+  error exits, no container writer and no judge artifacts. Source/ZIP CRC,
+  inventory, normalized byte equality, provider exclusions, 40 links and 24 shell
+  blocks checked. Tests stay in snapshot; no tests/private cases/reports/JSON shipped.
+- Artifact `company_evidence_rag_workspace_output_r40_2026-11-17.zip`, 24854 bytes, SHA-256
+  `b58d5a3d5d32a910653990fa310e43440dbca5d2408356bad2f017be76b9c2b6`. Eight members: seven destinations plus root handoff README.
+  Reconciled company candidate; exact changes uncommitted, no identifying commit/
+  tag recorded (reference HEAD remains 6872b5a1242c92ed8cc843924d20f5a9babbf843).
+- Prepared only; sending/live installation/acceptance unverified. No live commands
+  or model/database calls. Earlier pending archives retained. Next evidence R41;
+  handbook remains next R12 (these coupled guide changes ship with R40).
+
+## Handover R11 - concise current-system docs and report location - November 17, 2026
+
+<a id="company_handover_current_docs_r11_2026-11-17"></a>
+
+- User requested full versus summarised print commands, report paths under
+  `/app/data/evaluation-reports/`, shorter operating instructions/variable tables,
+  and removal of feature-release/change narratives from handed-over documentation.
+  Updated local/company maintained guides; actual API/model/index/image identifiers
+  and frozen context/archive/ledger records are retained. Stale company-only
+  handover entry points route to their current chapters. Ranking uses a neutral
+  page name, with the former path retained as a link page (no deletion required).
+- Markdown-only additive/non-cumulative overlay on R10/R9/equivalent handbook.
+  R9 incorporates R1-R8; commands use separate R39/equivalent evaluator and its
+  R25-R28/R32 baseline. No runtime files, mounts or provider settings changed.
+  The requested path is writable under the inspected image's owned /app/data,
+  but is outside the upload volume: documents explain exporting before recreation.
+- Exact 28 destination paths:
+  - `backend/app/evaluation_test/evidence_rag/README.md`
+  - `backend/app/evaluation_test/evidence_rag/context-evaluation.md`
+  - `docs/ai-agent-architecture.md`
+  - `docs/ai/claim-grounding.md`
+  - `docs/ai/conversational-retrieval.md`
+  - `docs/ai/retrieval-evaluation.md`
+  - `docs/app/document-review.md`
+  - `docs/app/opensearch-trial.md`
+  - `docs/app/parent-child-chunks.md`
+  - `docs/app/rag-v4-retrieval.md`
+  - `docs/app/retrieval-ranking.md`
+  - `docs/future-rag-improvements.md`
+  - `docs/index.md`
+  - `docs/rag/plan-b/implementation-sequence.md`
+  - `handover/ai/investigation-workflow.md`
+  - `handover/architecture/product-and-status.md`
+  - `handover/code-changes.md`
+  - `handover/company/source-and-revisions.md`
+  - `handover/data/rag-and-opensearch.md`
+  - `handover/development/backend.md`
+  - `handover/quality/document-retrieval-evaluator.md`
+  - `handover/quality/testing-and-search-evaluation.md`
+  - `handover/quality/verification-and-evaluation.md`
+  - `handover/reference/glossary-and-source-map.md`
+  - `handover/setup-instructions/04-temporary-docling.md`
+  - `handover/setup-instructions/06-testing-and-first-use.md`
+  - `handover/setup-instructions/09-setup-history.md`
+  - `handover/shortcut-command.md`
+
+- Verification: 55 changed local/company pages, 521 relative links, 65 shell
+  syntax blocks and real full/summary formatter behavior using offline doubles.
+  Exact inventory, normalized snapshot/staging/archive equality and ZIP CRC
+  passed. No app tests/builds rerun for docs; no live commands/model/database calls.
+- Artifact `company_handover_current_docs_r11_2026-11-17.zip`; 67188 bytes;
+  SHA-256 `9eeed124ff27e494a30cfb9540a44b3e1fd924dc5490c37171a0c1db062a5291`. 29 Markdown members including root local-only README.
+  No tests, private cases/reports, JSON files, credentials, code or helpers shipped.
+  Loose pending directory `company_handover_current_docs_r11_2026-11-17/`. Existing reference HEAD `6872b5a1242c92ed8cc843924d20f5a9babbf843`
+  verified; exact documentation candidate uncommitted, no identifying commit/tag.
+- Prepared; sending/live copy/acceptance unverified. No rebuild/data operation
+  for docs. Earlier R9/R10/R39 packages retained. Next handbook **R12**;
+  next evidence remains **R40**.
+
+## Handover R10 - evaluator operations guide and shortcuts - November 17, 2026
+
+<a id="company_handover_evaluator_docs_r10_2026-11-17"></a>
+
+- User requested a dedicated handover evaluator guide, explained comprehensive/
+  compact commands and a ZIP of changed/affected files only. Narrow additive,
+  non-cumulative docs overlay on R9/equivalent handbook; R8 shortcuts retained
+  and extended. R9 incorporates R7/R8 and prior R1-R6 Markdown scope. No unchanged
+  earlier chapters are carried forward. Runtime commands require evidence R39
+  or verified equivalent v23 source with its documented R25-R28/R32 baseline;
+  R39 code is separate, not installed by copying these Markdown files.
+- Exact five destination paths:
+  - `handover/README.md`
+  - `handover/shortcut-command.md`
+  - `handover/quality/document-retrieval-evaluator.md`
+  - `handover/quality/testing-and-search-evaluation.md`
+  - `handover/reference/glossary-and-source-map.md`
+
+- New owning guide covers cases, detailed/compact output versus context policy,
+  flow, fields, metrics, private report handling, errors and acceptance limits.
+  Shortcuts add explanations, both report modes, baseline and report reading.
+  Affected navigation/glossary/testing chapters point to the dedicated guide.
+  Local/company docs are synchronized, preserving company-specific existing links.
+- [ZIP](company_handover_evaluator_docs_r10_2026-11-17.zip),
+  [individual files](company_handover_evaluator_docs_r10_2026-11-17/),
+  [copy instructions](company_handover_evaluator_docs_r10_2026-11-17/README.md).
+  Six Markdown members (five destinations plus root transport README);
+  23891 bytes; SHA-256 `c7f87bd8bcf3f069acd62358bd5c832564d1ff658e46faf43304741147b12a00`.
+- Verification: 186 local/company relative file/heading links, 38 bash syntax
+  blocks, parsed illustrative JSON, exact inventory/CRC and normalized
+  snapshot/staging/archive agreement. No code, tests, JSON, private cases/reports,
+  settings/templates or helper tooling included. App tests/builds not rerun for
+  docs; no live commands or model/database calls were made.
+- Source provenance: current reconciled company snapshot plus this documentation
+  update. Existing repository HEAD `6872b5a1242c92ed8cc843924d20f5a9babbf843` verified; exact docs candidate
+  is uncommitted, no identifying commit/tag recorded. No new runtime revision.
+- Status: prepared, sending/live copying/acceptance unverified. Copy individual
+  files after local extraction and live comparison. No rebuild/restart/data
+  operation for docs. Earlier pending/unknown R9 and R39 artifacts retained.
+  Next handbook revision **R11**; next evidence revision remains **R40**.
+
+## Evidence R39 - retrieval evaluator v23 context expansion - November 17, 2026
+
+<a id="company_evidence_rag_context_evaluator_r39_2026-11-17"></a>
+
+- Narrow additive, non-cumulative evaluator overlay after evidence R38. Requires
+  evaluator R25/R26/R27/R28 plus R32 and its evidence R5-R19, R22 (R20/R21),
+  R23/R24, R29/R30/R31, AI-agent R1-R6 and Docling R9/R10 baseline or verified
+  merged equivalents. Existing R33/R36/R37/R38 chat/prompt work is preserved,
+  not required or bundled. Earlier app changes are not incorporated.
+- Five Python destinations: runner.py, cases.py, expansion.py, report_context.py,
+  retrieval.py, all under `backend/app/evaluation_test/evidence_rag/`. Two owning
+  docs at that same directory: README.md and context-evaluation.md. The unchanged
+  retrieval.py is carried forward only because the runner requires its company
+  lightweight factory/filtered-backend adapter. All seven destination files
+  match the company snapshot after LF normalization; root README is handoff-only.
+- Report v23 defaults detailed; one search then three distinct anchors/window=1.
+  Initial metrics stay separate from cited-child expansion scores; parent text
+  is diagnostic. AI_JUDGE=0 invokes no generative workflow/judge. Embeddings and
+  configured retrieval reranking remain permitted. Context errors retain initial
+  scores, exclude partial expanded averages and return nonzero.
+- Exact production paths:
+  - `backend/app/evaluation_test/evidence_rag/runner.py`
+  - `backend/app/evaluation_test/evidence_rag/cases.py`
+  - `backend/app/evaluation_test/evidence_rag/expansion.py`
+  - `backend/app/evaluation_test/evidence_rag/report_context.py`
+  - `backend/app/evaluation_test/evidence_rag/retrieval.py`
+  - `backend/app/evaluation_test/evidence_rag/README.md`
+  - `backend/app/evaluation_test/evidence_rag/context-evaluation.md`
+
+- Verification: company focused evaluator/V4 suites **157 passed, 2 skipped**;
+  private/live skips. Syntax, normalized snapshot/staging/archive agreement,
+  CRC and no tests/private cases/reports/JSON/provider-specific code verified.
+  Existing tests remain in the company snapshot, excluded from this transfer.
+- Artifact: `company_evidence_rag_context_evaluator_r39_2026-11-17.zip`; 24031 bytes;
+  SHA-256 `aa91815ff17d9142acb56c6bde0ee8058aa54fa6f0c4bd5db50095a13fe3e6e5`. Loose pending staging: `company_evidence_rag_context_evaluator_r39_2026-11-17/`.
+  Candidate source: reconciled `company-context/company_code/` November 17
+  evaluator implementation. Reference repository HEAD verified as
+  `6872b5a1242c92ed8cc843924d20f5a9babbf843`; candidate edits are uncommitted,
+  so no commit/tag identifying this exact revision is recorded.
+- Status: prepared, not confirmed sent or deployed. No live model/database call,
+  source copy, image rebuild, migration, refresh, index or volume change performed.
+  Retain prior sent/unknown and pending archives. Next evidence revision **R40**.
+
 ## Handover Markdown-only R9 - takeover rule across maintained docs - November 11, 2026
 
 <a id="company_handover_md_r9_2026-11-11"></a>
@@ -788,6 +1006,35 @@ Exact included destination paths (transport README stays locally):
 - `structure.md`
 
 
+## CSV import handover documentation R2 - prepared November 17, 2026
+
+- Artifact: [csv-import-guide-r2-2026-11-17.zip](csv-import-guide-r2-2026-11-17.zip).
+  Loose directory: [csv-import-guide-r2-2026-11-17/](csv-import-guide-r2-2026-11-17/).
+- Cumulative replacement of CSV guide R1's complete two-file scope; no earlier
+  transfer required. Independent of handbook R11 and evaluator R40. Existing
+  six-column CSV importer or equivalent behavior is required; compare live code.
+- Exact members: `handover/csv-import/README.md` and
+  `handover/csv-import/sample-dependencies.csv`. No runtime code, tests, JSON,
+  configuration, secrets, helper scripts or separate transport README included.
+- Sample adds an ignored explanation column, two empty rows, a warning separator
+  and 13 deliberately invalid examples with corrections. Remove the separator
+  and all bad examples before applying; blank rows do not end the import.
+- Source: reconciled `company-context/company_code/handover/csv-import/`, synced
+  from the maintained handover while preserving the company guide introduction.
+  Reference HEAD `6872b5a1242c92ed8cc843924d20f5a9babbf843`; candidate changes
+  are uncommitted. Snapshot README and source-provenance guide updated.
+- Verification: company importer exercised with in-memory doubles; first four
+  rows create five systems/three edges; all 13 bad rows report issues and the
+  full file writes nothing. Seven-column structure and two empty rows checked.
+  ZIP CRC, exact two-member inventory, no JSON, snapshot/staging/ZIP byte equality
+  passed. No live service/model/database calls or deployment checks.
+- Artifact size: 8052 bytes. SHA-256:
+  `25c70c21ed554b1f8abb4731b65d132ff996acdd3878be2a97c0a76d034c4869`.
+- Prepared; sending and live copying unverified. R1 delivery remains unknown;
+  its retained ZIP is unchanged. Extract R2 locally outside a checkout, compare
+  existing destination files, then copy/paste the two individual files into remote
+  NGINe Coder at the preserved paths. Merge conflicting live edits. No rebuild.
+
 ## CSV import handover documentation R1 - prepared November 5, 2026
 
 - Artifact: [csv-import-guide-r1-2026-11-05.zip](csv-import-guide-r1-2026-11-05.zip).
@@ -843,17 +1090,18 @@ handbook edits have not been sent merely because they exist in this workspace.
 
 | Family | Latest recorded candidate | Latest confirmed sent / date | Delivery status | Retained latest-sent ZIP |
 | --- | --- | --- | --- | --- |
-| Evidence/document retrieval | R38 AI explanation on V5 | V5 user-reported moved over November 6; exact artifact/date unknown | R38 prepared; R36 rollback separate if needed; V6 withdrawn | `company_evidence_ai_explanation_r38_2026-11-06.zip` (pending) |
-| Evaluator | R28 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
+| Evidence/document retrieval | R41 clean evaluator report; R38 answer/UI retained | V5 user-reported moved over November 6; exact artifact/date unknown | R41 prepared; earlier pending deliveries retained; V6 withdrawn | `company_evidence_rag_clean_report_r41_2026-11-17.zip` (pending); R40 retained; earlier pending R38 retained |
+| Evaluator | R41 clean report | Unknown | R41 prepared; historical delivery unverified | `company_evidence_rag_clean_report_r41_2026-11-17.zip` (pending); R40 retained; prior R39 retained |
 | Chat continuity | R3 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
 | AI-agent orchestration | R6 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
 | Docling integration | R11 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
 | Graph workspace | R4 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
 | Dependency reachability | R1 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
 | CSV preview pagination | R1 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
+| CSV import guide/sample | R2 | Unknown | R2 prepared; R1 delivery unknown | `csv-import-guide-r2-2026-11-17.zip`; R1 ZIP retained |
 | Session JSON | R1 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
 | Persistent volumes/Neo4j auth | R2 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
-| Handover/environment examples | R9 full Markdown + R5 examples | Unknown | R9 prepared; incorporates R7/R8; R5 separate | `company_handover_md_r9_2026-11-11.zip` and R5 ZIP (pending) |
+| Handover/environment examples | R11 current-doc overlay + R10/R9 handbook + R5 examples | Unknown | R11 prepared; earlier pending baselines retained | `company_handover_current_docs_r11_2026-11-17.zip` and earlier pending ZIPs; confirmed-sent artifact not established |
 | Standalone Docling smoke | R2 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
 | Workflow / OpenCode export | Accepted final skill-only export; R1/R2 history retained | Final `workflow-opencode.zip`; user report November 3, exact send date unknown | User-reported sent; installation unverified | `workflow-opencode.zip` |
 
@@ -1130,8 +1378,8 @@ Read the relevant family there before generating its next revision.
 
 | Family | Current candidate | Prerequisites / selection |
 | --- | --- | --- |
-| Evidence/document retrieval | R34 V6 candidate; R35 V5-only handoff | R33 plus R32 and its evidence R5–R19, R22 (R20/R21), R23/R24, R29/R30/R31, AI-agent R1–R6 and Docling R9/R10 baseline; chat-continuity R1/R3. Retain evaluator R25–R28. |
-| Evaluator | R28 | R25–R27 and evidence application baseline; separate from live answer acceptance |
+| Evidence/document retrieval | R39 evaluator; R38 answer presentation on restored V5 | R39 requires R25-R28 plus R32 baseline. R38 retains V5/R33/R36 prerequisites; V6/R34 withdrawn. See individual revision records. |
+| Evaluator | R41 clean report | Additive on R39/R40 or verified equivalents; earlier helpers and application baseline remain required |
 | Chat continuity | R3 | R1 plus AI-agent R1–R6; R2 regex fallback superseded |
 | AI-agent orchestration | R6 | R1–R5 and evidence/Docling baseline |
 | Docling integration | R11 | Cumulative R9 plus PostgreSQL 18 correction R10; R11 operator layout |
@@ -1140,7 +1388,7 @@ Read the relevant family there before generating its next revision.
 | CSV preview pagination | R1 | Existing editable CSV flow; independent family |
 | Session JSON | R1 | Existing session repository/API |
 | Persistent volumes/Neo4j auth | R2 | Cumulative replacement of R1 |
-| Handover/environment examples | R9 Markdown + R5 examples (R2 scripts retained) | R9 cumulative docs including R8 shortcuts; R5 templates and runtime changes separate |
+| Handover/environment examples | R11 current-doc overlay + R10/R9 handbook + R5 examples | R11 additive over R10/R9/equivalent; commands use R39/equivalent runtime. Earlier app/templates remain separate. |
 | Standalone Docling smoke | R2 | Diagnostic kit only; archived, not deployed application source |
 
 Snapshot validation at retirement: 615 backend tests passed, 9 skipped; 25

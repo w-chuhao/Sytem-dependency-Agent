@@ -135,6 +135,27 @@ agents do not spend tokens on long background docs unless a task needs them.
 - Keep secrets out of frontend code. Browser code must call backend APIs rather
   than model providers or databases directly.
 
+## Development Loop
+
+For implementation and bug-fix tasks:
+
+1. Read applicable instructions and inspect the relevant code. Identify the
+   expected behavior and how to verify it.
+2. For bugs, reproduce the failure where practical. For features, define
+   observable acceptance criteria.
+3. Make a focused change using existing project patterns.
+4. Run checks appropriate to the change: focused pytest coverage for backend
+   changes, relevant tests and typecheck for frontend changes, and a frontend
+   build for integration or bundling changes. Use the subsystem guidance below.
+5. If a check fails, diagnose it before editing again. Distinguish a regression
+   from an existing or environment failure. After two unsuccessful repairs of
+   the same failure, reassess the hypothesis and gather new evidence before
+   continuing.
+6. Review the final diff for correctness, unrelated edits, missing validation,
+   and broken contracts. Fix findings and rerun checks affected by those fixes.
+7. Finish when the requested behavior is implemented and relevant checks pass,
+   or clearly report what remains incomplete or unverified and why.
+
 ## Testing And Verification
 
 - Backend changes: prefer focused pytest coverage under `backend/tests`.

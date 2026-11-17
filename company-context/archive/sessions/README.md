@@ -1,5 +1,29 @@
 # Company session history
 
+Latest evaluator update: [November 17 clean report](current-session-2026-11-17.md#november-17-cleaner-evaluator-report).
+R41 prepared; both source trees tested, no live deployment.
+
+Latest CSV handoff: [November 17 annotated sample](current-session-2026-11-17.md#annotated-csv-teaching-sample-r2).
+CSV guide R2 contains only the annotated CSV and guide; company snapshot synced,
+offline importer checks passed. Prepared; sending/live copying unverified.
+
+Latest output correction: [November 17 direct workspace reports](current-session-2026-11-17.md#later-correction-write-reports-directly-into-the-coder-checkout).
+R40 adds clean JSON streaming and one-command host file creation. Tested offline;
+requires runtime update/rebuild, not confirmed installed or sent.
+
+Latest documentation clarification: [November 17 current guides and report location](current-session-2026-11-17.md#later-request-concise-current-system-guides-and-report-directory).
+Full/summary print commands, shorter guides and the requested save path are
+packaged as handbook R11. Documentation-only; sending/live copying unverified.
+
+Latest evaluator documentation: [November 17 dedicated handover and R10](current-session-2026-11-17.md#later-request-dedicated-evaluator-handover-and-explained-shortcuts).
+Five affected pages synchronized and packaged; R39 runtime remains separate.
+Docs-only verification, sending/live installation unverified.
+
+Latest evaluator implementation: [November 17 retrieval report v23](current-session-2026-11-17.md).
+Detailed ranked passages and three-anchor context expansion are synchronized
+in local/company source. R39 narrow transfer is prepared; offline verification
+only. Sending, live copy/rebuild and deployment remain unverified.
+
 Latest setup clarification: [November 11 repository takeover](current-session-2026-11-11.md#later-request-focus-setup-on-repository-takeover).
 Access assumed; shared-checkout setup and disk-space checks retained. Local and
 company handbook synchronized; existing transfer artifacts unchanged.

@@ -1,4 +1,4 @@
-# Conversational retrieval and evidence sufficiency (V5)
+# Conversational retrieval and evidence sufficiency
 
 Implemented in the local backend. Company deployment and live-model quality
 have not been validated by the offline tests.
@@ -67,7 +67,7 @@ Clients that omit coverage retain the existing verifier path and are explicitly
 marked `not_provided`; they are not marked sufficient. Malformed assessments
 are treated as incomplete coverage. These provenance checks do not prove
 semantic entailment: the answer verifier remains responsible for checking the
-answer against the evidence. Claim-level grounding is only a [V6 suggestion](claim-grounding.md); it is not implemented.
+answer against the evidence. Claim-level grounding is only a [claim-grounding proposal](claim-grounding.md); it is not implemented.
 
 ## Verification
 

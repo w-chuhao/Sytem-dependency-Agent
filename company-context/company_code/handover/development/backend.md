@@ -85,7 +85,7 @@ use the [refresh lifecycle and safeguards](../company/operations.md#understand-s
 New external processing stages or schema changes need an explicit refresh/version/
 migration design; do not assume every pipeline change is automatically detected.
 
-The document evaluator is report v22 (document-retrieval evaluation), separate from live chat or memory
+The document evaluator measures document retrieval, separate from live chat or memory
 search. See [evaluation](../quality/testing-and-search-evaluation.md) for query/label,
 judge-cache, exit-code and report-artifact contracts.
 

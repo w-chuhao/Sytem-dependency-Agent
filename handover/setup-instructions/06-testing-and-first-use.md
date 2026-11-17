@@ -140,7 +140,7 @@ repository-root import layout. Scripted model tests do not qualify the live gate
 
 ## 8. Benchmark document search and record handover results
 
-Run the [report-v22 evaluator](../quality/testing-and-search-evaluation.md#run-the-document-search-evaluator-report-v22)
+Run the [report evaluator](../quality/testing-and-search-evaluation.md#run-the-document-search-evaluator)
 with approved populated cases. Follow its report/exit-code interpretation and
 [processing-change comparison procedure](../quality/testing-and-search-evaluation.md#compare-search-quality-before-and-after-a-change).
 Use a distinct report filename for first-use evidence. This benchmark qualifies

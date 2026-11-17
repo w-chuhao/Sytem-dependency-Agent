@@ -70,8 +70,8 @@ def test_default_report_contains_only_the_first_hit_rank(tmp_path):
     path = tmp_path / "cases.json"
     path.write_text(json.dumps({"cases": [case()]}))
     service = Retrieval([{"text": "background"}, {"text": "pool limit"}, {"text": "restart workers"}])
-    report = runner.run_evaluation(case_path=path, retrieval_service=service)
-    assert report["reportVersion"] == 22
+    report = runner.run_evaluation(context_anchors=0, case_path=path, retrieval_service=service, verbose=False)
+    assert report["reportVersion"] == 24
     assert report["reportDetail"] == "compact"
     assert report["results"] == [{"caseId": "resolution", "status": "hit", "hitRank": 3}]
     assert report["retrievalLimit"] == 10
@@ -135,7 +135,7 @@ def test_file_output_is_silent_except_execution_errors(monkeypatch, tmp_path, ca
     assert bool(captured.err) is error
     assert json.loads(destination.read_text()) == report
     assert kwargs_seen[0]["retrieval_limit"] == 10
-    assert kwargs_seen[0]["verbose"] is False
+    assert kwargs_seen[0]["verbose"] is True
 
 
 def test_verbose_environment_keeps_detailed_report_opt_in(monkeypatch, tmp_path):

@@ -44,7 +44,7 @@ snapshots help recovery but are not a tested database restore. Referenced change
 chunks and ambiguous section selections stop for review; vector-dimension changes
 need a separate compatible schema/index migration.
 
-Report-v22 [evaluation](rag-evaluator.md) separates quality scores from execution
+report [evaluation](rag-evaluator.md) separates quality scores from execution
 errors. A green OpenSearch node, HTTP 200 or zero-exit benchmark is only partial
 evidence. Compare quality on a representative reviewed corpus and inspect individual
 failures before drawing conclusions from aggregate scores.

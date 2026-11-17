@@ -261,38 +261,3 @@ Qwen3-Embedding-4B model must be applied, the re-embedding helper is
 `python backend/migrations/reembed_qwen3_embedding_4b.py --table TABLE`.
 It is a deliberate data migration after model/schema compatibility review,
 not a response to an OpenSearch outage.
-
-## Return to V5 after the withdrawn V6 candidate
-
-RAG V6 is a suggestion only. The claim-level gate, status/advisory labels,
-feedback UI/API, feedback-table creation and separate investigation evaluator
-have been removed from the local/company candidate. V5 conversational retrieval,
-evidence sufficiency, original citations and the existing answer verifier remain.
-
-If V6/R34 was copied into Coder, compare the reviewed rollback files against the
-live checkout, merge unrelated later edits, and replace only the listed paths.
-Remove the withdrawn feature files listed in the rollback package README; a
-replacement-only overlay would leave dead V6 modules/tests in the checkout.
-The company snapshot preserves provider-neutral clients, JSON handling, session
-context selection and the later V5 historical-incident prompt amendment.
-
-After applying source files, build the shared backend image and recreate backend,
-memory-worker and evidence-worker individually using section 1. Build/recreate
-frontend too. Test a graph answer, a document paraphrase, a historical-memory
-question, session replay, graph highlighting and CSV preview/apply. There should
-be no V6 verification/advisory badges or feedback buttons.
-
-No SQL rollback, database clearing, document refresh, backfill, re-embedding or
-search-index rebuild is required. Do not delete feedback records if the earlier
-migration was applied: its table can remain unused. The removed migration is
-not needed for new installs, and the fresh schema no longer creates that table.
-Existing saved response JSON may retain older V6 fields; the restored UI does
-not render those controls and no history data needs to be rewritten.
-
-`RAG_GROUNDING_MODE` is obsolete and may be removed from private env files.
-An old leftover value is ignored by the restored Settings class. Keep all model,
-key/URL, token-budget, embedding, database and runtime settings unchanged. The
-minimal environment examples remain valid. Live deployment/quality must be
-verified separately; local source tests do not establish a Coder rollback.
-
-See [the optional V6 suggestion](../docs/ai/claim-grounding.md).

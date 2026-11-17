@@ -1,7 +1,7 @@
 # OpenSearch evidence search workflow
 
 For optional exact-match boosts, Postgres RRF experiments, bounded reranking,
-and benchmark/rollback settings, see [V4 retrieval](rag-v4-retrieval.md).
+and benchmark/rollback settings, see [Retrieval ranking](retrieval-ranking.md).
 
 This guide covers uploaded-evidence search, configuration, and projection maintenance.
 

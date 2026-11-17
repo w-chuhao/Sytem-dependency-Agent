@@ -1,5 +1,72 @@
 # Current company code reference
 
+## November 17: cleaner evaluator report
+
+Local and company candidates now share a concise overall summary in full/compact
+modes. Full cases show cutoff metrics then text/source/chunk IDs, with additional
+cited children deduplicated separately. Existing search and expansion scoring
+remain separate. Optional reviewed Recall/binary NDCG require complete positive
+references and explicit returned-prefix labels; missing labels remain null.
+No generated-answer metrics or additional model calls. Schema identifier 24.
+
+Company snapshot and coupled operator guides are synchronized. Local tests:
+173 passed, 2 skipped; company: 179 passed, 2 skipped. Private/live checks skipped.
+R41 is a narrow overlay on R39/R40; backend rebuild after manual file copy.
+Prepared only; live copy, sending, deployment and corpus quality unverified.
+
+
+## November 17: annotated CSV sample transfer
+
+CSV guide R2 synchronizes `company_code/handover/csv-import/README.md` and
+`sample-dependencies.csv` with the maintained handover, preserving the company
+introduction. Only those two destination files are packaged. It replaces guide
+R1 without requiring earlier documentation ZIPs; runtime source is unchanged.
+Company importer verification used in-memory doubles: valid section five nodes /
+three edges, all 13 bad rows rejected, full file writes nothing. ZIP inventory,
+CRC and snapshot byte equality passed. See the [ledger](../transfers/versions.md#csv-import-handover-documentation-r2---prepared-november-17-2026).
+Prepared only; no live copying, rebuild or confirmed sending.
+
+## November 17: workspace report output correction
+
+User clarified reports belong directly in the Coder workspace. Local/company
+runner supports REPORT=- for clean JSON stdout with diagnostic prints on stderr.
+Host redirection writes the screenshot's backend/app/data/evaluation-reports
+folder directly; no container report or copy step. [R40](../transfers/company_evidence_rag_workspace_output_r40_2026-11-17/README.md)
+is additive on R39/equivalent; seven destination files include runner, ignore
+rules and coupled guides. Tests: local 155/company 161 passed, two skips each.
+Prepared; no live copy/build/deployment or model/database calls.
+
+## November 17: current-system documentation and output path
+
+The local/company maintained guides now use concise full/summary commands and
+`/app/data/evaluation-reports/` for saved reports. Current product/operations
+pages omit release-change labels, while original archive/ledger records and
+actual technical identifiers stay intact. Old company-only handover entry points
+link to their current owner pages. [R11 documentation](../transfers/company_handover_current_docs_r11_2026-11-17/README.md)
+ships only 28 affected company Markdown paths; local interview explanations were
+updated separately and remain outside the company snapshot/package. No executable
+source, model settings, volume mounts or image definitions changed.
+
+## November 17: evaluator operator documentation
+
+A dedicated [handover evaluator guide](../company_code/handover/quality/document-retrieval-evaluator.md)
+and explained shortcuts are synchronized in local/company documentation, with
+handbook/testing/reference navigation updated. [Handbook R10](../transfers/company_handover_evaluator_docs_r10_2026-11-17/README.md)
+contains only these five affected Markdown paths plus local transport instructions.
+No app source change, runtime prerequisite change or live operation occurred.
+Existing v23 commands require the separate R39/equivalent runtime already installed.
+
+## November 17: evaluator v23 candidate
+
+Both source trees now use lightweight retrieval factories and bounded context
+expansion with separate cited-child scores. Default output is detailed; existing
+case files and explicit compact output remain supported. Non-secret settings
+and case-file hashes aid comparison. Production ranking/provider code is unchanged.
+The narrow [R39 evaluator transfer](../transfers/company_evidence_rag_context_evaluator_r39_2026-11-17/README.md) is now prepared from this snapshot; sending and
+live deployment remain unverified. No app/provider code was added to the transfer. See the
+[session verification](../archive/sessions/current-session-2026-11-17.md) and
+[benchmark contract](../company_code/backend/app/evaluation_test/evidence_rag/context-evaluation.md).
+
 ## November 11: setup for taking over the shared repository
 
 Local/company prerequisite chapter, setup index/checklist and setup-folder

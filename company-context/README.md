@@ -1,5 +1,14 @@
 # Company context
 
+Latest evaluator handoff: [R41 clean report](transfers/company_evidence_rag_clean_report_r41_2026-11-17/README.md).
+Narrow code/docs overlay; reviewed Recall/NDCG, concise full report, unchanged
+workspace output. Prepared; sending/deployment unverified.
+
+Latest narrow docs handoff: [R11 current guides](transfers/company_handover_current_docs_r11_2026-11-17/README.md).
+28 affected company Markdown pages: concise full/summary commands, report path
+and current-system wording. No runtime source or mount change; no rebuild for
+copying docs. Sending/live copying remain unverified.
+
 Start here for the separate company/Linux Coder environment. Choose a folder
 by purpose; dated notes and packages do not establish what is deployed live.
 
@@ -8,7 +17,7 @@ by purpose; dated notes and packages do not establish what is deployed live.
 | `environment/` | Company host, containers, TLS, storage, providers and model configuration | [Environment guide](environment/README.md) |
 | `references/` | Snapshot provenance, retrieval/evaluation guidance and transfer dependencies | [Reference guide](references/README.md) |
 | `transfers/` | Version ledger and temporary delivery packages | [Transfer index](transfers/README.md) |
-| `company_code/` | V5 restored; V6 suggestion only; November 6 rollback and handbook updates | [Snapshot status](company_code/README.md) |
+| `company_code/` | V5 restored; evaluator v23/R39 candidate; live deployment unverified | [Snapshot status](company_code/README.md) |
 | `archive/` | Dated sessions, original evidence, earlier plans, legacy artifacts and cleanup records | [Archive guide](archive/README.md) |
 
 For setup and recovery commands, use the [handover handbook](../handover/README.md)
@@ -30,7 +39,7 @@ for required commands/setup and no transfer extras. Extract locally, then
 copy/paste files into remote NGINe Coder; ZIP upload is unavailable. Context and
 source snapshots are not bundled. Installing a skill deploys no app code.
 
-Latest prepared docs delivery: [Markdown-only handbook R9](transfers/company_handover_md_r9_2026-11-11/README.md).
+Latest full prepared docs delivery: [Markdown-only handbook R9](transfers/company_handover_md_r9_2026-11-11/README.md).
 108 destination files incorporate R7/R8 and the repository-takeover rule across
 maintained docs. Access is assumed; storage/configuration/data checks remain.
 No rebuild for copying docs. Sending/runtime installation remain unverified.

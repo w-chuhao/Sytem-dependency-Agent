@@ -1,5 +1,30 @@
 # Company transfers
 
+Latest evaluator handoff: [R41 clean report](company_evidence_rag_clean_report_r41_2026-11-17/README.md).
+Narrow code/docs overlay; reviewed Recall/NDCG, concise full report, unchanged
+workspace output. Prepared; sending/deployment unverified.
+
+Current evaluator output handoff: [R40 workspace JSON](company_evidence_rag_workspace_output_r40_2026-11-17/README.md).
+Additive runner/ignore/docs update for direct Coder workspace output. Requires
+existing evaluator baseline and backend rebuild; no model/data/mount changes.
+Prepared, sending/deployment unverified. Earlier pending archives retained.
+
+Current documentation handoff: [R11 current guides](company_handover_current_docs_r11_2026-11-17/README.md).
+Only affected company Markdown files: concise print/save commands, the requested
+report directory and current-system wording. No runtime update or rebuild.
+Prepared; sending/live copying unverified. Earlier pending packages retained.
+
+Previous narrow documentation handoff: [R10 evaluator guide](company_handover_evaluator_docs_r10_2026-11-17/README.md).
+Five changed handover pages only: detailed/compact operation, flow, scoring and
+explained shortcuts. Additive to the existing handbook; R39 runtime is separate.
+Prepared, sending/installation unverified. Copying docs needs no rebuild.
+
+Current evaluator handoff: [R39 report v23](company_evidence_rag_context_evaluator_r39_2026-11-17/README.md).
+Narrow seven-file evaluator overlay; default detailed output and bounded context
+expansion with separate child coverage. Prepared, sending/deployment unverified.
+Unzip locally, compare and copy individual files into Coder; no tests/private data.
+Prerequisites, verification and artifact hash are in [versions.md](versions.md).
+
 Latest answer-presentation handoff: [R38 AI explanation](company_evidence_ai_explanation_r38_2026-11-06/README.md).
 Non-simple investigations request explanation; simple lookups remain concise.
 Includes R37 prompt layout plus UI heading. Backend and frontend rebuild needed;

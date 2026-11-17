@@ -1,5 +1,75 @@
 # Company source reference — V5 restored; V6 is a suggestion
 
+## November 17: cleaner evaluator report
+
+Local and company candidates now share a concise overall summary in full/compact
+modes. Full cases show cutoff metrics then text/source/chunk IDs, with additional
+cited children deduplicated separately. Existing search and expansion scoring
+remain separate. Optional reviewed Recall/binary NDCG require complete positive
+references and explicit returned-prefix labels; missing labels remain null.
+No generated-answer metrics or additional model calls. Schema identifier 24.
+
+Company snapshot and coupled operator guides are synchronized. Local tests:
+173 passed, 2 skipped; company: 179 passed, 2 skipped. Private/live checks skipped.
+R41 is a narrow overlay on R39/R40; backend rebuild after manual file copy.
+Prepared only; live copy, sending, deployment and corpus quality unverified.
+
+
+## November 17: annotated CSV teaching sample
+
+`handover/csv-import/` is synchronized with the annotated sample and guide:
+four valid rows, two empty rows, and 13 invalid examples with explanations.
+CSV guide R2 replaces R1's two files; no runtime change or rebuild. The company
+importer passed offline checks using in-memory doubles (five nodes/three edges
+from the valid section; full teaching file blocks all writes). Remove the bad
+section before applying. Prepared; sending/live copying remain unverified.
+
+## November 17: direct workspace reports
+
+Evaluator JSON can now stream to the Coder checkout with REPORT=-. Ready commands
+create backend/app/data/evaluation-reports and write full/summary JSON there,
+without storing a report in Docker. Diagnostic prints stay on stderr; existing
+terminal/path output modes remain supported. Ignore rules and local/company
+guides/tests are synchronized. [R40 transfer](../transfers/company_evidence_rag_workspace_output_r40_2026-11-17/README.md)
+requires the earlier evaluator baseline and a backend-image rebuild. No live
+copy/build/deployment occurred; source tests passed, runtime acceptance unverified.
+
+## November 17: concise current-system operating documentation
+
+Operator guides now distinguish full and summarised terminal output, with saved
+reports under `/app/data/evaluation-reports/`. Handed-over product/operations
+guides omit feature-release narratives; actual model/API/index/image identifiers
+remain unchanged. Stale handover pages route to the current chapters. Historical
+source/context records remain preserved separately. The requested report path
+is outside the upload volume; export before container recreation for retention.
+[Documentation R11](../transfers/company_handover_current_docs_r11_2026-11-17/README.md) contains the 28 affected
+company Markdown paths only. No application code/build/mount change was made;
+copying documentation needs no restart. Prepared, not confirmed sent/deployed.
+
+## November 17: dedicated evaluator handover guide
+
+The [operator evaluator guide](handover/quality/document-retrieval-evaluator.md)
+now owns comprehensive/detailed and compact usage, cases, flow, metrics and
+troubleshooting. Shortcuts explain both modes, search-only baseline and report
+reading; handbook/testing/reference navigation is updated. The five handover
+pages are synchronized with the local handbook, preserving company-specific
+links. [Handbook R10](../transfers/company_handover_evaluator_docs_r10_2026-11-17/README.md) is a narrow docs-only
+package; evaluator R39 code remains separate. No runtime rebuild for copying
+docs. Prepared only; sending/live installation remains unverified.
+
+## November 17: document retrieval evaluator v23
+
+The evaluator candidate now defaults to detailed search and context-expansion
+traces: one search, three distinct anchors, window=1. Initial search scores stay
+separate from expanded cited-child coverage; parent text is diagnostic only.
+No agents/generation/judge runs in the focused AI_JUDGE=0 path; embeddings and
+configured reranking remain available. Local/company implementation, tests and
+owning guides are synchronized. [R39](../transfers/company_evidence_rag_context_evaluator_r39_2026-11-17/README.md)
+is prepared as a narrow evaluator overlay; sending/deployment remain unverified.
+No corpus refresh or data change occurred.
+See [the benchmark contract](backend/app/evaluation_test/evidence_rag/context-evaluation.md)
+and [verification record](../archive/sessions/current-session-2026-11-17.md).
+
 ## November 11: repository takeover instructions
 
 Setup prerequisites, setup index/checklist and folder guidance now assume the
@@ -64,7 +134,7 @@ addition: whole-application rebuild, RAG refresh and host Docling stop/start.
 The parent local handbook and this snapshot are synchronized. No runtime code
 changed or commands executed against Coder. R7 remains the full docs bundle.
 
-## Latest Markdown-only handoff
+## Latest full Markdown-only handoff
 
 [Handbook R9](../transfers/company_handover_md_r9_2026-11-11/README.md) packages
 108 destination Markdown files: R7's full scope, R8 shortcuts and takeover-rule

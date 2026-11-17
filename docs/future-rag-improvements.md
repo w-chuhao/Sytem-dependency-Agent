@@ -1,16 +1,12 @@
 # Future RAG improvements
 
-## V6 — suggestion only: answer grounding and reviewed feedback
+## Future answer grounding and reviewed feedback
 
-V6 is not part of the current application. Its initial implementation was
-withdrawn at the user's request; the V5 retrieval/answer flow and existing
-verifier remain. Claim-level verification, advisory/status labels, inline
-feedback and a separate full-investigation evaluator are optional suggestions
-for future consideration, not deployed capabilities or required upgrade steps.
-They do not themselves improve document retrieval or ranking. Reconsider them
-only after reviewed evaluation shows better supported answers without rejecting
-correct paraphrases or losing useful explanations. See the
-[V6 suggestion](ai/claim-grounding.md) for acceptance considerations.
+Claim-level verification, answer-status labels, feedback review and a separate
+full-investigation evaluator are potential extensions, not current capabilities.
+They do not themselves improve document retrieval or ranking. Evaluate supported
+answers and correct paraphrases before choosing such work. See the
+[claim-grounding proposal](ai/claim-grounding.md) for acceptance criteria.
 
 ## Baseline to extend
 
@@ -111,7 +107,7 @@ reviewed improvements rather than undocumented prompt changes.
 ## Further reading
 
 - [Document review](app/document-review.md) and [content quality](app/evidence-content-quality.md).
-- [Retrieval options](app/rag-v4-retrieval.md) and [OpenSearch workflow](app/opensearch-trial.md).
+- [Retrieval options](app/retrieval-ranking.md) and [OpenSearch workflow](app/opensearch-trial.md).
 - [Evaluation runbook](../handover/quality/testing-and-search-evaluation.md).
 - [Refresh operations](../handover/company/operations.md#understand-stored-document-refresh-and-handle-failures).
 - [Platform roadmap](future-architecture.md).

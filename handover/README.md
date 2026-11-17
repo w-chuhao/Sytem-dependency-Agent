@@ -9,7 +9,7 @@ Coder and follow the [setup guide](setup-instructions/README.md): check storage,
 keep working configuration and data, fill missing inputs, then start and verify
 services in order. Existing certificate trust is reused.
 
-[Shortcut commands](shortcut-command.md): whole-workspace rebuild, RAG refresh and Docling restart.
+[Shortcut commands](shortcut-command.md): rebuild, RAG refresh, detailed/compact retrieval evaluation and Docling restart.
 
 ## What the application does today
 
@@ -60,6 +60,7 @@ sources, memories, review, jobs, and audit; OpenSearch indexes are rebuildable.
 | [Company services and storage](company/environment.md) / [Troubleshooting and operations](company/operations.md) | Coder, Podman, TLS, storage, diagnostics, and maintenance |
 | [Source code and update process](company/source-code-and-update-process.md) | Local/company boundaries and future updates |
 | [Testing and search evaluation](quality/testing-and-search-evaluation.md) | Functional checks and retrieval metrics |
+| [Document retrieval evaluator](quality/document-retrieval-evaluator.md) | Case preparation, comprehensive/compact reports, search/context flow, metrics and troubleshooting |
 | [Planned platform features](roadmap/future-platform.md) | Next capabilities and completion criteria |
 | [Project terms and documentation links](reference/glossary-and-source-map.md) | Terminology and focused references |
 

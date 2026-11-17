@@ -11,3 +11,5 @@ postgres.env
 /*.xlsx
 /*.xls
 /*.zip
+
+/backend/app/data/evaluation-reports/

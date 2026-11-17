@@ -1,0 +1,21 @@
+source_node_name,source_node_type,target_node_name,target_node_type,protocol,propagate,explanation
+System A,Internal,System B,,PostgreSQL,TRUE,VALID: A can affect B. B's type is optional here because B is declared as an Internal source in the next row. TRUE allows impact to continue along A -> B -> C. Remove the bad-example section below before applying.
+System B,Internal,System C,Internal,HTTPS,TRUE,VALID: Creates C as Internal if it is new. A new target needs a type. B can affect C. Existing systems are reused when names match and types agree.
+System D,External,System B,,OIDC,FALSE,VALID: External sources are supported. B is already declared so its target type can be blank. FALSE keeps D's direct impact on B but prevents propagation along D -> B -> C.
+System E,Internal,,,,,"VALID: Creates or reuses a standalone Internal system. Leave target name, target type, protocol and propagate blank. IDs are generated automatically for new systems."
+,,,,,,
+,,,,,,
+,,,,,,BAD EXAMPLES BELOW: Learning and preview only. Delete this separator row and every row below it before applying. Two blank rows do not end an import. Any validation error blocks all writes. The explanation column is ignored by the importer.
+,,System B,,HTTPS,TRUE,INVALID: Missing source name and type. Supply the system that can affect B and its Internal or External type.
+Invalid Source Type,Database,System B,,HTTPS,TRUE,INVALID: Database is not a system type. Use Internal or External. Component kind does not belong in this column.
+Invalid Target Type,Internal,New Reporting Portal,Application,HTTPS,TRUE,INVALID: Application is not a target type. Use Internal or External when creating a target.
+Missing Target Type,Internal,Unregistered Warehouse Gateway,,HTTPS,TRUE,INVALID: This target is neither declared above nor found in an empty graph and has no close name match. Supply its type to create it.
+Missing Protocol,Internal,System B,,,TRUE,INVALID: A dependency needs a nonempty protocol such as HTTPS. Protocol names have no allowlist.
+Invalid Boolean,Internal,System B,,HTTPS,yes,INVALID: yes is not accepted. Use TRUE or FALSE. Letter case does not matter but yes/no and 1/0 are rejected.
+Missing Boolean,Internal,System B,,HTTPS,,INVALID: Every dependency needs an explicit TRUE or FALSE propagation value.
+Node With Target Type,Internal,,External,,,INVALID: A target type without a target name is not allowed. Clear the target type for a standalone system or supply the intended target name and dependency fields.
+Node With Protocol,Internal,,,HTTPS,,INVALID: A standalone system must have a blank protocol. Clear it or supply a target name and propagation value.
+Node With Propagation,Internal,,,,FALSE,INVALID: A standalone system must have blank propagate even when the value is FALSE. Clear it or supply a target name and protocol.
+System A,Internal,System B,,HTTPS,FALSE,INVALID: Duplicates the A -> B pair above. Different protocol or propagation values do not make a separate relationship. Keep one row per directed pair. To update an existing edge use one row in a later import.
+System A,External,,,,,INVALID: A is already declared Internal above. Reusing its name with External conflicts with its type. CSV import is not a type-change workflow.
+System E,Internal,,,,,INVALID: Duplicates the standalone E row above. Repeated standalone rows for the same normalized name are rejected. A standalone row plus dependency rows for that source is allowed.

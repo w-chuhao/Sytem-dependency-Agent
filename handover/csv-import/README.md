@@ -11,16 +11,28 @@ complicated than this please feel free to add more
 ## Try the sample
 
 Use [sample-dependencies.csv](sample-dependencies.csv). It contains fictional
-systems and can be previewed against an empty graph without first creating nodes.
+systems with an `explanation` column beside each row. The first four data rows
+are valid against an empty graph without first creating nodes. After two blank
+rows, a labeled section contains deliberately invalid examples and corrections.
+
+**The complete file is a teaching example and will fail validation.** Blank
+rows do not end an import. Delete the `BAD EXAMPLES BELOW` separator and every
+row below it before applying. Keeping the header and first four data rows is
+enough; the extra `explanation` column can remain because the importer ignores
+it. Notes in that column are for readers and are not stored as graph properties
+or retained in preview-generated editable CSV.
 
 1. Open the application's CSV import screen.
-2. Load the sample file, or paste its contents into the CSV content box.
+2. Load the complete file to explore validation, or load a copy containing only
+   the header and first four data rows for a successful import.
 3. Select **Preview import**. Review names, resolved targets, types and arrows.
-4. Correct any issues. Select **Apply edited rows** to submit preview edits, or
+   Compare any deliberate errors with the explanations in the original CSV.
+4. Remove the bad-example separator and all bad rows, then preview again.
+   Correct any remaining issues. Select **Apply edited rows** to submit preview edits, or
    **Apply import** to submit the CSV content box.
 5. Inspect the resulting graph after a successful apply.
 
-On an empty graph, the sample creates five systems and three relationships:
+On an empty graph, the four valid rows create five systems and three relationships:
 
 ```text
 System A --PostgreSQL, true--> System B
@@ -54,6 +66,9 @@ source_node_name,source_node_type,target_node_name,target_node_type,protocol,pro
 - Column order is flexible. Headers are lowercased, trimmed and have runs of
   punctuation or spaces converted to underscores; `Source Node Name` works.
 - Cells are trimmed. Completely empty rows are ignored.
+- Unrecognized columns such as `explanation` are ignored. A row containing only
+  an explanation is still a nonempty row and fails required-field validation;
+  CSV has no supported comment-row or end-of-import marker.
 - Quote values containing commas, quotes or line breaks using standard CSV
   quoting; double embedded quotes inside quoted values.
 - Type and boolean text is case-insensitive. `INTERNAL` and `TRUE` work;
@@ -248,6 +263,21 @@ failure. A header-only file has zero data rows and produces no writes.
 | Missing or invalid propagate | Supply `true` or `false`. |
 | Target fields on a node-only row | Clear target type, protocol and propagate, or supply the intended target name. |
 | Duplicate dependency row | Keep one row for each directed pair, choosing the intended protocol and propagation value. |
+| Duplicate standalone row | Keep one node-only row per normalized source name. A node-only row and dependency rows for that source may coexist. |
+
+### Bad examples in the sample CSV
+
+Each row in the bottom section explains its own error and correction. The cases
+cover a missing source name, invalid source and target types, an unknown target
+without a type, a missing protocol, invalid or missing propagation, each forbidden
+field on a node-only row, a duplicate directed pair, a conflicting source type,
+and a duplicate standalone row. The duplicate and conflict examples refer to
+the valid rows at the top; preview them together to reproduce those errors.
+
+The unknown-target example assumes an empty graph. Against existing data, name
+resolution may find a match; always inspect the resolved target in preview.
+The separator itself contains only an explanation, so it also fails required-field
+validation if retained. No valid rows are written while any of these errors remain.
 
 ## API and legacy compatibility
 
