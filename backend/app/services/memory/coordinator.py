@@ -1,6 +1,8 @@
 """Service-layer logic for graph chat memory coordination."""
 
 from typing import Any
+from ..ai_context import current_diagnostics
+from .long_term.admission import MemoryAdmissionService, retrieved_document_ids
 
 from .ingestion import IngestionPipelineService
 from .long_term import LongTermMemoryService, LongTermMemoryWriteGuard
@@ -19,6 +21,7 @@ class GraphChatMemoryCoordinator:
         memory_builder: ShortTermMemoryBuilder | None = None,
         memory_write_guard: MemoryWriteGuard | None = None,
         long_term_memory_write_guard: LongTermMemoryWriteGuard | None = None,
+        admission_service: MemoryAdmissionService | None = None,
     ):
         """Internal helper for initialize the instance."""
         self.session_service = session_service or PostgresSessionService()
@@ -30,6 +33,7 @@ class GraphChatMemoryCoordinator:
         self.memory_builder = memory_builder or ShortTermMemoryBuilder()
         self.memory_write_guard = memory_write_guard or MemoryWriteGuard()
         self.long_term_memory_write_guard = long_term_memory_write_guard or LongTermMemoryWriteGuard()
+        self.admission_service = admission_service or MemoryAdmissionService()
 
     def _default_history_normalizer(self) -> Any:
         """Load the graph-chat normalizer lazily to avoid package import cycles."""
@@ -100,7 +104,7 @@ class GraphChatMemoryCoordinator:
             return response
 
         session_id = memory_context["sessionId"]
-        self.session_service.append_event(
+        user_event = self.session_service.append_event(
             session_id,
             "user_message",
             role="user",
@@ -139,6 +143,24 @@ class GraphChatMemoryCoordinator:
             response.get("longTermMemoryProposals") or [],
             response,
         )
+        scope_id = str((memory_context.get("sessionState") or {}).get("scopeId") or "default-team")
+        candidate_fingerprints = set()
+        for result in long_term_write_results:
+            if not result.get("accepted"):
+                continue
+            try:
+                admitted = self.admission_service.prepare(result["proposal"], scope_id=scope_id,
+                    question=question, event_id=str((user_event or {}).get("id") or ""), session_id=session_id,
+                    available_chunk_ids=retrieved_document_ids(response))
+                repository = self.long_term_memory_service.repository
+                fingerprint = admitted["details"]["admission"]["fingerprint"]
+                if fingerprint in candidate_fingerprints or repository.candidate_exists(scope_id, fingerprint):
+                    raise ValueError("This exact learning candidate already exists.")
+                candidate_fingerprints.add(fingerprint)
+                result["proposal"] = admitted
+            except ValueError as error:
+                result.update(accepted=False, reason=str(error))
+                result.pop("proposal", None)
         validated_long_term_proposals = [
             result["proposal"]
             for result in long_term_write_results
@@ -148,6 +170,8 @@ class GraphChatMemoryCoordinator:
             memory_context["userId"],
             validated_long_term_proposals,
             source_session_id=session_id,
+            scope_id=scope_id,
+            source_event_ids=[str(user_event["id"])] if user_event and user_event.get("id") else [],
         )
         self._attach_queued_long_term_jobs(long_term_write_results, queued_long_term_memory_jobs)
         if response.get("longTermMemoryProposals") or queued_long_term_memory_jobs:
@@ -218,7 +242,8 @@ class GraphChatMemoryCoordinator:
             "assistant_message",
             role="assistant",
             content=str(response_with_memory.get("answer") or response_with_memory.get("message") or ""),
-            payload={"response": self._build_display_response(response_with_memory)},
+            payload={"response": self._build_display_response(response_with_memory),
+                     "contextDiagnostics": current_diagnostics()},
         )
         self._log_tool(
             "appendSessionEvent",

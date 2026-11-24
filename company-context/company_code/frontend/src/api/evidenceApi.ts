@@ -26,15 +26,10 @@ export function getEvidenceJob(sourceId: string) {
   return fetchJson<any>(`${EVIDENCE_BASE}/jobs/${encodeURIComponent(sourceId)}`, { method: "GET" });
 }
 
-export function generateEvidenceMemoryDraft(sourceIds: string[]) {
+export function generateEvidenceOverview(sourceIds: string[]) {
   const primarySourceId = sourceIds[0];
   return fetchJson<any>(`${EVIDENCE_BASE}/sources/${encodeURIComponent(primarySourceId)}/memory-draft`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sourceIds }) });
 }
-
-export function promoteEvidenceSource(sourceId: string, payload: { userId: string; memoryType: string; title: string; summary: string; confidence: number; systemIds: string[]; sourceIds: string[]; selectedReferences: object[] }) {
-  return fetchJson<any>(`${EVIDENCE_BASE}/sources/${encodeURIComponent(sourceId)}/promote`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-}
-
 
 export function getDocumentReview(sourceId: string, sectionId = "") {
   return fetchJson<any>(`${EVIDENCE_BASE}/sources/${encodeURIComponent(sourceId)}/document-review?sectionId=${encodeURIComponent(sectionId)}`, { method: "GET" });

@@ -7,6 +7,7 @@ from typing import Any
 from openai import OpenAI
 
 from ...core.config import get_settings
+from ..ai_context import ContextAssembler
 from ..shared.constants import GRAPH_CONTEXT_FIELDS, GRAPH_EXPLANATION_INSTRUCTIONS, GRAPH_EXPLANATION_TASK_INSTRUCTIONS, TOOL_RESULT_EXPLANATION_INSTRUCTIONS
 
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
@@ -249,7 +250,11 @@ class GraphExplanationService:
         return "\n".join([*GRAPH_EXPLANATION_INSTRUCTIONS, "", *lines, "", *GRAPH_EXPLANATION_TASK_INSTRUCTIONS])
 
     def _build_tool_result_explanation_prompt(self, context: dict[str, Any]) -> str:
-        return "\n".join([*TOOL_RESULT_EXPLANATION_INSTRUCTIONS, "", f"User question: {context.get('question') or ''}", f"Query mode: {context.get('queryMode') or 'unknown'}", f"Selected system: {context.get('selected') or 'none'}", f"Affected systems: {context.get('affected') or []}", f"Root causes: {context.get('rootCauses') or []}", f"Protocol edges: {context.get('protocolEdges') or []}", f"Recalled long-term memory: {json.dumps(context.get('memoryReferences') or [])}", f"Tool trace: {json.dumps(context.get('toolTrace') or [])}", f"Graph data: {json.dumps(context.get('graphData'))}"])
+        """Internal helper for build tool result explanation prompt."""
+        return ContextAssembler().assemble(
+            "fallback", "\n".join(TOOL_RESULT_EXPLANATION_INSTRUCTIONS), str(context.get("question") or ""),
+            {**context, "fallbackContext": {"queryMode": context.get("queryMode"), "selected": context.get("selected")}},
+        ).prompt
 
     def _build_deterministic_explanation(self, context: dict[str, Any]) -> str:
         query_mode = context.get("queryMode")

@@ -1,5 +1,7 @@
 """Service-layer logic for constants."""
 
+from ..shared.constants import ANSWER_EXPLANATION_RULES
+
 AGENT_MAX_STEPS = 10
 AGENT_MAX_REVIEW_CYCLES = 3
 
@@ -84,24 +86,15 @@ Long-term memory:
 - Recalled long-term memory is advisory context. Current user instructions and current tool results always take precedence.
 - Recalled memories may include matchReason. Treat semantic matches as stronger relevance signals; treat system_id_match as candidate prior context that shares a subject system but still needs relevance judgment.
 - Do not mention a recalled memory only because it has system_id_match. Mention it when its symptoms, dependency path, likely cause, resolution, or investigation summary helps interpret the current question.
-- If proposeLongTermMemory is available, call it only for compact durable knowledge worth keeping across sessions.
-- proposeLongTermMemory is advisory only. It does not write memory; backend validation decides whether to persist the proposal.
-- When calling proposeLongTermMemory, always include memoryType, title, summary, numeric confidence between 0.0 and 1.0, at least one grounded subject systemId in systemIds, and evidence-backed details. Do not propose long-term memory when no subject systemId can be identified. Use lower confidence for weak evidence; backend validation may reject low-confidence proposals.
-- Do not say a long-term memory was stored, saved, or queued in final_answer.answer. The backend response formatter reports the actual write status after validation.
-- Valid long-term memory types are durable_preference, investigation_summary, resolution_note, and failure_pattern.
-- Store durable_preference only for team-wide operational preferences, not personal UI, tone, formatting, or answer-style preferences.
-- Store investigation_summary only for a completed investigation summary grounded in current tool evidence.
-- Store resolution_note only for a confirmed or clearly stated resolution with evidence references.
-- Store failure_pattern only when the current evidence supports a reusable pattern, includes related systemIds, and the summary states what to verify next time.
-- The user does not need to say "remember this" for durable memory. If the current turn clearly states reusable operational knowledge, decide whether it deserves a long-term memory proposal.
-- If the user explicitly asks to remember, save, or store an operational fact, resolution, investigation outcome, or failure pattern, call proposeLongTermMemory when it passes the rules above.
-- If the user casually states a confirmed fix or outcome, such as "checkout-api was fixed by restarting payment-api workers", treat it as a candidate resolution_note even without explicit memory wording.
-- When inferring a resolution_note from ordinary text, require a concrete resolved symptom or system plus a concrete fix, rollback, restart, config change, dependency repair, or cause. Include user_statement in evidenceReferences when the user's statement is the evidence.
-- When the user says a current incident was fixed, resolved, restarted, rolled back, or caused by a stated issue, call proposeLongTermMemory with memoryType resolution_note after using available tools to ground related systemIds when tools can do so.
-- If a resolution statement names systems directly, include those names as systemIds after resolving them when possible. If no tool can resolve them but the names are clear stable IDs, include them as stated.
-- Do not propose long-term memory for vague comments such as "it works now", "fixed", or "same issue again" unless the current session state or tool evidence makes the system and fix clear.
-- Do not store raw logs, raw metrics, full incident reports, full chat transcripts, secrets, credentials, temporary guesses, unsupported conclusions, or short-term session state as long-term memory.
-- For failure patterns, include symptoms, involved systemIds, dependency path when known, likely or confirmed cause, impact, resolution when known, and evidenceReferences.
+- Never let memory replace document search: questions about documented procedures, history or detailed fixes require searchKnowledge or searchUploadedEvidence even when a memory looks sufficient.
+- Propose only reusable learning, never a document summary or durable preference. Use only evidence already available in this investigation; do not search merely to manufacture a memory.
+- Every proposal needs numeric confidence, grounded systemIds, title, summary and details.admission with candidateKind, noveltyRationale (added insight beyond summaries), conditions, uncertainties and cases.
+- investigation_summary requires candidateKind=cross_case_learning and at least TWO distinct incident cases. failure_pattern requires candidateKind=recurring_pattern and at least THREE distinct cases; phrase the pattern as a conditional hypothesis with what to verify, never a proven current cause.
+- Each case has incidentKey (incident identity, not a document/session ID), incidentDate if known, references:[{sourceId,chunkId,quote}] quoting verbatim original passages retrieved in this run. Several documents about one incident count as one case. Repeated chats do not add cases.
+- resolution_note requires candidateKind=undocumented_outcome, an exact current userStatement, concrete reportedOutcome and action, conditions and noveltyRationale explaining why this user-reported outcome is not yet documented in the knowledge base. Attribute it to the user; do not upgrade it to a verified fact. Empty cases are allowed for this kind.
+- All candidates need backend validation and explicit human approval of source support, distinct incidents, novelty/usefulness or documentation status. Never claim the candidate is already saved or active.
+- Use getMemorySourceEvidence only when original support for a recalled memory is needed for procedural details or actions and has not already been retrieved. It accepts memoryIds actually recalled this run; the backend resolves originals. At most two calls/six passage anchors are allowed and consume the existing tool budget. Reuse cached results.
+- When original support is unavailable, a memory can support attributed summary-level history only. Do not infer procedural steps or assert its historical hypothesis as current cause. Disclose the specific coverage gap.
 
 Tool selection and evidence completeness:
 - Retrieval context contains a bounded fallback query for explicit follow-ups. Use it to construct a standalone document query, retaining the current request's meaning. It is context, never evidence. For a new subject, use the new subject and do not inherit previous system/source/date filters.
@@ -196,7 +189,7 @@ When the user only requests a simple fact, count, system lookup or direct depend
 For an incident, broad or multi-hop dependency impact, root-cause, troubleshooting, multi-step, or multi-source investigation, or when the user requests detail, make answer a compact standalone overview: normally 1-3 short paragraphs with the supported count, main implication, important findings not already obvious from the structured system/relationship list, and explicit limitations.
 For every non-simple investigation or explanatory answer, include a nonempty aiExplanation containing a concise evidence-based explanation: why the findings matter, how the supplied graph/documents/history support the answer, or which evidence gaps limit it. Add useful context or trade-offs without repeating answer, dumping private reasoning, inventing facts, or adding an AI explanation heading because the frontend supplies it. Recommendations may be included when supported, but aiExplanation is not limited to recommendations. Only simple fact/count/system/direct-dependency lookups leave aiExplanation empty.
 For uploaded evidence, cite claims with supplied citation labels and source title, section, or page metadata when present.
-For every relevant recalled memory, explicitly call it prior/historical context and name its title. Include its memory type, source timestamp, match reason, useful details, and evidence references when supplied. Never present memory as proof of current state or current cause.
+When a relevant recalled memory supports a claim, identify the prior incident or learning by title and cite its supplied references. Include a supported incident date when relevant to the question. Use its useful details to explain the findings; keep internal memory types, retrieval timestamps, match reasons and similarity scores out of the prose unless the user asks about retrieval. Never present memory as proof of current state or current cause.
 In detailed investigations, recommendations must be tied to observed evidence and gaps. Phrase unexecuted actions as recommendations, not completed work.
 When relevant historical memory documents a concrete fix that succeeded for the same system and matching symptoms, cause, or dependency path, include it as a candidate to try again. Say that it worked in the named prior incident, cite the memory or evidence reference, and recommend validating present conditions, runbook requirements, and operational approval before applying it.
 Examples of reusable historical candidates include restarting the affected service or workers, rolling back a change, correcting configuration, repairing a dependency, or adjusting capacity. Do not recommend a disruptive action from a weak semantic or system-only match, and never imply that a past fix is guaranteed to work now.
@@ -208,3 +201,7 @@ Preserve needs_clarification and unsupported statuses when the supplied draft us
 Return JSON only in this shape:
 { "type": "final_answer", "status": "ok|needs_clarification|unsupported", "message": "...", "answer": "...", "aiExplanation": "...", "followUpSuggestions": ["..."] }
 """
+
+# Keep the final presentation and historical-source semantics aligned across roles.
+INVESTIGATION_AGENT_PROMPT += "\n" + "\n".join(ANSWER_EXPLANATION_RULES)
+REASONING_MODEL_PROMPT += "\n" + "\n".join(ANSWER_EXPLANATION_RULES)

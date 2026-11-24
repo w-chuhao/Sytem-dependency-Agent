@@ -1,11 +1,11 @@
 """Service-layer logic for the LangGraph graph chat workflow."""
 
-import json
 import re
 import time
 from typing import Any
 
 from ...ai_model import AIAgentClient, AITextClient
+from ...ai_context import ContextAssembler, capture_context_diagnostics
 from ...graph import GraphChatAnswerVerifier, GraphService, GraphToolResultSummarizer, SystemReferenceResolver
 from ..constants import AGENT_MAX_REVIEW_CYCLES, AGENT_MAX_STEPS, INVESTIGATION_AGENT_PROMPT, REASONING_MODEL_PROMPT
 from ..run_context import AgentRunContext, get_current_run_context, reset_current_run_context, set_current_run_context
@@ -67,6 +67,7 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
         self.graph = self._build_graph()
 
     # Runs one graph-chat request through the compiled LangGraph workflow.
+    @capture_context_diagnostics
     def run(
         self,
         question: str,
@@ -133,7 +134,8 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
                 "toolTrace": context.tool_trace,
                 "evidence": context.evidence,
                 "references": context.references,
-                "orchestrationTrace": [{"stage": "pipeline", "status": "error", "reason": message}],
+                "orchestrationTrace": [{"stage": "pipeline", "status": "error", "reason": message,
+                                        "errorType": getattr(error, "code", type(error).__name__)}],
                 "finalAnswer": {
                     "type": "final_answer",
                     "status": "unsupported",
@@ -285,70 +287,31 @@ class LangGraphInvestigationAgentRunner(LangGraphWorkflowNodeMixin, LangGraphWor
 
     # Builds the model prompt from current workflow state, tools, evidence, and history.
     def _build_step_prompt(self, state: AgentState) -> str:
-        """Internal helper for build step prompt."""
-        return "\n".join(
-            [
-                INVESTIGATION_AGENT_PROMPT.strip(),
-                "",
-                f"Workflow intent: {state.get('intent') or 'graph_query'}",
-                f"Current plan: {json.dumps(state.get('plan') or [])}",
-                f"Evidence gathered: {json.dumps(state.get('evidence') or [])}",
-                f"References gathered: {json.dumps(state.get('references') or [])}",
-                f"Session state: {json.dumps(state.get('sessionState') or {})}",
-                f"Incident frame: {json.dumps(state.get('incidentFrame') or {})}",
-                f"Max remaining tool steps: {max(0, int(state.get('maxSteps') or 0) - int(state.get('stepCount') or 0))}",
-                f"Available tools: {json.dumps(state.get('availableTools') or [])}",
-                f"Executed tool trace: {json.dumps(state.get('toolTrace') or [])}",
-                f"Verifier evidence requests: {json.dumps(state.get('evidenceRequest') or [])}",
-                f"Retrieval context (query hints, not evidence): {json.dumps(state.get('retrievalContext') or {})}",
-                f"Evidence sufficiency: {json.dumps(state.get('evidenceSufficiency') or {})}",
-                f"Recent conversation: {self._serialize_history(state.get('history') or [])}",
-                f"Current user question: {state.get('question') or ''}",
-            ]
-        )
+        """Reassemble on every tool-selection call, including new tool evidence."""
+        context = get_current_run_context()
+        return ContextAssembler().assemble(
+            "agent", INVESTIGATION_AGENT_PROMPT.strip(), str(state.get("question") or ""),
+            {**state, "memoryReferences": context.long_term_memory_references if context else [],
+             "graphData": self._response_data(context) if context else None},
+            required={"availableTools": state.get("availableTools") or [],
+                      "evidenceRequest": state.get("evidenceRequest") or [],
+                      "evidenceSufficiency": state.get("evidenceSufficiency") or {},
+                      "remainingToolSteps": max(0, int(state.get("maxSteps") or 0) - int(state.get("stepCount") or 0))},
+        ).prompt
 
     def _build_reasoning_prompt(self, state: AgentState) -> str:
         """Build a tool-free prompt for the final answer reasoning model."""
+        return self._assemble_reasoning_context(state).prompt
+
+    def _assemble_reasoning_context(self, state: AgentState):
+        """Keep the exact writer manifest with the state update for this pass."""
         context = get_current_run_context()
-        successful_evidence = [
-            item
-            for item in (state.get("evidence") or [])
-            if isinstance(item, dict) and item.get("status") == "ok"
-        ]
-        return "\n".join(
-            [
-                REASONING_MODEL_PROMPT.strip(),
-                "",
-                f"Current user question: {state.get('question') or ''}",
-                f"Recent conversation: {self._serialize_history(state.get('history') or [])}",
-                f"AI agent draft: {json.dumps(state.get('answerDraft') or {})}",
-                f"Evidence sufficiency (explicitly disclose missing parts; do not invent answers): {json.dumps(state.get('evidenceSufficiency') or {})}",
-                f"Successful evidence: {json.dumps(successful_evidence)}",
-                f"References: {json.dumps(state.get('references') or [])}",
-                f"Current authoritative graph/tool data: {json.dumps(self._response_data(context) if context else None)}",
-                f"Full recalled long-term memory (historical only): {json.dumps(context.long_term_memory_references if context else [])}",
-                f"Executed tool trace (audit context; failed entries are not evidence): {json.dumps(state.get('toolTrace') or [])}",
-            ]
+        return ContextAssembler().assemble(
+            "writer", REASONING_MODEL_PROMPT.strip(), str(state.get("question") or ""),
+            {**state, "graphData": self._response_data(context) if context else None,
+             "memoryReferences": context.long_term_memory_references if context else []},
+            required={"evidenceSufficiency": state.get("evidenceSufficiency") or {}},
         )
-
-    # Keeps recent chat history compact before placing it in the model prompt.
-    def _serialize_history(self, history: list[dict[str, Any]]) -> str:
-        """Internal helper for serialize history."""
-        if not history:
-            return "[]"
-        return json.dumps(
-            [
-                {
-                    "role": turn.get("role"),
-                    "message": turn.get("message"),
-                    "answer": turn.get("answer"),
-                    "intent": turn.get("intent"),
-                    "params": turn.get("params"),
-                }
-                for turn in history
-            ]
-        )
-
     # Converts LangGraph final state into the typed answer object used by the API response.
     def _extract_final_answer(self, result: Any) -> AgentFinalAnswer:
         """Internal helper for extract final answer."""

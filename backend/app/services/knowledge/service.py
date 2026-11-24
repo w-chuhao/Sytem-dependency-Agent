@@ -11,6 +11,7 @@ from ...repositories.long_term_memory_repository import LongTermMemoryRepository
 from ...repositories.evidence_repository import EvidenceRepository
 from ..ai_model import AIEmbeddingClient
 from ..evidence import EvidenceService
+from ..memory.long_term.admission import eligible
 from ..memory.long_term.metadata import map_memory_row
 from ..memory.long_term.search_projection import OpenSearchMemoryIndex
 
@@ -41,10 +42,27 @@ class KnowledgeSearchService:
         limit = max(1, min(20, int(limit)))
         system_ids = [str(item).strip() for item in (system_ids or []) if str(item).strip()]
         diagnostics: dict[str, Any] = {"documentBackend": "opensearch", "memoryBackend": "opensearch"}
-        documents, diagnostics["documentBackend"] = self.evidence_service.search_with_backend(
-            query=query, scope_id=scope_id, system_ids=system_ids, limit=limit)
-        memories = self._search_memories(query, scope_id, system_ids, limit, diagnostics)
-        self._check_memory_references(memories, scope_id)
+        try:
+            documents, diagnostics["documentBackend"] = self.evidence_service.search_with_backend(
+                query=query, scope_id=scope_id, system_ids=system_ids, limit=limit)
+            diagnostics["documentStatus"] = "success" if documents else "empty"
+        except Exception:
+            logger.exception("Document retrieval failed during shared knowledge search")
+            documents = []
+            diagnostics["documentStatus"] = "failed"
+        try:
+            memories = self._search_memories(query, scope_id, system_ids, min(2, max(0, limit - 1)), diagnostics)
+            diagnostics["memoryStatus"] = "success" if memories else "empty"
+        except Exception:
+            logger.exception("Memory retrieval failed during shared knowledge search")
+            memories = []
+            diagnostics["memoryStatus"] = "failed"
+        try:
+            self._check_memory_references(memories, scope_id)
+        except Exception:
+            logger.exception("Memory citation validation failed; retaining independent document results")
+            memories = []
+            diagnostics["memoryStatus"] = "failed_source_validation"
         merged = []
         for rank, item in enumerate(documents, 1):
             merged.append({**item, "type": "evidence_chunk", "rankScore": 1 / (60 + rank)})
@@ -57,6 +75,8 @@ class KnowledgeSearchService:
 
     def _search_memories(self, query: str, scope_id: str, system_ids: list[str],
                          limit: int, diagnostics: dict[str, Any]) -> list[dict[str, Any]]:
+        if limit < 1:
+            return []
         if self.settings.opensearch_url and self.settings.evidence_search_backend != "postgres":
             try:
                 embedding = self.embedding_client.embed_text(query, "knowledge memory retrieval query")
@@ -72,7 +92,7 @@ class KnowledgeSearchService:
                 seen_memories = set()
                 for item in candidates:
                     row = by_id.get(item["id"])
-                    if not row or row["id"] in seen_memories:
+                    if not row or not eligible(row) or row["id"] in seen_memories:
                         continue
                     results.append(self._memory_result(row))
                     seen_memories.add(row["id"])
@@ -86,7 +106,7 @@ class KnowledgeSearchService:
         embedding = self.embedding_client.embed_text(query, "knowledge memory fallback query")
         rows = self.memory_repository.search_memories(scope_id, embedding, system_ids=system_ids,
                                                        limit=limit)
-        return [{**map_memory_row(row), "text": row.get("summary") or ""} for row in rows]
+        return [{**map_memory_row(row), "text": row.get("summary") or ""} for row in rows if eligible(row)][:limit]
 
     @staticmethod
     def _memory_result(row: dict[str, Any]) -> dict[str, Any]:

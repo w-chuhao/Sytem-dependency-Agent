@@ -8,6 +8,32 @@ Evolve the dependency viewer into an observability and dependency intelligence p
 
 This roadmap summarizes the existing architectural direction. The delivery order below is a practical sequence for the incoming owner; dates and company resource commitments are not established.
 
+## Production prerequisite: authentication and authorization
+
+Before wider multi-user or production use, the incoming team must establish
+trusted user identity and server-enforced access control. Current browser-supplied
+`userId` and `scopeId` values support attribution and continuity; they are not
+proof of identity, membership or permission. Existing scope checks must remain,
+but do not replace authentication or authorization.
+
+The team must select a company-approved identity integration, derive user/team
+context on the backend, and define least-privilege viewer, contributor, reviewer
+and administrator responsibilities. The exact roles and identity provider remain
+design decisions for the incoming owner.
+
+Apply permissions consistently to documents and cited passages, search results,
+sessions, memories, approval/rejection, uploads, CSV apply and other controlled
+writes. AI tools and background jobs must enforce the same access policy as API
+requests; a model choice or client-provided identifier must not grant access.
+Keep secrets out of model context and audit important access-control and review
+actions without recording sensitive document text or credentials.
+
+**Done when:** approved identity integration is working; restricted requests
+reject unauthenticated or unauthorized actors; user/team scope cannot be spoofed;
+review actions require the designated permission; and tests cover direct API,
+AI-tool, cross-user and cross-team access. Implementation ownership, role mapping,
+session/token lifecycle and audit retention must be documented before rollout.
+
 ## Phase 1: extend retrieval quality and evaluation
 
 Build on hybrid retrieval, reviewed representations, stored-source refresh,

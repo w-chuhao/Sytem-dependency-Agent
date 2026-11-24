@@ -62,16 +62,18 @@ sources, memories, review, jobs, and audit; OpenSearch indexes are rebuildable.
 | [Testing and search evaluation](quality/testing-and-search-evaluation.md) | Functional checks and retrieval metrics |
 | [Document retrieval evaluator](quality/document-retrieval-evaluator.md) | Case preparation, comprehensive/compact reports, search/context flow, metrics and troubleshooting |
 | [Planned platform features](roadmap/future-platform.md) | Next capabilities and completion criteria |
+| [Authentication and authorization](roadmap/future-platform.md#production-prerequisite-authentication-and-authorization) | Future trusted identity, backend permissions, role ownership and access tests |
 | [Project terms and documentation links](reference/glossary-and-source-map.md) | Terminology and focused references |
 
 ## What to build next
 
-1. Extend evaluation with semantic fact coverage, citation checks, and full chat workflows.
-2. Add bounded integrations for live metrics, logs, events, and traces.
-3. Discover Kubernetes resources deterministically and link them to stable system IDs.
-4. Detect abnormalities and create evidence-backed incident candidates.
-5. Coordinate investigations through a bounded LangGraph supervisor.
-6. Add timelines, incident views, controlled notifications, and reviewed remediation proposals.
+1. Establish authentication and backend authorization before wider multi-user or production use.
+2. Extend evaluation with semantic fact coverage, citation checks, and full chat workflows.
+3. Add bounded integrations for live metrics, logs, events, and traces.
+4. Discover Kubernetes resources deterministically and link them to stable system IDs.
+5. Detect abnormalities and create evidence-backed incident candidates.
+6. Coordinate investigations through a bounded LangGraph supervisor.
+7. Add timelines, incident views, controlled notifications, and reviewed remediation proposals.
 
 The [future plan](roadmap/future-platform.md) explains the delivery sequence.
 Use the [project README](../README.md) for local startup and the

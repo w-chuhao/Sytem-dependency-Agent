@@ -35,7 +35,6 @@ class ProposeSessionMemoryUpdateArgs(BaseModel):
 class ProposeLongTermMemoryArgs(BaseModel):
     """Encapsulates propose long term memory args behavior."""
     memoryType: Literal[
-        "durable_preference",
         "investigation_summary",
         "resolution_note",
         "failure_pattern",
@@ -64,7 +63,6 @@ class RecallLongTermMemoryArgs(BaseModel):
     query: str
     memoryType: Literal[
         "",
-        "durable_preference",
         "investigation_summary",
         "resolution_note",
         "failure_pattern",
@@ -75,4 +73,4 @@ class RecallLongTermMemoryArgs(BaseModel):
     resolutionLabels: list[str] = Field(default_factory=list)
     incidentClass: str = ""
     dependencyPathSystemIds: list[str] = Field(default_factory=list)
-    limit: int = Field(default=5, ge=1, le=10)
+    limit: int = Field(default=2, ge=1, le=2)

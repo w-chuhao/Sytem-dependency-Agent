@@ -85,13 +85,13 @@ export function listPendingReviewMemories(userId: string): Promise<LongTermMemor
 /**
  * Approves a reviewed long-term memory for future recall.
  */
-export function approvePendingMemory(userId: string, memoryId: string): Promise<LongTermMemory> {
+export function approvePendingMemory(userId: string, memoryId: string, confirmations: Record<string, boolean>): Promise<LongTermMemory> {
   return fetchJson<LongTermMemory>(`${AI_API_BASE}/memories/${memoryId}/approve`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json"
     },
-    body: JSON.stringify({ userId })
+    body: JSON.stringify({ userId, confirmations })
   });
 }
 
@@ -105,5 +105,13 @@ export function rejectPendingMemory(userId: string, memoryId: string): Promise<L
       "Content-Type": "application/json"
     },
     body: JSON.stringify({ userId })
+  });
+}
+
+/** Link a later active source and retire an undocumented outcome from recall. */
+export function supersedeDocumentedMemory(userId: string, memoryId: string, documentedSourceId: string): Promise<LongTermMemory> {
+  return fetchJson<LongTermMemory>(`${AI_API_BASE}/memories/${memoryId}/supersede`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ userId, documentedSourceId })
   });
 }

@@ -1,5 +1,12 @@
 # Company session history
 
+Latest explanation follow-up: [November 19 R43](current-session-2026-11-19.md#later-follow-up-answer-interpretation-and-historical-source-labeling-r43).
+Prompt/docs update on R42; 188 company tests passed, live model behavior unverified.
+
+Latest chat-context update: [November 19 bounded context assembly](current-session-2026-11-19.md).
+Company snapshot synchronized and verified with 185 offline tests; narrow R42
+transfer prepared. Sending, live comparison, rebuild and deployment unverified.
+
 Latest evaluator update: [November 17 clean report](current-session-2026-11-17.md#november-17-cleaner-evaluator-report).
 R41 prepared; both source trees tested, no live deployment.
 
@@ -310,3 +317,5 @@ The agent must compare the relevant files and dates rather than assuming either 
   ```
 
 Details, including when a full-stack build is appropriate, are in the environment chapter and raw notes.
+
+November 19 continuation: [reviewed learning and temporary overviews](current-session-2026-11-19.md#november-19-reviewed-learning-and-preview-only-overviews), including future auth ownership and offline validation.

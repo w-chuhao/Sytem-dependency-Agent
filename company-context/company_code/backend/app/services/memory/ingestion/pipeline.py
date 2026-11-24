@@ -18,6 +18,7 @@ from ..long_term import (
 )
 from ..long_term.metadata import metadata_embedding_lines, normalize_optional_metadata
 from .rag_evidence_verifier import RagEvidenceVerifier
+from ..long_term.admission import POLICY_VERSION, candidate_details
 
 
 PIPELINE_STAGES = [
@@ -86,6 +87,12 @@ class IngestionPipelineService:
         """Perform enqueue proposal."""
         normalized_user_id = self.memory_service._required_user_id(user_id)
         normalized_scope_id = self.memory_service._normalize_scope_id(scope_id)
+        if (proposal.get("details", {}).get("admission") or {}).get("version") != POLICY_VERSION:
+            raise ValueError("Long-term memory requires an admitted learning or attributed outcome; document promotion is retired.")
+        candidate_details(proposal)
+        # Approval can only be written by the review service, never by a queued proposal.
+        proposal = {**proposal, "details": {**proposal["details"], "admission": {
+            key: value for key, value in proposal["details"]["admission"].items() if key != "review"}}}
         job = self.repository.enqueue_job(
             {
                 "id": uuid4(),
@@ -176,7 +183,7 @@ class IngestionPipelineService:
         )
         memory_id = UUID(memory["memoryId"])
         warnings.extend(
-            self._link_promoted_evidence(
+            self._link_original_evidence(
                 memory_id,
                 job,
                 enriched["proposal"],
@@ -229,61 +236,17 @@ class IngestionPipelineService:
             "evaluation": evaluation,
         }
 
-    def _link_promoted_evidence(
-        self,
-        memory_id: UUID,
-        job: dict[str, Any],
-        proposal: dict[str, Any],
-        memory_embedding: list[float],
-    ) -> list[str]:
-        """Link a promoted memory to its most relevant chunks from the selected evidence sources.
-
-        Evidence selections are user-authoritative; this method only chooses the best
-        matching chunks inside those selected sources.  Linking is audit enrichment, so
-        a transient lookup failure must not discard an otherwise valid promotion.
-        """
-        try:
-            scope_id = str(job.get("scope_id") or DEFAULT_MEMORY_SCOPE_ID)
-            promotion = self.evidence_repository.promotion_for_memory_job(job["id"], scope_id)
-            promotion_id = promotion.get("id") if promotion else None
-            source_ids = self._evidence_source_ids(proposal.get("evidenceReferences"))
-            links = []
-            for source_id in source_ids:
-                for chunk in self.evidence_repository.top_chunks_for_memory_link(
-                    scope_id,
-                    source_id,
-                    memory_embedding,
-                ):
-                    # The schema's legacy key is citation-based.  Including the chunk ID
-                    # keeps separate chunks with an identical heading distinct.
-                    citation = str(chunk.get("citation_label") or "Evidence").strip()
-                    links.append(
-                        {
-                            "memory_id": memory_id,
-                            "source_id": source_id,
-                            "chunk_id": chunk["id"],
-                            "promotion_id": promotion_id,
-                            "citation_label": f"{citation} · evidence chunk {chunk['id']}",
-                        }
-                    )
+    def _link_original_evidence(self, memory_id, job, proposal, memory_embedding) -> list[str]:
+        """Store exact admitted references; never run similarity search to invent support."""
+        refs = proposal.get("evidenceReferences") or []
+        # The legacy unique key uses citation labels; distinguish passages sharing a heading.
+        links = [{"memory_id": memory_id, "source_id": UUID(ref["sourceId"]),
+                  "chunk_id": UUID(ref["chunkId"]), "promotion_id": None,
+                  "citation_label": f"{ref.get('citation') or 'Evidence'} | chunk {ref['chunkId']}"}
+                 for ref in refs if ref.get("type") == "evidence_chunk"]
+        if links:
             self.evidence_repository.insert_memory_evidence_links(links)
-            return []
-        except Exception:
-            return ["automatic_evidence_linking_failed"]
-
-    def _evidence_source_ids(self, references: Any) -> list[UUID]:
-        """Extract unique valid evidence-source IDs from untrusted proposal JSON."""
-        source_ids = []
-        for reference in references if isinstance(references, list) else []:
-            if not isinstance(reference, dict) or reference.get("type") != "evidence_source":
-                continue
-            try:
-                source_id = UUID(str(reference.get("sourceId") or ""))
-            except (TypeError, ValueError):
-                continue
-            if source_id not in source_ids:
-                source_ids.append(source_id)
-        return source_ids
+        return []
 
     def _build_source_text(self, proposal: dict[str, Any]) -> tuple[str, list[str]]:
         """Internal helper for build source text."""
@@ -496,9 +459,7 @@ class IngestionPipelineService:
 
     def _memory_status_for_evaluation(self, evaluation: dict[str, Any]) -> str:
         """Internal helper for memory status for evaluation."""
-        if evaluation.get("status") == "passed":
-            return "active"
-        if evaluation.get("status") == "warning":
+        if evaluation.get("status") in {"passed", "warning"}:
             return "pending_review"
         return "rejected"
 

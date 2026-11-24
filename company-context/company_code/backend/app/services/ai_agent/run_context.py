@@ -29,6 +29,23 @@ class AgentRunContext:
     memory_proposals: list[dict[str, Any]] = field(default_factory=list)
     long_term_memory_proposals: list[dict[str, Any]] = field(default_factory=list)
     long_term_memory_references: list[dict[str, Any]] = field(default_factory=list)
+    memory_source_calls: int = 0
+    memory_source_cache: dict[str, Any] = field(default_factory=dict)
+    memory_source_anchors: set[str] = field(default_factory=set)
+
+    def retain_memories(self, memories: list[dict]) -> list[dict]:
+        """Keep at most two unique learnings across all retrievals in one question."""
+        selected = []
+        for memory in memories:
+            existing = next((item for item in self.long_term_memory_references
+                             if (memory.get("memoryId") and item.get("memoryId") == memory["memoryId"])
+                             or item == memory), None)
+            if existing is None:
+                if len(self.long_term_memory_references) >= 2:
+                    continue
+                self.long_term_memory_references.append(memory)
+            selected.append(existing if existing is not None else memory)
+        return selected
 
 
 _CURRENT_RUN_CONTEXT: ContextVar[AgentRunContext | None] = ContextVar(

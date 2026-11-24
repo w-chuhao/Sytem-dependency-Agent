@@ -264,12 +264,15 @@ class IngestionPipelineRepository:
     ) -> list[dict[str, Any]]:
         """Perform search chunks."""
         statuses = memory_statuses or ["active"]
+        reviewed_filter = "memory.details -> 'admission' -> 'review' ->> 'version' = 'reviewed-learning-v1' AND memory.details -> 'admission' -> 'review' ->> 'approved' = 'true'"
         filters = [
             "memory.scope_id = %(scope_id)s",
             "chunk.embedding IS NOT NULL",
             "memory.status = ANY(%(memory_statuses)s::text[])",
             "(memory.expires_at IS NULL OR memory.expires_at > now())",
         ]
+        if memory_statuses is None:
+            filters.append(reviewed_filter)
         params: dict[str, Any] = {
             "scope_id": scope_id,
             "query_embedding": self._vector(query_embedding),

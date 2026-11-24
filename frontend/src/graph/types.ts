@@ -115,6 +115,14 @@ export type LongTermMemory = {
   memoryType?: string;
   title?: string;
   summary?: string;
+  details?: { admission?: {
+    version?: string; candidateKind?: string; noveltyRationale?: string; conditions?: string;
+    uncertainties?: string; userStatement?: string; reportedOutcome?: string; action?: string;
+    sourceEventId?: string; sourceSessionId?: string;
+    review?: { approved?: boolean; reviewedBy?: string; reviewedAt?: string };
+    cases?: { incidentKey: string; incidentDate?: string; references: { quote?: string; citation?: string; sourceId?: string; chunkId?: string }[] }[];
+  } };
+  sourceVerification?: { status: string; reason?: string };
   status?: string;
   systemIds?: string[];
   confidence?: number;

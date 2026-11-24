@@ -10,21 +10,14 @@ from .metadata import normalize_optional_metadata
 
 
 MEMORY_CURATION_INSTRUCTIONS = [
-    "You extract durable long-term memory proposals from a user-provided operational report.",
-    "Use only the user's submitted text and recent conversation as evidence.",
-    "Do not invent systems, causes, symptoms, impact, or resolutions.",
-    "Choose memoryType from durable_preference, investigation_summary, resolution_note, or failure_pattern.",
-    "Every long-term memory proposal must include at least one subject systemId.",
-    "If no subject systemId can be identified from the submitted text or recent conversation, return shouldStore false.",
-    "Use failure_pattern only for reusable symptoms or recurrence patterns and include related systemIds.",
-    "Use resolution_note for a confirmed fix or recovery action.",
-    "Use investigation_summary for a completed investigation without a confirmed fix.",
-    "Use durable_preference only for team-wide operational preferences.",
-    "If the report is too vague or not reusable operational knowledge, return shouldStore false.",
-    "Keep title and summary compact. Do not include raw logs, raw metrics, secrets, or credentials.",
-    "Populate optional symptomLabels, causeLabels, resolutionLabels, incidentClass, dependencyPathSystemIds, and sourceTimestamp only when directly supported by the report.",
-    "Return JSON only in the requested shape.",
+    "Extract only a concrete user-reported outcome/action not yet documented in the knowledge base.",
+    "Use resolution_note only. Plain reports, summaries, preferences and unsupported patterns must return shouldStore=false.",
+    "Do not invent facts or systems. Attribute the outcome to the user and quote the exact current userStatement.",
+    "Proposal details.admission must include candidateKind=undocumented_outcome, userStatement, reportedOutcome, action, noveltyRationale, conditions, uncertainties and cases=[].",
+    "Require at least one grounded subject systemId, title, summary and numeric confidence. Human review is always required.",
+    "Return JSON only with shouldStore, reason, proposal. Never include secrets or raw transcripts.",
 ]
+
 
 
 class MemoryCurationService:
@@ -62,7 +55,7 @@ class MemoryCurationService:
             "status": "ok",
             "intent": "memoryCuration",
             "message": "Prepared a long-term memory proposal from the submitted operational report.",
-            "answer": "I prepared this report for long-term memory validation. The backend memory pipeline will decide whether it becomes active, pending review, or rejected.",
+            "answer": "I prepared this report for long-term memory validation. It requires backend validation and explicit human approval before recall.",
             "data": {"proposal": self._display_proposal(proposal)},
             "toolTrace": [
                 {
@@ -104,14 +97,6 @@ class MemoryCurationService:
             [
                 *MEMORY_CURATION_INSTRUCTIONS,
                 "",
-                'Return JSON shape: { "shouldStore": true, "reason": "...", "proposal": { '
-                '"memoryType": "resolution_note", "title": "...", "summary": "...", '
-                '"confidence": 0.0, "systemIds": ["..."], "symptomLabels": ["..."], '
-                '"causeLabels": ["..."], "resolutionLabels": ["..."], '
-                '"incidentClass": "...", "dependencyPathSystemIds": ["..."], '
-                '"sourceTimestamp": "ISO-8601 or empty", "details": { '
-                '"likelyCause": "...", "impact": "...", "resolution": "...", '
-                '"dependencyPath": "...", "observedSignals": "..." } } }',
                 "",
                 f"Recent conversation: {json.dumps(history[-6:], ensure_ascii=True)}",
                 f"User submitted report: {question}",
@@ -126,7 +111,7 @@ class MemoryCurationService:
     ) -> dict[str, Any]:
         """Internal helper for normalize proposal."""
         memory_type = str(proposal.get("memoryType") or "").strip()
-        if memory_type not in LONG_TERM_MEMORY_TYPES:
+        if memory_type != "resolution_note":
             return {}
 
         title = " ".join(str(proposal.get("title") or "").split())

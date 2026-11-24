@@ -1,5 +1,191 @@
 # Company transfer versions
 
+## Evidence R44 - reviewed learning and preview-only overviews - November 19, 2026
+
+<a id="company_evidence_reviewed_memory_r44_2026-11-19"></a>
+
+- Additive/non-cumulative runtime/frontend/docs overlay requiring R43 on R42 and
+  their recorded restored V5/R33/R36/R38, earlier evidence/agent/continuity and
+  compatible Docling baseline, or verified equivalent merged behavior. R38 includes
+  R37. Apply R36 first if withdrawn R34/V6 is installed; cancelled R35 is not needed.
+  R39-R41 evaluator changes remain independent. Earlier pending packages retained.
+- Removes document promotion (HTTP 410 plus service block), keeps explicit temporary
+  overviews including company multiple-source selection, adds admitted reusable
+  learning and explicit human review. Two distinct incidents for cross-case learning,
+  three for conditional patterns, or attributed undocumented user outcomes. No new
+  durable preferences/plain report summaries; no auto-activation after evaluation.
+- Legacy rows retained but excluded until re-curated. Shared and direct recall,
+  SQL/vector fallback, index rechecks/projection/reconciliation require current-policy
+  approval. Documents remain independent, with two approved memories per question;
+  memory failures retain document results. Scoped original support is conditional,
+  bounded to two calls/six anchors per run, with cache reuse and source outcomes
+  supplied to writer/verifier. No extra retrieval solely to manufacture learning.
+- Handover defines future authentication/authorization ownership and acceptance;
+  no runtime identity/permission system is introduced. Existing JSONB/details,
+  evidence links and statuses reused: no migration, new dependency or provider change.
+- Exact 36 destination paths (30 production plus six owning guides):
+  - `backend/app/api/evidence_routes.py`
+  - `backend/app/api/graph_ai_routes.py`
+  - `backend/app/repositories/evidence_repository.py`
+  - `backend/app/repositories/ingestion_pipeline_repository.py`
+  - `backend/app/repositories/long_term_memory_repository.py`
+  - `backend/app/services/ai_agent/constants.py`
+  - `backend/app/services/ai_agent/evidence_sufficiency.py`
+  - `backend/app/services/ai_agent/langgraph_workflow/nodes.py`
+  - `backend/app/services/ai_agent/run_context.py`
+  - `backend/app/services/ai_agent/tools/evidence_search.py`
+  - `backend/app/services/ai_agent/tools/knowledge_search.py`
+  - `backend/app/services/ai_agent/tools/long_term_memory.py`
+  - `backend/app/services/ai_agent/tools/memory_schemas.py`
+  - `backend/app/services/ai_agent/tools/tool_metadata.py`
+  - `backend/app/services/evidence/service.py`
+  - `backend/app/services/knowledge/service.py`
+  - `backend/app/services/memory/coordinator.py`
+  - `backend/app/services/memory/ingestion/pipeline.py`
+  - `backend/app/services/memory/long_term/admission.py`
+  - `backend/app/services/memory/long_term/curation.py`
+  - `backend/app/services/memory/long_term/retrieval/service.py`
+  - `backend/app/services/memory/long_term/service.py`
+  - `backend/app/services/memory/long_term/source_evidence.py`
+  - `backend/app/services/shared/constants.py`
+  - `docs/ai/conversational-retrieval.md`
+  - `docs/ai/current-graph-chat.md`
+  - `docs/ai/current-memory.md`
+  - `frontend/src/api/aiApi.ts`
+  - `frontend/src/api/evidenceApi.ts`
+  - `frontend/src/components/MemoryReviewWorkspace.tsx`
+  - `frontend/src/components/import/EvidenceImportPanel.tsx`
+  - `frontend/src/graph/types.ts`
+  - `frontend/src/hooks/useEvidenceImport.ts`
+  - `handover/ai/investigation-workflow.md`
+  - `handover/roadmap/future-platform.md`
+
+- [ZIP](company_evidence_reviewed_memory_r44_2026-11-19.zip), [individual files](company_evidence_reviewed_memory_r44_2026-11-19/),
+  [instructions](company_evidence_reviewed_memory_r44_2026-11-19/README.md). 37 members including local-only README;
+  126123 bytes; SHA-256 `dd206fcf7ce0df77f193afd3073e883dc2f265749f404a09cdab1bb2811b750e`. CRC/inventory and normalized
+  snapshot/staging/member equality verified. No tests, caches, JSON, private config,
+  secrets/data, manifests, copy lists or installer/helper included.
+- Snapshot tests retained locally: full backend **638 local passed/2 skipped** and
+  **732 company passed/9 skipped**; each frontend **26 tests**, typecheck/build passed.
+  Company frontend checked in an isolated local copy with installed local dependencies.
+  Existing notices: LangGraph deprecation and Vite bundle size. Offline contract,
+  provenance/bounds and lifecycle tests do not establish semantic novelty, improved
+  answers or live model compliance. No private production data/logs used.
+- Snapshot synchronized, preserving provider/JSON parser/semantic selector and
+  R42/R43 behavior. Reference HEAD `3281914fbbf67b26addc9bc09e274ca26d2b91e1`;
+  exact candidate uncommitted, no identifying commit/tag. Prepared; sending,
+  live comparison/copy, private registry/container builds, deployment and real-model
+  acceptance unverified. No live model/database call, migration or backfill ran.
+  Deploy individual files after local extraction/comparison; rebuild shared backend
+  and frontend, recreate backend/memory-worker/evidence-worker/frontend separately.
+  Optional existing memory-index reconciliation changes only the search projection.
+  Next evidence **R45**; handbook remains next **R12** (coupled notes ship in R44).
+
+## Evidence R43 - interpret answers and reconcile historical evidence - November 19, 2026
+
+<a id="company_evidence_answer_explanation_r43_2026-11-19"></a>
+
+- Narrow additive/non-cumulative follow-up requiring R42 and its restored V5/R33/
+  R36, R38 (incorporates R37), and earlier company prerequisites or verified
+  equivalent merged source. R39-R41 evaluator updates stay independent. No
+  earlier runtime files carried forward; R42 must already exist or be copied
+  first. Original R42 ZIP/staging retained unchanged. No withdrawn R34 or
+  cancelled R35 required. Earlier revision histories remain authoritative.
+- Shared explanation guidance across agent brief, writer, graph fallback and
+  verifier: interpret findings/consequences/history, preserve inline citations,
+  avoid retrieval inventories/internal metadata unless relevant to the request.
+  Incident-document history remains valid with zero dedicated memory records.
+  Distinguish unknown incident facts from absent history. Verifier checks both
+  prose fields and may correct an explanation while preserving a valid Overview.
+  Removes the contradictory recommendations-only fallback rule. Prompt guidance,
+  not deterministic semantic enforcement or a new claim-grounding validator.
+- Exact five destination paths:
+  - `backend/app/services/ai_agent/constants.py`
+  - `backend/app/services/shared/constants.py`
+  - `docs/ai/current-graph-chat.md`
+  - `docs/ai/conversational-retrieval.md`
+  - `handover/ai/investigation-workflow.md`
+- Snapshot runtime/docs plus new `backend/tests/test_answer_explanations.py`
+  synchronized. **176 local tests, 188 company tests passed**, using doubles.
+  Document-only and mixed-memory cases exercise source delivery, shared-role
+  guidance and explanation-only verifier corrections. Tests remain outside ZIP.
+  Syntax/provider, CRC/inventory and snapshot/staging/member equality checked.
+  No extra model call, schema, UI/API, config, provider, retrieval, ranking,
+  embedding or memory-write change. No private logs or live service calls used.
+- [ZIP](company_evidence_answer_explanation_r43_2026-11-19.zip),
+  [individual files](company_evidence_answer_explanation_r43_2026-11-19/),
+  [instructions](company_evidence_answer_explanation_r43_2026-11-19/README.md).
+  Six members including local-only README; 30930 bytes; SHA-256
+  `ba0055c917312de6c0c677cda38fc9924c0155275b5ade9b0c438da5af4f146e`.
+  No tests, JSON, helpers, manifests, private configuration, credentials or data.
+- Source: targeted local delta merged into company candidate, preserving semantic
+  session instructions and provider/parser/retry behavior. Reference HEAD
+  `3281914fbbf67b26addc9bc09e274ca26d2b91e1`; exact candidate uncommitted,
+  no identifying commit/tag. Prepared; sending, live comparison/rebuild/deployment
+  and model compliance unverified. Copy individual files into Coder after local
+  extraction/comparison; rebuild shared backend and recreate all three consumers.
+  R42 and R43 files can be applied before one rebuild. Next evidence R44; handbook R12.
+
+## Evidence R42 - bounded chat context assembly - November 19, 2026
+
+<a id="company_evidence_context_assembly_r42_2026-11-19"></a>
+
+- Additive/non-cumulative runtime/docs overlay from the reconciled company
+  snapshot. Requires restored V5/R33 and R38 (incorporates R37), with Evidence
+  R5-R19, R22 (R20/R21), R23/R24, R29-R32, AI-agent R1-R6, chat-continuity R1/R3
+  and compatible Docling R9-R11, or verified equivalent merged behavior. Apply
+  R36 first if withdrawn R34/V6 is installed; cancelled R35 is not required.
+  Retain evaluator R25-R28; R39-R41 remain independent, neither required nor
+  repackaged. Earlier behavior is retained in the listed whole-file replacements;
+  missing prerequisite paths are not supplied by this narrow overlay.
+- Canonical context assembly enforces complete-prompt UTF-8 caps of 65536 agent,
+  98304 writer, 131072 verifier and 65536 fallback bytes. Preserves provenance,
+  historical labels and structured omission coverage; writer manifests prevent
+  verifier approval without supporting context. Content-free diagnostics are
+  logged and saved beside assistant display payloads, not replayed as history.
+  Optional settings have defaults. No extra model call, dependency, API/frontend,
+  schema, private env, model/output-budget, embedding, data or index change.
+- Exact nineteen destination paths (sixteen Python files and three guides):
+  - `backend/app/core/config.py`
+  - `backend/app/services/ai_context/__init__.py`
+  - `backend/app/services/ai_context/assembler.py`
+  - `backend/app/services/ai_context/diagnostics.py`
+  - `backend/app/services/ai_context/policy.py`
+  - `backend/app/services/ai_context/records.py`
+  - `backend/app/services/ai_context/rendering.py`
+  - `backend/app/services/ai_context/selection.py`
+  - `backend/app/services/ai_agent/langgraph_workflow/workflow.py`
+  - `backend/app/services/ai_agent/langgraph_workflow/nodes.py`
+  - `backend/app/services/ai_agent/workflow_state.py`
+  - `backend/app/services/ai_model/ai_clients.py`
+  - `backend/app/services/graph/graph_chat_support.py`
+  - `backend/app/services/graph_chat/chat_service/service.py`
+  - `backend/app/services/graph_chat/tool_explanations.py`
+  - `backend/app/services/memory/coordinator.py`
+  - `docs/ai/current-graph-chat.md`
+  - `docs/ai/current-memory.md`
+  - `handover/ai/investigation-workflow.md`
+- Snapshot production, four new/affected test files and owning docs are synced.
+  Company **185 focused tests passed**, including semantic follow-ups. Provider
+  classes/unrelated explanation methods and parser ASTs are unchanged; semantic
+  selector/prompt constants retained. Seven context modules match local source.
+  Active provider scan, syntax, exact ZIP inventory/CRC and LF-normalized
+  snapshot/staging/member equality passed. No live model/database/deployment calls.
+- [ZIP](company_evidence_context_assembly_r42_2026-11-19.zip),
+  [individual files](company_evidence_context_assembly_r42_2026-11-19/),
+  [instructions](company_evidence_context_assembly_r42_2026-11-19/README.md).
+  Twenty members including local-only README; 55773 bytes; SHA-256
+  `4c41325927b8abdeb2b7e73d7bc686531635d09d37ba9518d77de4945cf87a04`.
+  Tests, JSON files, helpers/manifests/checksums, secrets and data excluded.
+- Source: reconciled company candidate plus targeted local context-assembly delta.
+  Verified reference HEAD `3281914fbbf67b26addc9bc09e274ca26d2b91e1`;
+  exact candidate changes uncommitted, no identifying candidate commit/tag.
+  Prepared; sending/live source comparison/rebuild/deployment/token fit/quality
+  unverified. Older pending archives retained; no confirmed-sent ZIP displaced.
+  Unzip locally, compare/merge and copy individual files into remote Coder, then
+  rebuild the shared backend image and recreate backend, memory-worker and
+  evidence-worker separately. Next evidence R43; handbook remains next R12.
+
 ## Evidence R41 - clean retrieval reports and reviewed reference metrics - November 17, 2026
 
 - Additive/non-cumulative on R39 and R40 or verified equivalents, retaining their
@@ -1090,7 +1276,7 @@ handbook edits have not been sent merely because they exist in this workspace.
 
 | Family | Latest recorded candidate | Latest confirmed sent / date | Delivery status | Retained latest-sent ZIP |
 | --- | --- | --- | --- | --- |
-| Evidence/document retrieval | R41 clean evaluator report; R38 answer/UI retained | V5 user-reported moved over November 6; exact artifact/date unknown | R41 prepared; earlier pending deliveries retained; V6 withdrawn | `company_evidence_rag_clean_report_r41_2026-11-17.zip` (pending); R40 retained; earlier pending R38 retained |
+| Evidence/document retrieval | R44 reviewed learning on R43/R42; R41 evaluator retained | V5 user-reported moved over November 6; exact artifact/date unknown | R44/R43/R42 prepared; earlier pending deliveries retained; V6 withdrawn | `company_evidence_reviewed_memory_r44_2026-11-19.zip` plus pending R43/R42; earlier pending R41/R40/R38 retained |
 | Evaluator | R41 clean report | Unknown | R41 prepared; historical delivery unverified | `company_evidence_rag_clean_report_r41_2026-11-17.zip` (pending); R40 retained; prior R39 retained |
 | Chat continuity | R3 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
 | AI-agent orchestration | R6 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
@@ -1378,7 +1564,7 @@ Read the relevant family there before generating its next revision.
 
 | Family | Current candidate | Prerequisites / selection |
 | --- | --- | --- |
-| Evidence/document retrieval | R39 evaluator; R38 answer presentation on restored V5 | R39 requires R25-R28 plus R32 baseline. R38 retains V5/R33/R36 prerequisites; V6/R34 withdrawn. See individual revision records. |
+| Evidence/document retrieval | R44 reviewed learning on R43/R42 and restored V5/R38; R41 evaluator retained | R44 requires R43/R42 and its recorded V5/R33/R36/R38 baseline. R39-R41 evaluator updates remain independent; V6/R34 withdrawn. See individual revision records. |
 | Evaluator | R41 clean report | Additive on R39/R40 or verified equivalents; earlier helpers and application baseline remain required |
 | Chat continuity | R3 | R1 plus AI-agent R1–R6; R2 regex fallback superseded |
 | AI-agent orchestration | R6 | R1–R5 and evidence/Docling baseline |

@@ -1,5 +1,69 @@
 # Current company code reference
 
+## November 19: reviewed learning and preview-only overviews
+
+R44 removes document-to-memory promotion while retaining explicit temporary AI
+overviews and company multi-source selection. New reusable learning needs two
+independent incident cases, a conditional pattern needs three, or an undocumented
+outcome needs an attributed concrete user statement. Backend admission and explicit
+human source/novelty/case confirmations govern activation; passing evaluations stay
+pending_review. Legacy rows remain stored but excluded from ordinary recall/indexing
+until re-curated. Documents are searched independently, with at most two approved
+memories per question and bounded conditional original-source access. Existing JSONB
+and statuses are reused; no migration or provider/dependency change.
+
+Authentication/authorization remains future-team implementation, now specified in
+handover: company-approved identity, backend-derived user/team scope, permissions
+across APIs/tools/jobs, review ownership, audits and cross-team tests. Browser IDs
+still provide attribution, not trusted identity or permission.
+
+Verified offline: 638 local backend tests passed (2 skipped); 732 company backend
+tests passed (9 skipped); both frontend variants passed 26 tests, typecheck and
+production build. Company frontend used an isolated local copy with installed local
+dependencies. Live model semantics, private-registry/container parity and rollout
+remain unverified. No private production logs/data or live model/database calls used.
+[Transfer instructions](../transfers/company_evidence_reviewed_memory_r44_2026-11-19/README.md) list exact destinations and rebuild/acceptance steps.
+The company snapshot is synchronized, preserving provider clients and semantic
+session selection. Exact candidate uncommitted; no identifying commit/tag. Prepared,
+not confirmed sent, copied or deployed. Prior R42/R43 artifacts remain unchanged.
+
+## November 19: answer-explanation follow-up
+
+[Evidence R43](../transfers/company_evidence_answer_explanation_r43_2026-11-19/README.md)
+adds a shared content contract across the evidence brief, writer, graph-result
+fallback and final verifier. Explanations should interpret findings and their
+implications, with inline citations, instead of narrating retrieval. Historical
+incident documents remain historical evidence with an empty memory list; missing
+incident facts are distinguished from missing history. The verifier can correct
+the explanation while preserving a supported Overview. This is prompt guidance,
+not deterministic semantic enforcement or a new claim-level grounding layer.
+
+Company snapshot and three owning guides are synchronized. 188 company tests
+passed (176 local); document-only and mixed-memory synthetic cases verify source
+delivery and explanation-only correction. No live logs/model calls were used.
+R43 requires R42 and its recorded baseline; original R42 artifacts are retained
+unchanged. Two runtime files plus three guides are packaged; tests stay in the
+snapshot. Provider clients, selector, parser, schemas and configuration unchanged.
+Prepared, not confirmed sent or deployed; live output quality remains unverified.
+
+## November 19: bounded context assembly candidate
+
+[Evidence R42](../transfers/company_evidence_context_assembly_r42_2026-11-19/README.md)
+merges the local context-assembly delta into the company snapshot, preserving
+provider-neutral OpenAI-compatible clients, JSON extraction, semantic session
+selection, diagnostics and unavailable-response behavior. Sixteen runtime paths,
+three owning guides and snapshot-only tests are synchronized. Shared ai_context
+modules match local source; company-specific surrounding implementations remain
+intentionally different. Optional byte caps have defaults and do not change
+model assignments or output budgets. No schema/data/index operation is needed.
+
+185 focused company tests passed with doubles. AST comparisons preserve all
+provider classes/unrelated explanation methods and the JSON parser; selector and
+prompt constants are unchanged. Package integrity and source equality passed.
+Reference HEAD `3281914fbbf67b26addc9bc09e274ca26d2b91e1` is verified;
+the precise candidate is uncommitted, with no identifying commit/tag. Prepared
+only; no live access, source comparison, rebuild, sending or deployment evidence.
+
 ## November 17: cleaner evaluator report
 
 Local and company candidates now share a concise overall summary in full/compact

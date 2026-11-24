@@ -1,6 +1,7 @@
 """Tests for graph chat memory coordinator behavior."""
 
 from backend.app.services.memory import GraphChatMemoryCoordinator
+from types import SimpleNamespace
 
 
 class StubSessionService:
@@ -40,6 +41,7 @@ class StubSessionService:
         """Perform append event."""
         self.events.append(
             {
+                "id": "22222222-2222-2222-2222-222222222222",
                 "session_id": session_id,
                 "event_type": event_type,
                 "role": role,
@@ -60,6 +62,7 @@ class StubLongTermMemoryService:
     def __init__(self):
         """Internal helper for initialize the instance."""
         self.saved = []
+        self.repository = SimpleNamespace(candidate_exists=lambda *a: False)
 
     def save_many(self, user_id, proposals, source_session_id=None):
         """Perform save many."""
@@ -85,7 +88,7 @@ class StubIngestionPipelineService:
         """Internal helper for initialize the instance."""
         self.queued = []
 
-    def enqueue_many(self, user_id, proposals, source_session_id=None):
+    def enqueue_many(self, user_id, proposals, source_session_id=None, scope_id="default-team", source_event_ids=None):
         """Perform enqueue many."""
         self.queued.append((user_id, proposals, source_session_id))
         return [
@@ -269,7 +272,7 @@ def test_memory_coordinator_persists_validated_long_term_memory_proposal():
         long_term_memory_service=long_term_memory_service,
         ingestion_pipeline_service=pipeline_service,
     )
-    context = coordinator.prepare("local-user", "", "What caused the checkout timeout?")
+    context = coordinator.prepare("local-user", "", "PAY recovered after rollback")
     response = {
         "status": "ok",
         "intent": "graphToolAgent",
@@ -279,35 +282,35 @@ def test_memory_coordinator_persists_validated_long_term_memory_proposal():
             {
                 "tool": "proposeLongTermMemory",
                 "status": "ok",
-                "args": {"memoryType": "failure_pattern"},
+                "args": {"memoryType": "resolution_note"},
                 "result": {"status": "proposed"},
             }
         ],
         "longTermMemoryProposals": [
             {
-                "memoryType": "failure_pattern",
+                "memoryType": "resolution_note",
                 "title": "Checkout timeout after payment-api 504s",
                 "summary": "Checkout timeout incidents can follow payment-api 504 spikes.",
                 "confidence": 0.9,
                 "systemIds": ["checkout-api", "payment-api"],
-                "details": {"likelyCause": "payment-api degradation"},
+                "details": {"admission": {"candidateKind": "undocumented_outcome", "userStatement": "PAY recovered after rollback", "reportedOutcome": "PAY recovered", "action": "rollback", "noveltyRationale": "Not yet documented", "conditions": "User-reported outcome", "cases": []}},
             }
         ],
     }
 
-    result = coordinator.finalize(context, "What caused the checkout timeout?", response)
+    result = coordinator.finalize(context, "PAY recovered after rollback", response)
 
     queued = pipeline_service.queued[0]
     assert queued[0] == "local-user"
     assert queued[2] == "11111111-1111-1111-1111-111111111111"
-    assert queued[1][0]["memoryType"] == "failure_pattern"
+    assert queued[1][0]["memoryType"] == "resolution_note"
     assert result["memoryReferences"][-1]["type"] == "long_term_memory_job"
     assert result["memoryWriteResults"] == [
         {
             "type": "long_term_memory",
             "accepted": True,
             "reason": "",
-            "memoryType": "failure_pattern",
+            "memoryType": "resolution_note",
             "title": "Checkout timeout after payment-api 504s",
             "jobId": "job-1",
             "status": "queued",

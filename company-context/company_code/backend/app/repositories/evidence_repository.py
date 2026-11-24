@@ -259,6 +259,7 @@ class EvidenceRepository:
             return []
         return self._rows("""
             SELECT chunk.id, chunk.source_id, chunk.parent_id, chunk.chunk_text, chunk.citation_label, chunk.metadata,
+                   source.checksum AS source_checksum,
                    source.original_filename,
                    COALESCE(NULLIF(source.metadata->>'documentType', ''), category.slug) AS document_type,
                    COALESCE(NULLIF(source.metadata->>'lifecycleStatus', ''), source.status) AS lifecycle_status,
@@ -450,7 +451,7 @@ class EvidenceRepository:
         """, (memory_job_id, scope_id))
 
     def insert_memory_evidence_links(self, links: list[dict[str, Any]]) -> None:
-        """Persist exact evidence chunk provenance for a promoted memory."""
+        """Persist exact original passage provenance for reusable learning."""
         self._insert_many("""
             INSERT INTO long_term_memory_evidence_links
                 (memory_id, source_id, chunk_id, promotion_id, citation_label)

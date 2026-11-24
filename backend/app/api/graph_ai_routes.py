@@ -43,6 +43,8 @@ class MemoryReviewRequest(BaseModel):
     """User attribution for a memory review action."""
 
     userId: str = ""
+    confirmations: dict[str, bool] = Field(default_factory=dict)
+    documentedSourceId: str = ""
 
 
 @lru_cache
@@ -242,7 +244,7 @@ def approve_pending_memory(
         raise HTTPException(status_code=400, detail="userId is required.")
 
     try:
-        return service.approve_pending_memory(request.userId, memory_id)
+        return service.approve_pending_memory(request.userId, memory_id, confirmations=request.confirmations)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
@@ -260,5 +262,15 @@ def reject_pending_memory(
 
     try:
         return service.reject_pending_memory(request.userId, memory_id)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@router.post("/memories/{memory_id}/supersede")
+def supersede_documented_memory(memory_id: str, request: MemoryReviewRequest,
+                               service: LongTermMemoryService = Depends(get_long_term_memory_service)):
+    """Reviewer replaces an attributed outcome with its later knowledge-base source."""
+    try:
+        return service.supersede_documented_memory(request.userId, memory_id, request.documentedSourceId)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error

@@ -1,5 +1,21 @@
 # Company context
 
+Latest runtime handoff: [R44 reviewed reusable learning](transfers/company_evidence_reviewed_memory_r44_2026-11-19/README.md).
+Preview-only overviews, explicit human memory approval, independent document search
+and bounded original support; authentication/authorization ownership added to handover.
+Company source synchronized; 732 backend tests and frontend validation passed.
+Prepared; sending and deployment unverified. Requires R43/R42 and their baseline.
+
+Latest answer-explanation handoff: [R43 interpret the findings](transfers/company_evidence_answer_explanation_r43_2026-11-19/README.md).
+Small additive prompt/docs follow-up to R42: historical incident documents count
+as history, and AI explanation interprets the answer instead of listing sources.
+Snapshot synchronized; 188 company tests passed. Prepared; rollout unverified.
+
+Latest chat-context handoff: [R42 bounded context assembly](transfers/company_evidence_context_assembly_r42_2026-11-19/README.md).
+The company source snapshot is synchronized, preserving its semantic selector,
+JSON parser and provider clients. 185 focused offline tests passed. Prepared;
+sending, live copying and deployment remain unverified.
+
 Latest evaluator handoff: [R41 clean report](transfers/company_evidence_rag_clean_report_r41_2026-11-17/README.md).
 Narrow code/docs overlay; reviewed Recall/NDCG, concise full report, unchanged
 workspace output. Prepared; sending/deployment unverified.
@@ -17,7 +33,7 @@ by purpose; dated notes and packages do not establish what is deployed live.
 | `environment/` | Company host, containers, TLS, storage, providers and model configuration | [Environment guide](environment/README.md) |
 | `references/` | Snapshot provenance, retrieval/evaluation guidance and transfer dependencies | [Reference guide](references/README.md) |
 | `transfers/` | Version ledger and temporary delivery packages | [Transfer index](transfers/README.md) |
-| `company_code/` | V5 restored; evaluator v23/R39 candidate; live deployment unverified | [Snapshot status](company_code/README.md) |
+| `company_code/` | V5 with R44 reviewed learning on R42/R43; evaluator R41 candidate; live deployment unverified | [Snapshot status](company_code/README.md) |
 | `archive/` | Dated sessions, original evidence, earlier plans, legacy artifacts and cleanup records | [Archive guide](archive/README.md) |
 
 For setup and recovery commands, use the [handover handbook](../handover/README.md)

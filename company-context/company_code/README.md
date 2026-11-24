@@ -1,5 +1,70 @@
 # Company source reference — V5 restored; V6 is a suggestion
 
+## November 19: reviewed learning and preview-only overviews
+
+R44 removes document-to-memory promotion while retaining explicit temporary AI
+overviews and company multi-source selection. New reusable learning needs two
+independent incident cases, a conditional pattern needs three, or an undocumented
+outcome needs an attributed concrete user statement. Backend admission and explicit
+human source/novelty/case confirmations govern activation; passing evaluations stay
+pending_review. Legacy rows remain stored but excluded from ordinary recall/indexing
+until re-curated. Documents are searched independently, with at most two approved
+memories per question and bounded conditional original-source access. Existing JSONB
+and statuses are reused; no migration or provider/dependency change.
+
+Authentication/authorization remains future-team implementation, now specified in
+handover: company-approved identity, backend-derived user/team scope, permissions
+across APIs/tools/jobs, review ownership, audits and cross-team tests. Browser IDs
+still provide attribution, not trusted identity or permission.
+
+Verified offline: 638 local backend tests passed (2 skipped); 732 company backend
+tests passed (9 skipped); both frontend variants passed 26 tests, typecheck and
+production build. Company frontend used an isolated local copy with installed local
+dependencies. Live model semantics, private-registry/container parity and rollout
+remain unverified. No private production logs/data or live model/database calls used.
+[Transfer instructions](../transfers/company_evidence_reviewed_memory_r44_2026-11-19/README.md) list exact destinations and rebuild/acceptance steps.
+The company snapshot is synchronized, preserving provider clients and semantic
+session selection. Exact candidate uncommitted; no identifying commit/tag. Prepared,
+not confirmed sent, copied or deployed. Prior R42/R43 artifacts remain unchanged.
+
+## November 19: answer interpretation and historical-source labeling
+
+R43 aligns the tool-agent brief, writer, fallback explainer and verifier on a
+shared explanation contract. AI explanation interprets findings, consequences,
+supported historical comparisons and specific uncertainty; citations remain,
+while retrieval metadata stays out of ordinary prose. Incident-document history
+does not depend on a separate long-term-memory result. The verifier is instructed
+to reconcile both prose fields and preserve a correct Overview when revising an
+erroneous explanation. The fallback recommendations-only instruction is removed.
+
+Two runtime prompt files, three owning guides and the synthetic regression suite
+are synchronized. **188 company tests passed** (local: 176). Scripted tests check
+context delivery and correction plumbing, not live semantic compliance. Company
+session/provider behavior, R42 limits, models, retrieval and memory writes remain.
+[R43 transfer](../transfers/company_evidence_answer_explanation_r43_2026-11-19/README.md)
+is additive to R42, which remains unchanged. Prepared; sending, live conflicts,
+rebuild, deployment and model behavior remain unverified. No candidate commit/tag.
+
+## November 19: bounded chat context assembly
+
+The snapshot now includes the R42 context assembler and its agent, writer,
+verifier and fallback integrations: exact byte caps, canonical evidence,
+provenance/coverage markers, writer-to-verifier manifests and saved content-free
+diagnostics. Existing company semantic session selection, tolerant JSON parser,
+OpenAI-compatible provider classes, retries, model settings and unavailable
+responses are preserved. Optional caps have defaults; private configuration and
+data are unchanged. Owning docs, handbook and tests are synchronized.
+
+Company verification: **185 focused offline tests passed**. Provider/parser/
+selector preservation, syntax, source/staging/ZIP equality and archive integrity
+were checked. Tests remain here and are not packaged. The
+[R42 transfer](../transfers/company_evidence_context_assembly_r42_2026-11-19/README.md)
+is additive to the restored V5/R38 company baseline, not a full checkout.
+Reference repository HEAD: `3281914fbbf67b26addc9bc09e274ca26d2b91e1`;
+exact candidate is uncommitted and has no identifying commit/tag. Prepared only:
+sending, live conflicts, rebuild, deployment, gateway token fit and answer
+quality remain unverified. Evaluator R39-R41 and unrelated candidate work remain.
+
 ## November 17: cleaner evaluator report
 
 Local and company candidates now share a concise overall summary in full/compact

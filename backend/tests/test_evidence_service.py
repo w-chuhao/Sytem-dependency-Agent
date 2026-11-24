@@ -157,9 +157,9 @@ def test_memory_draft_is_generated_but_not_promoted(tmp_path):
         def generate_text(self, prompt, purpose):
             self.prompts.append(prompt)
             assert "Payment Gateway timed out" in prompt
-            if purpose == "evidence memory draft notes":
+            if purpose == "evidence overview notes":
                 return '{"notes":["Payment Gateway timed out.","Order Application orders were pending.","The source identifies a payment timeout.","The source identifies pending orders.","No resolution is stated in the source."]}'
-            assert purpose == "evidence memory draft synthesis"
+            assert purpose == "evidence overview synthesis"
             return '{"memoryType":"investigation_summary","title":"Payment Gateway timeout","summary":"Payment Gateway timeouts left Order Application orders pending.","confidence":0.92}'
 
     service = EvidenceService.__new__(EvidenceService)
@@ -175,48 +175,11 @@ def test_memory_draft_is_generated_but_not_promoted(tmp_path):
     assert 'Confirmed related system IDs: ["payment-gateway", "order-app"]' in text_client.prompts[-1]
 
 
-def test_promotion_uses_explicit_subject_system_ids_when_source_has_none():
-    source_id = uuid4()
-    captured = {}
-
-    class Repository:
-        def source(self, requested_source_id, scope_id):
-            assert requested_source_id == source_id
-            assert scope_id == "default-team"
-            return {"id": source_id}
-
-        def source_systems(self, requested_source_id):
-            assert requested_source_id == source_id
-            return []
-
-        def create_promotion(self, promotion):
-            return promotion
-
-    class MemoryPipeline:
-        def enqueue_proposal(self, user_id, proposal, scope_id):
-            captured["user_id"] = user_id
-            captured["proposal"] = proposal
-            captured["scope_id"] = scope_id
-            return {"jobId": str(uuid4())}
-
+def test_document_promotion_is_disabled_at_service_boundary():
     service = EvidenceService.__new__(EvidenceService)
-    service.repository = Repository()
-    service.memory_pipeline = MemoryPipeline()
-
-    result = service.promote(
-        str(source_id),
-        user_id="local-user",
-        scope_id="default-team",
-        memory_type="investigation_summary",
-        title="Gateway timeout",
-        summary="The gateway timed out.",
-        confidence=0.9,
-        system_ids=["payment-gateway", "payment-gateway"],
-        selected_references=[{"type": "evidence_source", "sourceId": str(source_id)}],
-    )
-
-    assert result["status"] == "queued"
-    assert captured["proposal"]["systemIds"] == ["payment-gateway"]
+    with pytest.raises(ValueError, match="promotion is retired"):
+        service.promote(str(uuid4()), user_id="user", scope_id="team", memory_type="investigation_summary",
+            title="Overview", summary="Facts", confidence=.9, system_ids=["PAY"], selected_references=[])
 
 
 def test_memory_draft_batches_a_large_document_before_synthesis(tmp_path):
@@ -239,7 +202,7 @@ def test_memory_draft_batches_a_large_document_before_synthesis(tmp_path):
         def __init__(self): self.calls = []
         def generate_text(self, prompt, purpose):
             self.calls.append((prompt, purpose))
-            if purpose == "evidence memory draft notes":
+            if purpose == "evidence overview notes":
                 return '{"notes":["A bounded batch fact.","The batch is processed independently.","The batch contains source content.","The batch is within the configured limit.","The source remains available for synthesis."]}'
             return '{"memoryType":"investigation_summary","title":"Large report","summary":"The report contains bounded batch facts.","confidence":0.8}'
 
@@ -254,10 +217,10 @@ def test_memory_draft_batches_a_large_document_before_synthesis(tmp_path):
 
     assert result["title"] == "Large report"
     assert [purpose for _prompt, purpose in text_client.calls] == [
-        "evidence memory draft notes",
-        "evidence memory draft notes",
-        "evidence memory draft notes",
-        "evidence memory draft synthesis",
+        "evidence overview notes",
+        "evidence overview notes",
+        "evidence overview notes",
+        "evidence overview synthesis",
     ]
 
 
@@ -302,8 +265,8 @@ def test_memory_draft_repairs_invalid_notes_and_final_json_once(tmp_path):
         def __init__(self):
             self.calls = []
             self.responses = {
-                "evidence memory draft notes": ["not-json", '{"notes":["Gateway timed out.","The incident concerns the gateway.","The source describes a timeout.","No additional root cause is stated.","The notes are factual."]}'],
-                "evidence memory draft synthesis": ["not-json", '```json\n{"memoryType":"failure_pattern","title":"Gateway timeout","summary":"Gateway timed out.","confidence":0.9}\n```'],
+                "evidence overview notes": ["not-json", '{"notes":["Gateway timed out.","The incident concerns the gateway.","The source describes a timeout.","No additional root cause is stated.","The notes are factual."]}'],
+                "evidence overview synthesis": ["not-json", '```json\n{"memoryType":"failure_pattern","title":"Gateway timeout","summary":"Gateway timed out.","confidence":0.9}\n```'],
             }
         def generate_text(self, _prompt, purpose):
             self.calls.append(purpose)
@@ -320,10 +283,10 @@ def test_memory_draft_repairs_invalid_notes_and_final_json_once(tmp_path):
 
     assert result["memoryType"] == "failure_pattern"
     assert text_client.calls == [
-        "evidence memory draft notes",
-        "evidence memory draft notes",
-        "evidence memory draft synthesis",
-        "evidence memory draft synthesis",
+        "evidence overview notes",
+        "evidence overview notes",
+        "evidence overview synthesis",
+        "evidence overview synthesis",
     ]
 
 

@@ -3,6 +3,7 @@
 from typing import Any
 
 from ...ai_agent import LangGraphInvestigationAgentRunner
+from ...ai_context import capture_context_diagnostics
 from ...ai_model import AITextClient, GraphExplanationService
 from ...graph import (
     DestructiveGraphRequestPolicy,
@@ -79,6 +80,7 @@ class GraphChatService:
         )
         self.memory_curation_service = memory_curation_service or MemoryCurationService(self.model_client, self.resolver)
 
+    @capture_context_diagnostics
     def answer_graph_query(
         self,
         question: str,

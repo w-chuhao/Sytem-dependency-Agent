@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DocumentReview } from "./DocumentReview.js";
 import { EvidenceSectionReview } from "./EvidenceSectionReview.js";
 import type { EvidenceSection } from "./evidenceReviewModel.js";
@@ -10,14 +10,13 @@ function stringIds(value: unknown): string[] {
     : [];
 }
 
-/** Upload evidence, review it, ingest it, and optionally promote a reviewed summary. */
+/** Upload evidence, review it, ingest it, and optionally preview an AI overview. */
 export function EvidenceImportPanel({
   acceptedExtensions,
   preparing,
   onPreview,
   onConfirm,
-  onGenerateDraft,
-  onPromote,
+  onGenerateOverview,
   systems,
   loading,
   loadingAction,
@@ -32,12 +31,10 @@ export function EvidenceImportPanel({
   const [file, setFile] = useState<File | null>(null);
   const [systemIds, setSystemIds] = useState<string[]>([]);
   const [sections, setSections] = useState<EvidenceSection[]>([]);
-  const [promotionSourceIds, setPromotionSourceIds] = useState<string[]>([]);
-  const [promotionSystemIds, setPromotionSystemIds] = useState<string[]>([]);
-  const [memoryType, setMemoryType] = useState("investigation_summary");
+  const [overviewSourceIds, setOverviewSourceIds] = useState<string[]>([]);
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
-  const [confidence, setConfidence] = useState<number | null>(null);
+  const overviewGeneration = useRef(0);
 
   useEffect(() => {
     if (!preview) return;
@@ -47,44 +44,37 @@ export function EvidenceImportPanel({
       systemIds: stringIds(section.candidateSystemIds),
       included: section.included !== false,
     })));
-    setPromotionSourceIds(preview.mixed ? [] : [preview.sourceId]);
+    setOverviewSourceIds(preview.mixed ? [] : [preview.sourceId]);
     setTitle("");
     setSummary("");
-    setConfidence(null);
   }, [preview?.sourceId]);
 
   useEffect(() => {
-    if (preview?.childSources?.length) setPromotionSourceIds(preview.childSources.map(source => source.sourceId));
+    if (preview?.childSources?.length) setOverviewSourceIds(preview.childSources.map(source => source.sourceId));
   }, [preview?.childSources]);
-
-  useEffect(() => {
-    if (!preview) return;
-    const selectedSources = (preview.childSources || []).filter(source => promotionSourceIds.includes(source.sourceId));
-    const sourceSystemIds: string[] = selectedSources.flatMap(source => stringIds(source.systemIds));
-    const nextPromotionSystemIds: string[] = preview.mixed
-      ? Array.from(new Set<string>(sourceSystemIds))
-      : systemIds;
-    setPromotionSystemIds(nextPromotionSystemIds);
-  }, [preview?.sourceId, preview?.childSources, preview?.mixed, promotionSourceIds, systemIds]);
 
   const actionLabel = (action, idle, busy) => loadingAction === action
     ? <><span className="button-spinner" aria-hidden="true" />{busy}</>
     : idle;
   const mixedReady = canConfirmSections(sections);
   const childSources = preview?.childSources || [];
-  const canPromote = promotionSourceIds.length > 0;
-  const canGenerateDraft = canPromote && ["queued", "processing", "active"].includes(preview?.status);
+  const overviewReady = overviewSourceIds.length > 0;
+  const canGenerateOverview = overviewReady && ["queued", "processing", "active"].includes(preview?.status);
   const ingestReady = preview?.status === "draft";
-  const selectedPromotionSystems = systems.filter(system => promotionSystemIds.includes(system.systemId));
-  const availablePromotionSystems = systems.filter(system => !promotionSystemIds.includes(system.systemId));
+  const selectionKey = JSON.stringify(overviewSourceIds);
+  useEffect(() => {
+    overviewGeneration.current += 1;
+    setTitle("");
+    setSummary("");
+    return () => { overviewGeneration.current += 1; };
+  }, [preview?.sourceId, selectionKey, file]);
 
-  const generateDraft = async () => {
-    const draft = await onGenerateDraft(promotionSourceIds);
-    if (draft) {
-      setMemoryType(draft.memoryType);
+  const generateOverview = async () => {
+    const generation = ++overviewGeneration.current;
+    const draft = await onGenerateOverview(overviewSourceIds);
+    if (draft && generation === overviewGeneration.current) {
       setTitle(draft.title);
       setSummary(draft.summary);
-      setConfidence(draft.confidence);
     }
   };
 
@@ -94,9 +84,7 @@ export function EvidenceImportPanel({
     return <div className="field"><span>Confirm related systems</span><div className="evidence-system-manager"><div className="evidence-selected-systems"><span className="evidence-system-heading">Selected systems</span>{selected.length ? <ul>{selected.map(system => <li key={system.systemId}><span>{system.name}</span><button type="button" className="evidence-remove-system" disabled={loading || !ingestReady} onClick={() => setSystemIds(current => current.filter(item => item !== system.systemId))}>Remove</button></li>)}</ul> : <p>No systems selected yet.</p>}</div><label className="evidence-add-system"><span className="evidence-system-heading">Add another system</span><select value="" disabled={loading || !ingestReady || !available.length} onChange={event => event.target.value && setSystemIds(current => [...current, event.target.value])}><option value="">{available.length ? "Choose a system…" : "All systems are selected"}</option>{available.map(system => <option key={system.systemId} value={system.systemId}>{system.name}</option>)}</select></label></div></div>;
   };
 
-  const promotionSystemReview = <div className="field"><span>Subject systems for this memory</span><div className="evidence-system-manager"><div className="evidence-selected-systems"><span className="evidence-system-heading">Selected systems</span>{selectedPromotionSystems.length ? <ul>{selectedPromotionSystems.map(system => <li key={system.systemId}><span>{system.name}</span><button type="button" className="evidence-remove-system" disabled={loading} onClick={() => setPromotionSystemIds(current => current.filter(item => item !== system.systemId))}>Remove</button></li>)}</ul> : <p>Select at least one system before promoting this memory.</p>}</div><label className="evidence-add-system"><span className="evidence-system-heading">Add a subject system</span><select value="" disabled={loading || !availablePromotionSystems.length} onChange={event => event.target.value && setPromotionSystemIds(current => [...current, event.target.value])}><option value="">{availablePromotionSystems.length ? "Choose a system…" : "All systems are selected"}</option>{availablePromotionSystems.map(system => <option key={system.systemId} value={system.systemId}>{system.name}</option>)}</select></label></div></div>;
-
-  const promotionSourceReview = childSources.length ? <div className="field"><span>Evidence sources included in memory draft</span><div className="evidence-selected-systems"><ul>{childSources.map(source => { const confirmedSystemIds = stringIds(source.systemIds); return <li key={source.sourceId}><label><input type="checkbox" checked={promotionSourceIds.includes(source.sourceId)} disabled={loading} onChange={event => setPromotionSourceIds(current => event.target.checked ? [...current, source.sourceId] : current.filter(id => id !== source.sourceId))} /> {source.category.replace("_", " ")}</label><small>{confirmedSystemIds.length ? `${confirmedSystemIds.length} confirmed system${confirmedSystemIds.length === 1 ? "" : "s"}` : "No confirmed systems"}</small></li>; })}</ul></div></div> : null;
+  const overviewSourceReview = childSources.length ? <div className="field"><span>Evidence sources included in overview</span><div className="evidence-selected-systems"><ul>{childSources.map(source => { const confirmedSystemIds = stringIds(source.systemIds); return <li key={source.sourceId}><label><input type="checkbox" checked={overviewSourceIds.includes(source.sourceId)} disabled={loading} onChange={event => setOverviewSourceIds(current => event.target.checked ? [...current, source.sourceId] : current.filter(id => id !== source.sourceId))} /> {source.category.replace("_", " ")}</label><small>{confirmedSystemIds.length ? `${confirmedSystemIds.length} confirmed system${confirmedSystemIds.length === 1 ? "" : "s"}` : "No confirmed systems"}</small></li>; })}</ul></div></div> : null;
 
   const sectionReview = preview?.mixed
     ? <EvidenceSectionReview key={preview.sourceId} sections={sections} systems={systems} disabled={loading || !ingestReady} onChange={setSections} />
@@ -105,7 +93,7 @@ export function EvidenceImportPanel({
   return <section className="control-deck import-deck evidence-import">
     <div className="controls-heading">
       <h2>Import evidence</h2>
-      <p>Upload reports or telemetry, confirm related systems, then optionally promote useful findings to long-term memory.</p>
+      <p>Upload reports or telemetry, confirm related systems, and optionally preview an AI overview.</p>
     </div>
     <div className="controls import-form">
       <label className="field field-search">
@@ -147,31 +135,16 @@ export function EvidenceImportPanel({
         {ingestionError ? <div className="error" role="alert">{ingestionError}</div> : null}
       </div>
       <details className="evidence-memory-panel">
-        <summary>Promote to long-term memory <span>· optional, after ingestion</span></summary>
+        <summary>AI overview <span>· optional preview</span></summary>
         <div className="evidence-promotion">
-          <h3>Promote selected evidence to long-term memory</h3>
-          <p>Generate one draft from every selected evidence source, review it, and edit it before promotion.</p>
-          {promotionSourceReview}
-          {promotionSystemReview}
-          <button type="button" className="secondary-button" disabled={loading || !canGenerateDraft} onClick={generateDraft}>{actionLabel("draft", "Generate AI draft", "Generating draft…")}</button>
-          <label className="field">
-            <span>Memory type</span>
-            <select value={memoryType} onChange={event => setMemoryType(event.target.value)}>
-              <option value="investigation_summary">Investigation summary</option>
-              <option value="resolution_note">Resolution note</option>
-              <option value="failure_pattern">Failure pattern</option>
-            </select>
-          </label>
-          <label className="field"><span>Title</span><input value={title} onChange={event => setTitle(event.target.value)} /></label>
-          <label className="field"><span>Summary</span><textarea value={summary} onChange={event => setSummary(event.target.value)} /></label>
+          <h3>Overview of selected evidence</h3>
+          <p>This overview is temporary. It is not saved to the knowledge base or long-term memory.</p>
+          {overviewSourceReview}
+          <button type="button" className="secondary-button" disabled={loading || !canGenerateOverview} onClick={generateOverview}>{actionLabel("draft", "Generate AI overview", "Generating overview…")}</button>
+          {title ? <h4>{title}</h4> : null}
+          {summary ? <p style={{ whiteSpace: "pre-wrap" }}>{summary}</p> : null}
           {summaryStatus ? <div className="form-status" role="status">{summaryStatus}</div> : null}
           {summaryError ? <div className="error" role="alert">{summaryError}</div> : null}
-          {confidence != null ? <p className="evidence-confidence">AI evidence confidence: {Math.round(confidence * 100)}% {confidence < 0.75 ? "— below the 75% promotion threshold." : "— meets the promotion threshold."}</p> : null}
-          <button type="button" className="secondary-button"
-            disabled={loading || !canPromote || !promotionSystemIds.length || !title.trim() || !summary.trim() || confidence == null || confidence < 0.75}
-            onClick={() => onPromote(promotionSourceIds, memoryType, title, summary, confidence, promotionSystemIds, promotionSourceIds.map(sourceId => ({ type: "evidence_source", sourceId })))}>
-            {actionLabel("promote", "Promote to memory", "Promoting…")}
-          </button>
         </div>
       </details>
     </div> : null}

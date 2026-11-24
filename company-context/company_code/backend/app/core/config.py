@@ -60,6 +60,11 @@ class Settings(BaseSettings):
     long_term_memory_recall_verifier_fail_closed: bool = Field(default=False, validation_alias=AliasChoices("LONG_TERM_MEMORY_RECALL_VERIFIER_FAIL_CLOSED"))
     long_term_memory_recall_debug_logging: bool = Field(default=True, validation_alias=AliasChoices("LONG_TERM_MEMORY_RECALL_DEBUG_LOGGING"))
     max_concurrent_graph_chat_requests: int = Field(default=5, validation_alias=AliasChoices("MAX_CONCURRENT_GRAPH_CHAT_REQUESTS"))
+    # Complete rendered prompt caps in UTF-8 bytes, not provider context-window sizes.
+    ai_context_agent_max_bytes: int = Field(default=65536, gt=0)
+    ai_context_writer_max_bytes: int = Field(default=98304, gt=0)
+    ai_context_verifier_max_bytes: int = Field(default=131072, gt=0)
+    ai_context_fallback_max_bytes: int = Field(default=65536, gt=0)
     graph_chat_concurrency_timeout_seconds: float = Field(default=60.0, validation_alias=AliasChoices("GRAPH_CHAT_CONCURRENCY_TIMEOUT_SECONDS"))
     session_lock_timeout_seconds: float = Field(default=90.0, validation_alias=AliasChoices("SESSION_LOCK_TIMEOUT_SECONDS"))
     max_concurrent_memory_jobs: int = Field(default=2, validation_alias=AliasChoices("MAX_CONCURRENT_MEMORY_JOBS"))

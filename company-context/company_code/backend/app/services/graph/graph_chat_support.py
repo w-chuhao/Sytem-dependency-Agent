@@ -6,6 +6,7 @@ from typing import Any
 
 from ...core.config import get_settings
 from ..ai_model import AITextClient
+from ..ai_context import ContextAssembler, missing_writer_support
 from ..shared.constants import GRAPH_ANSWER_VERIFIER_INSTRUCTIONS, PRODUCT_FALLBACK_INSTRUCTIONS
 
 
@@ -130,19 +131,11 @@ class GraphChatPromptBuilder:
         context: dict[str, Any],
     ) -> str:
         """Build product fallback prompt."""
-        return "\n".join(
-            [
-                *PRODUCT_FALLBACK_INSTRUCTIONS,
-                "",
-                f"Recent conversation: {self.serialize_history(history)}",
-                f"Current user question: {question}",
-                f"Backend decision: {context.get('reason')}",
-                f"Product policy: {context.get('policy')}",
-                f"Safe alternatives: {json.dumps(context.get('alternatives') or [])}",
-                "",
-                "Return plain text only.",
-            ]
-        )
+        return ContextAssembler().assemble(
+            "fallback", "\n".join((*PRODUCT_FALLBACK_INSTRUCTIONS, "Return plain text only.")),
+            question, {"history": history, "fallbackContext": context},
+            required={"fallbackContext": context},
+        ).prompt
 
 
 # Verifies model-written graph-chat answers against structured tool results.
@@ -158,8 +151,12 @@ class GraphChatAnswerVerifier:
     def verify(self, input_data: dict[str, Any]) -> dict[str, Any]:
         """Perform verify."""
         try:
+            assembled = self._assemble_context(input_data)
+            missing = missing_writer_support(input_data.get("writerManifest") or {}, assembled.manifest)
+            if missing:
+                raise RuntimeError("Verifier context omitted supporting writer evidence.")
             text = self.model_client.generate_text(
-                self._build_prompt(input_data),
+                assembled.prompt,
                 "graph answer verification",
             )
             verification = self._normalize_verification(
@@ -199,20 +196,17 @@ class GraphChatAnswerVerifier:
     # Builds the verifier prompt from question, answer, and tool result data.
     def _build_prompt(self, input_data: dict[str, Any]) -> str:
         """Internal helper for build prompt."""
-        return "\n".join(
-            [
-                *GRAPH_ANSWER_VERIFIER_INSTRUCTIONS,
-                "",
-                f"Question: {input_data.get('question')}",
-                f"Draft answer: {input_data.get('answer')}",
-                f"AI explanation: {input_data.get('aiExplanation') or ''}",
-                f"Tool trace: {json.dumps(input_data.get('toolTrace') or [])}",
-                f"Available tools (capabilities, not facts): {json.dumps(input_data.get('availableTools') or [])}",
-                f"Successful evidence: {json.dumps(input_data.get('evidence') or [])}",
-                f"Evidence sufficiency (coverage constraints, not facts): {json.dumps(input_data.get('evidenceSufficiency') or {})}",
-                f"Graph data: {json.dumps(input_data.get('graphData'))}",
-                f"Recalled memory (historical evidence only): {json.dumps(input_data.get('memoryReferences') or [])}",
-            ]
+        return self._assemble_context(input_data).prompt
+
+    def _assemble_context(self, input_data: dict[str, Any]):
+        return ContextAssembler().assemble(
+            "verifier", "\n".join(GRAPH_ANSWER_VERIFIER_INSTRUCTIONS), str(input_data.get("question") or ""),
+            input_data, required={
+                "answer": input_data.get("answer") or "", "aiExplanation": input_data.get("aiExplanation") or "",
+                "availableTools": input_data.get("availableTools") or [],
+                "writerManifest": input_data.get("writerManifest") or {},
+                "evidenceSufficiency": input_data.get("evidenceSufficiency") or {},
+            },
         )
 
     # Normalizes verifier model output into a stable verification object.

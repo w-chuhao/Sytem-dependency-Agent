@@ -49,6 +49,7 @@ class AgentState(TypedDict, total=False):
     lastToolData: Any
     answerDraft: dict[str, Any]
     verification: dict[str, Any]
+    writerManifest: dict[str, Any]
     evidenceRequest: list[str]
     retrievalContext: dict[str, Any]
     evidenceSufficiency: dict[str, Any]

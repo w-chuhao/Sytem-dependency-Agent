@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getMemoryJob } from "../api/aiApi.js";
-import { confirmEvidenceSource, generateEvidenceMemoryDraft, getEvidenceFormats, getEvidencePreview, getEvidenceJob, previewEvidenceUpload, promoteEvidenceSource } from "../api/evidenceApi.js";
+import { confirmEvidenceSource, generateEvidenceOverview, getEvidenceFormats, getEvidencePreview, getEvidenceJob, previewEvidenceUpload } from "../api/evidenceApi.js";
 
 const USER_ID_KEY = "systemDependencyUserId";
 
@@ -155,35 +154,11 @@ export function useEvidenceImport() {
 
   const generateDraft = sourceId => run(
     "draft",
-    () => generateEvidenceMemoryDraft(sourceId),
+    () => generateEvidenceOverview(sourceId),
     setSummaryStatus,
     setSummaryError,
-    () => "AI memory draft is ready to review and edit.",
+    () => "AI overview is ready. It is not saved as memory.",
   );
-
-  const promoteSummary = async (sourceId, memoryType, title, summary, confidence, systemIds, selectedReferences) => {
-    const currentUserId = userId();
-    const result = await run(
-      "promote",
-      () => promoteEvidenceSource(sourceId, { userId: currentUserId, memoryType, title, summary, confidence, systemIds, selectedReferences }),
-      setSummaryStatus,
-      setSummaryError,
-      value => `Memory promotion ${value.promotionId} is queued. Tracking progress…`,
-    );
-    if (result) {
-      pollJob(
-        () => getMemoryJob(currentUserId, result.memoryJobId),
-        setSummaryStatus,
-        setSummaryError,
-        job => job.status === "completed" || job.status === "completed_with_warnings"
-          ? `Memory promotion ${job.status.replaceAll("_", " ")}.`
-          : job.status === "failed"
-            ? `Memory promotion failed: ${job.error || "unknown error"}`
-            : `Memory promotion is ${job.stage}.`,
-      );
-    }
-    return result;
-  };
 
   return {
     evidenceProps: {
@@ -198,8 +173,7 @@ export function useEvidenceImport() {
       summaryError,
       onPreview: previewEvidence,
       onConfirm: confirmEvidence,
-      onGenerateDraft: generateDraft,
-      onPromote: promoteSummary,
+      onGenerateOverview: generateDraft,
     },
   };
 }

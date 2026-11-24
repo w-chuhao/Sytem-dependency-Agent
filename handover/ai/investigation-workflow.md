@@ -37,6 +37,22 @@ answers when a follow-up loses its subject. This behavior is company-specific; c
 rather than assuming its session flow matches. Durable-memory recall is a
 separate tool decision, not a side effect of session-context selection.
 
+## How model context is supplied
+
+The backend builds a bounded context package before each investigation-agent,
+answer-writer, final-verifier and chat-fallback generation call. It keeps current
+tool evidence, historical memory, session hints, conversation and failed lookups
+separate, preserving citations and explicitly marking omitted or shortened data.
+The company session-context selector still controls whether prior context is loaded.
+
+Limits and optional `AI_CONTEXT_*_MAX_BYTES` settings are documented in
+[bounded context assembly](../../docs/ai/current-graph-chat.md#bounded-context-assembly).
+Content-free selection diagnostics appear as `ai_context_assembly` JSON lines in
+backend logs and as metadata on saved assistant events, outside displayed history.
+An over-budget mandatory input skips the model call; missing writer evidence
+prevents verifier approval. Inspect the stage, byte counts and omission reasons
+when an answer lacks context. Keep private model/output-budget settings unchanged.
+
 ## Tool agent, answer writer, verifier, and embedding roles
 
 | Role | Setting | Responsibility |
@@ -95,9 +111,15 @@ The response includes narrative `answer`, structured `data`, `aiExplanation`, re
 
 The UI labels `aiExplanation` as **AI explanation**. Writer and verifier prompts
 request a concise evidence-based explanation for non-simple investigations:
-implications, useful context or evidence limitations. Simple fact/count/system/
-direct-dependency lookups leave it empty. This is prompt guidance; live model
-compliance still needs verification.
+what findings mean, their practical consequences, why relevant prior incidents
+help interpret them, and any specific unresolved facts. It should add meaning
+rather than paraphrase the Overview or list retrieval sources. Incident reports
+count as historical evidence even when the separate long-term memory list is
+empty. Inline citations remain; tool/index names, memory types and match scores
+belong in diagnostics unless requested or needed to explain a material lookup
+failure. The verifier checks consistency across both prose fields. Simple fact/
+count/system/direct-dependency lookups leave the explanation empty. This is prompt
+guidance; live model compliance still needs verification.
 
 For outage-impact questions, the answer presents potential graph impact, relevant
 cited incident history when retrieved, then recovery/check suggestions in the final
@@ -112,3 +134,16 @@ Tool traces should preserve tool name, summarized arguments, status, duration, s
 The verifier checks current claims against successful tool evidence, and historical claims against directly supporting recalled records. Relevance verification is not truth verification. A hypothesis should stay a hypothesis unless the required evidence supports confirmation.
 
 Sources: [AI architecture router](../../docs/ai-agent-architecture.md), [current graph chat](../../docs/ai/current-graph-chat.md), [tool safety](../../docs/ai/tool-safety.md), [company provider rules](../../company-context/environment/ai-provider-and-models.md).
+
+
+## Reviewed memory and independent document evidence
+
+Ingestion offers a temporary AI overview and no memory promotion. Reusable
+learning requires distinct incident sources or an attributed undocumented user
+outcome and explicit human approval. Legacy memories remain stored but excluded
+from recall until re-curated. Document search is independent; at most two
+approved memories supplement a query. Conditional original-source lookup uses
+`getMemorySourceEvidence` for current-run memory IDs, bounded to two calls/six
+passage anchors within the normal tool budget. Missing originals permit
+attributed summary-level history only. Writer/verifier receive source outcomes
+and coverage omissions. See [current memory policy](../../docs/ai/current-memory.md).

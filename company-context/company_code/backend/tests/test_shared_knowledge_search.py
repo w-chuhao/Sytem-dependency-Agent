@@ -59,7 +59,7 @@ def test_shared_search_checks_memory_in_postgres_and_keeps_document_citation(mon
         def active_chunks_by_ids(self, ids, scope_id, system_ids):
             assert ids == [chunk_id] and scope_id == "team-a"
             return [{"chunk_id": chunk_id, "chunk_text": "Reviewed finding", "id": memory_id,
-                     "scope_id": scope_id, "status": "active", "title": "Finding", "summary": "Reviewed finding",
+                     "scope_id": scope_id, "status": "active", "details": {"admission": {"review": {"version": "reviewed-learning-v1", "approved": True}}}, "title": "Finding", "summary": "Reviewed finding",
                      "evidence_references": [{"sourceId": doc["sourceId"]}]}]
 
     monkeypatch.setattr("backend.app.services.knowledge.service.get_settings", lambda: settings())
@@ -166,7 +166,7 @@ def test_opensearch_error_falls_back_to_postgres_memory(monkeypatch):
 
     class Repository:
         def search_memories(self, *args, **kwargs):
-            return [{"id": uuid4(), "summary": "Earlier repair", "status": "active"}]
+            return [{"id": uuid4(), "summary": "Earlier repair", "status": "active", "details": {"admission": {"review": {"version": "reviewed-learning-v1", "approved": True}}}}]
 
     def fail_search(*_args, **_kwargs):
         raise RuntimeError("index unavailable")

@@ -371,12 +371,12 @@ def test_detailed_report_contract_and_full_memory_reach_reasoning_prompt():
     assert "incident-report.pdf p. 4" in prompt
     assert "PAYMENTS-SVC" in prompt
     assert "answer as the overview" in REASONING_MODEL_PROMPT
-    assert "use aiExplanation only for concrete recommendations" in REASONING_MODEL_PROMPT
+    assert "aiExplanation is not limited to recommendations" in REASONING_MODEL_PROMPT
     assert "include it as a candidate to try again" in REASONING_MODEL_PROMPT
     assert "validating present conditions, runbook requirements, and operational approval" in REASONING_MODEL_PROMPT
     assert "carry that resolution into the candidate next steps" in INVESTIGATION_AGENT_PROMPT
     assert "never present a historical fix as guaranteed" in INVESTIGATION_AGENT_PROMPT
-    assert "single line or short phrase" in INVESTIGATION_AGENT_PROMPT
+    assert "shortest complete answer" in INVESTIGATION_AGENT_PROMPT
     assert "frontend presents answer as the overview" in REASONING_MODEL_PROMPT
     assert "complete evidence brief" in INVESTIGATION_AGENT_PROMPT
 

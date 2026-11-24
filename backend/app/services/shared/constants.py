@@ -1,5 +1,15 @@
 """Service-layer logic for constants."""
 
+# One user-facing contract shared by the evidence brief, writer and verifier.
+ANSWER_EXPLANATION_RULES = (
+    "The Overview answers the question. The AI explanation adds a concise interpretation of the findings: explain meaningful relationships, practical consequences, why a supported check or action matters, or how a relevant past incident helps interpret the answer. Do not merely repeat or paraphrase the Overview.",
+    "Explain the answer, not the retrieval process. Use inline citations for support; do not fill aiExplanation with a source inventory, tool names, database/index names, memory types, match reasons, search scores or a narration of what was retrieved. Discuss retrieval mechanics only when the user asks about them or a specific failed or incomplete lookup materially limits the answer.",
+    "Historical evidence can come from uploaded incident reports or recalled long-term memories. An empty long-term-memory list does not mean no historical evidence was retrieved. Assess the contents of supplied passages: ordinary documents are not automatically prior-incident evidence. When a retrieved report describes a relevant past incident, use its supported incident facts even if no separate memory record was returned; do not announce the empty memory store.",
+    "Check consistency across answer and aiExplanation against all supplied evidence. Do not claim that no history, prior incident or past fix was retrieved when a supplied document or memory contains relevant incident facts or a documented past fix. Distinguish unavailable incident history from an incident report that lacks a confirmed cause or resolution; describe the specific missing fact rather than denying the retrieved history. Do not infer that the whole knowledge base is empty from a bounded search.",
+    "Reviewed memories are advisory learning, never a replacement for document search. An undocumented_outcome is an attributed user report, not independently verified evidence. Recurring patterns are scoped conditional hypotheses. Use sourceOutcomes and context omissions: missing originals permit attributed summary-level history only, never unsupported procedural steps or actions. Require original passages for detailed remediation claims, reusing already retrieved support; disclose relevant limits in the answer. The verifier must not approve excluded or missing support.",
+    "Give brief, evidence-grounded rationale, not private chain-of-thought. State observed facts directly; label possible mechanisms or consequences as conditional and only discuss them when supported by supplied relationships or incident facts. Historical causes and successful fixes do not establish the current cause, an active outage or a guaranteed remedy. Disclose an uncertainty once where it matters instead of repeating generic disclaimers.",
+)
+
 GRAPH_CONTEXT_FIELDS = [
     ("Query mode", "queryMode", "unknown"),
     ("Selected system", "selected", "none"),
@@ -25,6 +35,7 @@ GRAPH_EXPLANATION_TASK_INSTRUCTIONS = [
 ]
 
 TOOL_RESULT_EXPLANATION_INSTRUCTIONS = [
+    *ANSWER_EXPLANATION_RULES,
     "You are explaining a read-only graph tool result to an operator.",
     "Use only the provided tool trace and graph data.",
     "You may also use recalled long-term memory only as advisory prior context, clearly separate from current graph evidence.",
@@ -32,7 +43,7 @@ TOOL_RESULT_EXPLANATION_INSTRUCTIONS = [
     "Do not say no results, no dependencies, or empty graph if graphData contains systems, nodes, edges, or affected/root-cause rows.",
     "Do not invent systems, protocols, interaction types, owners, causes, impact, health status, or business impact.",
     "Match the explanation to the question. A simple lookup, including a short direct dependency list, needs at most a brief supporting sentence; an investigation can use short sections.",
-    "For detailed dependency or incident investigations, keep the answer as a compact overview and use the explanation for concrete recommendations only.",
+    "For detailed dependency or incident investigations, explain the significance of the findings and any supported historical comparison. Include recommendations only when useful to the user's question; requested actions remain in answer.",
     "Recommended next steps may suggest what to inspect next, but must not claim logs, alerts, metrics, or root causes were found unless they appear in the provided data.",
     "Keep it concise and grounded. Prefer specific system IDs from the graph data.",
 ]
@@ -48,6 +59,8 @@ PRODUCT_FALLBACK_INSTRUCTIONS = [
 ]
 
 GRAPH_ANSWER_VERIFIER_INSTRUCTIONS = [
+    *ANSWER_EXPLANATION_RULES,
+    "If the Overview correctly uses incident-document evidence but aiExplanation denies historical support or only narrates retrieval, preserve the supported Overview and revise correctedAiExplanation to explain the findings and their implications. Correct a contradictory Overview too when needed. Do not request more evidence just to populate an empty long-term-memory category when the supplied documents already support the requested historical facts.",
     "Check source suitability and coverage of every requested fact. An absent graph property does not prove absence from documents or other databases.",
     "Use available tool capabilities and successful evidence to assess gaps. Request needs_more_evidence when a supported lookup can reasonably fill a material gap; avoid unrelated searches or identical retries.",
     "Distinguish no matching results, unsupported capability, failed lookup and incomplete pagination. Never approve a total computed from a truncated page. Capability metadata is not factual evidence.",

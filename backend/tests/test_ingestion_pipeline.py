@@ -203,11 +203,14 @@ def test_pipeline_enqueues_validated_proposal_as_job_reference():
         " local-user ",
         [
             {
-                "memoryType": "failure_pattern",
+                "memoryType": "resolution_note",
                 "title": "Checkout timeout",
                 "summary": "Checkout failed after payment-api timeouts.",
                 "confidence": 0.9,
                 "systemIds": ["checkout-api"],
+                "details": {"admission": {"version": "reviewed-learning-v1", "candidateKind": "undocumented_outcome",
+                    "userStatement": "Recovered after rollback", "reportedOutcome": "Recovered", "action": "rollback",
+                    "noveltyRationale": "Not yet documented", "conditions": "Attributed user report", "cases": []}},
             }
         ],
         source_session_id="22222222-2222-2222-2222-222222222222",
@@ -375,8 +378,8 @@ def test_pipeline_evaluation_runs_rag_verifier_with_indexed_chunks():
 
     result = service.process_claimed_job(job)
 
-    assert result["pipelineStatus"] == "completed"
-    assert result["memoryStatus"] == "active"
+    assert result["pipelineStatus"] == "completed_with_warnings"
+    assert result["memoryStatus"] == "pending_review"
     assert verifier.inputs[0]["proposal"]["summary"] == proposal["summary"]
     assert verifier.inputs[0]["sourceText"] == proposal["sourceText"]
     assert verifier.inputs[0]["chunks"][0]["text"]

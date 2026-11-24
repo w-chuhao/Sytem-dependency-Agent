@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from ..admission import eligible
 from ..constants import DEFAULT_MEMORY_SCOPE_ID
 from ..metadata import map_memory_row, normalize_optional_metadata, normalize_string_list
 from .diagnostics import RecallDiagnostics
@@ -33,7 +34,7 @@ class LongTermMemoryRecallService:
         query_text = " ".join(str(query or "").split())
         normalized_type = str(memory_type or "").strip()
         normalized_system_ids = normalize_string_list(system_ids or [])
-        normalized_limit = max(1, min(10, int(limit or 5)))
+        normalized_limit = max(1, min(2, int(limit or 2)))
         filters = normalize_optional_metadata(
             {
                 "symptomLabels": symptom_labels or [],
@@ -135,6 +136,7 @@ class LongTermMemoryRecallService:
                     rows, self._with_match_reason_many(exact_rows, "system_id_match"), limit
                 )
 
+        rows = [row for row in rows if eligible(row)][:limit]
         verifier_decisions = []
         evaluated = self.evaluation_gate.evaluate(
             rows,

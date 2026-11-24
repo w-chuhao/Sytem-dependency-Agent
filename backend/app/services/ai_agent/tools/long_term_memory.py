@@ -98,19 +98,19 @@ class LongTermMemoryToolProvider(ToolProvider):
                 query,
                 memory_type=memoryType,
                 system_ids=systemIds or [],
-                limit=limit,
+                limit=min(2, limit),
+                scope_id=str(current.session_state.get("scopeId") or "default-team"),
                 **optional_filters,
             )
-            current.long_term_memory_references = memories
-            return memories
+            return current.retain_memories(memories)
 
         return [
             make_tool(
                 propose_long_term_memory,
                 name="proposeLongTermMemory",
                 description=(
-                    "Propose a durable cross-session memory. Advisory only: it does not write "
-                    "to Postgres until backend validation approves it. Requires at least one "
+                    "Propose a reusable learning with details.admission including candidateKind, cases and added value. Advisory only: it does not write "
+                    "an active memory. Backend admission and human approval are required. Requires at least one "
                     "subject systemId in systemIds."
                 ),
                 args_schema=ProposeLongTermMemoryArgs,

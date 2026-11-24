@@ -133,7 +133,7 @@ class StubLongTermMemoryService:
             "status": "pending_review",
         }
 
-    def approve_pending_memory(self, user_id, memory_id):
+    def approve_pending_memory(self, user_id, memory_id, confirmations=None):
         """Perform approve pending memory."""
         self.request = ("approve", user_id, memory_id)
         if self.error:

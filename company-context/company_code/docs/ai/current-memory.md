@@ -31,44 +31,89 @@ Current short-term/session memory includes:
   results, evidence, and references.
 - Frontend replay through `GET /api/ai/chat-sessions/{session_id}/history`.
 
-Current long-term memory includes:
+The shared [context assembler](current-graph-chat.md#bounded-context-assembly)
+selects bounded prompt views of existing history, session hints and recalled
+memory. It does not rewrite stored records or add automatic memory retrieval.
+History/session hints never become current graph evidence; recalled memories
+retain their historical/advisory status and supplied provenance.
 
-- `long_term_memories` for governed cross-session memories such as
-  investigation summaries, resolution notes, and failure patterns.
-- `scope_id` on long-term memory rows, ingestion jobs, sources, and chunks.
-  The default `default-team` scope makes operational memory visible to every
-  user in the team/workspace.
-- `user_id` and `session_id` remain attribution, audit, session-continuity, and
-  future-auth fields. They are not the recall visibility boundary for
-  long-term operational memory.
-- `proposeLongTermMemory` for advisory long-term memory proposals that must
-  pass backend validation before persistence.
-- `recallLongTermMemory` for retrieving active, unexpired long-term memories by
-  scope, query, memory type, and related `systemId` values.
-- Backend-generated AI embeddings stored in Postgres `pgvector` for
-  semantic long-term memory recall.
-- Online recall evaluation that filters weak candidates, verifies the top
-  candidates with `expected`, `acceptable`, `irrelevant`, and `unknown`
-  judgments. `expected` and `acceptable` results remain verified context;
-  an explicit `irrelevant` judgment is blocked; and an `unknown` or omitted
-  judgment remains available as `unverified` advisory context rather than
-  being silently discarded.
-- Recall responses preserve structured historical details, source timestamps,
-  and evidence references so the final-answer verifier can assess an incident
-  date, cause, resolution, or observed signal against the retrieved memory.
-- Pending-review memory lifecycle endpoints for listing, inspecting,
-  approving, and rejecting proposed long-term memories before they are trusted
-  as reusable context.
-- `IngestionPipelineService` jobs for accepted memory proposals, including
-  source capture, chunking, embedding, indexing, and evaluation status.
-- Automatic best-effort long-term memory recall after a system is resolved for
-  outage, incident, troubleshooting, dependency-impact, or system-status
-  prompts.
+Each chat request collects content-free context diagnostics across investigation
+and fallback calls. For durable sessions, the assistant event stores
+`payload.contextDiagnostics` beside `payload.response`, without a schema change.
+The metadata includes stage/call sequence, policy version, byte limit/final size,
+per-section candidate/included counts, source IDs and shortening/omission reasons.
+It contains no prompt, question, passage, answer or tool-argument text. Structured
+backend logs emit the same metadata. Requests without sessions use logs only.
+Diagnostics are excluded from display responses, session working state, and
+replayed history, and are not exposed through a new endpoint or frontend UI.
 
-Memory is advisory context. Neo4j graph data and current tool results remain the
-source of truth for dependency questions.
+## Reviewed reusable learning
 
-Current review and pipeline endpoints:
+Uploaded documents belong in the knowledge base. Ingestion offers **Generate AI
+overview** as an explicit, temporary preview. It never saves the overview to
+source metadata, sessions, memory rows, embedding jobs or indexes. Source/file
+selection changes and leaving the screen clear it. Company multi-source selection
+is preserved. The legacy `/api/evidence/sources/{id}/memory-draft` POST remains
+read-only with compatible response keys. The `/promote` POST returns HTTP 410;
+service-level promotion is also disabled.
+
+New long-term memory adds reusable learning, rather than summarizing documents:
+
+| Candidate kind | Existing memory type | Required support |
+| --- | --- | --- |
+| `cross_case_learning` | `investigation_summary` | At least two distinct incidents and useful added insight beyond summaries |
+| `recurring_pattern` | `failure_pattern` | At least three distinct incidents; scoped conditional hypothesis, never proven current cause |
+| `undocumented_outcome` | `resolution_note` | Exact current user statement reporting a concrete action/outcome not yet documented, with server-bound event/session attribution |
+
+`details.admission` records the kind, added-value rationale, conditions,
+uncertainties, incident keys/dates and verbatim quotes with original source/chunk
+IDs. Several documents may describe one incident; repeated chats are not new
+cases. Code validates counts, scoped active sources, quotes and duplicate
+fingerprints. The model interprets meaning; the human reviewer confirms incident
+independence, novelty and usefulness. No new durable preferences or plain report
+summaries are admitted. Suggest candidates using evidence already available in an
+investigation; do not run background scans or searches just to manufacture them.
+
+Passing/warning pipeline evaluations leave candidates `pending_review`, never
+automatically `active`. Review shows cases, quotations/citations, dates,
+conditions, uncertainties or the attributed user statement. Approval requires
+explicit source and added-value confirmations plus distinct-incident or outcome
+confirmation. Active sources and checksums are rechecked; stale/missing support
+blocks approval. Only approval writes the trusted `reviewed-learning-v1` review
+marker, reviewer attribution/time and confirmations, with optimistic concurrency.
+A reviewer can link an undocumented outcome to a later active knowledge-base
+source and supersede it. Browser identity is attribution, not authentication.
+
+Legacy rows remain stored but are excluded from normal recall/indexing until
+re-curated. They remain in review for rejection or submission of a new supported
+candidate; there is no bulk activation or automatic conversion. Existing JSONB
+details, references, evidence links and statuses are reused. No migration,
+incident registry or semantic novelty judge is introduced. Reviewer roles and
+trusted team identity remain future-team work; see the handover security roadmap.
+
+## Retrieval and original support
+
+Document search is independent of memory. Shared search attempts documents every
+time, preserves document slots and includes at most two approved memories per
+query; direct recall is capped at two too. Failed and empty retrieval are
+distinct. Memory-channel failure preserves successful document results. Direct
+recall, SQL/vector fallback, OpenSearch candidate checks, active projection and
+stale-index reconciliation require current-policy approval and active, unexpired
+Postgres records. A stale index entry cannot bypass those checks.
+
+`getMemorySourceEvidence` accepts up to two memory IDs actually recalled in the
+current run. The backend resolves stored originals, checks scope, active
+status/checksum and quotations, and returns bounded cited passages and per-memory
+source outcomes. It does not run RAG search or loosen `getEvidenceContext`'s
+current-run document-ID restriction. Use it only when needed original details or
+actions are missing; reuse already retrieved originals. It allows two calls and
+six unique passage anchors per run within the existing overall tool budget,
+with request-local cache reuse and no additional model call.
+
+Writer/verifier receive source outcomes, the writer manifest and omissions
+through bounded context assembly. Unavailable originals permit attributed
+summary-level history only, never unsupported procedural instructions. The
+writer discloses material gaps; the verifier must not approve excluded support.
 
 ```http
 GET  /api/ai/memory-jobs/{job_id}?userId=...
@@ -76,15 +121,18 @@ GET  /api/ai/memories/pending-review?userId=...&memoryType=...&limit=30
 GET  /api/ai/memories/{memory_id}?userId=...
 POST /api/ai/memories/{memory_id}/approve
 POST /api/ai/memories/{memory_id}/reject
+POST /api/ai/memories/{memory_id}/supersede
 ```
 
-Near-term root-cause learning should use the existing long-term memory path.
-When an investigation produces a reusable suspected or confirmed cause, store a
-compact `failure_pattern` memory with related `systemIds`, symptoms, signals,
-dependency paths, resolution notes when known, and evidence references. Do not
-store raw logs, raw metric samples, or full chat transcripts in the memory row.
-Those should remain in their source systems or searchable evidence indexes.
+Approval sends `confirmations`: `sourcesConfirmed`, `noveltyConfirmed` and
+`distinctIncidentsConfirmed` or `outcomeConfirmed`, all true. Supersession sends
+`documentedSourceId`. `userId` is attribution, never proof of permission.
 
+After a reviewed rollout, the existing projection reconciliation command is
+`python -m app.services.memory.long_term.opensearch_backfill --apply`, run from
+the backend container. It changes the rebuildable memory index only, not
+Postgres validity or source documents. Recall already blocks legacy records
+without waiting for index reconciliation. It has not been run on company data.
 
 ## Memory Precedence
 
@@ -99,9 +147,7 @@ Use this precedence when memory and current evidence interact:
 Memory must not silently override current graph/tool evidence. If memory
 influences an answer, return structured memory references where possible.
 
-Historical incident claims are a narrow exception to the current-graph-truth
-rule: a claim may be retained when the recalled memory directly supports it
-through its title, summary, structured details, source timestamp, or evidence
-references. The answer must make the historical scope explicit. Recalled memory
-must not establish a current outage, current cause, current impact, or current
-dependency topology.
+Historical claims must be explicitly historical. Learning is advisory; original
+passages support detailed incident causes, resolutions and procedures. User
+outcomes remain attributed reports. Neither history nor memory establishes a
+current outage, cause, impact or topology.

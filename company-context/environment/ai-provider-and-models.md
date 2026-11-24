@@ -1,5 +1,18 @@
 # Company AI provider and model rules
 
+## Bounded chat context configuration
+
+The prepared context-assembly candidate adds optional positive byte caps:
+`AI_CONTEXT_AGENT_MAX_BYTES=65536`, `AI_CONTEXT_WRITER_MAX_BYTES=98304`,
+`AI_CONTEXT_VERIFIER_MAX_BYTES=131072`, and `AI_CONTEXT_FALLBACK_MAX_BYTES=65536`.
+Defaults work without adding private environment entries. These limit complete
+rendered prompt text; they are separate from existing output-token budgets and
+are not gateway/model context-window guarantees. Existing model routes, keys,
+URLs, TLS, retries and embedding settings stay under company configuration.
+No provider counter calls or new dependency is introduced. Deployment and
+real-model token fit remain unverified; see the
+[source contract](../company_code/docs/ai/current-graph-chat.md#bounded-context-assembly).
+
 ## November 6 user-reported current configuration
 
 The user reported `AI_AGENT=kimi-k2-6`, `AI_MODEL_NAME=deepseek-v4-flash`,

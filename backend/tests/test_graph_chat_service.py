@@ -1,5 +1,7 @@
 """Tests for graph chat service behavior."""
 
+import json
+
 import pytest
 
 from backend.app.services.graph_chat import GraphChatService, GraphIntentClassifier, GraphToolRoutingPolicy
@@ -323,7 +325,7 @@ class StubLongTermMemoryService:
         ] if memories is None else memories
         self.requests = []
 
-    def recall_memories(self, user_id, query, memory_type="", system_ids=None, limit=5):
+    def recall_memories(self, user_id, query, memory_type="", system_ids=None, limit=5, scope_id="default-team"):
         """Perform recall memories."""
         self.requests.append((user_id, query, memory_type, system_ids or [], limit))
         return self.memories
@@ -1224,10 +1226,8 @@ def test_graph_chat_service_routes_resolution_followup_to_memory_workflow():
     assert result["routeDecision"]["possibleGraphIntent"] == "resolution_update"
     assert agent_runner.question.startswith("i fixed it")
     assert agent_runner.kwargs["session_state"]["selectedSystems"] == ["payment-app"]
-    assert pipeline_service.requests[0][0] == "local-user-1"
-    assert pipeline_service.requests[0][1][0]["memoryType"] == "resolution_note"
-    assert pipeline_service.requests[0][1][0]["systemIds"] == ["payment-app"]
-    assert result["memoryReferences"][0]["memoryType"] == "resolution_note"
+    assert pipeline_service.requests[0][1] == []
+    assert result["memoryWriteResults"][0]["accepted"] is False  # old proposal lacks explicit admission/attribution
 
 
 def test_graph_chat_service_routes_historic_incident_report_to_memory_curation():
@@ -1275,18 +1275,10 @@ def test_graph_chat_service_routes_historic_incident_report_to_memory_curation()
         session_id="11111111-1111-1111-1111-111111111111",
     )
 
-    queued_proposal = pipeline_service.requests[0][1][0]
     assert result["intent"] == "memoryCuration"
     assert result["routeDecision"]["route"] == "memory_curation"
-    assert queued_proposal["memoryType"] == "resolution_note"
-    assert queued_proposal["systemIds"] == ["payment-app", "redis-cache"]
-    assert queued_proposal["evidenceReferences"][0]["type"] == "manual_incident_report"
-    assert "store this incident report" in queued_proposal["sourceText"]
-    assert result["memoryWriteResults"][0]["accepted"] is True
-    assert [item[0] for item in model_client.prompts] == [
-        "graph intent classification",
-        "memory curation extraction",
-    ]
+    assert pipeline_service.requests[0][1] == []  # a plain report cannot become derived memory
+    assert result["memoryWriteResults"][0]["accepted"] is False
 
 
 def test_graph_chat_service_accepts_classifier_memory_curation_route():
@@ -1331,8 +1323,8 @@ def test_graph_chat_service_accepts_classifier_memory_curation_route():
     )
 
     assert result["routeDecision"]["route"] == "memory_curation"
-    assert pipeline_service.requests[0][1][0]["memoryType"] == "failure_pattern"
-    assert pipeline_service.requests[0][1][0]["systemIds"] == ["checkout-api", "payment-api"]
+    assert pipeline_service.requests[0][1] == []
+    assert not result.get("longTermMemoryProposals")
 
 
 def test_graph_chat_service_routes_memory_lookup_to_graph_agent_not_curation():
@@ -1555,7 +1547,7 @@ def test_langgraph_agent_selects_recall_long_term_memory_after_system_resolution
     model_client = SequenceModelClient(
         [
             '{"type":"tool_call","tool":"resolveSystemReference","args":{"rawSystemId":"auth"},"reason":"Resolve approximate system."}',
-            '{"type":"tool_call","tool":"recallLongTermMemory","args":{"query":"What is affected if auth is down?","systemIds":["AUTH-SVC"],"limit":5},"reason":"Retrieve relevant prior incidents."}',
+            '{"type":"tool_call","tool":"recallLongTermMemory","args":{"query":"What is affected if auth is down?","systemIds":["AUTH-SVC"],"limit":2},"reason":"Retrieve relevant prior incidents."}',
             '{"type":"tool_call","tool":"listAffectedSystems","args":{"systemId":"AUTH-SVC"},"reason":"Find downstream systems."}',
             '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.","answer":"AUTH-SVC affects PAYMENTS-SVC. Prior memory says to check Redis pools.","followUpSuggestions":[],"intent":"graphToolAgent"}',
         ]
@@ -1580,12 +1572,12 @@ def test_langgraph_agent_selects_recall_long_term_memory_after_system_resolution
     assert result["toolTrace"][1]["args"] == {
         "query": "What is affected if auth is down?",
         "systemIds": ["AUTH-SVC"],
-        "limit": 5,
+        "limit": 2,
     }
     assert result["evidence"][1]["source"] == "long_term_memory"
     assert result["memoryReferences"] == long_term_memory_service.memories
     assert long_term_memory_service.requests == [
-        ("local-user-1", "What is affected if auth is down?", "", ["AUTH-SVC"], 5)
+        ("local-user-1", "What is affected if auth is down?", "", ["AUTH-SVC"], 2)
     ]
     assert result["data"] == ["PAYMENTS-SVC"]
 
@@ -1595,7 +1587,7 @@ def test_langgraph_agent_selects_recall_long_term_memory_after_direct_graph_chec
     model_client = SequenceModelClient(
         [
             '{"type":"tool_call","tool":"listAffectedSystems","args":{"systemId":"payment-app"},"reason":"Find downstream systems."}',
-            '{"type":"tool_call","tool":"recallLongTermMemory","args":{"query":"payment app is down","systemIds":["payment-app"],"limit":5},"reason":"Retrieve relevant prior incidents."}',
+            '{"type":"tool_call","tool":"recallLongTermMemory","args":{"query":"payment app is down","systemIds":["payment-app"],"limit":2},"reason":"Retrieve relevant prior incidents."}',
             '{"type":"final_answer","status":"ok","message":"Answered via read-only graph agent.","answer":"payment-app affects order-app, order-web, payment-web, and reporting-app. Prior memory notes gateway latency correlation.","followUpSuggestions":[],"intent":"graphToolAgent"}',
         ]
     )
@@ -1629,12 +1621,12 @@ def test_langgraph_agent_selects_recall_long_term_memory_after_direct_graph_chec
     assert result["toolTrace"][1]["args"] == {
         "query": "payment app is down",
         "systemIds": ["payment-app"],
-        "limit": 5,
+        "limit": 2,
     }
     assert result["data"] == ["order-app", "order-web", "payment-web", "reporting-app"]
     assert result["memoryReferences"] == memories
     assert long_term_memory_service.requests == [
-        ("local-user-1", "payment app is down", "", ["payment-app"], 5)
+        ("local-user-1", "payment app is down", "", ["payment-app"], 2)
     ]
 
 
@@ -2024,10 +2016,11 @@ def test_investigation_agent_prompt_includes_workflow_state():
         }
     )
 
-    assert "Workflow intent: graph_query" in prompt
-    assert "Current plan:" in prompt
-    assert "Evidence gathered:" in prompt
-    assert "References gathered:" in prompt
+    package = json.loads(prompt.split("Context package (JSON):\n", 1)[1])
+    assert package["question"] == "What is affected by AUTH-SVC?"
+    assert package["sections"]["session_hints"][0]["data"]["intent"] == "graph_query"
+    assert package["sections"]["current_evidence"] == []
+    assert package["required"]["remainingToolSteps"] == 5
 
 
 def test_investigation_agent_prompt_uses_memory_tool_only_for_useful_memory():
@@ -2036,10 +2029,10 @@ def test_investigation_agent_prompt_uses_memory_tool_only_for_useful_memory():
     assert "For small_talk or unsupported messages, do not call proposeSessionMemoryUpdate" in INVESTIGATION_AGENT_PROMPT
     assert "backend persists only validated proposals plus factual tool execution state" in INVESTIGATION_AGENT_PROMPT
     assert "default_result_grouping=internal_external" not in INVESTIGATION_AGENT_PROMPT
-    assert "proposeLongTermMemory is advisory only" in INVESTIGATION_AGENT_PROMPT
-    assert "always include memoryType, title, summary, numeric confidence between 0.0 and 1.0" in INVESTIGATION_AGENT_PROMPT
-    assert "backend validation may reject low-confidence proposals" in INVESTIGATION_AGENT_PROMPT
-    assert "Do not store raw logs, raw metrics" in INVESTIGATION_AGENT_PROMPT
+    assert "All candidates need backend validation and explicit human approval" in INVESTIGATION_AGENT_PROMPT
+    assert "details.admission with candidateKind" in INVESTIGATION_AGENT_PROMPT
+    assert "at least THREE distinct cases" in INVESTIGATION_AGENT_PROMPT
+    assert "never a document summary or durable preference" in INVESTIGATION_AGENT_PROMPT
     assert "Memory-aware investigation flow:" in INVESTIGATION_AGENT_PROMPT
     assert "Recall historical memory when prior incidents or resolutions can materially help" in INVESTIGATION_AGENT_PROMPT
 
@@ -2207,7 +2200,9 @@ def test_langgraph_agent_resolves_incident_system_without_capability_suffix():
     assert resolver.raw_system_ids == ["customer app"]
     assert result["toolTrace"][0]["args"] == {"rawSystemId": "customer app"}
     assert result["toolTrace"][1]["args"] == {"systemId": "customer-app"}
-    assert '"affectedCapability": "login"' in model_client.prompts[0][1]
+    package = json.loads(model_client.prompts[0][1].split("Context package (JSON):\n", 1)[1])
+    assert any(item["data"].get("incidentFrame", {}).get("affectedCapability") == "login"
+               for item in package["sections"]["session_hints"])
 
 
 # Verifies that LangGraph is instructed to use closest tools and derive grounded answers.

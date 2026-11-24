@@ -33,7 +33,7 @@ class GraphToolExplanationBuilder:
                 "history": history,
                 "toolTrace": tool_trace,
                 "graphData": graph_data,
-                "memoryReferences": self._compact_memory_references(memory_references or []),
+                "memoryReferences": memory_references or [],
             }
         )
         try:
@@ -102,22 +102,3 @@ class GraphToolExplanationBuilder:
             "systemTypeQuery": "",
             "typedSystems": [],
         }
-
-    def _compact_memory_references(self, memory_references: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """Internal helper for compact memory references."""
-        compact = []
-        for item in memory_references[:5]:
-            if not isinstance(item, dict):
-                continue
-            compact.append(
-                {
-                    "memoryType": item.get("memoryType"),
-                    "title": item.get("title"),
-                    "summary": item.get("summary"),
-                    "systemIds": item.get("systemIds") or [],
-                    "confidence": item.get("confidence"),
-                    "similarity": item.get("similarity"),
-                    "matchReason": item.get("matchReason"),
-                }
-            )
-        return compact

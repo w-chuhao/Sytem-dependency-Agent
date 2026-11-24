@@ -1,5 +1,19 @@
 # Company transfers
 
+Latest prepared runtime overlay: [R44 reviewed learning](company_evidence_reviewed_memory_r44_2026-11-19/README.md),
+requiring R43/R42 and their recorded baseline. Copy individual files after local
+extraction and live comparison; see the [single ledger](versions.md) for status.
+
+Latest explanation follow-up: [R43 answer interpretation](company_evidence_answer_explanation_r43_2026-11-19/README.md).
+Two prompt files and three guides, additive to R42. Copy R42 first if not yet
+applied, then R43 replacements before one shared backend rebuild. Existing R42
+ZIP is unchanged. Prepared; sending/live behavior/deployment unverified.
+
+Latest chat-context handoff: [R42 bounded context assembly](company_evidence_context_assembly_r42_2026-11-19/README.md).
+Narrow runtime/docs overlay from the synchronized company snapshot. Copy the
+individual files after local extraction, then rebuild the shared backend image
+and recreate its three consumers. Prepared; sending/deployment unverified.
+
 Latest evaluator handoff: [R41 clean report](company_evidence_rag_clean_report_r41_2026-11-17/README.md).
 Narrow code/docs overlay; reviewed Recall/NDCG, concise full report, unchanged
 workspace output. Prepared; sending/deployment unverified.

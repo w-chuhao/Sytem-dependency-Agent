@@ -1,5 +1,41 @@
 # RAG improvements and evaluation
 
+## November 19: reviewed learning and preview-only overviews
+
+R44 removes document-to-memory promotion while retaining explicit temporary AI
+overviews and company multi-source selection. New reusable learning needs two
+independent incident cases, a conditional pattern needs three, or an undocumented
+outcome needs an attributed concrete user statement. Backend admission and explicit
+human source/novelty/case confirmations govern activation; passing evaluations stay
+pending_review. Legacy rows remain stored but excluded from ordinary recall/indexing
+until re-curated. Documents are searched independently, with at most two approved
+memories per question and bounded conditional original-source access. Existing JSONB
+and statuses are reused; no migration or provider/dependency change.
+
+Authentication/authorization remains future-team implementation, now specified in
+handover: company-approved identity, backend-derived user/team scope, permissions
+across APIs/tools/jobs, review ownership, audits and cross-team tests. Browser IDs
+still provide attribution, not trusted identity or permission.
+
+Verified offline: 638 local backend tests passed (2 skipped); 732 company backend
+tests passed (9 skipped); both frontend variants passed 26 tests, typecheck and
+production build. Company frontend used an isolated local copy with installed local
+dependencies. Live model semantics, private-registry/container parity and rollout
+remain unverified. No private production logs/data or live model/database calls used.
+[Transfer instructions](../transfers/company_evidence_reviewed_memory_r44_2026-11-19/README.md) list exact destinations and rebuild/acceptance steps.
+The company snapshot is synchronized, preserving provider clients and semantic
+session selection. Exact candidate uncommitted; no identifying commit/tag. Prepared,
+not confirmed sent, copied or deployed. Prior R42/R43 artifacts remain unchanged.
+
+## Bounded context after retrieval
+
+The R42 candidate bounds what the agent, writer and final verifier receive from
+existing retrieval results. Citation IDs, historical labels and coverage markers
+survive selection; omitted data is explicit. It adds no searches, ingestion,
+ranking changes or evaluator metrics. Existing R39-R41 evaluator work remains
+independent. Offline context-contract tests do not establish live retrieval or
+answer quality; see the [source contract](../company_code/docs/ai/current-graph-chat.md#bounded-context-assembly).
+
 ## November 17: cleaner evaluator report
 
 Local and company candidates now share a concise overall summary in full/compact

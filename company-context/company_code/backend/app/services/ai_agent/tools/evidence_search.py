@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from ...evidence import EvidenceService
 from ...evidence.context import EvidenceContextService
+from ...memory.long_term.source_evidence import MemorySourceEvidenceService
 from ..run_context import AgentRunContext
 from .tool_provider_base import ToolProvider, make_structured_tool, require_run_context
 
@@ -25,6 +26,11 @@ class EvidenceContextArgs(BaseModel):
     model_config = {"extra": "forbid"}
     chunkId: UUID
     window: int = Field(default=1, ge=0, le=2)
+
+
+class MemorySourceArgs(BaseModel):
+    model_config = {"extra": "forbid"}
+    memoryIds: list[UUID] = Field(min_length=1, max_length=2)
 
 
 class EvidenceSearchToolProvider(ToolProvider):
@@ -70,6 +76,22 @@ class EvidenceSearchToolProvider(ToolProvider):
             )
             return result
 
+        def get_memory_source_evidence(memoryIds: list[UUID]) -> dict[str, Any]:
+            current = require_run_context(context)
+            if current.memory_source_calls >= 2:
+                raise ValueError("The two-call original memory source budget is exhausted.")
+            current.memory_source_calls += 1
+            allowed = {str(item.get("memoryId")) for item in current.long_term_memory_references}
+            result = MemorySourceEvidenceService().resolve(
+                memory_ids=[str(value) for value in memoryIds], allowed_ids=allowed,
+                scope_id=str(current.session_state.get("scopeId") or "default-team"),
+                cache=current.memory_source_cache, used_anchors=current.memory_source_anchors)
+            for item in result["results"]:
+                if not any(ref.get("chunkId") == item["chunkId"] for ref in current.references):
+                    current.references.append({"type": "evidence_chunk", "chunkId": item["chunkId"],
+                                               "sourceId": item["sourceId"], "citation": item["citation"]})
+            return result
+
         return [make_structured_tool(
             search_uploaded_evidence,
             name="searchUploadedEvidence",
@@ -79,4 +101,8 @@ class EvidenceSearchToolProvider(ToolProvider):
             get_evidence_context, name="getEvidenceContext",
             description="Expand a retrieved chunk within its bounded parent passage and up to two neighboring cited children in the same active document and team scope. Cite child passages, not the parent text alone.",
             args_schema=EvidenceContextArgs,
+        ), make_structured_tool(
+            get_memory_source_evidence, name="getMemorySourceEvidence",
+            description="Resolve original quoted passages for up to two memoryIds recalled this run when details or actions need original support. Backend resolves scoped active source IDs; two calls and six unique anchors per run. Reuse available originals. Missing support allows attributed summary-level history only.",
+            args_schema=MemorySourceArgs,
         )]

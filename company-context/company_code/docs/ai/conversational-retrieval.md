@@ -91,6 +91,27 @@ the main answer. It may include supported advice but is not limited to it. Only
 simple fact/count/system/direct-dependency lookups leave it empty. The UI labels
 this section AI explanation; requested actions remain directly in answer. Plain lookups/counts stay concise.
 This is conditional prompt guidance, not a new schema or code format validator.
+The explanation interprets the result rather than narrating retrieval: connect
+supported findings to consequences, explain why a documented past incident is
+relevant, and identify the specific unresolved fact. Document incident passages
+and recalled memories can both supply history; an empty memory list is not
+evidence that no history was retrieved. Cite the supporting incident inline and
+keep retrieval metadata in traces unless the user asks about it. The verifier
+must reconcile the Overview and explanation against the same evidence, correcting
+contradictions without erasing valid historical facts or inventing present causes.
 Check live output against retrieved evidence and verifier revisions using the
 [first-use examples](../../handover/setup-instructions/06-testing-and-first-use.md#6-test-ai-answers-memory-review-and-saved-conversations).
 Offline retrieval tests do not establish live-model compliance with this layout.
+
+
+## Reviewed memory and independent document evidence
+
+Ingestion offers a temporary AI overview and no memory promotion. Reusable
+learning requires distinct incident sources or an attributed undocumented user
+outcome and explicit human approval. Legacy memories remain stored but excluded
+from recall until re-curated. Document search is independent; at most two
+approved memories supplement a query. Conditional original-source lookup uses
+`getMemorySourceEvidence` for current-run memory IDs, bounded to two calls/six
+passage anchors within the normal tool budget. Missing originals permit
+attributed summary-level history only. Writer/verifier receive source outcomes
+and coverage omissions. See [current memory policy](current-memory.md).

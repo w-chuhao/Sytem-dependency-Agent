@@ -41,6 +41,7 @@ EVIDENCE_SEARCH_TOOL_METADATA: dict[str, ToolMetadata] = {
     "searchKnowledge": ToolMetadata(domain="evidence", mode="read_only", risk="medium"),
     "searchUploadedEvidence": ToolMetadata(domain="evidence", mode="read_only", risk="medium"),
     "queryOperationalData": ToolMetadata(domain="evidence", mode="read_only", risk="medium"),
+    "getMemorySourceEvidence": ToolMetadata(domain="evidence", mode="read_only", risk="medium"),
     "getEvidenceContext": ToolMetadata(domain="evidence", mode="read_only", risk="medium"),
     "describeDataCapabilities": ToolMetadata(domain="capability", mode="read_only", risk="low"),
 }

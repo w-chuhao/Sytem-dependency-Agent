@@ -1,7 +1,9 @@
 """Stable facade for governed long-term-memory persistence and recall."""
 
-from datetime import datetime
+from copy import deepcopy
+from datetime import datetime, timezone
 from typing import Any
+from .admission import MemoryAdmissionService, POLICY_VERSION, eligible
 from uuid import UUID, uuid4
 
 from ....core.config import get_settings
@@ -63,6 +65,9 @@ class LongTermMemoryService:
         embedding = proposal.get("_embedding") if isinstance(proposal.get("_embedding"), list) else None
         if embedding is None:
             embedding = self.embedding_client.embed_text(embedding_text, "long-term memory embedding")
+        details = deepcopy(proposal.get("details") or {})
+        if isinstance(details.get("admission"), dict):
+            details["admission"].pop("review", None)
         row = self.repository.insert_memory(
             {
                 "id": uuid4(),
@@ -71,7 +76,7 @@ class LongTermMemoryService:
                 "memory_type": proposal["memoryType"],
                 "title": proposal["title"],
                 "summary": proposal["summary"],
-                "details": proposal.get("details") or {},
+                "details": details,
                 "system_ids": proposal.get("systemIds") or [],
                 **metadata_to_repository(proposal),
                 "source_session_id": self._optional_uuid(source_session_id),
@@ -82,7 +87,7 @@ class LongTermMemoryService:
                 "embedding_provider": "ai",
                 "embedding_model": self.settings.ai_embedding_model,
                 "embedding": embedding,
-                "status": proposal.get("status") or "active",
+                "status": "pending_evaluation",
                 "expires_at": self._optional_datetime(proposal.get("expiresAt")),
             }
         )
@@ -91,6 +96,8 @@ class LongTermMemoryService:
         return self._map_memory(row)
 
     def update_status(self, memory_id: str | UUID, status: str) -> dict[str, Any] | None:
+        if status == "active":
+            raise ValueError("Memory activation requires explicit review approval.")
         row = self.repository.update_status(UUID(str(memory_id)), status)
         if row:
             project_memory(self.repository, row["id"], row["status"])
@@ -108,13 +115,8 @@ class LongTermMemoryService:
         normalized_type = str(memory_type or "").strip()
         if normalized_type and normalized_type not in LONG_TERM_MEMORY_TYPES:
             raise ValueError("Unsupported long-term memory type.")
-        rows = self.repository.list_memories_by_status(
-            normalized_scope_id,
-            "pending_review",
-            normalized_type,
-            max(1, min(100, int(limit or 30))),
-        )
-        return [self._map_memory(row) for row in rows]
+        rows = self.repository.list_review_candidates(normalized_scope_id, normalized_type, max(1, min(100, int(limit or 30))))
+        return [self._review_item(row, normalized_scope_id) for row in rows]
 
     def get_memory_for_review(
         self,
@@ -124,25 +126,59 @@ class LongTermMemoryService:
     ) -> dict[str, Any] | None:
         self._required_user_id(user_id)
         row = self.repository.get_memory(UUID(str(memory_id)), self._normalize_scope_id(scope_id))
-        return self._map_memory(row) if row else None
+        return self._review_item(row, self._normalize_scope_id(scope_id)) if row else None
+
+    def _review_item(self, row, scope_id):
+        item = self._map_memory(row)
+        admission = (row.get("details") or {}).get("admission") or {}
+        try:
+            if admission.get("version") != POLICY_VERSION:
+                raise ValueError("Legacy memory: re-curate with source cases or an attributed outcome before approval.")
+            if admission.get("candidateKind") != "undocumented_outcome":
+                from copy import deepcopy
+                MemoryAdmissionService().validate_sources(deepcopy(admission), scope_id)
+            item["sourceVerification"] = {"status": "available"}
+        except ValueError as error:
+            item["sourceVerification"] = {"status": "blocked", "reason": str(error)}
+        return item
+
+    def supersede_documented_memory(self, user_id: str, memory_id: str, source_id: str, scope_id: str = DEFAULT_MEMORY_SCOPE_ID):
+        self._required_user_id(user_id)
+        normalized_scope = self._normalize_scope_id(scope_id)
+        source = MemoryAdmissionService().evidence_repository.active_sources_by_ids([UUID(source_id)], normalized_scope)
+        row = self.repository.get_memory(UUID(memory_id), normalized_scope)
+        if not source or not row or ((row.get("details") or {}).get("admission") or {}).get("candidateKind") != "undocumented_outcome":
+            raise ValueError("The memory and active knowledge-base source must belong to the current team.")
+        updated = self.repository.supersede_memory(UUID(memory_id), normalized_scope, source_id, row.get("updated_at"))
+        if not updated:
+            raise ValueError("Memory changed during review. Reload before retrying.")
+        project_memory(self.repository, updated["id"], "superseded")
+        return self._map_memory(updated)
 
     def approve_pending_memory(
         self,
         user_id: str,
         memory_id: str | UUID,
         scope_id: str = DEFAULT_MEMORY_SCOPE_ID,
+        confirmations: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         self._required_user_id(user_id)
         normalized_scope_id = self._normalize_scope_id(scope_id)
         row = self.repository.get_memory(UUID(str(memory_id)), normalized_scope_id)
         if not row:
             raise ValueError("Long-term memory was not found.")
-        if row.get("status") != "pending_review":
+        if row.get("status") not in {"pending_review", "active"} or (row.get("status") == "active" and eligible(row)):
             raise ValueError("Only pending_review memories can be approved.")
+        if row.get("expires_at") and row["expires_at"] <= datetime.now(timezone.utc):
+            raise ValueError("Expired memory cannot be approved.")
         decision = self.write_guard.validate(self._proposal_from_row(row), {})
         if not decision.allowed:
             raise ValueError(f"Long-term memory cannot be approved: {decision.reason}")
-        updated = self.repository.update_review_status(UUID(str(memory_id)), normalized_scope_id, "active")
+        details = MemoryAdmissionService().review(row, confirmations or {}, user_id, normalized_scope_id)
+        if self.repository.candidate_exists(normalized_scope_id, details["admission"]["fingerprint"], exclude_id=row["id"]):
+            raise ValueError("A duplicate learning exists; reconcile it before approval.")
+        updated = self.repository.approve_reviewed_memory(UUID(str(memory_id)), normalized_scope_id,
+                                                         row.get("updated_at"), details)
         if not updated:
             raise ValueError("Long-term memory review status changed before approval.")
         project_memory(self.repository, updated["id"], updated["status"])
@@ -159,8 +195,8 @@ class LongTermMemoryService:
         row = self.repository.get_memory(UUID(str(memory_id)), normalized_scope_id)
         if not row:
             raise ValueError("Long-term memory was not found.")
-        if row.get("status") != "pending_review":
-            raise ValueError("Only pending_review memories can be rejected.")
+        if row.get("status") != "pending_review" and not (row.get("status") == "active" and not eligible(row)):
+            raise ValueError("Only pending or legacy memories can be rejected.")
         updated = self.repository.update_review_status(UUID(str(memory_id)), normalized_scope_id, "rejected")
         if not updated:
             raise ValueError("Long-term memory review status changed before rejection.")

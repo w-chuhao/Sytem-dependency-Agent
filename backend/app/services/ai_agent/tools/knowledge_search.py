@@ -28,12 +28,12 @@ class KnowledgeSearchToolProvider(ToolProvider):
                 str(system_id) for item in response["results"]
                 for system_id in item.get("systemIds") or [] if str(system_id).strip()
             ))[:3]
+            retained = current.retain_memories([item for item in response["results"] if item["type"] == "long_term_memory"])
+            response["results"] = [item for item in response["results"] if item["type"] != "long_term_memory" or item in retained]
             for item in response["results"]:
                 if item["type"] == "evidence_chunk":
                     current.references.append({"type": "evidence_chunk", "chunkId": item["chunkId"],
                                                "sourceId": item["sourceId"], "citation": item["citation"]})
-                else:
-                    current.long_term_memory_references.append(item)
             return response
 
         return [make_structured_tool(

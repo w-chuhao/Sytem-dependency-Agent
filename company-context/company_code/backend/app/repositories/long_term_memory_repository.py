@@ -132,13 +132,13 @@ class LongTermMemoryRepository:
                            m.title, m.summary, m.system_ids, m.memory_type, m.expires_at
                     FROM long_term_memory_chunks c
                     JOIN long_term_memories m ON m.id = c.memory_id
-                    WHERE m.status = 'active' AND (m.expires_at IS NULL OR m.expires_at > now())
+                    WHERE m.status = 'active' AND m.details -> 'admission' -> 'review' ->> 'version' = 'reviewed-learning-v1' AND m.details -> 'admission' -> 'review' ->> 'approved' = 'true' AND (m.expires_at IS NULL OR m.expires_at > now())
                       AND c.embedding IS NOT NULL
                     UNION ALL
                     SELECT m.id, m.id, m.scope_id, m.embedding_text, m.embedding::text,
                            m.title, m.summary, m.system_ids, m.memory_type, m.expires_at
                     FROM long_term_memories m
-                    WHERE m.status = 'active' AND (m.expires_at IS NULL OR m.expires_at > now())
+                    WHERE m.status = 'active' AND m.details -> 'admission' -> 'review' ->> 'version' = 'reviewed-learning-v1' AND m.details -> 'admission' -> 'review' ->> 'approved' = 'true' AND (m.expires_at IS NULL OR m.expires_at > now())
                       AND m.embedding IS NOT NULL
                       AND NOT EXISTS (SELECT 1 FROM long_term_memory_chunks c WHERE c.memory_id = m.id)
                 ) projected
@@ -168,7 +168,7 @@ class LongTermMemoryRepository:
                 ) projected
                 JOIN long_term_memories m ON m.id = projected.memory_id
                 WHERE projected.chunk_id = ANY(%(ids)s) AND m.scope_id = %(scope_id)s
-                  AND m.status = 'active' AND (m.expires_at IS NULL OR m.expires_at > now())
+                  AND m.status = 'active' AND m.details -> 'admission' -> 'review' ->> 'version' = 'reviewed-learning-v1' AND m.details -> 'admission' -> 'review' ->> 'approved' = 'true' AND (m.expires_at IS NULL OR m.expires_at > now())
                   AND (cardinality(%(system_ids)s::text[]) = 0 OR m.system_ids && %(system_ids)s::text[])
                 """,
                 {"ids": ids, "scope_id": scope_id, "system_ids": system_ids or []},
@@ -184,11 +184,11 @@ class LongTermMemoryRepository:
                 """
                 SELECT c.id FROM long_term_memory_chunks c
                 JOIN long_term_memories m ON m.id = c.memory_id
-                WHERE c.id = ANY(%s) AND m.status = 'active'
+                WHERE c.id = ANY(%s) AND m.status = 'active' AND m.details -> 'admission' -> 'review' ->> 'version' = 'reviewed-learning-v1' AND m.details -> 'admission' -> 'review' ->> 'approved' = 'true'
                   AND (m.expires_at IS NULL OR m.expires_at > now())
                 UNION
                 SELECT m.id FROM long_term_memories m
-                WHERE m.id = ANY(%s) AND m.status = 'active'
+                WHERE m.id = ANY(%s) AND m.status = 'active' AND m.details -> 'admission' -> 'review' ->> 'version' = 'reviewed-learning-v1' AND m.details -> 'admission' -> 'review' ->> 'approved' = 'true'
                   AND (m.expires_at IS NULL OR m.expires_at > now())
                   AND NOT EXISTS (SELECT 1 FROM long_term_memory_chunks c WHERE c.memory_id = m.id)
                 """,
@@ -231,6 +231,48 @@ class LongTermMemoryRepository:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    def candidate_exists(self, scope_id: str, fingerprint: str, exclude_id=None) -> bool:
+        with self.connection_factory() as connection:
+            row = connection.execute("""SELECT id FROM long_term_memories
+                WHERE scope_id = %s AND status IN ('active', 'pending_review', 'pending_evaluation')
+                  AND details -> 'admission' ->> 'fingerprint' = %s
+                  AND (%s::uuid IS NULL OR id <> %s::uuid)
+                UNION ALL SELECT id FROM long_term_memory_ingestion_jobs
+                WHERE scope_id = %s AND (status IN ('queued', 'processing') OR (status = 'failed' AND attempts < max_attempts))
+                  AND proposal -> 'details' -> 'admission' ->> 'fingerprint' = %s LIMIT 1""",
+                (scope_id, fingerprint, exclude_id, exclude_id, scope_id, fingerprint)).fetchone()
+        return row is not None
+
+    def list_review_candidates(self, scope_id: str, memory_type: str = "", limit: int = 30) -> list[dict]:
+        with self.connection_factory() as connection:
+            rows = connection.execute("""SELECT * FROM long_term_memories
+                WHERE scope_id = %s AND (expires_at IS NULL OR expires_at > now())
+                  AND (status = 'pending_review' OR (status = 'active' AND (
+                    NOT COALESCE((details -> 'admission' -> 'review' ->> 'version' = 'reviewed-learning-v1' AND details -> 'admission' -> 'review' ->> 'approved' = 'true'), false)
+                    OR details -> 'admission' ->> 'candidateKind' = 'undocumented_outcome')))
+                  AND (%s = '' OR memory_type = %s)
+                ORDER BY updated_at DESC LIMIT %s""", (scope_id, memory_type, memory_type, limit)).fetchall()
+        return [dict(row) for row in rows]
+
+    def approve_reviewed_memory(self, memory_id, scope_id, expected_updated_at, details):
+        """An approval is atomic with its trusted policy marker and version check."""
+        with self.connection_factory() as connection:
+            row = connection.execute("""UPDATE long_term_memories SET status = 'active',
+                details = %s::jsonb, updated_at = now()
+                WHERE id = %s AND scope_id = %s AND updated_at IS NOT DISTINCT FROM %s
+                  AND status IN ('pending_review', 'active') RETURNING *""",
+                (self._json(details), memory_id, scope_id, expected_updated_at)).fetchone()
+        return dict(row) if row else None
+
+    def supersede_memory(self, memory_id, scope_id, source_id, expected_updated_at):
+        with self.connection_factory() as connection:
+            row = connection.execute("""UPDATE long_term_memories SET status = 'superseded',
+                details = jsonb_set(details, '{documentedSourceId}', to_jsonb(%s::text)), updated_at = now()
+                WHERE id = %s AND scope_id = %s AND status IN ('active', 'pending_review')
+                  AND updated_at IS NOT DISTINCT FROM %s RETURNING *""",
+                (str(source_id), memory_id, scope_id, expected_updated_at)).fetchone()
+        return dict(row) if row else None
+
     def update_review_status(
         self,
         memory_id: UUID,
@@ -246,7 +288,7 @@ class LongTermMemoryRepository:
                     updated_at = now()
                 WHERE id = %s
                   AND scope_id = %s
-                  AND status = 'pending_review'
+                  AND (status = 'pending_review' OR (status = 'active' AND NOT COALESCE((details -> 'admission' -> 'review' ->> 'version' = 'reviewed-learning-v1' AND details -> 'admission' -> 'review' ->> 'approved' = 'true'), false)))
                 RETURNING *
                 """,
                 (status, memory_id, scope_id),
@@ -269,6 +311,7 @@ class LongTermMemoryRepository:
         filters = [
             "scope_id = %(scope_id)s",
             "status = 'active'",
+            "details -> 'admission' -> 'review' ->> 'version' = 'reviewed-learning-v1' AND details -> 'admission' -> 'review' ->> 'approved' = 'true'",
             "(expires_at IS NULL OR expires_at > now())",
         ]
         params: dict[str, Any] = {"scope_id": scope_id, "limit": max(1, limit)}
@@ -318,6 +361,7 @@ class LongTermMemoryRepository:
         filters = [
             "scope_id = %(scope_id)s",
             "status = 'active'",
+            "details -> 'admission' -> 'review' ->> 'version' = 'reviewed-learning-v1' AND details -> 'admission' -> 'review' ->> 'approved' = 'true'",
             "embedding IS NOT NULL",
             "(expires_at IS NULL OR expires_at > now())",
         ]

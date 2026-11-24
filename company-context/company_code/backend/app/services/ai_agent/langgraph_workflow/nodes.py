@@ -149,8 +149,9 @@ class LangGraphWorkflowNodeMixin:
         if self.reasoning_client is None:
             return {**state, "status": "unsupported", "reason": "The reasoning model is unavailable."}
         review_count = int(state.get("reviewCount") or 0) + 1
+        assembled = self._assemble_reasoning_context(state)
         text = self.reasoning_client.generate_text(
-            self._build_reasoning_prompt(state),
+            assembled.prompt,
             f"graph answer reasoning pass {review_count}",
         )
         parsed = extract_json(text)
@@ -165,6 +166,7 @@ class LangGraphWorkflowNodeMixin:
             "finalAnswer": parsed,
             "aiExplanation": str(parsed.get("aiExplanation") or "").strip(),
             "reviewCount": review_count,
+            "writerManifest": assembled.manifest,
             "orchestrationTrace": trace,
             "status": "final_answer",
         }
@@ -191,6 +193,8 @@ class LangGraphWorkflowNodeMixin:
                 "availableTools": self.available_tools,
                 "evidence": [item for item in context.evidence if item.get("status") == "ok"],
                 "evidenceSufficiency": state.get("evidenceSufficiency") or {},
+                "writerManifest": state.get("writerManifest") or {},
+                "references": context.references,
             }
         )
         status = verification.get("status")
@@ -406,7 +410,7 @@ class LangGraphWorkflowNodeMixin:
             source=source,
         )
         if tool_name == "recallLongTermMemory" and isinstance(result, list):
-            context.long_term_memory_references = result
+            context.retain_memories(result)
         if tool_name == "resolveSystemReference" and isinstance(result, dict) and result.get("status") != "resolved":
             return {
                 **state,

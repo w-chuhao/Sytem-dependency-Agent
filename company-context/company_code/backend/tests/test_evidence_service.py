@@ -95,9 +95,9 @@ def test_memory_draft_is_generated_but_not_promoted(tmp_path):
         def generate_text(self, prompt, purpose):
             self.prompts.append(prompt)
             assert "Payment Gateway timed out" in prompt
-            if purpose == "evidence memory draft notes":
+            if purpose == "evidence overview notes":
                 return '{"notes":["Payment Gateway timed out.","Order Application orders were pending.","The source identifies a payment timeout.","The source identifies pending orders.","No resolution is stated in the source."]}'
-            assert purpose == "evidence memory draft synthesis"
+            assert purpose == "evidence overview synthesis"
             return '{"memoryType":"investigation_summary","title":"Payment Gateway timeout","summary":"Payment Gateway timeouts left Order Application orders pending.","confidence":0.92}'
 
     service = EvidenceService.__new__(EvidenceService)
@@ -139,7 +139,7 @@ def test_memory_draft_combines_selected_sources_with_their_system_ids(tmp_path):
 
         def generate_text(self, prompt, purpose):
             self.prompts.append(prompt)
-            if purpose == "evidence memory draft notes":
+            if purpose == "evidence overview notes":
                 return '{"notes":["The source contains operational evidence.","The source names a payment service.","The source describes maintenance or incident facts.","The source does not establish unrelated facts.","The source can support a reviewed summary."]}'
             return '{"memoryType":"investigation_summary","title":"Payment service evidence","summary":"The selected evidence documents payment-service maintenance and a controlled restart.","confidence":0.9}'
 
@@ -178,7 +178,7 @@ def test_memory_draft_batches_a_large_document_before_synthesis(tmp_path):
         def __init__(self): self.calls = []
         def generate_text(self, prompt, purpose):
             self.calls.append((prompt, purpose))
-            if purpose == "evidence memory draft notes":
+            if purpose == "evidence overview notes":
                 return '{"notes":["A bounded batch fact.","The report identifies the service.","The report records an incident.","The incident affected requests.","The report supports further review."]}'
             return '{"memoryType":"investigation_summary","title":"Large report","summary":"The report contains bounded batch facts.","confidence":0.8}'
 
@@ -193,10 +193,10 @@ def test_memory_draft_batches_a_large_document_before_synthesis(tmp_path):
 
     assert result["title"] == "Large report"
     assert [purpose for _prompt, purpose in text_client.calls] == [
-        "evidence memory draft notes",
-        "evidence memory draft notes",
-        "evidence memory draft notes",
-        "evidence memory draft synthesis",
+        "evidence overview notes",
+        "evidence overview notes",
+        "evidence overview notes",
+        "evidence overview synthesis",
     ]
 
 
@@ -241,8 +241,8 @@ def test_memory_draft_repairs_invalid_notes_and_final_json_once(tmp_path):
         def __init__(self):
             self.calls = []
             self.responses = {
-                "evidence memory draft notes": ["not-json", '{"notes":["Gateway timed out.","The report identifies the service.","The report records an incident.","The incident affected requests.","The report supports further review."]}'],
-                "evidence memory draft synthesis": ["not-json", '```json\n{"memoryType":"failure_pattern","title":"Gateway timeout","summary":"Gateway timed out.","confidence":0.9}\n```'],
+                "evidence overview notes": ["not-json", '{"notes":["Gateway timed out.","The report identifies the service.","The report records an incident.","The incident affected requests.","The report supports further review."]}'],
+                "evidence overview synthesis": ["not-json", '```json\n{"memoryType":"failure_pattern","title":"Gateway timeout","summary":"Gateway timed out.","confidence":0.9}\n```'],
             }
         def generate_text(self, _prompt, purpose):
             self.calls.append(purpose)
@@ -259,10 +259,10 @@ def test_memory_draft_repairs_invalid_notes_and_final_json_once(tmp_path):
 
     assert result["memoryType"] == "failure_pattern"
     assert text_client.calls == [
-        "evidence memory draft notes",
-        "evidence memory draft notes",
-        "evidence memory draft synthesis",
-        "evidence memory draft synthesis",
+        "evidence overview notes",
+        "evidence overview notes",
+        "evidence overview synthesis",
+        "evidence overview synthesis",
     ]
 
 

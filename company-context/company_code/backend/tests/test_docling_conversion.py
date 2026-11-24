@@ -42,7 +42,7 @@ def test_company_multi_source_draft_uses_saved_selected_sections(tmp_path):
     class TextClient:
         def __init__(self): self.notes = []; self.synthesis = ""
         def generate_text(self, prompt, purpose):
-            if purpose == "evidence memory draft notes":
+            if purpose == "evidence overview notes":
                 self.notes.append(prompt)
                 return json.dumps({"notes": ["Payment API accepts transactions.", "The API has an owner.", "The owner is the platform team.", "The report records timeouts.", "The timeouts followed deployment."]})
             self.synthesis = prompt

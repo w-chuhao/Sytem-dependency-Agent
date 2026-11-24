@@ -5,6 +5,7 @@ import json
 from typing import Any
 
 from ...core.config import get_settings
+from ..ai_context import ContextAssembler
 from ..shared.constants import (
     GRAPH_CONTEXT_FIELDS,
     GRAPH_EXPLANATION_INSTRUCTIONS,
@@ -341,8 +342,8 @@ class GraphExplanationService:
     # Explains an agent tool result using the exact trace and graph data as grounding.
     def explain_tool_result(self, context: dict[str, Any]) -> str:
         """Perform explain tool result."""
-        prompt = self._build_tool_result_explanation_prompt(context)
         try:
+            prompt = self._build_tool_result_explanation_prompt(context)
             explanation = self.model_client.generate_text(prompt, "graph tool explanation")
         except Exception:
             explanation = ""
@@ -368,21 +369,10 @@ class GraphExplanationService:
     # Builds a stricter prompt for chatbot explanations grounded in executed tools.
     def _build_tool_result_explanation_prompt(self, context: dict[str, Any]) -> str:
         """Internal helper for build tool result explanation prompt."""
-        return "\n".join(
-            [
-                *TOOL_RESULT_EXPLANATION_INSTRUCTIONS,
-                "",
-                f"User question: {context.get('question') or ''}",
-                f"Query mode: {context.get('queryMode') or 'unknown'}",
-                f"Selected system: {context.get('selected') or 'none'}",
-                f"Affected systems: {context.get('affected') or []}",
-                f"Root causes: {context.get('rootCauses') or []}",
-                f"Protocol edges: {context.get('protocolEdges') or []}",
-                f"Recalled long-term memory: {json.dumps(context.get('memoryReferences') or [])}",
-                f"Tool trace: {json.dumps(context.get('toolTrace') or [])}",
-                f"Graph data: {json.dumps(context.get('graphData'))}",
-            ]
-        )
+        return ContextAssembler().assemble(
+            "fallback", "\n".join(TOOL_RESULT_EXPLANATION_INSTRUCTIONS), str(context.get("question") or ""),
+            {**context, "fallbackContext": {"queryMode": context.get("queryMode"), "selected": context.get("selected")}},
+        ).prompt
 
     # Creates a fallback explanation when model access is unavailable.
     def _build_deterministic_explanation(self, context: dict[str, Any]) -> str:

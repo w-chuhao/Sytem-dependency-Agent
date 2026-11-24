@@ -10,7 +10,7 @@ GRAPH_FACT_TOOLS = {
     "groupSystemsByType", "getDownstreamGraph", "listAffectedSystems", "listRootCauses",
     "getFullGraph", "queryDependencyGraph",
 }
-DOCUMENT_TOOLS = {"searchUploadedEvidence", "searchKnowledge", "getEvidenceContext"}
+DOCUMENT_TOOLS = {"searchUploadedEvidence", "searchKnowledge", "getEvidenceContext", "getMemorySourceEvidence"}
 MAX_SUFFICIENCY_LOOKUPS = 2
 EvidenceStep = Annotated[int, Field(strict=True, ge=1)]
 MissingPart = Annotated[str, Field(min_length=1, max_length=500)]

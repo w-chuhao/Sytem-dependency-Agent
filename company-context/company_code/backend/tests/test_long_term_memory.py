@@ -38,6 +38,12 @@ def test_map_memory_row_preserves_structured_historical_evidence():
     assert mapped["evidenceReferences"] == [{"source": "incident-2026-06-29"}]
 
 
+def reviewed_rows(rows):
+    """Ordinary recall fixtures represent human-approved learning; legacy cases use raw rows."""
+    return [{**row, "details": {**row.get("details", {}), "admission": {"review": {
+        "version": "reviewed-learning-v1", "approved": True}}}} for row in rows]
+
+
 class FakeEmbeddingClient:
     """Test double for fake embedding client scenarios."""
     def __init__(self):
@@ -89,7 +95,7 @@ class FakeLongTermMemoryRepository:
         """Return memories."""
         self.list_request = (scope_id, memory_type, system_ids, limit)
         self.list_metadata_filters = metadata_filters
-        return self.list_rows[:limit]
+        return reviewed_rows(self.list_rows[:limit])
 
     def list_memories_by_status(self, scope_id, status, memory_type="", limit=30):
         """Return memories by status."""
@@ -101,6 +107,10 @@ class FakeLongTermMemoryRepository:
             and row.get("status") == status
             and (not memory_type or row.get("memory_type") == memory_type)
         ][:limit]
+
+    def list_review_candidates(self, scope_id, memory_type="", limit=30):
+        self.list_status_request = (scope_id, "pending_review", memory_type, limit)
+        return [row for row in self.rows.values() if row["scope_id"] == scope_id and row["status"] in {"active", "pending_review"}][:limit]
 
     def get_memory(self, memory_id, scope_id):
         """Return memory."""
@@ -123,7 +133,7 @@ class FakeLongTermMemoryRepository:
         """Perform search memories."""
         self.search_request = (scope_id, query_embedding, memory_type, system_ids, limit)
         self.search_metadata_filters = metadata_filters
-        return self.search_rows[:limit]
+        return reviewed_rows(self.search_rows[:limit])
 
 
 class FakeIngestionPipelineRepository:
@@ -137,7 +147,7 @@ class FakeIngestionPipelineRepository:
         """Perform search chunks."""
         self.search_request = (scope_id, query_embedding, memory_type, system_ids, limit)
         self.search_metadata_filters = metadata_filters
-        return self.rows
+        return reviewed_rows(self.rows)
 
 
 class FakeRecallVerifier:
@@ -395,7 +405,7 @@ def test_structured_recall_falls_back_to_legacy_memories():
             self, scope_id, query_embedding, memory_type="", system_ids=None, limit=5, **metadata_filters
         ):
             self.filter_calls.append(metadata_filters)
-            return [] if metadata_filters else self.search_rows[:limit]
+            return [] if metadata_filters else reviewed_rows(self.search_rows[:limit])
 
         def list_memories(self, scope_id, memory_type="", system_ids=None, limit=10, **metadata_filters):
             return []
@@ -498,9 +508,9 @@ def test_long_term_memory_service_searches_with_query_embedding():
         [0.1, 0.2, 0.3],
         "failure_pattern",
         ["checkout-api"],
-        3,
+        2,
     )
-    assert repository.search_request == ("default-team", [0.1, 0.2, 0.3], "failure_pattern", ["checkout-api"], 3)
+    assert repository.search_request == ("default-team", [0.1, 0.2, 0.3], "failure_pattern", ["checkout-api"], 2)
     assert results[0]["type"] == "long_term_memory"
     assert results[0]["similarity"] == 0.88
     assert results[0]["matchReason"] == "semantic_memory_match"
@@ -535,7 +545,7 @@ def test_long_term_memory_service_recalls_exact_system_match_when_vector_search_
     assert [result["memoryId"] for result in results] == ["804760dd-7935-4b69-b86b-a90f4869d685"]
     assert results[0]["matchReason"] == "system_id_match"
     assert results[0]["similarity"] is None
-    assert repository.list_request == ("default-team", "", ["payment-app"], 5)
+    assert repository.list_request == ("default-team", "", ["payment-app"], 2)
 
 
 def test_long_term_memory_service_dedupes_semantic_and_system_id_matches():
@@ -893,22 +903,19 @@ def test_long_term_memory_service_lists_pending_review_queue():
 
     memories = service.list_pending_review_memories("local-user", memory_type="failure_pattern", limit=10)
 
-    assert [memory["memoryId"] for memory in memories] == ["11111111-1111-1111-1111-111111111111"]
+    assert [memory["memoryId"] for memory in memories] == ["11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222"]
     assert repository.list_status_request == ("default-team", "pending_review", "failure_pattern", 10)
 
 
-def test_long_term_memory_service_approves_valid_pending_review_memory():
+def test_long_term_memory_service_blocks_legacy_review_without_curated_support():
     """Verify long term memory service approves valid pending review memory."""
     repository = FakeLongTermMemoryRepository()
     repository.rows = {"11111111-1111-1111-1111-111111111111": pending_review_memory()}
     service = LongTermMemoryService(repository, FakeEmbeddingClient(), FakeIngestionPipelineRepository())
 
-    memory = service.approve_pending_memory("local-user", "11111111-1111-1111-1111-111111111111")
-
-    assert memory["status"] == "active"
-    assert repository.status_updates == [
-        ("11111111-1111-1111-1111-111111111111", "default-team", "active")
-    ]
+    with pytest.raises(ValueError, match="Legacy memories need re-curation"):
+        service.approve_pending_memory("local-user", "11111111-1111-1111-1111-111111111111")
+    assert repository.status_updates == []
 
 
 def test_long_term_memory_service_rejects_pending_review_memory():
@@ -1056,7 +1063,7 @@ def test_chunk_repository_parameterizes_structured_memory_filters():
     assert params["resolution_labels"] == ["restart payment-api"]
 
 
-def test_pipeline_automatically_links_selected_evidence_to_matching_chunks():
+def test_pipeline_links_exact_original_references_without_similarity_search():
     """Promotion provenance is limited to the evidence source selected by the user."""
     source_id = UUID("33333333-3333-3333-3333-333333333333")
     chunk_id = UUID("44444444-4444-4444-4444-444444444444")
@@ -1084,12 +1091,12 @@ def test_pipeline_automatically_links_selected_evidence_to_matching_chunks():
     evidence_repository = FakeEvidenceRepository()
     service.evidence_repository = evidence_repository
 
-    warnings = service._link_promoted_evidence(
+    warnings = service._link_original_evidence(
         memory_id,
         {"id": job_id, "scope_id": "default-team"},
         {
             "evidenceReferences": [
-                {"type": "evidence_source", "sourceId": str(source_id)},
+                {"type": "evidence_chunk", "sourceId": str(source_id), "chunkId": str(chunk_id), "citation": "Incident > Impact"},
                 {"type": "tool_trace", "tool": "listAffectedSystems"},
             ]
         },
@@ -1097,13 +1104,13 @@ def test_pipeline_automatically_links_selected_evidence_to_matching_chunks():
     )
 
     assert warnings == []
-    assert evidence_repository.query == ("default-team", source_id, [0.1, 0.2])
+    assert evidence_repository.query is None
     assert evidence_repository.links == [
         {
             "memory_id": memory_id,
             "source_id": source_id,
             "chunk_id": chunk_id,
-            "promotion_id": UUID("77777777-7777-7777-7777-777777777777"),
-            "citation_label": f"Incident > Impact · evidence chunk {chunk_id}",
+            "promotion_id": None,
+            "citation_label": f"Incident > Impact | chunk {chunk_id}",
         }
     ]

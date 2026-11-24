@@ -192,7 +192,7 @@ def test_lightweight_factory_constructs_no_text_graph_or_ingestion_clients(monke
     monkeypatch.setattr(clients, "AITextClient", forbidden)
     monkeypatch.setattr(evidence, "EvidenceService", forbidden)
     monkeypatch.setattr(evidence, "Neo4jGraphRepository", forbidden)
-    monkeypatch.setattr(evidence, "IngestionPipelineService", forbidden)
+    monkeypatch.setattr(evidence, "IngestionPipelineService", forbidden, raising=False)
     adapter = factory.create_document_retrieval_service()
     assert adapter.retrieval.embedding_dimensions == 2
 

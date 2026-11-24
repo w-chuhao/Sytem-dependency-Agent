@@ -22,6 +22,8 @@ def load_client(monkeypatch):
     for name in ("GRAPH_CONTEXT_FIELDS", "GRAPH_EXPLANATION_INSTRUCTIONS",
                  "GRAPH_EXPLANATION_TASK_INSTRUCTIONS", "TOOL_RESULT_EXPLANATION_INSTRUCTIONS"):
         setattr(constants, name, "")
+    from backend.app.services import ai_context
+    monkeypatch.setitem(sys.modules, prefix + ".services.ai_context", ai_context)
     monkeypatch.setitem(sys.modules, config.__name__, config)
     monkeypatch.setitem(sys.modules, constants.__name__, constants)
     sdk = ModuleType("openai")

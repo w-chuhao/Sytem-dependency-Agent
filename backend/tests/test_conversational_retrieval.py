@@ -165,7 +165,8 @@ def test_sufficiency_lookups_stop_at_two_and_writer_receives_remaining_gaps():
     ])
     assert len(result["toolTrace"]) == 3
     assert result["evidenceSufficiency"]["missingParts"] == ["C"]
-    assert '"missingParts": ["C"]' in writer.prompts[0][1]
+    package = json.loads(writer.prompts[0][1].split("Context package (JSON):\n", 1)[1])
+    assert package["required"]["evidenceSufficiency"]["missingParts"] == ["C"]
 
 
 def test_global_tool_budget_still_bounds_sufficiency_recovery():

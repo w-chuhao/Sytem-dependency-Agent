@@ -274,7 +274,7 @@ def test_detailed_report_contract_and_full_memory_reach_reasoning_prompt():
     assert "PAYMENTS-SVC" in prompt
     # R5/R6 preserve evidence while the browser owns headings and result lists.
     assert "answer as the overview" in REASONING_MODEL_PROMPT
-    assert "aiExplanation only for concrete recommendations" in REASONING_MODEL_PROMPT
+    assert "aiExplanation is not limited to recommendations" in REASONING_MODEL_PROMPT
     assert "must not duplicate the structured result list" in REASONING_MODEL_PROMPT
     assert "complete evidence brief" in INVESTIGATION_AGENT_PROMPT
 
