@@ -52,15 +52,10 @@ Always-on project guidance lives in:
 AGENTS.md
 ```
 
-Repo-local Codex workflow guidance lives in:
-
-```text
-.codex/skills/workflow
-```
-
-Invoke `$workflow` only when a task needs a process guide. Do not update the
-workflow skill reference Markdown as part of ordinary product documentation
-refreshes unless the workflow itself changes.
+Use installed Agent-Skills for task-specific engineering procedures, alongside
+the remaining repository-local skills in `.codex/skills/`. Personal coding-style
+preferences live in the user's global `~/.codex/AGENTS.md`. Project contracts remain
+in this repository's `AGENTS.md` files.
 
 
 ## Current Source Layout

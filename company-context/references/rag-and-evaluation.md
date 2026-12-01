@@ -1,5 +1,14 @@
 # RAG improvements and evaluation
 
+## Planned document replacement and retention
+
+The [handover plan](../../handover/roadmap/document-versioning.md) specifies
+explicit whole-file replacement, automatic embeddings and scoped search updates,
+current-version guards, and one current plus two historical versions by default.
+Referenced history is protected from cleanup. This is planned work, distinct from
+existing stored-original refresh and projection-only reindex; no runtime change,
+mapping update, reprocessing, or deletion is performed by the documentation package.
+
 ## November 19: reviewed learning and preview-only overviews
 
 R44 removes document-to-memory promotion while retaining explicit temporary AI

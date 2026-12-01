@@ -67,6 +67,10 @@ sources, memories, review, jobs, and audit; OpenSearch indexes are rebuildable.
 
 ## What to build next
 
+For whole-document updates, see the [document versioning plan](roadmap/document-versioning.md):
+explicit replacement, automatic processing/search updates, and a proposed default
+of two historical versions with citation-protected exceptions. This is future work.
+
 1. Establish authentication and backend authorization before wider multi-user or production use.
 2. Extend evaluation with semantic fact coverage, citation checks, and full chat workflows.
 3. Add bounded integrations for live metrics, logs, events, and traces.

@@ -16,6 +16,8 @@ Follow a chapter folder's `AGENTS.md` for its short file map.
   `company/` covers environment, source authority and operations.
 - `architecture/`, `development/`, `data/`, `ai/`, `quality/` and `roadmap/`
   explain their named areas. `environment-examples/` contains templates only.
+- For planned whole-document replacement and version retention, follow
+  `roadmap/AGENTS.md` to `roadmap/document-versioning.md`.
 
 ## How to maintain this handbook
 

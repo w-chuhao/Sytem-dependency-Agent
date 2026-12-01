@@ -1,5 +1,13 @@
 # Company source reference — V5 restored; V6 is a suggestion
 
+## November 27: whole-document replacement plan
+
+Handbook R12 synchronizes `handover/roadmap/document-versioning.md`, its new
+`AGENTS.md`, and handbook/roadmap navigation. This is documentation only: no
+replacement/version-retention implementation, migration, model call or cleanup.
+The proposed history default is two previous versions with reference-protected
+exceptions. Runtime baseline remains unchanged; live copying is unverified.
+
 ## November 19: reviewed learning and preview-only overviews
 
 R44 removes document-to-memory promotion while retaining explicit temporary AI

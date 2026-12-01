@@ -22,8 +22,8 @@ included production paths in that README or the local ledger, not a separate lis
 
 For an OpenCode skill export, use `.opencode/skills/<requested-name>/SKILL.md`
 and only its required references/scripts/assets. Adapt explicit invocation wording
-for OpenCode and omit Codex-only `agents/openai.yaml`. Export the named skill:
-`workflow` means the workflow skill, not this company-code-context skill.
+for OpenCode and omit Codex-only `agents/openai.yaml`. Export only the named
+skill from an existing directory, not this company-code-context skill by default.
 Do not include company context, snapshots, handover or unrelated skills unless
 explicitly requested. This local skill remains the company work/packaging guide;
 editing it does not request exporting it or rebuilding earlier ZIPs.

@@ -179,6 +179,40 @@ irrelevant. Backend guards and services enforce domain rules and scope;
 evidence checks assess whether results support the answer. A schema also does
 not automatically validate every dictionary passed between nodes.
 
+#### Why keep TypedDict for workflow state?
+
+`AgentState` uses `total=False`, so its fields may be absent while different
+nodes build up the investigation. Dictionary-shaped partial updates fit this
+workflow. `TypedDict` supports static checking but does not enforce field types
+or required values at runtime. Several current fields are `dict[str, Any]`, so
+even static checking has limited visibility into their contents.
+
+A Pydantic state model could add runtime validation, defaults, and constraints,
+but would require careful treatment of partial state and existing dictionary
+access. Validation also has a runtime cost. Replacing the outer state model
+alone would not meaningfully validate the contents of fields still typed as
+`Any`. For this project, keep `TypedDict` for orchestration and strengthen
+nested types and boundary validation where failures matter. If state-shape
+errors become frequent, prototype a Pydantic state against the installed
+LangGraph version and test node updates, routing, and fallback behavior.
+
+#### What does Pydantic do beyond type checking?
+
+Pydantic validates data when a model is constructed or explicitly validated;
+an annotation by itself does not validate every subsequent assignment. Depending
+on configuration, it can parse compatible values (such as `"5"` to `5`),
+apply defaults, validate nested structures and declared constraints, generate
+JSON Schema for tool contracts, and serialize models to dictionaries or JSON.
+Strict configuration can reject coercion.
+
+For example, `AgentFinalAnswer` defines defaults for its answer fields, and
+tool argument models describe inputs for structured tools. A field description
+is documentation, not a constraint: `AgentFinalAnswer.status` is a `str`, so
+the description listing `ok`, `needs_clarification`, and `unsupported` does
+not enforce those values. A `Literal` or validator would be needed to do that.
+Pydantic validation does not replace backend authorization, domain checks, or
+verification that evidence supports a claim.
+
 Routing is a separate step. The model proposes an action, node code updates the
 state, and Python routing functions inspect it. For example:
 

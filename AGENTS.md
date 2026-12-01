@@ -162,6 +162,10 @@ For implementation and bug-fix tasks:
 - Graph repository changes: test query result mapping and edge cases around
   missing properties, `propagate`, protocol naming, and stable `systemId`
   handling.
+- Graph traversal checks should cover outgoing `AFFECTS` for blast radius,
+  incoming relationships for upstream-cause queries, `propagate=false` stopping
+  propagation where required, duplicate paths producing unique UI results,
+  unknown IDs returning safe responses, and parameterized Cypher.
 - AI changes: test routing, tool selection, tool traces, unsupported/write
   blocking behavior, verifier behavior, and frontend-facing response shape.
 - Frontend graph changes: verify highlighting, selected/inspected state,

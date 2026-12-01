@@ -1,5 +1,9 @@
 # Company context
 
+Latest documentation handoff: [R12 document versioning plan](transfers/company_handover_document_versioning_r12_2026-11-27/README.md).
+Whole-file replacement and retention design with roadmap agent guidance;
+documentation only, snapshot synchronized, live copying unverified.
+
 Latest runtime handoff: [R44 reviewed reusable learning](transfers/company_evidence_reviewed_memory_r44_2026-11-19/README.md).
 Preview-only overviews, explicit human memory approval, independent document search
 and bounded original support; authentication/authorization ownership added to handover.

@@ -36,6 +36,11 @@ session/token lifecycle and audit retention must be documented before rollout.
 
 ## Phase 1: extend retrieval quality and evaluation
 
+Add [whole-document replacement and version retention](document-versioning.md):
+upload a complete update, switch search after successful preparation/indexing,
+and retain two historical versions by default while protecting cited history.
+This is separate from maintenance refresh of an already stored original.
+
 Build on hybrid retrieval, reviewed representations, stored-source refresh,
 optional ranking controls, and the document evaluator. Expand reviewed questions
 and compare changes on a fixed corpus, scope, backend, and result limit.

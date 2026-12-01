@@ -1,8 +1,9 @@
 # Export the requested skill for OpenCode
 
-Export only the skill the user names. The accepted example is `workflow`, sourced
-from `.codex/skills/workflow/`, not `company-code-context`. This local company
-skill owns packaging guidance; that does not make it the export target.
+Export only the skill the user names, from its existing skill directory. This
+local company skill owns packaging guidance; that does not make it the export
+target. The former local workflow skill is retired; its historical OpenCode
+export does not establish a current local export source.
 
 ## Clean archive layout
 
@@ -22,7 +23,7 @@ instructions are needed. Do not add a README just to repeat an obvious file copy
 Run from this repository root with Python 3:
 
 ```text
-python .codex/skills/company-code-context/scripts/export_workflow.py --skill .codex/skills/workflow --output company-context/transfers/workflow-opencode.zip
+python .codex/skills/company-code-context/scripts/export_workflow.py --skill <existing-skill-directory> --output <local-output-zip>
 ```
 
 The `--skill` argument is required. The helper writes only the selected skill,

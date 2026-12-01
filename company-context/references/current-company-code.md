@@ -1,5 +1,13 @@
 # Current company code reference
 
+## November 27: document versioning plan only
+
+Handbook R12 adds the whole-document replacement/retention plan and roadmap agent
+guidance, synchronized into the company snapshot. No application source changed.
+Version families, activation, historical citation access and cleanup remain
+unimplemented. See the [plan](../../handover/roadmap/document-versioning.md) and
+[version ledger](../transfers/versions.md). Prepared; live copying unverified.
+
 ## November 19: reviewed learning and preview-only overviews
 
 R44 removes document-to-memory promotion while retaining explicit temporary AI

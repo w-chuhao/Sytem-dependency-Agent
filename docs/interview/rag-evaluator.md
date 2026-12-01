@@ -36,6 +36,34 @@ A chat answer and an evaluator result can differ legitimately: the app may use
 a different query, retrieve an active memory, expand context or execute graph
 tools. Compare the actual query and evidence scope before diagnosing quality.
 
+### Which ranking strategy is being evaluated?
+
+The evaluator reuses the production retrieval service and its configured settings;
+it does not assign its own lexical/vector weights.
+
+| Retrieval path | Base ranking |
+| --- | --- |
+| OpenSearch | Equal-weight reciprocal rank fusion: `1 / (60 + vector_rank) + 1 / (60 + lexical_rank)`; an absent candidate contributes zero for that list |
+| Postgres, default `EVIDENCE_RANKING_METHOD=legacy` | `0.6 * normalized_semantic_score + 0.4 * normalized_lexical_score`; each score is divided by the maximum for that signal among the candidates |
+| Postgres, `EVIDENCE_RANKING_METHOD=rrf` | Equal-weight reciprocal rank fusion instead of the default weighted scores |
+
+The RRF constant `60` smooths rank contributions; it is not a 60% vector weight.
+The Postgres ranking setting does not change OpenSearch fusion. Weighted RRF
+such as `0.6 / (60 + vector_rank) + 0.4 / (60 + lexical_rank)` would require a
+code change; it is not the current OpenSearch formula.
+
+Production filtering, deduplication and applicable document-profile bonuses also
+affect results. Exact-term boosting and the HTTP reranker are disabled by default;
+when enabled, the evaluator includes them. A successful reranker orders its bounded
+candidate group by reranker scores; a failure preserves the prior ordering. Keep
+these settings fixed when comparing runs and inspect actual backend/fallback
+diagnostics: a fallback can change the ranking method being measured.
+
+See the company [fusion code](../../company-context/company_code/backend/app/services/evidence/opensearch_trial.py)
+and [retrieval service](../../company-context/company_code/backend/app/services/evidence/retrieval.py).
+These describe the source snapshot; live configuration and deployment require
+separate verification.
+
 ## One case from input to report
 
 ```mermaid
@@ -116,6 +144,20 @@ duplicate labels, empty phrases and unfinished placeholders are rejected.
 **Coverage means: did we find all the information needed?**
 **Precision means: how much of what we found is useful?**
 
+There is a distinction between the informal chunking trade-off above and formal retrieval metrics.
+
+Suppose there are 5 relevant chunks in your database.
+
+Your RAG retriever returns 4 chunks, of which 3 are relevant.
+
+Precision@4
+75%
+3 relevant / 4 retrieved
+
+Recall@4
+60%
+3 relevant / 5 total relevant
+
 Suppose the question is “How was Payment API fixed?” and the expected answer has two facts:
 
 1. Increase the connection-pool limit.
@@ -149,10 +191,10 @@ or verifier in the application.
 | Phrase Coverage@K | Fraction of distinct expected phrases found in the top K child texts | Yes; literal matching |
 | Answer Hit@K / answer hit rate | Per case: 1 if all required phrases appear by K, otherwise 0; average across cases for a hit rate | Yes |
 | Precision@K | Relevant returned items / K; higher means fewer irrelevant result slots | Yes; human labels, plus separate optional AI labels |
-| Recall@K | Relevant items retrieved / all relevant items in the defined reference set | No corpus-wide recall; needs sufficiently complete relevance labels |
+| Recall@K | Relevant items retrieved / all relevant items in the defined reference set | Yes; requires complete reviewed references and explicit labels at the cutoff; not automatic corpus-wide recall |
 | Passage MRR | Mean of 1 / rank of the first relevant passage; miss = 0 | Yes, when human labels permit scoring |
 | Answer MRR | Mean of 1 / first prefix rank covering every expected phrase; miss = 0 | Yes; project-specific complete-answer definition |
-| nDCG@K | Rank-discounted graded relevance, normalized by the ideal ordering | No; useful when relevance has multiple grades |
+| nDCG@K | Rank-discounted relevance, normalized by the ideal ordering | Yes; binary human relevance labels with complete reviewed references; graded relevance is not implemented |
 | MAP | Mean average precision: average Precision@rank at relevant hits, then average across queries | No; requires a defined relevant-item reference set |
 | Source / Chunk / Citation Hit@K | Whether any reviewed expected identity occurs in the top K | Yes when the corresponding expected IDs are supplied |
 
@@ -244,6 +286,30 @@ human-relevant passage; it differs from literal complete-answer rank. Summaries
 expose scored/unscored denominators. Do not compare two precision averages while
 ignoring a large change in which cases were scored.
 
+### Complete reviewed references for Recall and nDCG
+
+Add `"relevanceJudgmentsComplete": true` beside the case's `relevanceJudgments`
+only when the complete relevant source/chunk reference set has been reviewed,
+including relevant passages outside the returned top K. Labeling only the returned
+results is not sufficient to make that assertion. The flag defaults to false.
+
+Both metrics require the completeness flag, at least one positive reference,
+and an explicit human label for every returned passage within the cutoff.
+Otherwise the score is null with `incomplete_reference_set`,
+`no_relevant_reference`, or `incomplete_labels`. Negative inspection cases are
+`not_applicable`. With complete references, an empty retrieval scores zero.
+
+Recall divides the number of distinct relevant retrieved source/chunk pairs by
+the total number of reviewed positive pairs. Binary nDCG sums
+`1 / log2(rank + 1)` for relevant results and divides by the ideal sum for
+`min(K, total_reviewed_positives)` results. Duplicates occupy rank slots but earn
+credit once; fewer returned results do not shorten the ideal ranking.
+
+Reports expose `recallAtK`, `ndcgAtK`, and `passageMrrAtK` summaries with
+scored/unscored case counts at each cutoff. AI judgments and retrieval scores do
+not fill missing human labels. These metrics evaluate the asserted reference set;
+they cannot establish that unreviewed corpus passages are irrelevant.
+
 Negative `insufficient_evidence` cases are retrieval inspection only. A nonempty
 result does not by itself prove a bad generated answer, and an empty result does
 not measure abstention behavior.
@@ -292,12 +358,18 @@ uncertain judgments are cached. Changed inputs can invalidate entries even if
 the report filename changes. Keep all private cases, reports and caches out of
 Git and transfer packages.
 
-With a report path set, the CLI writes the report without printing the full
+With an explicit report file path set, the CLI writes the report without printing the full
 report. Errors still go to stderr. Exit zero means execution completed, even if
 quality is zero or the judge returned valid uncertainty. Invalid input, retrieval,
 judge/cache or report-write failures produce nonzero exit. Partial deterministic
 results may still have been saved. Check `generatedAt`: a host copy guarded by
 shell `&&` may remain old when the container run fails.
+
+Setting `EVIDENCE_RAG_EVALUATION_REPORT=-` instead streams JSON to stdout.
+Diagnostics go to stderr, so the Coder shell can save the JSON directly into
+the checkout. This mode requires `EVIDENCE_RAG_EVALUATION_AI_JUDGE=0` to avoid
+container-side judge/cache artifacts. Use `EVIDENCE_RAG_EVALUATION_VERBOSE=1`
+for full JSON or `0` for summarised JSON. An empty REPORT prints readable output.
 
 ## Commands after the matching evaluator is installed
 
@@ -320,6 +392,27 @@ reviewed case and point `EVIDENCE_RAG_EVALUATION_CASES` at it. Setting
 `EVIDENCE_RAG_EVALUATION_LIMIT=1` limits passages per case, not the number of
 cases. Keep the intended K for a comparable judged run. Use the
 [operator guide](../../handover/quality/testing-and-search-evaluation.md) for acceptance context.
+
+To save full JSON directly into the company Coder checkout, run from its root:
+
+```bash
+mkdir -p backend/app/data/evaluation-reports && \
+docker compose exec -T \
+  -e EVIDENCE_RAG_EVALUATION_AI_JUDGE=0 \
+  -e EVIDENCE_RAG_EVALUATION_CONTEXT_ANCHORS=3 \
+  -e EVIDENCE_RAG_EVALUATION_LIMIT=10 \
+  -e EVIDENCE_RAG_EVALUATION_VERBOSE=1 \
+  -e EVIDENCE_RAG_EVALUATION_REPORT=- \
+  backend python -m app.evaluation_test.evidence_rag.runner \
+  > backend/app/data/evaluation-reports/retrieval-full.json
+```
+
+The shell creates the workspace report; this command stores no report inside
+the container and needs no copy step. Preserve the existing private case and scope
+settings. Change VERBOSE to `0` for summarised JSON, and use a separate filename
+for each comparison run. A failed command can leave an empty or partial file;
+check the exit status and report contents before comparing scores. These commands
+require the matching evaluator code to be installed in the running backend image.
 
 ## Testing conversational retrieval and coverage separately
 

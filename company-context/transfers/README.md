@@ -1,5 +1,10 @@
 # Company transfers
 
+Latest handbook handoff: [R12 document versioning plan](company_handover_document_versioning_r12_2026-11-27/README.md).
+Five Markdown destination files only, additive to the existing handbook. Unzip
+locally and compare/copy individual files into Coder. No rebuild or migration.
+Prepared; sending/live copying unverified. See [the ledger](versions.md).
+
 Latest prepared runtime overlay: [R44 reviewed learning](company_evidence_reviewed_memory_r44_2026-11-19/README.md),
 requiring R43/R42 and their recorded baseline. Copy individual files after local
 extraction and live comparison; see the [single ledger](versions.md) for status.

@@ -184,7 +184,8 @@ deployment or measured accuracy gains.
 > is the index that makes approximate nearest-neighbour search efficient; cosine
 > similarity is the comparison measure. Vectors are not stored using cosine
 > similarity.
->
+
+>HNSW (Hierarchical Navigable Small World) is an indexing algorithm used in vector databases to make similarity searches much faster.
 > HNSW builds a layered graph connecting nearby vectors. Search navigates from
 > coarse layers to more detailed neighbourhoods to find promising candidates
 > without exhaustively comparing the question with every passage. It trades
@@ -1360,7 +1361,61 @@ one source chunk
 
 #### Lexical index
 
-The lexical index is the “find these words or identifiers” view of the corpus. It should not be described as another copy of the chunk table sorted differently. An index is a separate lookup structure that points to matching rows or search documents. The lexical-search design has three related but distinct parts:
+The lexical index is the “find these words or identifiers” view of the corpus. An index is an extra lookup structure that helps find data without checking every row or chunk. The familiar idea of a table ordered by a column is a useful starting analogy.
+
+##### From a sorted name index to an inverted text index
+
+Suppose a user table contains:
+
+| userId | name |
+| --- | --- |
+| 1 | Charlie |
+| 2 | Alice |
+| 3 | Bob |
+
+An index on `name` is conceptually an ordered lookup with references to the rows:
+
+| Name in sorted order | Row reference |
+| --- | --- |
+| Alice | user 2 |
+| Bob | user 3 |
+| Charlie | user 1 |
+
+For `WHERE name = 'Bob'`, the database navigates the index to locate the matching row. A common implementation is a B-tree, rather than literally another sorted table. The original table does not need to be reordered.
+
+Text search uses the same principle of keeping an extra lookup structure, but organizes it by terms. Suppose the chunks are:
+
+| Chunk | Text |
+| --- | --- |
+| A | Database connection timeout |
+| B | Payment connection failed |
+| C | Database storage full |
+
+An **inverted index** conceptually maps each term back to the chunks containing it:
+
+| Term | Chunk references |
+| --- | --- |
+| database | A, C |
+| connection | A, B |
+| timeout | A |
+| payment | B |
+| failed | B |
+| storage | C |
+| full | C |
+
+For a search such as `database timeout`, the search engine looks up the terms and obtains candidate chunks without reading every chunk. Real indexes also retain information such as term frequency and positions. **The inverted index locates matches; BM25 ranks those matches by relevance.**
+
+| Structure | Organizes data by | Helps find |
+| --- | --- | --- |
+| B-tree name index | Ordered names with row references | Matching names or name ranges |
+| Inverted text index | Terms with chunk references | Chunks containing query terms |
+| Vector index | Relationships between embeddings | Chunks with similar meaning |
+
+OpenSearch also uses **index** to mean a named collection of documents, roughly comparable to a database table. Within that collection, text and vector fields use their respective lookup structures. This collection-level meaning is distinct from the underlying indexing algorithm.
+
+##### Representation, lookup, and ranking
+
+The lexical-search design has three related but distinct parts:
 
 1. **Search representation:** normalized searchable content derived from the chunk text, headings, visible table or figure labels, and selected identifiers.
 2. **Access index:** a structure such as a Postgres GIN index or an OpenSearch inverted index that locates matching candidates without scanning every chunk.

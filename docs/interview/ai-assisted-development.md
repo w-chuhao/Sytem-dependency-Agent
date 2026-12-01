@@ -35,7 +35,7 @@ There are two different AI workflows in this project:
 | Context | Instructions, source, docs, task details, command output | Question, session context, tool results, evidence and references |
 | Controls | Tool permissions, scoped tasks, review, tests and human judgment | Tool schemas, backend guards, allowed transitions and execution budgets |
 
-The local `workflow` skill is a reusable development procedure. It does not
+Development skills provide reusable engineering procedures. They do not
 create or execute the application's LangGraph nodes and edges. See
 [agent design](agent-design.md) for that runtime architecture.
 
@@ -77,14 +77,11 @@ scripts, or other resources. In this repository, custom skills live under
 `.codex/skills/<name>/SKILL.md`.
 
 ```text
-.codex/skills/workflow/
+.codex/skills/cleanup/
     SKILL.md
     references/
-        explore-codebase-lite.md
-        debug-code-lite.md
-        code-review-lite.md
-        test-engineer-lite.md
-        code-simplifier-lite.md
+        cleanup-rules.md
+        audit-checklist.md
 ```
 
 The skill's `name` and `description` identify its purpose and usage conditions.
@@ -99,184 +96,26 @@ file editor, test runner, or database connection. Those capabilities come from
 the environment and remain subject to its actual permissions. Written rules
 help guide behaviour but do not replace technical access controls.
 
-## The five custom skills in this repository
+## Engineering skills and personal preferences
 
-### Workflow: choose a focused engineering procedure
+Installed Agent-Skills supplies the general engineering procedures:
 
-The [workflow skill](../../.codex/skills/workflow/SKILL.md) is explicitly invoked
-with `$workflow`. It selects the smallest applicable procedure:
-
-| Procedure | Main purpose |
+| Task | Relevant Agent-Skills guidance |
 | --- | --- |
-| Explore codebase | Understand how the relevant code works before changing it |
-| Debug code | Investigate an observed failure, establish its cause, and fix it |
-| Code review | Examine a change for possible defects and regressions |
-| Test engineer | Design evidence of correct behaviour and protection against regressions |
-| Code simplifier | Make working code clearer while preserving its behaviour |
+| Understand unfamiliar code | `context-engineering` |
+| Diagnose a failure | `debugging-and-error-recovery` |
+| Prove changed behavior | `test-driven-development` |
+| Improve readability without changing behavior | `code-simplification` |
+| Review a diff | `code-review-and-quality` |
 
-These references are sub-workflows, not five independently launched agents.
-By default, the skill chooses one matching procedure. Only an explicit request
-for a full or complete workflow triggers the longer applicable sequence.
-For code changes, it also requires the simplification reference as a clarity
-constraint; that does not authorize unrelated refactoring.
+The former local workflow skill has been retired. Personal coding-style
+preferences live in the user's global `~/.codex/AGENTS.md`. They apply during
+editing as well as simplification. Project contracts and graph-testing checks
+remain in the repository's `AGENTS.md` files. These preferences complement the
+applicable skills; they do not automatically run every engineering process.
 
-#### Explore codebase: understand how the relevant code works before changing it
-
-**Main question:** "Where does this behaviour live, and how do its parts fit together?"
-
-The [exploration procedure](../../.codex/skills/workflow/references/explore-codebase-lite.md)
-starts with a targeted, read-only investigation. The assistant locates the
-entry point and follows callers, data contracts, service boundaries, and
-related tests. It uses existing code patterns to determine where a change
-belongs instead of creating a parallel implementation from assumptions.
-
-It chooses an appropriate depth: a quick symbol lookup, a medium investigation
-of one feature, or a thorough trace when a task crosses frontend/backend or
-AI/database boundaries. Thorough exploration still follows the task; it does
-not mean reading every document, generated file, or historical package.
-
-**Example:** Before changing chat-driven highlighting, trace the chat response
-through the frontend hook, graph action mapper, and graph state. Check which
-stable node and edge IDs the backend must return. This reveals whether the
-change belongs in response mapping, UI state, or graph rendering.
-
-**Expected output:** A compact map of relevant files and existing patterns,
-known gaps, the smallest safe implementation plan, and suggested checks. For
-non-trivial tasks the reference supplies an `exploration_summary` format;
-small, obvious tasks can use a short explanation.
-
-**Interview explanation:** "I ask the assistant to trace the existing path
-before editing, so proposed changes respect the application's boundaries and
-contracts."
-
-#### Debug code: investigate an observed failure and fix its cause
-
-**Main question:** "Why is this failing, and how do we fix it?"
-
-The [debugging procedure](../../.codex/skills/workflow/references/debug-code-lite.md)
-captures the triggering action, expected and actual behaviour, and relevant
-error details. It reproduces the failure where practical or traces the exact
-failing path. For ambiguous symptoms, it forms two to four hypotheses and
-identifies evidence that would support or disprove each one.
-
-The assistant checks likely causes using focused tests, stack traces, actual
-response shapes, and nearby error handling. Once the cause is established and
-a fix is requested, it changes only the necessary files, preserves contracts,
-and verifies the original failure and important regression risks. If the cause
-remains uncertain, it reports that uncertainty rather than presenting a guess
-as a confirmed diagnosis.
-
-**Example:** If evidence search appears empty, distinguish a successful search
-with no matches from an embedding error, unavailable search backend, or source
-filtering. Inspect the relevant retrieval path and trace before changing
-ranking thresholds or prompts. These are possible causes to investigate,
-not a claim that a particular failure occurred.
-
-**Expected output:** Symptom, supported cause or remaining hypotheses, focused
-fix, commands and results, and unresolved limitations. Existing tests should
-be extended with an appropriate regression case when needed.
-
-**Interview explanation:** "I use AI to help test debugging hypotheses, but
-the fix must be supported by observed behaviour or a focused test."
-
-#### Code review: examine a change for possible defects
-
-**Main question:** "What problems might this change introduce?"
-
-The [review procedure](../../.codex/skills/workflow/references/code-review-lite.md)
-starts with `git status` and `git diff`, then reads directly related callers
-and tests. It prioritizes wrong behaviour, boundary conditions, regressions,
-security issues, and meaningful coverage gaps before style preferences.
-Reviewing a change does not itself authorize rewriting the implementation.
-
-Project-specific checks include traversal direction and propagation rules,
-stable system IDs, frontend/backend response compatibility, loading/error
-states, CSV preview before apply, and approved AI tools rather than executable
-model-generated database queries.
-
-**Example:** A change that replaces returned `systemId` values with display
-names may produce readable JSON while breaking graph highlighting. Review
-should follow the response into its frontend consumer and identify that
-contract break, rather than judging the backend function alone.
-
-**Expected output:** Findings ordered by severity, with file/line references,
-the triggering condition, impact, and a focused recommendation. If no
-actionable findings are found, say so and identify verification gaps. AI
-self-review is another inspection pass, not independent human assurance.
-
-**Interview explanation:** "I use AI review to look for concrete failures
-across the changed path, then assess the findings and remaining risks myself."
-
-#### Test engineer: design evidence of correct behaviour
-
-**Main question:** "What checks would demonstrate that this behaves correctly?"
-
-The [test procedure](../../.codex/skills/workflow/references/test-engineer-lite.md)
-first defines what must remain true and what could break. It traces the
-critical path and inspects existing coverage before proposing new tests.
-It reuses local frameworks, fixtures, and mocks, and prioritizes regression
-cases, critical success/failure paths, boundaries, and integration contracts.
-
-For this project, that can mean pytest checks of service semantics and result
-mapping, scripted-model tests of agent routing and verifier recovery, or
-frontend tests of graph state and import interactions. Each proposed test
-should name the risk it covers. Deterministic unit tests avoid real model
-calls and destructive database operations; live integration or model-quality
-claims require separate evidence.
-
-**Example:** To validate verifier-driven recovery, script a verifier response
-requesting more evidence and check that the workflow performs the additional
-lookup and reviews the answer again. Also check that budget exhaustion stops
-the loop. A test that only checks that a helper was called would provide less
-evidence about the required behaviour.
-
-**Expected output:** A focused test plan or implemented tests when requested,
-commands to run, actual results when executed, and an explanation of what
-passing checks do and do not establish. A recommended command is not a passed
-check. Avoid adding tests that merely mirror the implementation.
-
-**Interview explanation:** "I ask what risk each test covers, reuse existing
-coverage, and separate deterministic workflow tests from live model evaluation."
-
-#### Code simplifier: make working code clearer while preserving behaviour
-
-**Main question:** "How can this be easier to understand and maintain without changing what it does?"
-
-The [simplification procedure](../../.codex/skills/workflow/references/code-simplifier-lite.md)
-first identifies inputs, outputs, side effects, public contracts, error
-behaviour, and relevant checks. It then looks for unclear names, repeated
-logic, unnecessary branching, stale comments, confirmed dead paths, or files
-mixing unrelated responsibilities. A useful helper or domain package should
-make the code easier to understand, not merely shorten it.
-
-It preserves routes, response shapes, tool names and schemas, graph semantics,
-stable IDs, worker behaviour, and preview/apply boundaries unless a change is
-explicitly requested. Dead code is removed only with usage evidence. Similar
-code is combined only when its behaviour and constraints are actually shared.
-
-**Example:** If a chat coordinator mixes orchestration with substantial parsing
-and formatting logic, move cohesive helpers into focused modules while keeping
-the coordinator entry point and public imports stable. Verify callers and
-focused behaviour checks. This is an illustrative refactor, not a record of a
-completed change.
-
-**Expected output:** A reviewable diff, the reason it is clearer, the contracts
-preserved, and checks supporting unchanged behaviour. Broad cleanup and
-unrelated architectural redesign remain outside a focused simplification task.
-
-**Interview explanation:** "I use AI to reduce maintenance complexity, while
-requiring evidence that external behaviour and integration contracts remain
-unchanged."
-
-#### How the procedures fit together
-
-For an explicitly requested full workflow, the applicable sequence is
-exploration, debugging, test planning, simplification, and final review. Steps
-depend on the task: a feature may have no failure to debug, while a narrow
-review request should produce findings rather than silently implement fixes.
-For ordinary requests, the skill selects the closest procedure and reads only
-the supporting references needed. The common principle is evidence before
-change, a bounded scope, and checks matched to the actual risk.
+Four custom repository skills remain for documentation, cleanup, structural
+refactoring, and company context. The following sections describe them.
 
 ### Update-doc: turn decisions into maintained project knowledge
 
@@ -432,9 +271,9 @@ These are reusable examples, not a record of completed fixes:
 
 | Task | Example prompt | Expected evidence |
 | --- | --- | --- |
-| Explore | `$workflow Trace how a chat result highlights graph nodes. Explain the contracts before editing.` | Relevant API client, hook, graph action helper and stable IDs |
-| Debug | `$workflow Investigate why this query returns no evidence. Separate empty results from backend failure.` | Observed symptom, tested hypothesis, focused fix and regression check |
-| Review | `$workflow Review this diff for regressions in CSV preview and apply.` | Findings tied to actual changed behaviour, or an explicit no-findings result with limits |
+| Explore | `Trace how a chat result highlights graph nodes. Explain the contracts before editing.` | Relevant API client, hook, graph action helper and stable IDs |
+| Debug | `Investigate why this query returns no evidence. Separate empty results from backend failure.` | Observed symptom, tested hypothesis, focused fix and regression check |
+| Review | `Review this diff for regressions in CSV preview and apply.` | Findings tied to actual changed behaviour, or an explicit no-findings result with limits |
 | Refactor | `Use structure-refactor to group these related service modules while preserving public imports.` | Updated imports/exports, stale-reference search and focused tests |
 | Document | `$update-doc Record the implemented behaviour and remaining limitations in the owning chapter.` | A source-backed documentation diff and repaired navigation where needed |
 
@@ -468,6 +307,192 @@ evidence. A possible measurement plan is to compare similar tasks by completion
 time, review rework, escaped defects and onboarding effort while accounting for
 task complexity. Do not invent a productivity percentage or imply that AI
 self-review is independent human review.
+
+## Reviewing and accepting AI-generated backend code
+
+Code that compiles, runs locally, or looks polished is not automatically ready
+to accept. Review seven areas: requirements, boundary conditions, security,
+performance, maintainability, tests, and monitoring/recovery. These are general
+engineering checks for human-written code as well. This section is an interview
+framework, not evidence that every control below is implemented or deployed in
+this repository.
+
+### 1. Align the implementation with requirements
+
+Establish the required outcome before judging code style. A syntax error is
+visible; a misunderstood requirement can hide behind a successful response.
+Check endpoints, methods, parameters, return values, business rules, and state
+changes individually against observable acceptance criteria.
+
+For example, if placing an order must deduct stock, an implementation that only
+sends a notification is incomplete. Define the trigger, required inputs,
+inventory rule, resulting order state, response, and failure outcome. Distinguish
+"request accepted", "work queued", and "operation committed"; they are different
+contracts. Messaging can implement an asynchronous workflow, but the complete
+workflow must still deliver the required outcome and handle failures.
+
+Correct requirement mismatches before acceptance. Beautiful code implementing
+the wrong behaviour does not solve the business problem.
+
+### 2. Check boundaries, failures, and consistency
+
+Use a checklist rather than assuming the happy path proves reliability. For
+each applicable item, define the expected behaviour and verify its handling:
+
+| Check | What to inspect |
+| --- | --- |
+| Null/empty values | Missing fields, explicit nulls, empty strings, whitespace, and empty collections may have different meanings. Zero and false may be valid inputs. |
+| Bounds and arithmetic | Handle absent results, invalid array indexes, minimum/maximum values, and division by zero deliberately. |
+| Exceptions | Cover error paths and third-party connection errors, malformed responses, rate limits, and service failures. Do not swallow errors or report failed writes as successful. |
+| Timeouts | Bound dependency waiting and release resources appropriately. A timeout means no timely result; the remote operation may still have completed. |
+| Retries | Retry suitable transient failures with bounded attempts, delays, and a total time budget. Avoid retry storms and duplicated side effects. |
+| Concurrency | Preserve rules when operations overlap. Two requests must not both purchase the final item after separately reading the same stock value. |
+| Idempotency | Repeating the same logical request should not create unintended extra effects. Enforce operation identifiers or idempotency keys durably, including concurrent duplicates. Separate legitimate operations remain possible. |
+| Transaction rollback | Related database changes should commit or roll back together where atomicity is required. Check for invalid partial state after failure. |
+
+Retries, idempotency, and transactions address different problems. A payment
+request can time out after being processed; retrying it requires duplicate
+protection. A database rollback cannot undo an externally processed payment,
+published message, or delivered email; those effects need coordination or
+compensating recovery. Assess every checklist item, but do not add mechanisms
+that have no purpose for the operation.
+
+### 3. Review security independently of functionality
+
+Working functionality is only a baseline. Do not treat AI confidence as security
+expertise. Review these five areas explicitly, especially in user-data and
+permission modules:
+
+1. **SQL injection:** avoid inserting raw user input into query text. Use
+   parameterized queries for values and allowlisted choices for dynamic query
+   structure such as column names or sort directions. Validation alone does
+   not replace parameterization.
+2. **Input validation and encoding:** validate types, lengths, ranges, formats,
+   and domain rules on the backend. Apply destination-specific protection;
+   HTML encoding does not make data safe for SQL or shell execution.
+3. **Hardcoded secrets:** keep passwords, API keys, tokens, private keys, and
+   signing secrets out of source and committed configuration. Supply them
+   through appropriate runtime configuration or secret management.
+4. **Sensitive logs:** inspect normal and error paths for passwords, tokens,
+   cookies, authorization headers, and sensitive request bodies. Redact or
+   omit them while retaining useful diagnostic context.
+5. **Tokens and permissions:** authentication establishes identity;
+   authorization determines permitted actions and resources. Check token
+   validity/expiry and applicable issuer/audience, ownership, role, and tenant
+   rules. A valid token or hidden frontend button is insufficient access control.
+
+For example, returning an order correctly is still unsafe if any authenticated
+user can retrieve another user's order. These five checks are a starting point,
+not an exhaustive security assessment.
+
+### 4. Evaluate performance and resources at production scale
+
+Local speed with a small dataset is insufficient. Assess representative data
+volumes and concurrency against latency, throughput, error-rate, and resource
+expectations. Imagine 100 times the data to expose assumptions; this is a
+thought experiment, not a universal benchmark.
+
+| Risk | Meaning and review direction |
+| --- | --- |
+| N+1 queries | One list query followed by one query per item; 100 items can cause 101 queries. Consider joins, batch retrieval, or suitable preloading. |
+| Whole-table loading | Avoid transferring and retaining all rows when filtering, aggregation, streaming, or bounded batches can do the work. Streaming does not help if later code accumulates everything. |
+| No pagination | Bound page sizes and define stable ordering to control query cost, response size, network traffic, and client work. |
+| Missing caching | Consider reuse of expensive repeated work where justified. Caching is not always necessary; assess freshness, invalidation, memory bounds, and permission-safe keys. |
+| Broad locks | Avoid serializing unrelated operations. Lock enough to preserve the rule without blocking unnecessary work. |
+| Poor thread-pool settings | Too few workers cause waiting; too many can overwhelm memory, databases, or dependencies. Bound queues as well as worker counts. |
+| Slow queries | Inspect query plans, data scanned, filtering, ordering, and time holding scarce resources. One slow query can delay the endpoint and exhaust shared capacity under load. |
+| Memory growth | A leak retains unneeded objects; excessive legitimate allocation can also cause an out-of-memory failure without a leak. Check both release and bounded working-set size. |
+| Resource contention | Look for deadlocks, blocked workers, and exhausted pools. A slow dependency can fill queues, trigger retries, and spread a cascading failure. |
+
+Verify stability under realistic load and failure conditions, not only whether
+one request completes quickly.
+
+### 5. Assess maintainability
+
+The team owns the code after generation. Ask whether someone six months later
+can understand and safely change it:
+
+- **Names and control flow:** make domain intent, decisions, side effects, and
+  failure paths clear. A method named `validate_order` should not unexpectedly
+  change inventory. Shorter code is not necessarily clearer code.
+- **Single responsibility:** keep coherent responsibilities together and
+  separate unrelated concerns. An orchestration method may coordinate a
+  workflow while delegating focused work; every function need not be tiny.
+- **Duplication:** consolidate genuinely shared business rules to prevent drift,
+  without forcing unrelated concepts into the same abstraction.
+- **Comments:** explain constraints and reasoning, such as why a payment retry
+  must reuse its identifier. Avoid comments that merely repeat obvious code.
+- **Overengineering:** require a concrete purpose for extra inheritance,
+  factories, interfaces, and configuration layers. Prefer the simplest design
+  that supports the actual requirements.
+
+AI can assist future maintenance; responsibility for understanding and
+maintaining the delivered implementation remains with the team.
+
+### 6. Complete tests and challenge generated test cases
+
+Untested generated code is unfinished. Cover the relevant testing perspectives
+and run the applicable checks before release:
+
+| Perspective | What it establishes |
+| --- | --- |
+| Unit tests | Focused behaviour, such as quantity validation, pricing, or result mapping |
+| Boundary cases | Empty inputs, out-of-bounds access, exact limits, zero stock, and maximum sizes |
+| Exception cases | Error paths, dependency failures, and correct state after failure |
+| Integration tests | Connected API/service/repository/database behaviour, contracts, and transactions |
+| Regression tests | Existing behaviour survives changes and fixed defects remain fixed |
+
+These perspectives overlap: one test can be a unit, boundary, and regression
+test. Generated tests may be numerous, fast, and show high coverage while
+omitting the most important scenario. Coverage measures execution, not the
+correctness of expectations or the completeness of business scenarios.
+
+Derive expected results from requirements. If implementation and tests share
+the same misunderstanding, both can agree and still be wrong. Inspect
+assertions, state changes, and mocks; do not mock away the integration being
+claimed. Human review should confirm critical scenarios independently of the
+assistant's confidence. Ask: "Would a plausible defect make this test fail?"
+
+For the order example, verify exact stock deduction, rejection of insufficient
+stock, no invalid completed order after failure, duplicate-request protection,
+and no overselling under concurrency. Passing tests provide evidence, not proof
+that all defects or production risks are absent.
+
+### 7. Prepare monitoring, rollback, and data recovery
+
+Deployment begins the operational responsibility. Design detection and recovery
+before release rather than assuming the assistant will supply them automatically:
+
+- **Logs:** record actionable events, errors, and correlation identifiers so a
+  request can be traced without exposing secrets or unnecessary personal data.
+- **Metrics:** observe request/error rates, latency, CPU/memory, connection use,
+  queue depth, and business outcomes. A running process can still fail its users.
+- **Alerts:** define meaningful conditions, recipients, and investigation
+  context. Unowned or noisy alerts provide weak protection.
+- **Rapid rollback:** retain a usable previous version and a verified procedure.
+  Check compatibility with the current configuration, database schema, and
+  data; having an old build alone does not establish rollback readiness.
+- **Data recovery:** identify affected records and prepare suitable backups,
+  corrective operations, or reconciliation. Rolling back code does not repair
+  stock deducted twice or reverse external payments/messages.
+
+Define acceptable recovery time and data loss, and how restored behaviour and
+data will be checked. Application rollback and data recovery are separate parts
+of the safety net.
+
+### Concise interview answer
+
+> I review AI-generated backend code against seven areas. First I trace the
+> implementation to the business requirements, including inputs, state changes,
+> and response semantics. Then I check edge cases, exceptions, timeouts, retries,
+> concurrency, idempotency, and transactions. I review injection, validation,
+> secrets, logs, and authorization, and assess performance at realistic scale.
+> I check maintainability and run meaningful unit, boundary, failure, integration,
+> and regression tests. I review generated tests against the requirements because
+> high coverage can miss critical scenarios. Before release, I also check
+> monitoring, rollback compatibility, and data recovery. AI helps produce and
+> inspect the work; I remain responsible for acceptance and the limits of the
+> evidence. I would demonstrate this with an actual change and its checks.
 
 ## Interview questions and suggested answers
 

@@ -1003,6 +1003,8 @@ Important design details:
 
 **2. FastAPI route** — `backend/app/api/graph_routes.py`
 
+router = APIRouter(prefix="/api/graph")
+
 ```python
 @router.get("/affected/{system_id}")
 def list_affected_systems(

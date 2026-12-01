@@ -1,5 +1,45 @@
 # Company transfer versions
 
+## Handover R12 - document versioning plan - November 27, 2026
+
+<a id="company_handover_document_versioning_r12_2026-11-27"></a>
+
+- User requested a Markdown implementation plan under handover, related AGENTS.md
+  guidance, and a narrow company transfer. Whole-file replacement, automatic
+  processing/embeddings/search updates, retryable activation, historical citations,
+  memory support review, and one current plus two historical versions with
+  reference-protected exceptions are explicitly future work. No runtime change.
+- Additive/non-cumulative documentation overlay on R11/R10/R9 or equivalent current
+  handbook; R9 incorporates R1-R8. No earlier revision is included cumulatively.
+  Runtime evidence R44 and its baseline remain separate; no runtime revision is
+  required merely to copy/read these docs. Existing refresh/reindex descriptions
+  reflect the saved company candidate; live source/runtime must be checked before
+  future implementation. Earlier prepared artifacts are retained unchanged.
+- Exact five destination paths, synchronized to local handbook and company snapshot:
+  - `handover/roadmap/document-versioning.md`
+  - `handover/roadmap/AGENTS.md`
+  - `handover/AGENTS.md`
+  - `handover/README.md`
+  - `handover/roadmap/future-platform.md`
+- [ZIP](company_handover_document_versioning_r12_2026-11-27.zip),
+  [individual files](company_handover_document_versioning_r12_2026-11-27/),
+  [copy instructions](company_handover_document_versioning_r12_2026-11-27/README.md).
+  Six members including local-only README, 15514 bytes; SHA-256
+  `0b7364f182a14614912f7805ef7546f95c7c27f24f4c5ccf8c2bc6918ea27940`.
+  Inventory/CRC, snapshot/staging/member byte equality and changed handbook
+  relative-link targets verified. Local docs match except for preserved company
+  AGENTS.md wording that does not assume a company-context tree exists in Coder. No runtime tests/builds for Markdown-only edits.
+  No tests, JSON, private data/config, manifests, installers or copy-list artifacts
+  shipped. No new code commit/tag recorded; documentation candidate is uncommitted.
+- Snapshot and relevant retrieval/source references synchronized; dated session
+  recorded at `archive/sessions/current-session-2026-11-27.md`. Existing runtime,
+  providers, models, settings, databases and indexes untouched. No live operation.
+  Prepared only; sending, live comparison/copying and deployment unverified.
+  Extract locally outside checkouts, compare/merge the five individual files into
+  Coder, and leave transport README/ZIP local. No rebuild/migration needed.
+  Latest prepared handbook R12; latest confirmed-sent handbook revision/date
+  remains unknown. Next handbook **R13**; next evidence remains **R45**.
+
 ## Evidence R44 - reviewed learning and preview-only overviews - November 19, 2026
 
 <a id="company_evidence_reviewed_memory_r44_2026-11-19"></a>
@@ -1287,7 +1327,7 @@ handbook edits have not been sent merely because they exist in this workspace.
 | CSV import guide/sample | R2 | Unknown | R2 prepared; R1 delivery unknown | `csv-import-guide-r2-2026-11-17.zip`; R1 ZIP retained |
 | Session JSON | R1 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
 | Persistent volumes/Neo4j auth | R2 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
-| Handover/environment examples | R11 current-doc overlay + R10/R9 handbook + R5 examples | Unknown | R11 prepared; earlier pending baselines retained | `company_handover_current_docs_r11_2026-11-17.zip` and earlier pending ZIPs; confirmed-sent artifact not established |
+| Handover/environment examples | R12 document-versioning plan + R11/R10/R9 handbook + R5 examples | Unknown | R12 prepared November 27; sending/live copying unverified; earlier pending baselines retained | `company_handover_document_versioning_r12_2026-11-27.zip` and earlier pending ZIPs; confirmed-sent artifact not established |
 | Standalone Docling smoke | R2 | Unknown | Historical delivery unverified | Not established; old production artifacts retired |
 | Workflow / OpenCode export | Accepted final skill-only export; R1/R2 history retained | Final `workflow-opencode.zip`; user report November 3, exact send date unknown | User-reported sent; installation unverified | `workflow-opencode.zip` |
 
@@ -1574,7 +1614,7 @@ Read the relevant family there before generating its next revision.
 | CSV preview pagination | R1 | Existing editable CSV flow; independent family |
 | Session JSON | R1 | Existing session repository/API |
 | Persistent volumes/Neo4j auth | R2 | Cumulative replacement of R1 |
-| Handover/environment examples | R11 current-doc overlay + R10/R9 handbook + R5 examples | R11 additive over R10/R9/equivalent; commands use R39/equivalent runtime. Earlier app/templates remain separate. |
+| Handover/environment examples | R12 versioning plan + R11/R10/R9 handbook + R5 examples | R12 additive documentation only over R11/R10/R9/equivalent; earlier commands/runtime/templates remain separate. |
 | Standalone Docling smoke | R2 | Diagnostic kit only; archived, not deployed application source |
 
 Snapshot validation at retirement: 615 backend tests passed, 9 skipped; 25

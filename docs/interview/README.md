@@ -16,7 +16,7 @@ about Codex, custom skills, and project context.
 | 4 | [RAG design](rag-design.md) | Ingestion, Bronze/Silver/Gold, extraction and Docling, enrichment, source-aware chunking, embeddings, lexical/vector/metadata indexes, hybrid retrieval, citations, memory, evaluation, and the implemented versus extended operational pipeline |
 | 5 | [RAG evaluator](rag-evaluator.md) | How document retrieval searches once, scores literal answer coverage/rank, separates human and AI precision, caches judgments, reports failures, and distinguishes retrieval tests from conversational-agent tests |
 | 6 | [Reliability and day-2 operations](reliability-and-day-2-operations.md) | Deployment versus document refresh, projection repair, retries, recovery, and broader production reliability design |
-| 7 | [AI-assisted development](ai-assisted-development.md) | Codex collaboration, five custom skills, layered project context, developer responsibility, validation, and interview examples |
+| 7 | [AI-assisted development](ai-assisted-development.md) | Codex collaboration, Agent-Skills and four custom skills, layered project context, developer responsibility, validation, and interview examples |
 
 ## What is implemented, company-specific, or still a design exercise
 

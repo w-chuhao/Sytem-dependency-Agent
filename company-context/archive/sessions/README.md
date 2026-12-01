@@ -1,5 +1,9 @@
 # Company session history
 
+Latest documentation plan: [November 27 document versioning](current-session-2026-11-27.md).
+Handbook R12 is documentation only; company snapshot synchronized. Runtime
+implementation and live copying remain unverified.
+
 Latest explanation follow-up: [November 19 R43](current-session-2026-11-19.md#later-follow-up-answer-interpretation-and-historical-source-labeling-r43).
 Prompt/docs update on R42; 188 company tests passed, live model behavior unverified.
 
